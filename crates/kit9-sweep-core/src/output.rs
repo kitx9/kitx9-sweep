@@ -1,0 +1,114 @@
+//! JSON output documents. Field names and codes are stable English; text
+//! fields (`message`, `reason`, `cost`, labels) are rendered in the selected
+//! language from message keys.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::i18n::{self, Lang};
+use crate::{Bytes, Category, ErrorCode, HeldBy, Item, ItemId, Risk, RuleId, Totals, schema_tag};
+
+/// `kit9-sweep/error@1`: printed on stdout for every failed command.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ErrorView {
+    pub schema: String,
+    pub code: ErrorCode,
+    pub exit_code: u8,
+    pub message: String,
+}
+
+impl ErrorView {
+    /// Renders the localized message for `code`, filling `args`.
+    pub fn new(lang: Lang, code: ErrorCode, args: &[(&str, &str)]) -> Self {
+        Self {
+            schema: schema_tag("error"),
+            code,
+            exit_code: code.exit_code().code(),
+            message: i18n::format(lang, &code.message_key(), args),
+        }
+    }
+}
+
+/// `kit9-sweep/item@1`: an item as shown to agents and humans.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ItemView {
+    pub schema: String,
+    pub id: ItemId,
+    pub path: String,
+    pub category: Category,
+    pub risk: Risk,
+    #[serde(flatten)]
+    pub bytes: Bytes,
+    pub reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<String>,
+    pub rule: RuleId,
+    pub held_by: Vec<HeldBy>,
+    pub selected: bool,
+}
+
+impl ItemView {
+    pub fn render(item: &Item, lang: Lang) -> Self {
+        Self {
+            schema: schema_tag("item"),
+            id: item.id.clone(),
+            path: item.path.clone(),
+            category: item.category,
+            risk: item.risk,
+            bytes: item.bytes,
+            reason: i18n::text(lang, &item.reason_key),
+            cost: item.cost_key.as_deref().map(|k| i18n::text(lang, k)),
+            rule: item.rule.clone(),
+            held_by: item.held_by.clone(),
+            selected: item.selected,
+        }
+    }
+}
+
+/// `kit9-sweep/scan@1`: result of a scan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ScanView {
+    pub schema: String,
+    pub items: Vec<ItemView>,
+    pub totals: Totals,
+}
+
+impl ScanView {
+    pub fn render(items: &[Item], lang: Lang) -> Self {
+        Self {
+            schema: schema_tag("scan"),
+            items: items.iter().map(|i| ItemView::render(i, lang)).collect(),
+            totals: Totals::of(items),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_view_follows_language_but_keeps_code() {
+        let en = ErrorView::new(Lang::En, ErrorCode::ApprovalRequired, &[]);
+        let vi = ErrorView::new(Lang::Vi, ErrorCode::ApprovalRequired, &[]);
+        assert_eq!(en.code, vi.code);
+        assert_eq!(en.exit_code, 75);
+        let json = serde_json::to_value(&en).unwrap();
+        assert_eq!(json["code"], "approval_required");
+        assert_eq!(json["schema"], "kit9-sweep/error@1");
+    }
+}
+
+/// `kit9-sweep/doctor@1`: environment report. Permission and snapshot
+/// checks are added in M1.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DoctorView {
+    pub schema: String,
+    pub version: String,
+    pub os: crate::Os,
+    pub lang: Lang,
+    pub lang_source: i18n::LangSource,
+    pub state_dir: String,
+    pub config_dir: String,
+    pub schema_version: u32,
+}

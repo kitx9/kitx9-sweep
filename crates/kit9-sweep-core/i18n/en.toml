@@ -1,0 +1,104 @@
+# English message catalog (source of truth).
+#
+# Nested tables flatten to dotted keys: [error] not_implemented -> error.not_implemented.
+# Placeholders are written {name}. Every key here must also exist in vi.toml
+# (enforced by a test in kit9-sweep-core).
+
+[lang]
+en = "English"
+vi = "Vietnamese"
+
+[cli]
+about = "Agent-first disk cleaner: scan, plan, approve, apply, undo."
+
+[cli.cmd]
+scan = "Scan read-only for cleanable items"
+plan = "Build a plan from the latest scan"
+explain = "Explain why an item is or is not in a plan"
+approve = "Approve a plan (requires a TTY and the confirmation code)"
+apply = "Apply an approved plan"
+runs = "List past runs"
+undo = "Restore the items of a run from the trash"
+purge = "Permanently delete items this tool moved to the trash"
+policy = "Manage unattended cleaning by an approved policy"
+doctor = "Check permissions, snapshots and the state directory"
+emergency = "Free the reserve file when the disk is full, then clean"
+tui = "Open the terminal UI"
+mcp = "Run the MCP server on stdio"
+agent = "Agent subset: always JSON, cannot approve"
+agent_scan = "Scan (JSON)"
+agent_plan = "Build a plan (JSON)"
+agent_apply = "Apply an approved plan (JSON; exit 75 while unapproved)"
+agent_status = "Show pending plans and recent runs (JSON)"
+policy_check = "Validate the policy file"
+policy_approve = "Approve the current policy file"
+policy_run = "Run the approved policy once"
+policy_install = "Install the OS scheduled task for the policy"
+policy_uninstall = "Remove the OS scheduled task"
+
+[doctor]
+title = "kit9-sweep doctor"
+version = "Version: {version}"
+os = "Operating system: {os}"
+lang = "Language: {lang} (from {source})"
+state_dir = "State directory: {path}"
+config_dir = "Config directory: {path}"
+checks_pending = "Permission, snapshot and state checks are not implemented yet."
+
+[lang_source]
+flag = "--lang flag"
+env = "KIT9_SWEEP_LANG"
+config = "config file"
+default = "default"
+
+[error]
+not_implemented = "The \"{command}\" command is not implemented yet."
+invalid_arguments = "Invalid arguments: {detail}"
+invalid_plan = "The plan file is not valid: {detail}"
+plan_expired = "The plan has expired. Create a new plan."
+plan_hash_mismatch = "The plan content does not match its hash. Create a new plan."
+approval_required = "This plan is waiting for human approval. Run it again after it is approved."
+approval_needs_tty = "Approval requires an interactive terminal."
+audit_unavailable = "The audit log cannot be written, so no action was taken."
+permission_denied = "Permission denied: {detail}"
+partial_run = "Some items were skipped; see the report."
+not_found = "Not found: {detail}"
+internal = "Internal error: {detail}"
+
+[risk]
+regenerable = "Regenerable"
+redownload = "Re-download"
+user-data = "User data"
+protected = "Protected"
+
+[category]
+xcode = "Xcode"
+node = "Node.js"
+rust = "Rust"
+go = "Go"
+python = "Python"
+java = "Java"
+package-manager = "Package managers"
+containers = "Containers"
+simulators = "Simulators"
+browser = "Browsers"
+app-cache = "App caches"
+system-cache = "System caches"
+logs = "Logs"
+temp = "Temporary files"
+project-build = "Project build output"
+downloads = "Downloads"
+large-old = "Large and old files"
+other = "Other"
+
+[rule.xcode.derived-data]
+reason = "Xcode build products and indexes; Xcode rebuilds them."
+cost = "The next Xcode build of each project starts from scratch."
+
+[rule.node.pnpm-store]
+reason = "pnpm content-addressable package store."
+cost = "The next pnpm install downloads packages again."
+
+[rule.go.build-cache]
+reason = "Go build cache; go rebuilds it on demand."
+cost = "The next go build recompiles every package."

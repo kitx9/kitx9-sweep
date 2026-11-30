@@ -1,0 +1,43 @@
+# ADR 0003: Approval model, plan hash and exit code 75
+
+* Status: accepted
+* Date: 2026-12-06
+
+## Context
+
+Agents should be able to find and propose cleanups on their own, but a human
+must approve anything destructive. The approval must bind to exactly what was
+reviewed, and the agent needs an unambiguous "wait" signal.
+
+## Decision
+
+* **Plans are immutable** and identified by `plan_hash`: blake3 over the
+  canonical JSON of the plan with the `plan_hash` field removed. Canonical
+  JSON means object keys sorted by byte order, no insignificant whitespace,
+  and `serde_json` encoding of scalars. Key order is sorted explicitly rather
+  than relying on the map type of `serde_json::Value`. Item order is part of
+  the plan. Plans expire after 24 hours. blake3 is built with its `pure`
+  feature so every target builds without a C toolchain.
+* Plans contain message keys, never rendered text, so the hash does not
+  depend on the display language.
+* **Approval records** `{plan_hash, by, at, expires_at}` are stored in the
+  state directory. `by` is `tty`, `tui`, `gui` or `policy:<policy_hash>`.
+  There is no agent channel.
+* **TTY approval** requires an interactive stdin and retyping a 4-character
+  confirmation code: the first four hex characters of the hash, uppercased.
+* **Exit code 75** (`EX_TEMPFAIL`) from `apply` and `policy run` means
+  "waiting for approval, retry later". Agents poll or ask the human; they do
+  not treat it as a failure.
+* All exit codes (0, 1, 2, 3, 75, 77) are defined once, in
+  `kit9_sweep_core::ExitCode`.
+* A golden test pins the hash of a sample plan. Changing the canonical form
+  or a plan field invalidates stored approvals and requires a schema version
+  bump.
+
+## Consequences
+
+* Editing a plan file in any way invalidates its approval.
+* An agent can be given `Bash(kit9-sweep agent *)` permission safely with
+  respect to approvals: no agent command can produce one.
+* A determined agent with a full shell can still fake a TTY; accepted in the
+  threat model.

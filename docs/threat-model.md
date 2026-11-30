@@ -1,0 +1,68 @@
+# Threat model
+
+## What we protect against
+
+kit9-sweep defends against **mistakes**, by humans, scripts and AI agents:
+
+* deleting data the user cannot get back (credentials, cookies, keys,
+  browser profiles, `.env` files);
+* deleting directories a running process still uses;
+* deleting something different from what was reviewed (the file system
+  changed between plan and apply);
+* an agent applying a plan no human looked at;
+* misleading space figures that push a user into deleting more than needed.
+
+## What we do not protect against
+
+* **A deliberately hostile agent or user with a full shell.** kit9-sweep has
+  no daemon and runs as the user, so there is no privilege boundary between
+  an agent and the human it works for. An agent with a shell can fake a TTY,
+  edit the state directory or simply call `rm`. This is an accepted risk; the
+  mitigations below limit the damage of *mistakes*, and the trash, `undo` and
+  the protected list limit the damage of the rest.
+* Malware, system hardening, root-owned files. kit9-sweep never runs as root
+  or admin.
+
+## Assets
+
+| Asset | Where | Protection |
+|---|---|---|
+| Credentials, cookies, keychains, browser logins | Protected list | Never planned, even on request; user rules can only add entries |
+| Directories held by live processes | `ProcessProbe` | Skipped at scan and again at apply |
+| The state directory | Protected list (added at runtime) | Never planned |
+| User data (downloads, large old files) | Risk `user-data` | Listed only, never auto-selected, never touched by policy |
+
+## Controls
+
+1. **Plan → approve → apply.** Plans are immutable files identified by
+   `plan_hash` (blake3 over canonical JSON) and expire after 24 hours.
+2. **Approval needs a human surface.** `approve` requires a TTY *and* typing
+   a 4-character code derived from the hash, so `yes |` or a careless command
+   cannot approve. The TUI and desktop app approve by direct interaction.
+   `kit9-sweep agent …` and the MCP server have no approval path, and their
+   code never receives an `Approver`.
+3. **Exit 75** tells an agent to wait for a human instead of retrying in a
+   tight loop or looking for workarounds.
+4. **Re-verification before every action**: identity (device, inode), size
+   and mtime must still match, the path must not be a link and must not be
+   held or protected. Mismatches are skipped and reported (exit 3).
+5. **Links are never followed** (symlinks, junctions, reparse points), so a
+   planted link cannot redirect a deletion outside the reviewed path.
+6. **Audit first.** An audit record is written durably before each
+   destructive step; if the write fails, nothing happens.
+7. **Trash first.** Items go to the OS trash and can be restored with
+   `undo`. `purge` deletes only items kit9-sweep trashed itself, after a
+   retention period (72 hours by default). Immediate purge is human-only.
+8. **Policies are approved by hash.** Editing `policy.toml` invalidates the
+   approval; the next unattended run exits 75. Policies never touch
+   `user-data` or `protected`, and `redownload` only when allowed explicitly.
+9. **Untrusted input** (plan files, rule files, policy files) is parsed with
+   strict schemas (`deny_unknown_fields`) and is a fuzzing target.
+
+## Residual risks
+
+* Clones and snapshots can keep blocks alive; such sizes are flagged
+  `estimate: true` and `doctor` warns about local snapshots.
+* Native cleanup commands are run by the tool that owns the data and cannot
+  be undone; plans say so explicitly.
+* An agent can fake a TTY (control 2). Accepted, see above.

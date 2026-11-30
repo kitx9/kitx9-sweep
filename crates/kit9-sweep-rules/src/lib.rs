@@ -1,0 +1,36 @@
+//! Cleanup rules and the hard protected list, embedded in the binary.
+//!
+//! Rules are TOML files under `rules/`, compiled in with `include_str!`. Each
+//! rule declares paths per OS (`paths.macos`, `paths.windows`,
+//! `paths.linux`) using variables such as `{home}` or `{local_app_data}`; the
+//! platform crate supplies the variable values. This crate does no I/O.
+
+pub mod format;
+pub mod glob;
+pub mod protected;
+pub mod vars;
+
+pub use format::{NativeCommand, OsPaths, RuleDef, RuleSet, Scope};
+pub use protected::{ProtectedList, ProtectedMatch};
+pub use vars::{PathVars, Var};
+
+/// Errors from parsing or validating rules.
+#[derive(Debug, thiserror::Error)]
+pub enum RulesError {
+    #[error("{file}: {message}")]
+    Parse { file: String, message: String },
+    #[error("rule `{rule}`: {message}")]
+    Invalid { rule: String, message: String },
+    #[error("template `{template}`: {message}")]
+    Template { template: String, message: String },
+}
+
+/// Embedded rule files: (file name, contents).
+pub const EMBEDDED_RULES: &[(&str, &str)] = &[
+    ("xcode.toml", include_str!("../rules/xcode.toml")),
+    ("node.toml", include_str!("../rules/node.toml")),
+    ("go.toml", include_str!("../rules/go.toml")),
+];
+
+/// The embedded protected list source.
+pub const EMBEDDED_PROTECTED: &str = include_str!("../rules/protected.toml");

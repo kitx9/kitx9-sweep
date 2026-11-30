@@ -1,0 +1,158 @@
+//! End-to-end tests of the `kit9-sweep` binary contract: exit codes, JSON
+//! errors and language selection.
+
+use std::process::{Command, Output};
+
+use kit9_sweep_core::Lang;
+use kit9_sweep_core::i18n;
+
+fn run(args: &[&str], env: &[(&str, &str)]) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_kit9-sweep"));
+    cmd.args(args)
+        .env_remove("KIT9_SWEEP_LANG")
+        // Point the config at a file that does not exist unless a test sets it.
+        .env("KIT9_SWEEP_CONFIG", "/nonexistent/kit9-sweep/config.toml");
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    cmd.output().expect("binary runs")
+}
+
+fn json(out: &Output) -> serde_json::Value {
+    serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+        panic!(
+            "stdout is not JSON ({e}): {}",
+            String::from_utf8_lossy(&out.stdout)
+        )
+    })
+}
+
+#[test]
+fn help_and_version_exit_zero() {
+    let out = run(&["--help"], &[]);
+    assert_eq!(out.status.code(), Some(0));
+    let help = String::from_utf8_lossy(&out.stdout);
+    for cmd in [
+        "scan",
+        "plan",
+        "explain",
+        "approve",
+        "apply",
+        "runs",
+        "undo",
+        "purge",
+        "policy",
+        "doctor",
+        "emergency",
+        "mcp",
+        "agent",
+    ] {
+        assert!(help.contains(cmd), "help lists {cmd}");
+    }
+    assert!(help.contains(&i18n::text(Lang::En, "cli.cmd.scan")));
+    assert_eq!(run(&["--version"], &[]).status.code(), Some(0));
+}
+
+#[test]
+fn usage_errors_exit_two() {
+    assert_eq!(run(&["no-such-command"], &[]).status.code(), Some(2));
+    assert_eq!(run(&["--lang", "fr", "doctor"], &[]).status.code(), Some(2));
+    assert_eq!(
+        run(&["apply"], &[]).status.code(),
+        Some(2),
+        "missing --plan"
+    );
+    assert_eq!(run(&[], &[]).status.code(), Some(2), "no command");
+}
+
+#[test]
+fn unimplemented_commands_print_json_error_and_exit_one() {
+    let cases: &[(&[&str], &str)] = &[
+        (&["scan"], "scan"),
+        (&["plan"], "plan"),
+        (&["explain", "abc"], "explain"),
+        (&["approve", "plan.json"], "approve"),
+        (&["apply", "--plan", "plan.json"], "apply"),
+        (&["runs"], "runs"),
+        (&["undo", "r1"], "undo"),
+        (&["purge"], "purge"),
+        (&["policy", "run"], "policy run"),
+        (&["emergency"], "emergency"),
+        (&["tui"], "tui"),
+        (&["mcp"], "mcp"),
+        (&["agent", "scan"], "scan"),
+        (&["agent", "plan"], "agent plan"),
+        (&["agent", "apply", "--plan", "p.json"], "agent apply"),
+        (&["agent", "status"], "agent status"),
+    ];
+    for (args, name) in cases {
+        let out = run(args, &[]);
+        assert_eq!(out.status.code(), Some(1), "{args:?}");
+        let v = json(&out);
+        assert_eq!(v["schema"], "kit9-sweep/error@1", "{args:?}");
+        assert_eq!(v["code"], "not_implemented", "{args:?}");
+        assert_eq!(v["exit_code"], 1);
+        let expected = i18n::format(Lang::En, "error.not_implemented", &[("command", name)]);
+        assert_eq!(v["message"], expected, "{args:?}");
+    }
+}
+
+#[test]
+fn language_precedence_flag_env_config_default() {
+    let lang_of = |args: &[&str], env: &[(&str, &str)]| {
+        let out = run(args, env);
+        assert_eq!(out.status.code(), Some(0));
+        let v = json(&out);
+        (
+            v["lang"].as_str().unwrap().to_owned(),
+            v["lang_source"].as_str().unwrap().to_owned(),
+        )
+    };
+    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    assert_eq!(lang_of(&["doctor", "--json"], &[]), pair("en", "default"));
+
+    let dir = std::env::temp_dir().join(format!("kit9-sweep-cli-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let config = dir.join("config.toml");
+    std::fs::write(&config, "lang = \"vi\"\n").unwrap();
+    let config = config.to_str().unwrap();
+
+    assert_eq!(
+        lang_of(&["doctor", "--json"], &[("KIT9_SWEEP_CONFIG", config)]),
+        pair("vi", "config")
+    );
+    assert_eq!(
+        lang_of(
+            &["doctor", "--json"],
+            &[("KIT9_SWEEP_CONFIG", config), ("KIT9_SWEEP_LANG", "en")]
+        ),
+        pair("en", "env")
+    );
+    assert_eq!(
+        lang_of(
+            &["--lang", "vi", "doctor", "--json"],
+            &[("KIT9_SWEEP_LANG", "en")]
+        ),
+        pair("vi", "flag")
+    );
+    // The OS locale is ignored.
+    assert_eq!(
+        lang_of(
+            &["doctor", "--json"],
+            &[("LANG", "vi_VN.UTF-8"), ("LC_ALL", "vi_VN.UTF-8")]
+        ),
+        pair("en", "default")
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn json_text_follows_language_codes_do_not() {
+    let out = run(&["--lang", "vi", "runs"], &[]);
+    let v = json(&out);
+    assert_eq!(v["code"], "not_implemented");
+    assert_eq!(
+        v["message"],
+        i18n::format(Lang::Vi, "error.not_implemented", &[("command", "runs")])
+    );
+}

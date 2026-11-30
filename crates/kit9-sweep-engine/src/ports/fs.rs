@@ -1,0 +1,57 @@
+use std::path::{Path, PathBuf};
+
+use kit9_sweep_core::FileIdentity;
+
+use super::PortResult;
+
+/// Kind of a directory entry, as seen without following links.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryKind {
+    File,
+    Dir,
+    /// A symlink, a Windows junction, or any other reparse point.
+    Link,
+    /// Sockets, FIFOs, devices.
+    Other,
+}
+
+/// Metadata of an entry, read without following links (`lstat`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FsMeta {
+    pub kind: EntryKind,
+    pub identity: FileIdentity,
+    /// Bytes actually allocated on disk (blocks), not the logical size.
+    pub allocated: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirEntry {
+    pub path: PathBuf,
+    pub meta: FsMeta,
+}
+
+/// Read-only file system access.
+///
+/// # Contract
+///
+/// * **Never follow symlinks, junctions or reparse points.** Metadata is
+///   always `lstat`-style; a link is reported as [`EntryKind::Link`] and is
+///   never descended into or resolved. This holds for scanning and for the
+///   re-verification before any action.
+/// * Paths longer than 260 characters work on Windows (adapters use the
+///   `\\?\` form internally).
+/// * Permission problems return [`super::PortError::PermissionDenied`] so the
+///   engine can map them to exit code 77; they never abort a whole scan.
+/// * Implementations never modify anything. Deletion goes only through
+///   [`super::Trash`].
+pub trait FileSystem: Send + Sync {
+    /// Metadata of `path` itself, not of a link target.
+    fn symlink_metadata(&self, path: &Path) -> PortResult<FsMeta>;
+
+    /// Entries of a directory, each with link-free metadata. Must fail with
+    /// [`super::PortError::IsLink`] if `path` itself is a link.
+    fn read_dir(&self, path: &Path) -> PortResult<Vec<DirEntry>>;
+
+    /// Free bytes on the volume containing `path`.
+    fn volume_free_bytes(&self, path: &Path) -> PortResult<u64>;
+}

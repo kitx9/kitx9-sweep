@@ -1,0 +1,33 @@
+# Common tasks. Run `just --list` to see them.
+
+targets := "aarch64-apple-darwin x86_64-pc-windows-msvc x86_64-unknown-linux-gnu"
+
+default:
+    @just --list
+
+build:
+    cargo build --workspace
+
+test:
+    cargo test --workspace
+
+fmt:
+    cargo fmt --all
+
+fmt-check:
+    cargo fmt --all -- --check
+
+clippy:
+    cargo clippy --workspace --all-targets -- -D warnings
+
+# Type-check (and lint) the workspace for every supported OS from this host.
+check-all-targets:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for t in {{targets}}; do
+        rustup target add "$t" >/dev/null
+        echo "== $t"
+        cargo clippy --workspace --all-targets --target "$t" -- -D warnings
+    done
+
+ci: fmt-check clippy test check-all-targets

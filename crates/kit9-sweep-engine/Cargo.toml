@@ -1,0 +1,24 @@
+[package]
+name = "kit9-sweep-engine"
+description = "Use cases and port traits for kit9-sweep."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# In-memory fake adapters for tests of use cases, in this crate and others.
+testing = []
+
+[dependencies]
+kit9-sweep-core.workspace = true
+kit9-sweep-rules.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kit9-sweep-engine = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

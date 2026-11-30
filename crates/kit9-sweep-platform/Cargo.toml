@@ -1,0 +1,17 @@
+[package]
+name = "kit9-sweep-platform"
+description = "OS adapters (macOS, Windows, Linux) implementing the kit9-sweep engine ports."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+kit9-sweep-core.workspace = true
+kit9-sweep-engine.workspace = true
+kit9-sweep-rules.workspace = true
+
+[lints]
+workspace = true

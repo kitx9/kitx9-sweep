@@ -1,0 +1,12 @@
+# Xcode rules (macOS only: other OS sections are absent).
+
+[[rule]]
+id = "xcode.derived-data"
+category = "xcode"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.xcode.derived-data.reason"
+cost_key = "rule.xcode.derived-data.cost"
+
+[rule.paths]
+macos = ["{home}/Library/Developer/Xcode/DerivedData"]

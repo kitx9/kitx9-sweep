@@ -1,0 +1,19 @@
+# Go rules.
+
+[[rule]]
+id = "go.build-cache"
+category = "go"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.go.build-cache.reason"
+cost_key = "rule.go.build-cache.cost"
+
+[rule.paths]
+macos = ["{cache}/go-build"]
+windows = ["{local_app_data}/go-build"]
+linux = ["{cache}/go-build"]
+
+[rule.native]
+program = "go"
+args = ["clean", "-cache"]
+path_query = ["env", "GOCACHE"]

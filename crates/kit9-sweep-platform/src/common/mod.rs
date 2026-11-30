@@ -1,0 +1,7 @@
+//! Adapters that work the same on every OS.
+
+pub mod audit;
+pub mod clock;
+pub mod env;
+pub mod state;
+pub mod tool;

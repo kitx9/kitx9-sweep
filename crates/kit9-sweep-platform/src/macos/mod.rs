@@ -1,0 +1,12 @@
+//! macOS adapters.
+
+use kit9_sweep_core::Os;
+
+pub mod approver;
+pub mod fs;
+pub mod paths;
+pub mod process;
+pub mod scheduler;
+pub mod trash;
+
+pub const OS: Os = Os::Macos;

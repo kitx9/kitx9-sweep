@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+repository = "https://github.com/dongnguyenvie/kit9-sweep"
+publish = false
+
+[workspace.dependencies]
+kit9-sweep-core = { path = "crates/kit9-sweep-core" }
+kit9-sweep-engine = { path = "crates/kit9-sweep-engine" }
+kit9-sweep-platform = { path = "crates/kit9-sweep-platform" }
+kit9-sweep-rules = { path = "crates/kit9-sweep-rules" }
+kit9-sweep-mcp = { path = "crates/kit9-sweep-mcp" }
+
+# `pure` keeps blake3 free of C/assembly so every target builds and
+# cross-checks without a C toolchain. Plan files are small; speed is irrelevant.
+blake3 = { version = "1", default-features = false, features = ["std", "pure"] }
+clap = { version = "4", features = ["derive", "env"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+toml = "0.9"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

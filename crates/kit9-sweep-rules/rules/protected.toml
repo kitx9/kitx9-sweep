@@ -1,0 +1,53 @@
+# Hard protected list. Anything matching here never enters a plan, even on
+# explicit request. User files can add entries; nothing can remove them.
+#
+# `names`: basename globs matched against every path component.
+# `paths`: path templates; the path itself, everything under it, and every
+#          ancestor that contains it are protected.
+# Only `*` is supported as a wildcard, within one path component.
+
+[common]
+names = [
+    "Cookies",
+    "Cookies-journal",
+    "Login Data",
+    "Login Data-journal",
+    "cookies.sqlite",
+    "key4.db",
+    "logins.json",
+    ".env",
+    ".env.*",
+]
+paths = [
+    "{home}/.ssh",
+    "{home}/.gnupg",
+    "{home}/.aws",
+    "{home}/.kube",
+]
+
+[macos]
+names = ["Keychains"]
+paths = [
+    "{home}/Library/HTTPStorages",
+    "{home}/Library/Cookies",
+    "{home}/Library/Keychains",
+    "{home}/.config/gh",
+    "/private/tmp/com.apple.launchd.*",
+]
+
+[windows]
+names = []
+paths = [
+    "{app_data}/Microsoft/Credentials",
+    "{local_app_data}/Microsoft/Credentials",
+    "{app_data}/Microsoft/Protect",
+    "{app_data}/GitHub CLI",
+]
+
+[linux]
+names = []
+paths = [
+    "{home}/.config/gh",
+    "{data}/keyrings",
+    "{home}/.pki",
+]

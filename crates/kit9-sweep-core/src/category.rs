@@ -1,0 +1,65 @@
+//! Item categories, used for grouping in every surface.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Category {
+    Xcode,
+    Node,
+    Rust,
+    Go,
+    Python,
+    Java,
+    PackageManager,
+    Containers,
+    Simulators,
+    Browser,
+    AppCache,
+    SystemCache,
+    Logs,
+    Temp,
+    ProjectBuild,
+    Downloads,
+    LargeOld,
+    Other,
+}
+
+impl Category {
+    pub const ALL: [Category; 18] = [
+        Category::Xcode,
+        Category::Node,
+        Category::Rust,
+        Category::Go,
+        Category::Python,
+        Category::Java,
+        Category::PackageManager,
+        Category::Containers,
+        Category::Simulators,
+        Category::Browser,
+        Category::AppCache,
+        Category::SystemCache,
+        Category::Logs,
+        Category::Temp,
+        Category::ProjectBuild,
+        Category::Downloads,
+        Category::LargeOld,
+        Category::Other,
+    ];
+
+    /// Stable code used in JSON and in message keys.
+    pub fn code(self) -> String {
+        serde_json::to_value(self)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default()
+    }
+
+    /// Message key for the human-readable label.
+    pub fn label_key(self) -> String {
+        format!("category.{}", self.code())
+    }
+}
