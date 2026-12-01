@@ -145,10 +145,6 @@ fn use_case_stubs_report_not_implemented() {
     let e = &w.engine;
     assert_eq!(e.os(), Os::Linux);
     assert!(matches!(
-        e.scan(&Default::default()),
-        Err(EngineError::NotImplemented("scan"))
-    ));
-    assert!(matches!(
         e.plan(&[], &Default::default()),
         Err(EngineError::NotImplemented("plan"))
     ));

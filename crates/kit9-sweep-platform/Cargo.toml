@@ -13,5 +13,8 @@ kit9-sweep-core.workspace = true
 kit9-sweep-engine.workspace = true
 kit9-sweep-rules.workspace = true
 
+[dev-dependencies]
+kit9-sweep-engine = { workspace = true, features = ["testing"] }
+
 [lints]
 workspace = true

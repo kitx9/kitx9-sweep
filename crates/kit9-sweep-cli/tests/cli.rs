@@ -68,7 +68,6 @@ fn usage_errors_exit_two() {
 #[test]
 fn unimplemented_commands_print_json_error_and_exit_one() {
     let cases: &[(&[&str], &str)] = &[
-        (&["scan"], "scan"),
         (&["plan"], "plan"),
         (&["explain", "abc"], "explain"),
         (&["approve", "plan.json"], "approve"),
@@ -80,7 +79,6 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
         (&["emergency"], "emergency"),
         (&["tui"], "tui"),
         (&["mcp"], "mcp"),
-        (&["agent", "scan"], "scan"),
         (&["agent", "plan"], "agent plan"),
         (&["agent", "apply", "--plan", "p.json"], "agent apply"),
         (&["agent", "status"], "agent status"),
