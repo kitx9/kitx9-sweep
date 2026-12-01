@@ -17,3 +17,4 @@ pub mod testing;
 pub use engine::{Engine, Ports};
 pub use error::EngineError;
 pub use ports::PortError;
+pub use usecases::guard::{Guard, GuardVerdict};

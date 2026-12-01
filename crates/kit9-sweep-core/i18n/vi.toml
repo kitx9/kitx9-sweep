@@ -70,6 +70,13 @@ redownload = "Re-download"  # TODO(vi)
 user-data = "User data"  # TODO(vi)
 protected = "Protected"  # TODO(vi)
 
+[protect]
+name = "Matches a protected name (credentials, cookies, keys or environment files)."  # TODO(vi)
+inside = "Inside a protected location."  # TODO(vi)
+contains = "Contains a protected location."  # TODO(vi)
+held = "In use by a running process."  # TODO(vi)
+held_temp_dir = "Temporary directory of a running process."  # TODO(vi)
+
 [category]
 xcode = "Xcode"  # TODO(vi)
 node = "Node.js"  # TODO(vi)

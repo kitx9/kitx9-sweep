@@ -71,6 +71,13 @@ redownload = "Re-download"
 user-data = "User data"
 protected = "Protected"
 
+[protect]
+name = "Matches a protected name (credentials, cookies, keys or environment files)."
+inside = "Inside a protected location."
+contains = "Contains a protected location."
+held = "In use by a running process."
+held_temp_dir = "Temporary directory of a running process."
+
 [category]
 xcode = "Xcode"
 node = "Node.js"
