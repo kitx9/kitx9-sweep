@@ -108,3 +108,91 @@ cost = "The next pnpm install downloads packages again."  # TODO(vi)
 [rule.go.build-cache]
 reason = "Go build cache; go rebuilds it on demand."  # TODO(vi)
 cost = "The next go build recompiles every package."  # TODO(vi)
+
+[rule.browser.chrome-cache]
+reason = "Google Chrome web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
+cost = "Chrome fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
+
+[rule.browser.edge-cache]
+reason = "Microsoft Edge web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
+cost = "Edge fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
+
+[rule.browser.brave-cache]
+reason = "Brave web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
+cost = "Brave fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
+
+[rule.browser.firefox-cache]
+reason = "Firefox disk and startup cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
+cost = "Firefox fetches cached web assets and rebuilds startup caches on next launch."  # TODO(vi)
+
+[rule.browser.safari-cache]
+reason = "Safari WebKit cache directories; bookmarks, history, cookies, and logins are untouched."  # TODO(vi)
+cost = "Safari fetches cached web assets again on next visit."  # TODO(vi)
+
+[rule.app-cache.vscode]
+reason = "Visual Studio Code cache, cached extension packages, and GPU cache directories."  # TODO(vi)
+cost = "VS Code rebuilds code caches and reloads cached assets on next launch."  # TODO(vi)
+
+[rule.app-cache.cursor]
+reason = "Cursor cache, cached extension packages, and GPU cache directories."  # TODO(vi)
+cost = "Cursor rebuilds code caches and reloads cached assets on next launch."  # TODO(vi)
+
+[rule.app-cache.jetbrains]
+reason = "JetBrains IDE caches and indexes."  # TODO(vi)
+cost = "JetBrains IDEs re-index projects on next open."  # TODO(vi)
+
+[rule.app-cache.slack]
+reason = "Slack Electron web, code, and GPU cache directories."  # TODO(vi)
+cost = "Slack re-downloads cached media and rebuilds script caches on next launch."  # TODO(vi)
+
+[rule.app-cache.discord]
+reason = "Discord Electron web, code, and GPU cache directories."  # TODO(vi)
+cost = "Discord re-downloads cached media and rebuilds script caches on next launch."  # TODO(vi)
+
+[rule.app-cache.teams]
+reason = "Microsoft Teams web, code, and GPU cache directories."  # TODO(vi)
+cost = "Teams re-downloads cached assets and rebuilds script caches on next launch."  # TODO(vi)
+
+[rule.app-cache.user-apps]
+reason = "Per-application regenerable cache directory."  # TODO(vi)
+cost = "The owning application regenerates its cache when needed."  # TODO(vi)
+
+[rule.system-cache.thumbnails]
+reason = "Desktop thumbnail and icon cache files."  # TODO(vi)
+cost = "The file manager regenerates thumbnails as folders are viewed."  # TODO(vi)
+
+[rule.system-cache.shader-cache]
+reason = "User-level GPU shader cache files."  # TODO(vi)
+cost = "Applications recompile graphics shaders on next run."  # TODO(vi)
+
+[rule.system-cache.fontconfig]
+reason = "User-level font configuration cache."  # TODO(vi)
+cost = "Applications rebuild the font cache on next launch."  # TODO(vi)
+
+[rule.logs.vscode]
+reason = "Visual Studio Code diagnostic log files."  # TODO(vi)
+cost = "Past VS Code session logs will no longer be available for troubleshooting."  # TODO(vi)
+
+[rule.logs.cursor]
+reason = "Cursor diagnostic log files."  # TODO(vi)
+cost = "Past Cursor session logs will no longer be available for troubleshooting."  # TODO(vi)
+
+[rule.logs.jetbrains]
+reason = "JetBrains IDE diagnostic log files."  # TODO(vi)
+cost = "Past JetBrains IDE session logs will no longer be available for troubleshooting."  # TODO(vi)
+
+[rule.logs.user-apps]
+reason = "Per-application diagnostic log files."  # TODO(vi)
+cost = "Past application logs will no longer be available for troubleshooting."  # TODO(vi)
+
+[rule.logs.crash-reports]
+reason = "User-level application crash reports and dump files."  # TODO(vi)
+cost = "Past crash reports will no longer be available for debugging."  # TODO(vi)
+
+[rule.temp.windows-user-temp]
+reason = "Windows user temporary files (%TEMP%) older than 7 days."  # TODO(vi)
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)
+
+[rule.temp.windows-local-temp]
+reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."  # TODO(vi)
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)

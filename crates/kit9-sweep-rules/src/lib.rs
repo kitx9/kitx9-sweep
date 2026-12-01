@@ -30,6 +30,14 @@ pub const EMBEDDED_RULES: &[(&str, &str)] = &[
     ("xcode.toml", include_str!("../rules/xcode.toml")),
     ("node.toml", include_str!("../rules/node.toml")),
     ("go.toml", include_str!("../rules/go.toml")),
+    ("browser.toml", include_str!("../rules/browser.toml")),
+    ("app-cache.toml", include_str!("../rules/app-cache.toml")),
+    (
+        "system-cache.toml",
+        include_str!("../rules/system-cache.toml"),
+    ),
+    ("logs.toml", include_str!("../rules/logs.toml")),
+    ("temp.toml", include_str!("../rules/temp.toml")),
 ];
 
 /// The embedded protected list source.

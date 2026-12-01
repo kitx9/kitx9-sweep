@@ -86,6 +86,9 @@ pub struct RuleDef {
     pub reason_key: String,
     #[serde(default)]
     pub cost_key: Option<String>,
+    /// Optional minimum age (in days) before items matched by this rule are eligible.
+    #[serde(default)]
+    pub min_age_days: Option<u32>,
     #[serde(default)]
     pub paths: OsPaths,
     #[serde(default)]
@@ -124,6 +127,9 @@ impl RuleDef {
         }
         if self.reason_key.is_empty() || self.cost_key.as_deref() == Some("") {
             return Err(invalid("empty message key".into()));
+        }
+        if self.min_age_days == Some(0) {
+            return Err(invalid("min_age_days must be at least 1".into()));
         }
         match self.scope {
             Scope::Global if Os::ALL.iter().all(|os| self.paths.for_os(*os).is_empty()) => {
@@ -208,19 +214,109 @@ mod tests {
     #[test]
     fn embedded_rules_parse_and_validate() {
         let set = RuleSet::embedded().unwrap();
-        assert!(set.all().len() >= 3);
-        assert_eq!(set.for_os(Os::Macos).count(), 3);
-        assert_eq!(set.for_os(Os::Windows).count(), 2);
-        assert_eq!(set.for_os(Os::Linux).count(), 2);
+        assert!(!set.all().is_empty());
+        assert!(set.for_os(Os::Macos).count() >= 3);
+        assert!(set.for_os(Os::Windows).count() >= 2);
+        assert!(set.for_os(Os::Linux).count() >= 2);
+
+        let mut ids = BTreeSet::new();
+        for rule in set.all() {
+            assert!(ids.insert(&rule.id), "duplicate rule id: {}", rule.id);
+        }
     }
 
     #[test]
     fn rule_message_keys_exist_in_catalog() {
-        let en = catalog(Lang::En);
-        for rule in RuleSet::embedded().unwrap().all() {
-            assert!(en.contains_key(&rule.reason_key), "{}", rule.reason_key);
-            if let Some(k) = &rule.cost_key {
-                assert!(en.contains_key(k), "{k}");
+        for lang in Lang::ALL {
+            let cat = catalog(lang);
+            for rule in RuleSet::embedded().unwrap().all() {
+                assert!(
+                    cat.contains_key(&rule.reason_key),
+                    "missing `{}` in `{lang}` catalog",
+                    rule.reason_key
+                );
+                if let Some(k) = &rule.cost_key {
+                    assert!(cat.contains_key(k), "missing `{k}` in `{lang}` catalog");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn parses_min_age_days() {
+        let base = r#"
+            [[rule]]
+            id = "temp.sample"
+            category = "temp"
+            risk = "regenerable"
+            scope = "global"
+            reason_key = "rule.temp.sample.reason"
+            paths.windows = ["{temp}/*"]
+        "#;
+        let without_age = RuleSet::from_sources([("a.toml", base)]).unwrap();
+        assert_eq!(without_age.all()[0].min_age_days, None);
+
+        let with_age = format!("{base}\nmin_age_days = 7");
+        let parsed = RuleSet::from_sources([("a.toml", with_age.as_str())]).unwrap();
+        assert_eq!(parsed.all()[0].min_age_days, Some(7));
+
+        let zero_age = format!("{base}\nmin_age_days = 0");
+        assert!(RuleSet::from_sources([("a.toml", zero_age.as_str())]).is_err());
+    }
+
+    #[test]
+    fn no_rule_path_overlaps_protected_list() {
+        use crate::{ProtectedList, Var};
+
+        let set = RuleSet::embedded().unwrap();
+        let test_cases = [
+            (
+                Os::Macos,
+                PathVars::new(Os::Macos)
+                    .with(Var::Home, "/Users/user")
+                    .with(Var::Cache, "/Users/user/Library/Caches")
+                    .with(Var::Config, "/Users/user/Library/Application Support")
+                    .with(Var::Data, "/Users/user/Library/Application Support")
+                    .with(Var::Temp, "/var/folders/xx/yy/T"),
+                "/Users/user/Library/Application Support/kit9-sweep",
+            ),
+            (
+                Os::Windows,
+                PathVars::new(Os::Windows)
+                    .with(Var::Home, "C:/Users/user")
+                    .with(Var::Cache, "C:/Users/user/AppData/Local")
+                    .with(Var::Config, "C:/Users/user/AppData/Roaming")
+                    .with(Var::Data, "C:/Users/user/AppData/Local")
+                    .with(Var::Temp, "C:/Users/user/AppData/Local/Temp")
+                    .with(Var::AppData, "C:/Users/user/AppData/Roaming")
+                    .with(Var::LocalAppData, "C:/Users/user/AppData/Local"),
+                "C:/Users/user/AppData/Local/kit9-sweep",
+            ),
+            (
+                Os::Linux,
+                PathVars::new(Os::Linux)
+                    .with(Var::Home, "/home/user")
+                    .with(Var::Cache, "/home/user/.cache")
+                    .with(Var::Config, "/home/user/.config")
+                    .with(Var::Data, "/home/user/.local/share")
+                    .with(Var::Temp, "/tmp"),
+                "/home/user/.local/state/kit9-sweep",
+            ),
+        ];
+
+        for (os, vars, state_dir) in test_cases {
+            let mut protected = ProtectedList::embedded(&vars).unwrap();
+            protected.add_path(state_dir);
+            for rule in set.for_os(os) {
+                for path in rule.expand_paths(&vars).unwrap() {
+                    let hit = protected.check(&path);
+                    assert!(
+                        hit.is_none(),
+                        "rule `{}` on {os} path `{}` overlaps protected list: {hit:?}",
+                        rule.id,
+                        path.display()
+                    );
+                }
             }
         }
     }

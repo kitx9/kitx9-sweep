@@ -1,0 +1,125 @@
+# Browser web cache rules.
+# Targets only Cache, Code Cache, and GPUCache directories (plus Firefox
+# cache2/startupCache and Safari WebKit caches); never profiles, cookies,
+# or login data.
+
+[[rule]]
+id = "browser.chrome-cache"
+category = "browser"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.browser.chrome-cache.reason"
+cost_key = "rule.browser.chrome-cache.cost"
+
+[rule.paths]
+macos = [
+    "{cache}/Google/Chrome/*/Cache",
+    "{cache}/Google/Chrome/*/Code Cache",
+    "{config}/Google/Chrome/*/GPUCache",
+    "{config}/Google/Chrome/*/Code Cache",
+]
+windows = [
+    "{local_app_data}/Google/Chrome/User Data/*/Cache",
+    "{local_app_data}/Google/Chrome/User Data/*/Code Cache",
+    "{local_app_data}/Google/Chrome/User Data/*/GPUCache",
+]
+linux = [
+    "{cache}/google-chrome/*/Cache",
+    "{cache}/google-chrome/*/Code Cache",
+    "{config}/google-chrome/*/GPUCache",
+    "{config}/google-chrome/*/Code Cache",
+]
+
+[[rule]]
+id = "browser.edge-cache"
+category = "browser"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.browser.edge-cache.reason"
+cost_key = "rule.browser.edge-cache.cost"
+
+[rule.paths]
+macos = [
+    "{cache}/Microsoft Edge/*/Cache",
+    "{cache}/Microsoft Edge/*/Code Cache",
+    "{config}/Microsoft Edge/*/GPUCache",
+    "{config}/Microsoft Edge/*/Code Cache",
+]
+windows = [
+    "{local_app_data}/Microsoft/Edge/User Data/*/Cache",
+    "{local_app_data}/Microsoft/Edge/User Data/*/Code Cache",
+    "{local_app_data}/Microsoft/Edge/User Data/*/GPUCache",
+]
+linux = [
+    "{cache}/microsoft-edge/*/Cache",
+    "{cache}/microsoft-edge/*/Code Cache",
+    "{config}/microsoft-edge/*/GPUCache",
+    "{config}/microsoft-edge/*/Code Cache",
+]
+
+[[rule]]
+id = "browser.brave-cache"
+category = "browser"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.browser.brave-cache.reason"
+cost_key = "rule.browser.brave-cache.cost"
+
+[rule.paths]
+macos = [
+    "{cache}/BraveSoftware/Brave-Browser/*/Cache",
+    "{cache}/BraveSoftware/Brave-Browser/*/Code Cache",
+    "{config}/BraveSoftware/Brave-Browser/*/GPUCache",
+    "{config}/BraveSoftware/Brave-Browser/*/Code Cache",
+]
+windows = [
+    "{local_app_data}/BraveSoftware/Brave-Browser/User Data/*/Cache",
+    "{local_app_data}/BraveSoftware/Brave-Browser/User Data/*/Code Cache",
+    "{local_app_data}/BraveSoftware/Brave-Browser/User Data/*/GPUCache",
+]
+linux = [
+    "{cache}/BraveSoftware/Brave-Browser/*/Cache",
+    "{cache}/BraveSoftware/Brave-Browser/*/Code Cache",
+    "{config}/BraveSoftware/Brave-Browser/*/GPUCache",
+    "{config}/BraveSoftware/Brave-Browser/*/Code Cache",
+]
+
+[[rule]]
+id = "browser.firefox-cache"
+category = "browser"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.browser.firefox-cache.reason"
+cost_key = "rule.browser.firefox-cache.cost"
+
+[rule.paths]
+macos = [
+    "{cache}/Firefox/Profiles/*/cache2",
+    "{cache}/Firefox/Profiles/*/startupCache",
+]
+windows = [
+    "{local_app_data}/Mozilla/Firefox/Profiles/*/cache2",
+    "{local_app_data}/Mozilla/Firefox/Profiles/*/startupCache",
+]
+linux = [
+    "{cache}/mozilla/firefox/*/cache2",
+    "{cache}/mozilla/firefox/*/startupCache",
+]
+
+# Safari is macOS only.
+[[rule]]
+id = "browser.safari-cache"
+category = "browser"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.browser.safari-cache.reason"
+cost_key = "rule.browser.safari-cache.cost"
+
+[rule.paths]
+macos = [
+    "{cache}/com.apple.Safari/WebKitCache",
+    "{cache}/com.apple.Safari/fsCachedData",
+    "{home}/Library/Containers/com.apple.Safari/Data/Library/Caches/WebKit",
+    "{home}/Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/WebKitCache",
+    "{home}/Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/fsCachedData",
+]

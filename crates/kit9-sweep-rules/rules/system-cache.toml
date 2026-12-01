@@ -1,0 +1,48 @@
+# User-level system cache rules (no root or system-wide paths).
+
+[[rule]]
+id = "system-cache.thumbnails"
+category = "system-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.system-cache.thumbnails.reason"
+cost_key = "rule.system-cache.thumbnails.cost"
+
+[rule.paths]
+windows = [
+    "{local_app_data}/Microsoft/Windows/Explorer/thumbcache_*.db",
+    "{local_app_data}/Microsoft/Windows/Explorer/iconcache_*.db",
+]
+linux = ["{cache}/thumbnails"]
+
+[[rule]]
+id = "system-cache.shader-cache"
+category = "system-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.system-cache.shader-cache.reason"
+cost_key = "rule.system-cache.shader-cache.cost"
+
+[rule.paths]
+windows = [
+    "{local_app_data}/D3DSCache",
+    "{local_app_data}/NVIDIA/DXCache",
+    "{local_app_data}/AMD/DxCache",
+]
+linux = [
+    "{cache}/mesa_shader_cache",
+    "{cache}/mesa_shader_cache_db",
+    "{cache}/nvidia/GLCache",
+]
+
+[[rule]]
+id = "system-cache.fontconfig"
+category = "system-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.system-cache.fontconfig.reason"
+cost_key = "rule.system-cache.fontconfig.cost"
+
+[rule.paths]
+windows = ["{local_app_data}/FontCache"]
+linux = ["{cache}/fontconfig"]

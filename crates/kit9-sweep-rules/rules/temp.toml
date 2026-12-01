@@ -1,0 +1,25 @@
+# Temporary file rules (age-gated).
+
+[[rule]]
+id = "temp.windows-user-temp"
+category = "temp"
+risk = "regenerable"
+scope = "global"
+min_age_days = 7
+reason_key = "rule.temp.windows-user-temp.reason"
+cost_key = "rule.temp.windows-user-temp.cost"
+
+[rule.paths]
+windows = ["{temp}/*"]
+
+[[rule]]
+id = "temp.windows-local-temp"
+category = "temp"
+risk = "regenerable"
+scope = "global"
+min_age_days = 7
+reason_key = "rule.temp.windows-local-temp.reason"
+cost_key = "rule.temp.windows-local-temp.cost"
+
+[rule.paths]
+windows = ["{local_app_data}/Temp/*"]

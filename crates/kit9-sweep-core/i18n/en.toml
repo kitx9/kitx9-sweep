@@ -109,3 +109,91 @@ cost = "The next pnpm install downloads packages again."
 [rule.go.build-cache]
 reason = "Go build cache; go rebuilds it on demand."
 cost = "The next go build recompiles every package."
+
+[rule.browser.chrome-cache]
+reason = "Google Chrome web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
+cost = "Chrome fetches cached web assets and recompiles script caches on next visit."
+
+[rule.browser.edge-cache]
+reason = "Microsoft Edge web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
+cost = "Edge fetches cached web assets and recompiles script caches on next visit."
+
+[rule.browser.brave-cache]
+reason = "Brave web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
+cost = "Brave fetches cached web assets and recompiles script caches on next visit."
+
+[rule.browser.firefox-cache]
+reason = "Firefox disk and startup cache directories; profiles, cookies, and logins are untouched."
+cost = "Firefox fetches cached web assets and rebuilds startup caches on next launch."
+
+[rule.browser.safari-cache]
+reason = "Safari WebKit cache directories; bookmarks, history, cookies, and logins are untouched."
+cost = "Safari fetches cached web assets again on next visit."
+
+[rule.app-cache.vscode]
+reason = "Visual Studio Code cache, cached extension packages, and GPU cache directories."
+cost = "VS Code rebuilds code caches and reloads cached assets on next launch."
+
+[rule.app-cache.cursor]
+reason = "Cursor cache, cached extension packages, and GPU cache directories."
+cost = "Cursor rebuilds code caches and reloads cached assets on next launch."
+
+[rule.app-cache.jetbrains]
+reason = "JetBrains IDE caches and indexes."
+cost = "JetBrains IDEs re-index projects on next open."
+
+[rule.app-cache.slack]
+reason = "Slack Electron web, code, and GPU cache directories."
+cost = "Slack re-downloads cached media and rebuilds script caches on next launch."
+
+[rule.app-cache.discord]
+reason = "Discord Electron web, code, and GPU cache directories."
+cost = "Discord re-downloads cached media and rebuilds script caches on next launch."
+
+[rule.app-cache.teams]
+reason = "Microsoft Teams web, code, and GPU cache directories."
+cost = "Teams re-downloads cached assets and rebuilds script caches on next launch."
+
+[rule.app-cache.user-apps]
+reason = "Per-application regenerable cache directory."
+cost = "The owning application regenerates its cache when needed."
+
+[rule.system-cache.thumbnails]
+reason = "Desktop thumbnail and icon cache files."
+cost = "The file manager regenerates thumbnails as folders are viewed."
+
+[rule.system-cache.shader-cache]
+reason = "User-level GPU shader cache files."
+cost = "Applications recompile graphics shaders on next run."
+
+[rule.system-cache.fontconfig]
+reason = "User-level font configuration cache."
+cost = "Applications rebuild the font cache on next launch."
+
+[rule.logs.vscode]
+reason = "Visual Studio Code diagnostic log files."
+cost = "Past VS Code session logs will no longer be available for troubleshooting."
+
+[rule.logs.cursor]
+reason = "Cursor diagnostic log files."
+cost = "Past Cursor session logs will no longer be available for troubleshooting."
+
+[rule.logs.jetbrains]
+reason = "JetBrains IDE diagnostic log files."
+cost = "Past JetBrains IDE session logs will no longer be available for troubleshooting."
+
+[rule.logs.user-apps]
+reason = "Per-application diagnostic log files."
+cost = "Past application logs will no longer be available for troubleshooting."
+
+[rule.logs.crash-reports]
+reason = "User-level application crash reports and dump files."
+cost = "Past crash reports will no longer be available for debugging."
+
+[rule.temp.windows-user-temp]
+reason = "Windows user temporary files (%TEMP%) older than 7 days."
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
+
+[rule.temp.windows-local-temp]
+reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
