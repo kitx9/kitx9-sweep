@@ -101,13 +101,105 @@ other = "Other"  # TODO(vi)
 reason = "Xcode build products and indexes; Xcode rebuilds them."  # TODO(vi)
 cost = "The next Xcode build of each project starts from scratch."  # TODO(vi)
 
+[rule.xcode.archives]
+reason = "Signed Xcode archive bundles (.xcarchive) from past releases."  # TODO(vi)
+cost = "Archived builds and debug symbols (dSYMs) are moved to trash; rebuild from source if needed."  # TODO(vi)
+
+[rule.xcode.device-support]
+reason = "Symbol caches extracted for connected iOS, watchOS, tvOS, and visionOS devices."  # TODO(vi)
+cost = "Xcode re-extracts or downloads device symbols the next time a device connects."  # TODO(vi)
+
+[rule.simulators.xcode-unavailable]
+reason = "Simulator devices whose runtime is no longer installed; removed via xcrun simctl."  # TODO(vi)
+cost = "Unavailable simulator device state and data are permanently deleted."  # TODO(vi)
+
+[rule.simulators.caches]
+reason = "CoreSimulator shared caches; Simulator rebuilds them on demand."  # TODO(vi)
+cost = "The next simulator boot for each runtime takes longer while caches rebuild."  # TODO(vi)
+
+[rule.package-manager.homebrew]
+reason = "Downloaded Homebrew formula and cask archives cleaned via brew cleanup."  # TODO(vi)
+cost = "Outdated downloads and old formula versions are deleted and must be redownloaded if reinstalled."  # TODO(vi)
+
+[rule.package-manager.cocoapods]
+reason = "CocoaPods downloaded pod archive and spec cache."  # TODO(vi)
+cost = "The next pod install downloads cached pods again."  # TODO(vi)
+
+[rule.package-manager.swiftpm]
+reason = "Swift Package Manager repository and manifest download cache."  # TODO(vi)
+cost = "The next swift build or package resolve downloads dependencies again."  # TODO(vi)
+
+[rule.package-manager.nuget]
+reason = ".NET NuGet global package cache and HTTP metadata caches."  # TODO(vi)
+cost = "The next dotnet restore downloads NuGet packages again."  # TODO(vi)
+
+[rule.node.npm-cache]
+reason = "npm content-addressable package download and npx cache."  # TODO(vi)
+cost = "The next npm install or npx run downloads packages again."  # TODO(vi)
+
 [rule.node.pnpm-store]
 reason = "pnpm content-addressable package store."  # TODO(vi)
 cost = "The next pnpm install downloads packages again."  # TODO(vi)
 
+[rule.node.yarn-cache]
+reason = "Yarn downloaded package cache."  # TODO(vi)
+cost = "The next yarn install downloads packages again."  # TODO(vi)
+
+[rule.node.bun-cache]
+reason = "Bun package install cache."  # TODO(vi)
+cost = "The next bun install downloads packages again."  # TODO(vi)
+
+[rule.python.pip-cache]
+reason = "pip wheel and HTTP package download cache."  # TODO(vi)
+cost = "The next pip install downloads and builds uncached wheels again."  # TODO(vi)
+
+[rule.python.uv-cache]
+reason = "uv package and wheel cache."  # TODO(vi)
+cost = "The next uv install or sync downloads packages again."  # TODO(vi)
+
+[rule.python.poetry-cache]
+reason = "Poetry HTTP and package artifact cache."  # TODO(vi)
+cost = "The next poetry install downloads package artifacts again."  # TODO(vi)
+
 [rule.go.build-cache]
 reason = "Go build cache; go rebuilds it on demand."  # TODO(vi)
 cost = "The next go build recompiles every package."  # TODO(vi)
+
+[rule.go.mod-cache]
+reason = "Go module download cache cleaned via go clean -modcache."  # TODO(vi)
+cost = "The next go build or go mod download fetches Go modules again."  # TODO(vi)
+
+[rule.rust.cargo-registry]
+reason = "Cargo downloaded crate archives and unpacked registry sources."  # TODO(vi)
+cost = "The next cargo build downloads crates from the registry again."  # TODO(vi)
+
+[rule.rust.cargo-git]
+reason = "Cargo cloned Git dependency repositories and checkouts."  # TODO(vi)
+cost = "The next cargo build clones Git dependencies again."  # TODO(vi)
+
+[rule.java.gradle-cache]
+reason = "Gradle dependency caches and downloaded wrapper distributions."  # TODO(vi)
+cost = "The next Gradle build downloads dependencies and wrapper distributions again."  # TODO(vi)
+
+[rule.java.maven-repository]
+reason = "Maven local repository cache of downloaded artifacts."  # TODO(vi)
+cost = "The next Maven build downloads dependencies again."  # TODO(vi)
+
+[rule.containers.docker-system]
+reason = "Stopped Docker containers, dangling images, unused networks, and build cache."  # TODO(vi)
+cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Docker Desktop or WSL virtual disk images still need compaction to shrink on the host."  # TODO(vi)
+
+[rule.containers.podman-system]
+reason = "Stopped Podman containers, dangling images, unused networks, and build cache."  # TODO(vi)
+cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Podman machine disk images still need compaction to shrink on the host."  # TODO(vi)
+
+[rule.browser.playwright]
+reason = "Downloaded browser binaries managed by Playwright."  # TODO(vi)
+cost = "The next playwright install downloads browser binaries again."  # TODO(vi)
+
+[rule.browser.puppeteer]
+reason = "Downloaded browser binaries managed by Puppeteer."  # TODO(vi)
+cost = "The next puppeteer browsers install downloads browser binaries again."  # TODO(vi)
 
 [rule.browser.chrome-cache]
 reason = "Google Chrome web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)

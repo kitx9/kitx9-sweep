@@ -58,6 +58,7 @@ kit9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    `user-data` or `protected`, and `redownload` only when allowed explicitly.
 9. **Untrusted input** (plan files, rule files, policy files) is parsed with
    strict schemas (`deny_unknown_fields`) and is a fuzzing target.
+10. **Native-only rules (`native_only = true`)** measure paths only; the engine must run the native command and never move or delete those paths itself.
 
 ## Residual risks
 

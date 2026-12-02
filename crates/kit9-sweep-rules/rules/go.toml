@@ -17,3 +17,22 @@ linux = ["{cache}/go-build"]
 program = "go"
 args = ["clean", "-cache"]
 path_query = ["env", "GOCACHE"]
+
+[[rule]]
+id = "go.mod-cache"
+category = "go"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.go.mod-cache.reason"
+cost_key = "rule.go.mod-cache.cost"
+
+[rule.paths]
+macos = ["{home}/go/pkg/mod"]
+windows = ["{home}/go/pkg/mod"]
+linux = ["{home}/go/pkg/mod"]
+
+[rule.native]
+program = "go"
+args = ["clean", "-modcache"]
+path_query = ["env", "GOMODCACHE"]
+

@@ -28,9 +28,22 @@ pub enum RulesError {
 /// Embedded rule files: (file name, contents).
 pub const EMBEDDED_RULES: &[(&str, &str)] = &[
     ("xcode.toml", include_str!("../rules/xcode.toml")),
+    ("simulators.toml", include_str!("../rules/simulators.toml")),
+    (
+        "package-manager.toml",
+        include_str!("../rules/package-manager.toml"),
+    ),
     ("node.toml", include_str!("../rules/node.toml")),
+    ("python.toml", include_str!("../rules/python.toml")),
     ("go.toml", include_str!("../rules/go.toml")),
     ("web-cache.toml", include_str!("../rules/web-cache.toml")),
+    ("rust.toml", include_str!("../rules/rust.toml")),
+    ("java.toml", include_str!("../rules/java.toml")),
+    ("containers.toml", include_str!("../rules/containers.toml")),
+    (
+        "browser-automation.toml",
+        include_str!("../rules/browser-automation.toml"),
+    ),
     ("app-cache.toml", include_str!("../rules/app-cache.toml")),
     (
         "system-cache.toml",

@@ -1,0 +1,27 @@
+# Rust rules.
+
+[[rule]]
+id = "rust.cargo-registry"
+category = "rust"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.rust.cargo-registry.reason"
+cost_key = "rule.rust.cargo-registry.cost"
+
+[rule.paths]
+macos = ["{home}/.cargo/registry/cache", "{home}/.cargo/registry/src"]
+windows = ["{home}/.cargo/registry/cache", "{home}/.cargo/registry/src"]
+linux = ["{home}/.cargo/registry/cache", "{home}/.cargo/registry/src"]
+
+[[rule]]
+id = "rust.cargo-git"
+category = "rust"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.rust.cargo-git.reason"
+cost_key = "rule.rust.cargo-git.cost"
+
+[rule.paths]
+macos = ["{home}/.cargo/git/db", "{home}/.cargo/git/checkouts"]
+windows = ["{home}/.cargo/git/db", "{home}/.cargo/git/checkouts"]
+linux = ["{home}/.cargo/git/db", "{home}/.cargo/git/checkouts"]

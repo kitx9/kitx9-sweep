@@ -19,6 +19,7 @@
 //! program = "go"
 //! args = ["clean", "-cache"]
 //! path_query = ["env", "GOCACHE"]  # optional: args that print the real path
+//! native_only = false            # optional: measure paths only; never move or delete them
 //! ```
 //!
 //! `protected` is not a valid rule risk: protection comes only from the
@@ -74,6 +75,10 @@ pub struct NativeCommand {
     /// Arguments that make the tool print its real data path.
     #[serde(default)]
     pub path_query: Option<Vec<String>>,
+    /// When `true`, the rule's paths are measured only; the engine must run
+    /// the native command and never move or delete the paths itself.
+    #[serde(default)]
+    pub native_only: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -139,6 +144,11 @@ impl RuleDef {
                 return Err(invalid("projects rule without dir_names".into()));
             }
             _ => {}
+        }
+        if let Some(native) = &self.native
+            && native.program.trim().is_empty()
+        {
+            return Err(invalid("native command without program".into()));
         }
         for os in Os::ALL {
             for t in self.paths.for_os(os) {
@@ -208,6 +218,8 @@ impl RuleSet {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use kit9_sweep_core::i18n::{Lang, catalog};
 
@@ -222,6 +234,22 @@ mod tests {
         let mut ids = BTreeSet::new();
         for rule in set.all() {
             assert!(ids.insert(&rule.id), "duplicate rule id: {}", rule.id);
+        }
+
+        for (file, src) in EMBEDDED_RULES {
+            let file_set = RuleSet::from_sources([(*file, *src)]).unwrap();
+            for rule in file_set.all() {
+                let expected = format!("{}.toml", rule.category.code());
+                // Browser rules are split into downloaded automation browsers and web caches.
+                let is_browser_split =
+                    matches!(*file, "browser-automation.toml" | "web-cache.toml")
+                        && rule.category == Category::Browser;
+                assert!(
+                    *file == expected || is_browser_split,
+                    "rule `{}` category must match its file `{file}`",
+                    rule.id
+                );
+            }
         }
     }
 
@@ -308,7 +336,13 @@ mod tests {
             let mut protected = ProtectedList::embedded(&vars).unwrap();
             protected.add_path(state_dir);
             for rule in set.for_os(os) {
-                for path in rule.expand_paths(&vars).unwrap() {
+                let paths = rule.expand_paths(&vars).unwrap();
+                assert!(
+                    !paths.is_empty(),
+                    "rule `{}` should have expanded paths on {os}",
+                    rule.id
+                );
+                for path in paths {
                     let hit = protected.check(&path);
                     assert!(
                         hit.is_none(),
@@ -345,6 +379,51 @@ mod tests {
     }
 
     #[test]
+    fn container_rules_are_native_only() {
+        let set = RuleSet::embedded().unwrap();
+        let containers: Vec<_> = set
+            .all()
+            .iter()
+            .filter(|r| {
+                r.category == Category::Containers || r.id.as_str().starts_with("containers.")
+            })
+            .collect();
+        assert!(!containers.is_empty());
+        for rule in containers {
+            let native = rule
+                .native
+                .as_ref()
+                .unwrap_or_else(|| panic!("rule `{}` must define [rule.native]", rule.id));
+            assert!(native.native_only, "rule `{}` must be native_only", rule.id);
+            assert!(!native.program.trim().is_empty());
+        }
+    }
+
+    #[test]
+    fn native_only_rule_without_program_fails_validation() {
+        let base = r#"
+            [[rule]]
+            id = "containers.test"
+            category = "containers"
+            risk = "redownload"
+            scope = "global"
+            reason_key = "k"
+            paths.linux = ["{data}/docker"]
+        "#;
+        let missing_program = format!(
+            "{base}\n[rule.native]\nnative_only = true\nargs = [\"system\", \"prune\", \"-f\"]\n"
+        );
+        assert!(RuleSet::from_sources([("c.toml", missing_program.as_str())]).is_err());
+
+        let empty_program =
+            format!("{base}\n[rule.native]\nprogram = \"   \"\nnative_only = true\n");
+        assert!(matches!(
+            RuleSet::from_sources([("c.toml", empty_program.as_str())]),
+            Err(RulesError::Invalid { .. })
+        ));
+    }
+
+    #[test]
     fn expands_per_os() {
         let set = RuleSet::embedded().unwrap();
         let go = set.get(&RuleId::new("go.build-cache").unwrap()).unwrap();
@@ -353,6 +432,10 @@ mod tests {
         let paths = go.expand_paths(&vars).unwrap();
         assert_eq!(paths.len(), 1);
         assert!(paths[0].ends_with("go-build"));
-        assert!(go.native.as_ref().is_some_and(|n| n.program == "go"));
+        assert!(
+            go.native
+                .as_ref()
+                .is_some_and(|n| n.program == "go" && !n.native_only)
+        );
     }
 }

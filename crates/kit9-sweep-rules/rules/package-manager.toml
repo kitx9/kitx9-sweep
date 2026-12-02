@@ -1,0 +1,67 @@
+# Package manager rules.
+
+[[rule]]
+id = "package-manager.homebrew"
+category = "package-manager"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.package-manager.homebrew.reason"
+cost_key = "rule.package-manager.homebrew.cost"
+
+[rule.paths]
+macos = ["{cache}/Homebrew"]
+linux = ["{cache}/Homebrew"]
+
+[rule.native]
+program = "brew"
+args = ["cleanup"]
+path_query = ["--cache"]
+
+[[rule]]
+id = "package-manager.cocoapods"
+category = "package-manager"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.package-manager.cocoapods.reason"
+cost_key = "rule.package-manager.cocoapods.cost"
+
+[rule.paths]
+macos = ["{cache}/CocoaPods"]
+
+[[rule]]
+id = "package-manager.swiftpm"
+category = "package-manager"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.package-manager.swiftpm.reason"
+cost_key = "rule.package-manager.swiftpm.cost"
+
+[rule.paths]
+macos = ["{cache}/org.swift.swiftpm"]
+windows = ["{local_app_data}/org.swift.swiftpm/cache"]
+linux = ["{cache}/org.swift.swiftpm", "{home}/.swiftpm/cache"]
+
+[[rule]]
+id = "package-manager.nuget"
+category = "package-manager"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.package-manager.nuget.reason"
+cost_key = "rule.package-manager.nuget.cost"
+
+[rule.paths]
+macos = [
+    "{home}/.nuget/packages",
+    "{home}/.local/share/NuGet/v3-cache",
+    "{home}/.local/share/NuGet/plugins-cache",
+]
+windows = [
+    "{home}/.nuget/packages",
+    "{local_app_data}/NuGet/v3-cache",
+    "{local_app_data}/NuGet/plugins-cache",
+]
+linux = [
+    "{home}/.nuget/packages",
+    "{data}/NuGet/v3-cache",
+    "{data}/NuGet/plugins-cache",
+]

@@ -10,3 +10,31 @@ cost_key = "rule.xcode.derived-data.cost"
 
 [rule.paths]
 macos = ["{home}/Library/Developer/Xcode/DerivedData"]
+
+[[rule]]
+id = "xcode.archives"
+category = "xcode"
+risk = "user-data"
+scope = "global"
+reason_key = "rule.xcode.archives.reason"
+cost_key = "rule.xcode.archives.cost"
+
+[rule.paths]
+macos = ["{home}/Library/Developer/Xcode/Archives"]
+
+[[rule]]
+id = "xcode.device-support"
+category = "xcode"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.xcode.device-support.reason"
+cost_key = "rule.xcode.device-support.cost"
+
+[rule.paths]
+macos = [
+    "{home}/Library/Developer/Xcode/iOS DeviceSupport",
+    "{home}/Library/Developer/Xcode/watchOS DeviceSupport",
+    "{home}/Library/Developer/Xcode/tvOS DeviceSupport",
+    "{home}/Library/Developer/Xcode/visionOS DeviceSupport",
+]
+

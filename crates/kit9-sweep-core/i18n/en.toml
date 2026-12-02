@@ -102,13 +102,105 @@ other = "Other"
 reason = "Xcode build products and indexes; Xcode rebuilds them."
 cost = "The next Xcode build of each project starts from scratch."
 
+[rule.xcode.archives]
+reason = "Signed Xcode archive bundles (.xcarchive) from past releases."
+cost = "Archived builds and debug symbols (dSYMs) are moved to trash; rebuild from source if needed."
+
+[rule.xcode.device-support]
+reason = "Symbol caches extracted for connected iOS, watchOS, tvOS, and visionOS devices."
+cost = "Xcode re-extracts or downloads device symbols the next time a device connects."
+
+[rule.simulators.xcode-unavailable]
+reason = "Simulator devices whose runtime is no longer installed; removed via xcrun simctl."
+cost = "Unavailable simulator device state and data are permanently deleted."
+
+[rule.simulators.caches]
+reason = "CoreSimulator shared caches; Simulator rebuilds them on demand."
+cost = "The next simulator boot for each runtime takes longer while caches rebuild."
+
+[rule.package-manager.homebrew]
+reason = "Downloaded Homebrew formula and cask archives cleaned via brew cleanup."
+cost = "Outdated downloads and old formula versions are deleted and must be redownloaded if reinstalled."
+
+[rule.package-manager.cocoapods]
+reason = "CocoaPods downloaded pod archive and spec cache."
+cost = "The next pod install downloads cached pods again."
+
+[rule.package-manager.swiftpm]
+reason = "Swift Package Manager repository and manifest download cache."
+cost = "The next swift build or package resolve downloads dependencies again."
+
+[rule.package-manager.nuget]
+reason = ".NET NuGet global package cache and HTTP metadata caches."
+cost = "The next dotnet restore downloads NuGet packages again."
+
+[rule.node.npm-cache]
+reason = "npm content-addressable package download and npx cache."
+cost = "The next npm install or npx run downloads packages again."
+
 [rule.node.pnpm-store]
 reason = "pnpm content-addressable package store."
 cost = "The next pnpm install downloads packages again."
 
+[rule.node.yarn-cache]
+reason = "Yarn downloaded package cache."
+cost = "The next yarn install downloads packages again."
+
+[rule.node.bun-cache]
+reason = "Bun package install cache."
+cost = "The next bun install downloads packages again."
+
+[rule.python.pip-cache]
+reason = "pip wheel and HTTP package download cache."
+cost = "The next pip install downloads and builds uncached wheels again."
+
+[rule.python.uv-cache]
+reason = "uv package and wheel cache."
+cost = "The next uv install or sync downloads packages again."
+
+[rule.python.poetry-cache]
+reason = "Poetry HTTP and package artifact cache."
+cost = "The next poetry install downloads package artifacts again."
+
 [rule.go.build-cache]
 reason = "Go build cache; go rebuilds it on demand."
 cost = "The next go build recompiles every package."
+
+[rule.go.mod-cache]
+reason = "Go module download cache cleaned via go clean -modcache."
+cost = "The next go build or go mod download fetches Go modules again."
+
+[rule.rust.cargo-registry]
+reason = "Cargo downloaded crate archives and unpacked registry sources."
+cost = "The next cargo build downloads crates from the registry again."
+
+[rule.rust.cargo-git]
+reason = "Cargo cloned Git dependency repositories and checkouts."
+cost = "The next cargo build clones Git dependencies again."
+
+[rule.java.gradle-cache]
+reason = "Gradle dependency caches and downloaded wrapper distributions."
+cost = "The next Gradle build downloads dependencies and wrapper distributions again."
+
+[rule.java.maven-repository]
+reason = "Maven local repository cache of downloaded artifacts."
+cost = "The next Maven build downloads dependencies again."
+
+[rule.containers.docker-system]
+reason = "Stopped Docker containers, dangling images, unused networks, and build cache."
+cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Docker Desktop or WSL virtual disk images still need compaction to shrink on the host."
+
+[rule.containers.podman-system]
+reason = "Stopped Podman containers, dangling images, unused networks, and build cache."
+cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Podman machine disk images still need compaction to shrink on the host."
+
+[rule.browser.playwright]
+reason = "Downloaded browser binaries managed by Playwright."
+cost = "The next playwright install downloads browser binaries again."
+
+[rule.browser.puppeteer]
+reason = "Downloaded browser binaries managed by Puppeteer."
+cost = "The next puppeteer browsers install downloads browser binaries again."
 
 [rule.browser.chrome-cache]
 reason = "Google Chrome web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
