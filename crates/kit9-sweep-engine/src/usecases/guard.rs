@@ -77,6 +77,28 @@ impl Guard {
         Ok(None)
     }
 
+    /// Whether a scan must not look at `path` while walking or searching:
+    /// the entry is protected by name or lies inside a protected path, or it
+    /// is a live process's temp directory. `Contains` is not a reason to
+    /// skip: the entry is merely an ancestor of something protected.
+    /// Fails closed: an unreadable process list skips temp-shaped entries.
+    pub fn skips_entry(&self, path: &Path, probe: &dyn ProcessProbe) -> bool {
+        matches!(
+            self.list.check(path),
+            Some(ProtectedMatch::Name(_) | ProtectedMatch::Inside(_))
+        ) || self
+            .live_temp_owner(path, probe)
+            .map_or(true, |h| h.is_some())
+    }
+
+    /// Whether `path` is protected by name or lies inside a protected path.
+    pub fn protects_entry(&self, path: &Path) -> bool {
+        matches!(
+            self.list.check(path),
+            Some(ProtectedMatch::Name(_) | ProtectedMatch::Inside(_))
+        )
+    }
+
     /// For a path under the temp directory, finds a component named
     /// `<name>-<digits>` where a live process is called `<name>`.
     fn live_temp_owner(&self, path: &Path, probe: &dyn ProcessProbe) -> PortResult<Option<HeldBy>> {

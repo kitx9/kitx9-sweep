@@ -4,12 +4,14 @@
 //! on a small pool of worker threads, always through the [`FileSystem`] port
 //! (never following links).
 //!
-//! * Protected paths never become items and are never descended into. An
-//!   entry inside an item that matches the protected list is skipped, and the
-//!   item is then not selected by default.
-//! * A candidate held by a running process (open files, working directory, or
-//!   a `<process>-<uid>` style name of a live process) is reported with
-//!   `held_by`, is not selected and is not walked.
+//! * Every protected, held and live-temp-dir decision comes from the
+//!   [`Guard`]. Protected paths never become items and are never descended
+//!   into. An entry inside an item that is protected by name or location is
+//!   skipped, and the item is then not selected by default.
+//! * A candidate the guard reports as held (open files, working directory,
+//!   or a `<process>-<uid>` temp dir of a live process) is reported with
+//!   `held_by`, is not selected and is not walked. If the process list cannot
+//!   be read the candidate is treated as held.
 //! * `bytes_reclaimable` counts allocated blocks. A hardlinked file is
 //!   counted once, and only if every link to it lies inside the item;
 //!   otherwise deleting the item frees nothing for that file.
@@ -18,15 +20,16 @@
 //!   budget ran out, when part of the tree was unreadable, and for held items
 //!   that were not walked.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kit9_sweep_core::{Bytes, HeldBy, Item, ItemId, Os};
-use kit9_sweep_rules::{ProtectedList, ProtectedMatch, RuleDef, Scope, glob};
+use kit9_sweep_rules::{RuleDef, Scope, glob};
 
-use crate::ports::{EntryKind, FileSystem, PortError};
+use crate::ports::{EntryKind, FileSystem, PortError, ProcessProbe};
+use crate::usecases::guard::{Guard, GuardVerdict};
 use crate::{Engine, EngineError};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -80,13 +83,12 @@ impl Engine {
         budget: ScanBudget,
     ) -> Result<Vec<Item>, EngineError> {
         let ports = self.ports();
-        let mut protected = ProtectedList::embedded(self.vars())?;
-        protected.add_path(ports.state.state_dir());
+        let guard = self.guard(&ports.state.state_dir(), &[])?;
         let ctx = Ctx {
             fs: ports.fs.as_ref(),
+            probe: ports.process.as_ref(),
             os: self.os(),
-            protected: &protected,
-            live: live_names(self),
+            guard: &guard,
             budget,
         };
 
@@ -131,7 +133,7 @@ impl Engine {
                         let Some((path, rule)) = candidates.get(i) else {
                             break;
                         };
-                        if let Some(item) = ctx.measure(self, path, rule) {
+                        if let Some(item) = ctx.measure(path, rule) {
                             found.lock().unwrap().push((i, item));
                         }
                     }
@@ -144,22 +146,11 @@ impl Engine {
     }
 }
 
-fn live_names(engine: &Engine) -> BTreeSet<String> {
-    engine
-        .ports()
-        .process
-        .live_processes()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|p| p.name.to_lowercase())
-        .collect()
-}
-
 struct Ctx<'a> {
     fs: &'a dyn FileSystem,
+    probe: &'a dyn ProcessProbe,
     os: Os,
-    protected: &'a ProtectedList,
-    live: BTreeSet<String>,
+    guard: &'a Guard,
     budget: ScanBudget,
 }
 
@@ -251,11 +242,7 @@ impl Ctx<'_> {
                     out.push((e.path, rule));
                     continue;
                 }
-                let skip = matches!(
-                    self.protected.check(&e.path),
-                    Some(ProtectedMatch::Name(_) | ProtectedMatch::Inside(_))
-                );
-                if !skip && self.live_holder(&e.path).is_none() {
+                if !self.guard.skips_entry(&e.path, self.probe) {
                     stack.push(e.path);
                 }
             }
@@ -263,35 +250,22 @@ impl Ctx<'_> {
         out
     }
 
-    /// A directory named `<process>-<digits>` (or `_`) of a live process is
-    /// treated as held by it.
-    fn live_holder(&self, path: &Path) -> Option<HeldBy> {
-        let name = path.file_name()?.to_string_lossy().to_lowercase();
-        let (stem, digits) = name.rsplit_once(['-', '_'])?;
-        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        self.live.contains(stem).then(|| HeldBy {
-            pid: 0,
-            name: stem.to_owned(),
-        })
-    }
-
-    fn measure(&self, engine: &Engine, path: &Path, rule: &RuleDef) -> Option<Item> {
+    fn measure(&self, path: &Path, rule: &RuleDef) -> Option<Item> {
         let path_str = path.to_str()?;
-        if self.protected.is_protected(path) {
-            return None;
-        }
+        let held = match self.guard.check(path, self.probe) {
+            Ok(None) => Vec::new(),
+            Ok(Some(GuardVerdict::Protected(_))) => return None,
+            Ok(Some(GuardVerdict::Held(h))) => h,
+            Ok(Some(GuardVerdict::HeldTempDir(h))) => vec![h],
+            // Fail closed: unknown holders count as held.
+            Err(_) => vec![HeldBy {
+                pid: 0,
+                name: "unknown".to_owned(),
+            }],
+        };
         let meta = self.fs.symlink_metadata(path).ok()?;
         if meta.kind == EntryKind::Link {
             return None;
-        }
-
-        let mut held = engine.ports().process.holders(path).unwrap_or_default();
-        if let Some(h) = self.live_holder(path) {
-            if !held.contains(&h) {
-                held.push(h);
-            }
         }
 
         let estimate_os = self.os == Os::Macos;
@@ -374,9 +348,7 @@ impl Ctx<'_> {
                     w.partial = true;
                     return;
                 }
-                if self.protected.check(&e.path).is_some_and(|m| {
-                    matches!(m, ProtectedMatch::Name(_) | ProtectedMatch::Inside(_))
-                }) {
+                if self.guard.protects_entry(&e.path) {
                     w.skipped_protected = true;
                     continue;
                 }
@@ -475,6 +447,40 @@ mod tests {
         assert_eq!(items[0].held_by.len(), 1);
         assert_eq!(items[0].bytes.bytes_logical, 0);
         assert!(items[0].bytes.estimate);
+    }
+
+    #[test]
+    fn live_temp_dir_is_held_and_not_selected() {
+        use kit9_sweep_rules::RuleSet;
+        let rules = RuleSet::from_sources([(
+            "t.toml",
+            r#"
+[[rule]]
+id = "test.temp-uid"
+category = "other"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.test.reason"
+[rule.paths]
+linux = ["{temp}/*-1000"]
+"#,
+        )])
+        .unwrap();
+        let base = FakeWorld::new();
+        let w = FakeWorld::with(base.engine.vars().clone(), rules);
+        w.fs.add_file("/tmp/myapp-1000/sock", 4096);
+        w.fs.add_file("/tmp/dead-1000/f", 4096);
+        w.process.add_process(7, "myapp");
+        let items = w.engine.scan(&global()).unwrap();
+        assert_eq!(items.len(), 2);
+        let live = items.iter().find(|i| i.path == "/tmp/myapp-1000").unwrap();
+        assert!(!live.selected);
+        assert_eq!(live.held_by.len(), 1);
+        assert_eq!(live.held_by[0].pid, 7);
+        assert_eq!(live.bytes.bytes_logical, 0, "held items are not walked");
+        let dead = items.iter().find(|i| i.path == "/tmp/dead-1000").unwrap();
+        assert!(dead.selected);
+        assert!(dead.held_by.is_empty());
     }
 
     #[test]
