@@ -13,8 +13,17 @@ kit9-sweep-core.workspace = true
 kit9-sweep-engine.workspace = true
 kit9-sweep-rules.workspace = true
 
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 kit9-sweep-engine = { workspace = true, features = ["testing"] }
 
-[lints]
-workspace = true
+# Same as the workspace lints, except that FFI is allowed here (and only here).
+[lints.rust]
+unsafe_code = "allow"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"

@@ -256,6 +256,7 @@ dependencies = [
  "kit9-sweep-core",
  "kit9-sweep-engine",
  "kit9-sweep-rules",
+ "libc",
 ]
 
 [[package]]
