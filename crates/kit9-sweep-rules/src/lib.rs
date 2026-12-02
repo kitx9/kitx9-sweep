@@ -30,7 +30,7 @@ pub const EMBEDDED_RULES: &[(&str, &str)] = &[
     ("xcode.toml", include_str!("../rules/xcode.toml")),
     ("node.toml", include_str!("../rules/node.toml")),
     ("go.toml", include_str!("../rules/go.toml")),
-    ("browser.toml", include_str!("../rules/browser.toml")),
+    ("web-cache.toml", include_str!("../rules/web-cache.toml")),
     ("app-cache.toml", include_str!("../rules/app-cache.toml")),
     (
         "system-cache.toml",
