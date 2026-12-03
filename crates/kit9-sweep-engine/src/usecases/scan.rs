@@ -12,6 +12,10 @@
 //!   or a `<process>-<uid>` temp dir of a live process) is reported with
 //!   `held_by`, is not selected and is not walked. If the process list cannot
 //!   be read the candidate is treated as held.
+//! * A rule with `min_age_days` selects an item only when the newest mtime
+//!   under it is older than the limit. A younger item is listed, not
+//!   selected, and carries the cost key [`MIN_AGE_KEY`] in place of the
+//!   rule's cost text so the reason is visible.
 //! * `bytes_reclaimable` counts allocated blocks. A hardlinked file is
 //!   counted once, and only if every link to it lies inside the item;
 //!   otherwise deleting the item frees nothing for that file.
@@ -25,12 +29,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kit9_sweep_core::{Bytes, HeldBy, Item, ItemId, Os};
+use kit9_sweep_core::{Bytes, HeldBy, Item, ItemId, Os, Timestamp};
 use kit9_sweep_rules::{RuleDef, Scope, glob};
 
 use crate::ports::{EntryKind, FileSystem, PortError, ProcessProbe};
 use crate::usecases::guard::{Guard, GuardVerdict};
 use crate::{Engine, EngineError};
+
+/// Cost key set on items kept unselected because they are newer than the
+/// rule's `min_age_days`.
+pub const MIN_AGE_KEY: &str = "scan.not_selected.min_age";
+
+const DAY_MS: i64 = 86_400_000;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ScanScope {
@@ -90,6 +100,7 @@ impl Engine {
             os: self.os(),
             guard: &guard,
             budget,
+            now: ports.clock.now(),
         };
 
         let mut candidates: BTreeMap<PathBuf, &RuleDef> = BTreeMap::new();
@@ -152,6 +163,7 @@ struct Ctx<'a> {
     os: Os,
     guard: &'a Guard,
     budget: ScanBudget,
+    now: Timestamp,
 }
 
 /// Result of walking one candidate.
@@ -161,6 +173,8 @@ struct Walked {
     reclaimable: u64,
     partial: bool,
     skipped_protected: bool,
+    /// Newest mtime (unix ms) of the item and everything under it.
+    newest: i64,
 }
 
 struct Links {
@@ -269,8 +283,10 @@ impl Ctx<'_> {
         }
 
         let estimate_os = self.os == Os::Macos;
+        let mut newest = meta.identity.mtime.unix_ms();
         let (bytes, selected_ok) = if held.is_empty() {
             let w = self.walk(path, meta.kind, meta.allocated, meta.identity.size);
+            newest = newest.max(w.newest);
             (
                 Bytes {
                     bytes_logical: w.logical,
@@ -289,6 +305,14 @@ impl Ctx<'_> {
                 false,
             )
         };
+        let too_young = rule.min_age_days.is_some_and(|days| {
+            newest > self.now.unix_ms().saturating_sub(i64::from(days) * DAY_MS)
+        });
+        let cost_key = if too_young && held.is_empty() {
+            Some(MIN_AGE_KEY.to_owned())
+        } else {
+            rule.cost_key.clone()
+        };
         Some(Item {
             id: ItemId::from_path(path_str),
             path: path_str.to_owned(),
@@ -297,8 +321,8 @@ impl Ctx<'_> {
             rule: rule.id.clone(),
             bytes,
             reason_key: rule.reason_key.clone(),
-            cost_key: rule.cost_key.clone(),
-            selected: held.is_empty() && selected_ok && rule.risk.auto_selectable(),
+            cost_key,
+            selected: held.is_empty() && selected_ok && !too_young && rule.risk.auto_selectable(),
             held_by: held,
             identity: Some(meta.identity),
         })
@@ -352,6 +376,7 @@ impl Ctx<'_> {
                     w.skipped_protected = true;
                     continue;
                 }
+                w.newest = w.newest.max(e.meta.identity.mtime.unix_ms());
                 match e.meta.kind {
                     EntryKind::Link => {}
                     EntryKind::Dir => {
@@ -481,6 +506,40 @@ linux = ["{temp}/*-1000"]
         let dead = items.iter().find(|i| i.path == "/tmp/dead-1000").unwrap();
         assert!(dead.selected);
         assert!(dead.held_by.is_empty());
+    }
+
+    #[test]
+    fn min_age_selects_only_old_items() {
+        use kit9_sweep_rules::RuleSet;
+        let rules = RuleSet::from_sources([(
+            "t.toml",
+            r#"
+[[rule]]
+id = "test.old-temp"
+category = "temp"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.test.reason"
+min_age_days = 7
+[rule.paths]
+linux = ["/tmp/aged"]
+"#,
+        )])
+        .unwrap();
+        let base = FakeWorld::new();
+        let w = FakeWorld::with(base.engine.vars().clone(), rules);
+        w.fs.add_file("/tmp/aged/f", 10);
+        let now = crate::ports::Clock::now(w.clock.as_ref()).unix_ms();
+        w.fs.set_mtime("/tmp/aged/f", Timestamp::from_unix_ms(now - 2 * DAY_MS));
+        w.fs.set_mtime("/tmp/aged", Timestamp::from_unix_ms(now - 2 * DAY_MS));
+        let items = w.engine.scan(&global()).unwrap();
+        assert!(!items[0].selected);
+        assert_eq!(items[0].cost_key.as_deref(), Some(MIN_AGE_KEY));
+
+        w.fs.set_mtime("/tmp/aged/f", Timestamp::from_unix_ms(now - 9 * DAY_MS));
+        w.fs.set_mtime("/tmp/aged", Timestamp::from_unix_ms(now - 9 * DAY_MS));
+        let items = w.engine.scan(&global()).unwrap();
+        assert!(items[0].selected);
     }
 
     #[test]

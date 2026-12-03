@@ -154,3 +154,75 @@ fn json_text_follows_language_codes_do_not() {
         i18n::format(Lang::Vi, "error.not_implemented", &[("command", "runs")])
     );
 }
+
+/// Builds a temp home holding a Go build cache; returns (home, go-build dir).
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn fixture_home(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    let home = std::env::temp_dir().join(format!("kit9-sweep-cli-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    let cache = if cfg!(target_os = "macos") {
+        home.join("Library/Caches/go-build")
+    } else {
+        home.join(".cache/go-build")
+    };
+    std::fs::create_dir_all(cache.join("sub")).unwrap();
+    std::fs::write(cache.join("a"), vec![0u8; 5000]).unwrap();
+    std::fs::write(cache.join("sub/b"), vec![0u8; 10]).unwrap();
+    (home, cache)
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn scan_env(home: &std::path::Path) -> Vec<(&'static str, String)> {
+    let h = home.display().to_string();
+    vec![
+        ("HOME", h.clone()),
+        ("XDG_CACHE_HOME", format!("{h}/.cache")),
+        ("TMPDIR", format!("{h}/tmp")),
+    ]
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn run_scan(args: &[&str], home: &std::path::Path) -> Output {
+    let env = scan_env(home);
+    let refs: Vec<(&str, &str)> = env.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    run(args, &refs)
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn scan_json_prints_the_report() {
+    let (home, cache) = fixture_home("json");
+    for args in [&["scan", "--json"][..], &["agent", "scan"][..]] {
+        let out = run_scan(args, &home);
+        assert_eq!(out.status.code(), Some(0), "{args:?}");
+        let v = json(&out);
+        assert_eq!(v["schema"], "kit9-sweep/scan@1");
+        let item = v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["path"] == cache.to_str().unwrap())
+            .expect("go build cache listed");
+        assert_eq!(item["rule"], "go.build-cache");
+        assert_eq!(item["bytes_logical"], 5010);
+        assert_eq!(item["selected"], true);
+        assert!(v["totals"]["bytes_logical"].as_u64().unwrap() >= 5010);
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[test]
+fn scan_table_groups_by_category_with_totals() {
+    let (home, cache) = fixture_home("table");
+    let out = run_scan(&["--lang", "en", "scan"], &home);
+    assert_eq!(out.status.code(), Some(0));
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("Go (1)"), "{text}");
+    assert!(text.contains(cache.to_str().unwrap()), "{text}");
+    assert!(text.contains("[selected]"), "{text}");
+    assert!(text.contains("Items: 1"), "{text}");
+    assert!(text.contains("Logical size:"), "{text}");
+    assert!(text.contains("Reclaimable:"), "{text}");
+    let _ = std::fs::remove_dir_all(&home);
+}

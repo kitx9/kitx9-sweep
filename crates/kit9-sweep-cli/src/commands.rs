@@ -17,10 +17,14 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Err(e) => return output::error(lang, ErrorCode::Internal, &[("detail", &e.to_string())]),
     };
     let result: Result<(), EngineError> = match &cli.command {
-        Command::Scan(args)
-        | Command::Agent {
+        Command::Scan(args) => engine.scan(&scan_request(args)).map(|items| {
+            output::print_scan(&items, lang, cli.json);
+        }),
+        Command::Agent {
             action: AgentCommand::Scan(args),
-        } => engine.scan(&scan_request(args)).map(drop),
+        } => engine.scan(&scan_request(args)).map(|items| {
+            output::print_scan(&items, lang, true);
+        }),
         Command::Undo { run_id } => engine.undo(&RunId(run_id.clone())).map(drop),
         Command::Purge { purge_now } => engine
             .purge(&PurgeRequest {

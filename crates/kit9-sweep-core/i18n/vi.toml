@@ -44,6 +44,22 @@ state_dir = "State directory: {path}"  # TODO(vi)
 config_dir = "Config directory: {path}"  # TODO(vi)
 checks_pending = "Permission, snapshot and state checks are not implemented yet."  # TODO(vi)
 
+[scan]
+category = "{category} ({count})"  # TODO(vi)
+item = "  {size}  {risk}  {path}{marks}"  # TODO(vi)
+empty = "Nothing to clean was found."  # TODO(vi)
+mark_selected = " [selected]"  # TODO(vi)
+mark_not_selected = " [not selected]"  # TODO(vi)
+mark_held = " [held by {name}, pid {pid}]"  # TODO(vi)
+mark_estimate = " [estimate]"  # TODO(vi)
+totals = "Items: {items}"  # TODO(vi)
+total_logical = "Logical size: {size}"  # TODO(vi)
+total_reclaimable = "Reclaimable: {size}"  # TODO(vi)
+estimate_note = "Reclaimable sizes are estimates: clones, snapshots or unread parts may change the real figure."  # TODO(vi)
+
+[scan.not_selected]
+min_age = "Not selected: modified more recently than the rule's minimum age."  # TODO(vi)
+
 [lang_source]
 flag = "--lang flag"  # TODO(vi)
 env = "KIT9_SWEEP_LANG"  # TODO(vi)

@@ -45,6 +45,22 @@ state_dir = "State directory: {path}"
 config_dir = "Config directory: {path}"
 checks_pending = "Permission, snapshot and state checks are not implemented yet."
 
+[scan]
+category = "{category} ({count})"
+item = "  {size}  {risk}  {path}{marks}"
+empty = "Nothing to clean was found."
+mark_selected = " [selected]"
+mark_not_selected = " [not selected]"
+mark_held = " [held by {name}, pid {pid}]"
+mark_estimate = " [estimate]"
+totals = "Items: {items}"
+total_logical = "Logical size: {size}"
+total_reclaimable = "Reclaimable: {size}"
+estimate_note = "Reclaimable sizes are estimates: clones, snapshots or unread parts may change the real figure."
+
+[scan.not_selected]
+min_age = "Not selected: modified more recently than the rule's minimum age."
+
 [lang_source]
 flag = "--lang flag"
 env = "KIT9_SWEEP_LANG"
