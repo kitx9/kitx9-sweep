@@ -257,6 +257,7 @@ dependencies = [
  "kit9-sweep-engine",
  "kit9-sweep-rules",
  "libc",
+ "windows-sys",
 ]
 
 [[package]]
