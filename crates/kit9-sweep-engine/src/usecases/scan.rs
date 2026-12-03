@@ -16,6 +16,13 @@
 //!   under it is older than the limit. A younger item is listed, not
 //!   selected, and carries the cost key [`MIN_AGE_KEY`] in place of the
 //!   rule's cost text so the reason is visible.
+//! * A `native_only` rule's directory (a container VM disk image) does not
+//!   shrink when the tool prunes inside it, so its measured size is kept as
+//!   `bytes_logical` only. `bytes_reclaimable` comes from the tool's own
+//!   `system df` RECLAIMABLE column when it can be read within 5 seconds,
+//!   otherwise it is 0. Either way the figure is an estimate and the item
+//!   carries the cost key [`NATIVE_ONLY_KEY`]. With several paths for one
+//!   rule, only the first path carries the tool's figure.
 //! * `bytes_reclaimable` counts allocated blocks. A hardlinked file is
 //!   counted once, and only if every link to it lies inside the item;
 //!   otherwise deleting the item frees nothing for that file.
@@ -32,13 +39,56 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use kit9_sweep_core::{Bytes, HeldBy, Item, ItemId, Os, Timestamp};
 use kit9_sweep_rules::{RuleDef, Scope, glob};
 
-use crate::ports::{EntryKind, FileSystem, PortError, ProcessProbe};
+use crate::ports::{EntryKind, FileSystem, PortError, ProcessProbe, ToolInvocation};
 use crate::usecases::guard::{Guard, GuardVerdict};
 use crate::{Engine, EngineError};
 
 /// Cost key set on items kept unselected because they are newer than the
 /// rule's `min_age_days`.
 pub const MIN_AGE_KEY: &str = "scan.not_selected.min_age";
+
+/// Cost key set on `native_only` items: the disk image needs compaction.
+pub const NATIVE_ONLY_KEY: &str = "scan.native_only.compaction";
+
+const TOOL_TIMEOUT_MS: u64 = 5_000;
+
+/// Parses a `system df` table and sums its RECLAIMABLE column. Returns `None`
+/// on anything unexpected.
+pub(crate) fn parse_system_df(out: &str) -> Option<u64> {
+    let mut total = 0u64;
+    let mut rows = 0;
+    for line in out.lines().skip(1).filter(|l| !l.trim().is_empty()) {
+        let line = match line.rfind('(') {
+            Some(i) if line.trim_end().ends_with(')') => &line[..i],
+            _ => line,
+        };
+        total = total.saturating_add(parse_size(line.split_whitespace().last()?)?);
+        rows += 1;
+    }
+    (rows > 0).then_some(total)
+}
+
+fn parse_size(token: &str) -> Option<u64> {
+    let split = token.find(|c: char| c.is_ascii_alphabetic())?;
+    let (num, unit) = token.split_at(split);
+    let n: f64 = num
+        .parse()
+        .ok()
+        .filter(|n: &f64| n.is_finite() && *n >= 0.0)?;
+    let mult: f64 = match unit.to_ascii_lowercase().as_str() {
+        "b" => 1.0,
+        "kb" => 1e3,
+        "mb" => 1e6,
+        "gb" => 1e9,
+        "tb" => 1e12,
+        "kib" => 1024.0,
+        "mib" => 1048576.0,
+        "gib" => 1073741824.0,
+        "tib" => 1099511627776.0,
+        _ => return None,
+    };
+    Some((n * mult) as u64)
+}
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -79,6 +129,21 @@ pub struct ScanRequest {
 }
 
 impl Engine {
+    /// Asks a container tool for its reclaimable total; `None` when the tool
+    /// is missing, fails, times out or prints something unexpected.
+    fn tool_reclaimable(&self, program: &str) -> Option<u64> {
+        let out = self
+            .ports()
+            .tools
+            .run(&ToolInvocation {
+                program: program.to_owned(),
+                args: vec!["system".to_owned(), "df".to_owned()],
+                timeout_ms: TOOL_TIMEOUT_MS,
+            })
+            .ok()?;
+        (out.exit_status == 0).then(|| parse_system_df(&out.stdout))?
+    }
+
     /// Scans without modifying anything. Protected paths never become items;
     /// held directories are reported with `held_by` and not selected.
     /// Items come back sorted by path.
@@ -133,6 +198,21 @@ impl Engine {
         }
 
         let candidates: Vec<(PathBuf, &RuleDef)> = candidates.into_iter().collect();
+        // One `system df` per native-only rule; the first path carries it.
+        let mut native: HashMap<usize, Option<u64>> = HashMap::new();
+        let mut asked: HashMap<&str, Option<u64>> = HashMap::new();
+        for (i, (_, rule)) in candidates.iter().enumerate() {
+            let Some(n) = rule.native.as_ref().filter(|n| n.native_only) else {
+                continue;
+            };
+            if !asked.contains_key(rule.id.as_str()) {
+                let figure = self.tool_reclaimable(&n.program);
+                asked.insert(rule.id.as_str(), figure);
+                native.insert(i, figure);
+            } else {
+                native.insert(i, Some(0));
+            }
+        }
         let next = AtomicUsize::new(0);
         let found: Mutex<Vec<(usize, Item)>> = Mutex::new(Vec::new());
         let workers = budget.threads.clamp(1, candidates.len().max(1));
@@ -144,7 +224,7 @@ impl Engine {
                         let Some((path, rule)) = candidates.get(i) else {
                             break;
                         };
-                        if let Some(item) = ctx.measure(path, rule) {
+                        if let Some(item) = ctx.measure(path, rule, native.get(&i).copied()) {
                             found.lock().unwrap().push((i, item));
                         }
                     }
@@ -264,7 +344,7 @@ impl Ctx<'_> {
         out
     }
 
-    fn measure(&self, path: &Path, rule: &RuleDef) -> Option<Item> {
+    fn measure(&self, path: &Path, rule: &RuleDef, native: Option<Option<u64>>) -> Option<Item> {
         let path_str = path.to_str()?;
         let held = match self.guard.check(path, self.probe) {
             Ok(None) => Vec::new(),
@@ -305,11 +385,21 @@ impl Ctx<'_> {
                 false,
             )
         };
+        let bytes = match native {
+            Some(figure) if held.is_empty() => Bytes {
+                bytes_reclaimable: figure.unwrap_or(0),
+                estimate: true,
+                ..bytes
+            },
+            _ => bytes,
+        };
         let too_young = rule.min_age_days.is_some_and(|days| {
             newest > self.now.unix_ms().saturating_sub(i64::from(days) * DAY_MS)
         });
         let cost_key = if too_young && held.is_empty() {
             Some(MIN_AGE_KEY.to_owned())
+        } else if native.is_some() && held.is_empty() {
+            Some(NATIVE_ONLY_KEY.to_owned())
         } else {
             rule.cost_key.clone()
         };
@@ -540,6 +630,78 @@ linux = ["/tmp/aged"]
         w.fs.set_mtime("/tmp/aged", Timestamp::from_unix_ms(now - 9 * DAY_MS));
         let items = w.engine.scan(&global()).unwrap();
         assert!(items[0].selected);
+    }
+
+    fn container_world() -> FakeWorld {
+        use kit9_sweep_rules::RuleSet;
+        let rules = RuleSet::from_sources([(
+            "t.toml",
+            r#"
+[[rule]]
+id = "test.vm"
+category = "containers"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.test.reason"
+[rule.paths]
+linux = ["/vm/disk"]
+[rule.native]
+program = "podman"
+args = ["system", "prune", "-f"]
+native_only = true
+"#,
+        )])
+        .unwrap();
+        let w = FakeWorld::with(FakeWorld::new().engine.vars().clone(), rules);
+        w.fs.add_file("/vm/disk/image", 8192);
+        w
+    }
+
+    const DF: &[&str] = &["system", "df"];
+
+    #[test]
+    fn native_only_uses_tool_reclaimable() {
+        let w = container_world();
+        w.tools.respond(
+            "podman",
+            DF,
+            0,
+            "TYPE           TOTAL  ACTIVE  SIZE     RECLAIMABLE\nImages         3      1       1.5GB    1GB (66%)\nContainers     2      0       10kB     10kB (100%)\nLocal Volumes  1      1       5MB      0B (0%)\n",
+        );
+        let it = &w.engine.scan(&global()).unwrap()[0];
+        assert_eq!(it.bytes.bytes_logical, 8192);
+        assert_eq!(it.bytes.bytes_reclaimable, 1_000_010_000);
+        assert!(it.bytes.estimate);
+        assert_eq!(it.cost_key.as_deref(), Some(NATIVE_ONLY_KEY));
+    }
+
+    #[test]
+    fn native_only_without_tool_reports_zero() {
+        let w = container_world();
+        let it = &w.engine.scan(&global()).unwrap()[0];
+        assert_eq!(it.bytes.bytes_logical, 8192);
+        assert_eq!(it.bytes.bytes_reclaimable, 0);
+        assert!(it.bytes.estimate);
+        assert_eq!(it.cost_key.as_deref(), Some(NATIVE_ONLY_KEY));
+    }
+
+    #[test]
+    fn native_only_timeout_or_garbage_reports_zero() {
+        let w = container_world();
+        w.tools
+            .fail("podman", DF, PortError::Io("timed out".to_owned()));
+        assert_eq!(
+            w.engine.scan(&global()).unwrap()[0].bytes.bytes_reclaimable,
+            0
+        );
+        let w = container_world();
+        w.tools
+            .respond("podman", DF, 0, "TYPE\nImages what is this\n");
+        assert_eq!(
+            w.engine.scan(&global()).unwrap()[0].bytes.bytes_reclaimable,
+            0
+        );
+        assert_eq!(w.tools.calls()[0].timeout_ms, 5_000);
     }
 
     #[test]

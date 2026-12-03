@@ -58,6 +58,9 @@ total_logical = "Logical size: {size}"
 total_reclaimable = "Reclaimable: {size}"
 estimate_note = "Reclaimable sizes are estimates: clones, snapshots or unread parts may change the real figure."
 
+[scan.native_only]
+compaction = "Reclaimable is the tool's own figure inside the VM (0 if unknown); the disk image needs compaction to shrink on the host."
+
 [scan.not_selected]
 min_age = "Not selected: modified more recently than the rule's minimum age."
 

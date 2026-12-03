@@ -16,6 +16,7 @@ type Response = (String, Vec<String>, ToolOutput);
 struct ToolInner {
     responses: Vec<Response>,
     calls: Vec<ToolInvocation>,
+    failures: Vec<(String, Vec<String>, PortError)>,
 }
 
 impl FakeToolRunner {
@@ -31,6 +32,15 @@ impl FakeToolRunner {
         ));
     }
 
+    /// Scripts a port error (for example a timeout) for one call.
+    pub fn fail(&self, program: &str, args: &[&str], error: PortError) {
+        self.inner.lock().unwrap().failures.push((
+            program.to_owned(),
+            args.iter().map(|s| (*s).to_owned()).collect(),
+            error,
+        ));
+    }
+
     pub fn calls(&self) -> Vec<ToolInvocation> {
         self.inner.lock().unwrap().calls.clone()
     }
@@ -40,6 +50,13 @@ impl ToolRunner for FakeToolRunner {
     fn run(&self, invocation: &ToolInvocation) -> PortResult<ToolOutput> {
         let mut inner = self.inner.lock().unwrap();
         inner.calls.push(invocation.clone());
+        if let Some((_, _, e)) = inner
+            .failures
+            .iter()
+            .find(|(p, a, _)| *p == invocation.program && *a == invocation.args)
+        {
+            return Err(e.clone());
+        }
         inner
             .responses
             .iter()
