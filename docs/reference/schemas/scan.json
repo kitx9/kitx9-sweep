@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScanView",
+  "description": "`kit9-sweep/scan@1`: result of a scan.",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ItemView"
+      }
+    },
+    "schema": {
+      "type": "string"
+    },
+    "totals": {
+      "$ref": "#/$defs/Totals"
+    }
+  },
+  "required": [
+    "schema",
+    "items",
+    "totals"
+  ],
+  "$defs": {
+    "Category": {
+      "type": "string",
+      "enum": [
+        "xcode",
+        "node",
+        "rust",
+        "go",
+        "python",
+        "java",
+        "package-manager",
+        "containers",
+        "simulators",
+        "browser",
+        "app-cache",
+        "system-cache",
+        "logs",
+        "temp",
+        "project-build",
+        "downloads",
+        "large-old",
+        "other"
+      ]
+    },
+    "HeldBy": {
+      "description": "A process that holds files under an item (open file or working directory).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "pid",
+        "name"
+      ]
+    },
+    "ItemId": {
+      "description": "Short stable id of an item within a scan, derived from its path.",
+      "type": "string"
+    },
+    "ItemView": {
+      "description": "`kit9-sweep/item@1`: an item as shown to agents and humans.",
+      "type": "object",
+      "properties": {
+        "bytes_logical": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "bytes_reclaimable": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "cost": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estimate": {
+          "type": "boolean"
+        },
+        "held_by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HeldBy"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/ItemId"
+        },
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "risk": {
+          "$ref": "#/$defs/Risk"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "schema": {
+          "type": "string"
+        },
+        "selected": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "path",
+        "category",
+        "risk",
+        "bytes_logical",
+        "bytes_reclaimable",
+        "estimate",
+        "reason",
+        "rule",
+        "held_by",
+        "selected"
+      ]
+    },
+    "Risk": {
+      "oneOf": [
+        {
+          "description": "Rebuilt automatically by the owning tool (build caches, web caches).",
+          "type": "string",
+          "const": "regenerable"
+        },
+        {
+          "description": "Recovered by downloading again (package stores, browser binaries,\nsimulator runtimes). Plans show the cost.",
+          "type": "string",
+          "const": "redownload"
+        },
+        {
+          "description": "Only the user can decide (large and old files, downloads). Listed but\nnever selected automatically.",
+          "type": "string",
+          "const": "user-data"
+        },
+        {
+          "description": "Never part of a plan, even when explicitly requested.",
+          "type": "string",
+          "const": "protected"
+        }
+      ]
+    },
+    "RuleId": {
+      "description": "A rule id: `<group>.<name>`, lowercase ASCII letters, digits and `-`,\nfor example `node.pnpm-store`.",
+      "type": "string"
+    },
+    "Totals": {
+      "description": "The three size figures every item reports.\n\n* `bytes_logical`: sum of file sizes (what most cleaners show).\n* `bytes_reclaimable`: allocated blocks that deleting the item actually\n  returns, after removing hardlinks still referenced from elsewhere\n  (deduplicated by file identity and link count).\n* `estimate`: `true` when clones or snapshots may share blocks, so\n  `bytes_reclaimable` is an upper bound.",
+      "type": "object",
+      "properties": {
+        "bytes_logical": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "bytes_reclaimable": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "estimate": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "bytes_logical",
+        "bytes_reclaimable",
+        "estimate",
+        "items"
+      ]
+    }
+  }
+}

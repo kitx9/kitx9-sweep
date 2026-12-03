@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DoctorView",
+  "description": "`kit9-sweep/doctor@1`: environment report.",
+  "type": "object",
+  "properties": {
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DoctorCheckView"
+      }
+    },
+    "config_dir": {
+      "type": "string"
+    },
+    "lang": {
+      "$ref": "#/$defs/Lang"
+    },
+    "lang_source": {
+      "$ref": "#/$defs/LangSource"
+    },
+    "os": {
+      "$ref": "#/$defs/Os"
+    },
+    "schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "state_dir": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "version",
+    "os",
+    "lang",
+    "lang_source",
+    "state_dir",
+    "config_dir",
+    "schema_version",
+    "checks"
+  ],
+  "$defs": {
+    "DoctorCheckCode": {
+      "description": "Stable identifier for an environment check run by `doctor`.",
+      "type": "string",
+      "enum": [
+        "full_disk_access",
+        "local_snapshots",
+        "state_dir_writable",
+        "home_volume_space"
+      ]
+    },
+    "DoctorCheckStatus": {
+      "description": "Outcome of a single `doctor` check.",
+      "type": "string",
+      "enum": [
+        "ok",
+        "warn",
+        "fail"
+      ]
+    },
+    "DoctorCheckView": {
+      "description": "One environment check reported by `doctor`.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/DoctorCheckCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "remediation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/DoctorCheckStatus"
+        }
+      },
+      "required": [
+        "code",
+        "status",
+        "message"
+      ]
+    },
+    "Lang": {
+      "type": "string",
+      "enum": [
+        "en",
+        "vi"
+      ]
+    },
+    "LangSource": {
+      "description": "Where the selected language came from.",
+      "type": "string",
+      "enum": [
+        "flag",
+        "env",
+        "config",
+        "default"
+      ]
+    },
+    "Os": {
+      "type": "string",
+      "enum": [
+        "macos",
+        "windows",
+        "linux"
+      ]
+    }
+  }
+}

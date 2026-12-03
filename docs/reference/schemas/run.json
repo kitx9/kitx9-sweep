@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Run",
+  "type": "object",
+  "properties": {
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RunEntry"
+      }
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "id": {
+      "$ref": "#/$defs/RunId"
+    },
+    "plan_hash": {
+      "$ref": "#/$defs/PlanHash"
+    },
+    "schema": {
+      "type": "string"
+    },
+    "started_at": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "status": {
+      "$ref": "#/$defs/RunStatus"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "plan_hash",
+    "started_at",
+    "status",
+    "entries"
+  ],
+  "$defs": {
+    "ItemId": {
+      "description": "Short stable id of an item within a scan, derived from its path.",
+      "type": "string"
+    },
+    "PlanHash": {
+      "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "RunEntry": {
+      "type": "object",
+      "properties": {
+        "item_id": {
+          "$ref": "#/$defs/ItemId"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "trashed"
+            },
+            "ticket": {
+              "$ref": "#/$defs/TrashTicket"
+            }
+          },
+          "required": [
+            "outcome",
+            "ticket"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "exit_status": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "outcome": {
+              "type": "string",
+              "const": "native-command-ran"
+            }
+          },
+          "required": [
+            "outcome",
+            "exit_status"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "skipped"
+            },
+            "reason": {
+              "$ref": "#/$defs/SkipReason"
+            }
+          },
+          "required": [
+            "outcome",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "outcome": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "outcome",
+            "code"
+          ]
+        }
+      ],
+      "required": [
+        "item_id",
+        "path"
+      ]
+    },
+    "RunId": {
+      "description": "Run id: unique per apply, sortable by start time.",
+      "type": "string"
+    },
+    "RunStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "completed",
+            "failed",
+            "undone"
+          ]
+        },
+        {
+          "description": "Some items were skipped or failed (exit code 3).",
+          "type": "string",
+          "const": "partial"
+        }
+      ]
+    },
+    "SkipReason": {
+      "description": "Why an item was skipped at apply time.",
+      "oneOf": [
+        {
+          "description": "Path no longer exists.",
+          "type": "string",
+          "const": "missing"
+        },
+        {
+          "description": "Inode, mtime or size differ from the plan.",
+          "type": "string",
+          "const": "changed"
+        },
+        {
+          "description": "A running process holds files under it.",
+          "type": "string",
+          "const": "held"
+        },
+        {
+          "description": "Matches the protected list.",
+          "type": "string",
+          "const": "protected"
+        },
+        {
+          "description": "The path is or became a symlink, junction or reparse point.",
+          "type": "string",
+          "const": "link"
+        }
+      ]
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "TrashTicket": {
+      "description": "Where a trashed item went, so it can be restored or purged. Purge only\never touches locations recorded in a ticket.",
+      "type": "object",
+      "properties": {
+        "bytes_reclaimable": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "original_path": {
+          "type": "string"
+        },
+        "trash_path": {
+          "type": "string"
+        },
+        "trashed_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "original_path",
+        "trash_path",
+        "trashed_at",
+        "bytes_reclaimable"
+      ]
+    }
+  }
+}

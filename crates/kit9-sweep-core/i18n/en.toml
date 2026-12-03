@@ -43,7 +43,39 @@ os = "Operating system: {os}"
 lang = "Language: {lang} (from {source})"
 state_dir = "State directory: {path}"
 config_dir = "Config directory: {path}"
-checks_pending = "Permission, snapshot and state checks are not implemented yet."
+checks_heading = "Checks:"
+check_line = "[{status}] {code}: {message}"
+check_remediation = "  -> {remediation}"
+
+[doctor.status]
+ok = "OK"
+warn = "WARN"
+fail = "FAIL"
+
+[doctor.check.full_disk_access]
+ok = "Full Disk Access is granted."
+missing = "Full Disk Access is not granted; protected caches and application directories cannot be scanned."
+unknown = "Could not verify Full Disk Access because none of the probe directories exist."
+howto = "Open System Settings > Privacy & Security > Full Disk Access, enable your terminal application, and restart it."
+
+[doctor.check.local_snapshots]
+none = "No local APFS snapshots present on /."
+present = "{count} local APFS snapshot(s) present on /; deleted files may not free disk space immediately."
+unavailable = "Could not check local APFS snapshots: {detail}"
+howto = "macOS reclaims local snapshots automatically when space is needed, or you can thin them with `tmutil thinlocalsnapshots /`."
+
+[doctor.check.state_dir_writable]
+ok = "State directory is writable: {path}"
+fail = "State directory is not writable ({path}): {detail}"
+symlink = "State directory is a symlink and will not be followed: {path}"
+not_dir = "State directory path is not a directory: {path}"
+howto = "Ensure {path} is a real directory owned by your user with write permission."
+
+[doctor.check.home_volume_space]
+ok = "Home volume has {free} free of {total} ({used_percent}% used)."
+low = "Home volume is {used_percent}% full ({free} free of {total}; warning threshold is 93%)."
+unavailable = "Could not check free space on the home volume: {detail}"
+howto = "Run `kit9-sweep scan` to find reclaimable space on this volume."
 
 [scan]
 category = "{category} ({count})"

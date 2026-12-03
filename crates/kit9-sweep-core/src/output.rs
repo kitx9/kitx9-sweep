@@ -99,8 +99,68 @@ mod tests {
     }
 }
 
-/// `kit9-sweep/doctor@1`: environment report. Permission and snapshot
-/// checks are added in M1.
+/// Stable identifier for an environment check run by `doctor`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DoctorCheckCode {
+    FullDiskAccess,
+    LocalSnapshots,
+    StateDirWritable,
+    HomeVolumeSpace,
+}
+
+impl DoctorCheckCode {
+    pub const fn code(self) -> &'static str {
+        match self {
+            DoctorCheckCode::FullDiskAccess => "full_disk_access",
+            DoctorCheckCode::LocalSnapshots => "local_snapshots",
+            DoctorCheckCode::StateDirWritable => "state_dir_writable",
+            DoctorCheckCode::HomeVolumeSpace => "home_volume_space",
+        }
+    }
+}
+
+/// Outcome of a single `doctor` check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DoctorCheckStatus {
+    Ok,
+    Warn,
+    Fail,
+}
+
+impl DoctorCheckStatus {
+    pub const ALL: [DoctorCheckStatus; 3] = [
+        DoctorCheckStatus::Ok,
+        DoctorCheckStatus::Warn,
+        DoctorCheckStatus::Fail,
+    ];
+
+    pub const fn code(self) -> &'static str {
+        match self {
+            DoctorCheckStatus::Ok => "ok",
+            DoctorCheckStatus::Warn => "warn",
+            DoctorCheckStatus::Fail => "fail",
+        }
+    }
+
+    /// Message key for the localized status label.
+    pub fn label_key(self) -> String {
+        format!("doctor.status.{}", self.code())
+    }
+}
+
+/// One environment check reported by `doctor`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DoctorCheckView {
+    pub code: DoctorCheckCode,
+    pub status: DoctorCheckStatus,
+    pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remediation: Option<String>,
+}
+
+/// `kit9-sweep/doctor@1`: environment report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct DoctorView {
     pub schema: String,
@@ -111,4 +171,5 @@ pub struct DoctorView {
     pub state_dir: String,
     pub config_dir: String,
     pub schema_version: u32,
+    pub checks: Vec<DoctorCheckView>,
 }

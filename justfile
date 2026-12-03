@@ -30,4 +30,10 @@ check-all-targets:
         cargo clippy --workspace --all-targets --target "$t" -- -D warnings
     done
 
-ci: fmt-check clippy test check-all-targets
+reference:
+    cargo run -p xtask -- reference
+
+reference-check:
+    cargo run -p xtask -- reference --check
+
+ci: fmt-check clippy test reference-check check-all-targets

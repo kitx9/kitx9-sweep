@@ -42,7 +42,39 @@ os = "Operating system: {os}"  # TODO(vi)
 lang = "Language: {lang} (from {source})"  # TODO(vi)
 state_dir = "State directory: {path}"  # TODO(vi)
 config_dir = "Config directory: {path}"  # TODO(vi)
-checks_pending = "Permission, snapshot and state checks are not implemented yet."  # TODO(vi)
+checks_heading = "Checks:"  # TODO(vi)
+check_line = "[{status}] {code}: {message}"  # TODO(vi)
+check_remediation = "  -> {remediation}"  # TODO(vi)
+
+[doctor.status]
+ok = "OK"  # TODO(vi)
+warn = "WARN"  # TODO(vi)
+fail = "FAIL"  # TODO(vi)
+
+[doctor.check.full_disk_access]
+ok = "Full Disk Access is granted."  # TODO(vi)
+missing = "Full Disk Access is not granted; protected caches and application directories cannot be scanned."  # TODO(vi)
+unknown = "Could not verify Full Disk Access because none of the probe directories exist."  # TODO(vi)
+howto = "Open System Settings > Privacy & Security > Full Disk Access, enable your terminal application, and restart it."  # TODO(vi)
+
+[doctor.check.local_snapshots]
+none = "No local APFS snapshots present on /."  # TODO(vi)
+present = "{count} local APFS snapshot(s) present on /; deleted files may not free disk space immediately."  # TODO(vi)
+unavailable = "Could not check local APFS snapshots: {detail}"  # TODO(vi)
+howto = "macOS reclaims local snapshots automatically when space is needed, or you can thin them with `tmutil thinlocalsnapshots /`."  # TODO(vi)
+
+[doctor.check.state_dir_writable]
+ok = "State directory is writable: {path}"  # TODO(vi)
+fail = "State directory is not writable ({path}): {detail}"  # TODO(vi)
+symlink = "State directory is a symlink and will not be followed: {path}"  # TODO(vi)
+not_dir = "State directory path is not a directory: {path}"  # TODO(vi)
+howto = "Ensure {path} is a real directory owned by your user with write permission."  # TODO(vi)
+
+[doctor.check.home_volume_space]
+ok = "Home volume has {free} free of {total} ({used_percent}% used)."  # TODO(vi)
+low = "Home volume is {used_percent}% full ({free} free of {total}; warning threshold is 93%)."  # TODO(vi)
+unavailable = "Could not check free space on the home volume: {detail}"  # TODO(vi)
+howto = "Run `kit9-sweep scan` to find reclaimable space on this volume."  # TODO(vi)
 
 [scan]
 category = "{category} ({count})"  # TODO(vi)

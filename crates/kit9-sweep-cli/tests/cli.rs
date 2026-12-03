@@ -99,7 +99,11 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
 fn language_precedence_flag_env_config_default() {
     let lang_of = |args: &[&str], env: &[(&str, &str)]| {
         let out = run(args, env);
-        assert_eq!(out.status.code(), Some(0));
+        assert!(
+            matches!(out.status.code(), Some(0 | 77)),
+            "unexpected exit code: {:?}",
+            out.status.code()
+        );
         let v = json(&out);
         (
             v["lang"].as_str().unwrap().to_owned(),
@@ -225,4 +229,35 @@ fn scan_table_groups_by_category_with_totals() {
     assert!(text.contains("Logical size:"), "{text}");
     assert!(text.contains("Reclaimable:"), "{text}");
     let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn doctor_json_and_human_include_checks() {
+    let out = run(&["doctor", "--json"], &[]);
+    assert!(
+        matches!(out.status.code(), Some(0 | 77)),
+        "unexpected exit code: {:?}",
+        out.status.code()
+    );
+    let v = json(&out);
+    assert_eq!(v["schema"], "kit9-sweep/doctor@1");
+    let checks = v["checks"].as_array().expect("checks is an array");
+    assert!(
+        checks.len() >= 2,
+        "at least state_dir and home_volume checks"
+    );
+    let codes: Vec<&str> = checks.iter().map(|c| c["code"].as_str().unwrap()).collect();
+    assert!(codes.contains(&"state_dir_writable"));
+    assert!(codes.contains(&"home_volume_space"));
+    for check in checks {
+        assert!(check["status"].is_string());
+        assert!(check["message"].is_string());
+    }
+
+    let human = run(&["doctor"], &[]);
+    assert_eq!(human.status.code(), out.status.code());
+    let text_out = String::from_utf8_lossy(&human.stdout);
+    assert!(text_out.contains("kit9-sweep doctor"));
+    assert!(text_out.contains("state_dir_writable"));
+    assert!(text_out.contains("home_volume_space"));
 }

@@ -1,0 +1,415 @@
+{
+  "schema": "kit9-sweep/cli-reference@1",
+  "command": {
+    "name": "kit9-sweep",
+    "version": "0.0.1",
+    "about": "Agent-first disk cleaner: scan, plan, approve, apply, undo.",
+    "args": [
+      {
+        "id": "lang",
+        "long": "lang",
+        "value_names": [
+          "LANG"
+        ],
+        "required": false,
+        "global": true,
+        "positional": false,
+        "takes_value": true,
+        "help": "Language for human-readable text: en or vi (default: en)"
+      },
+      {
+        "id": "json",
+        "long": "json",
+        "value_names": [
+          "JSON"
+        ],
+        "required": false,
+        "global": true,
+        "positional": false,
+        "takes_value": false,
+        "possible_values": [
+          "true",
+          "false"
+        ],
+        "help": "Print JSON instead of human-readable text"
+      }
+    ],
+    "subcommands": [
+      {
+        "name": "scan",
+        "about": "Scan read-only for cleanable items",
+        "args": [
+          {
+            "id": "scope",
+            "long": "scope",
+            "value_names": [
+              "SCOPE"
+            ],
+            "required": false,
+            "global": false,
+            "positional": false,
+            "takes_value": true,
+            "default_values": [
+              "global"
+            ],
+            "possible_values": [
+              "global",
+              "projects",
+              "all"
+            ],
+            "help": "What to scan"
+          },
+          {
+            "id": "roots",
+            "long": "root",
+            "value_names": [
+              "DIR"
+            ],
+            "required": false,
+            "global": false,
+            "positional": false,
+            "takes_value": true,
+            "help": "Project root for the `projects` scope (repeatable)"
+          }
+        ]
+      },
+      {
+        "name": "plan",
+        "about": "Build a plan from the latest scan",
+        "args": [
+          {
+            "id": "free",
+            "long": "free",
+            "value_names": [
+              "SIZE"
+            ],
+            "required": false,
+            "global": false,
+            "positional": false,
+            "takes_value": true,
+            "help": "Pick the cheapest items until this much space is reclaimable, e.g. 50GB"
+          },
+          {
+            "id": "risks",
+            "long": "risk",
+            "value_names": [
+              "RISK"
+            ],
+            "required": false,
+            "global": false,
+            "positional": false,
+            "takes_value": true,
+            "help": "Risk levels to include (repeatable): regenerable, redownload, user-data"
+          },
+          {
+            "id": "min_size",
+            "long": "min-size",
+            "value_names": [
+              "SIZE"
+            ],
+            "required": false,
+            "global": false,
+            "positional": false,
+            "takes_value": true,
+            "help": "Skip items smaller than this, e.g. 100MB"
+          },
+          {
+            "id": "older_than",
+            "long": "older-than",
+            "value_names": [
+              "AGE"
+            ],
+            "required": false,
+            "global": false,
+            "positional": false,
+            "takes_value": true,
+            "help": "Only items untouched for this long, e.g. 14d"
+          },
+          {
+            "id": "output",
+            "long": "output",
+            "short": "o",
+            "value_names": [
+              "FILE"
+            ],
+            "required": false,
+            "global": false,
+            "positional": false,
+            "takes_value": true,
+            "help": "Write the plan to this file"
+          }
+        ]
+      },
+      {
+        "name": "explain",
+        "about": "Explain why an item is or is not in a plan",
+        "args": [
+          {
+            "id": "target",
+            "value_names": [
+              "TARGET"
+            ],
+            "required": true,
+            "global": false,
+            "positional": true,
+            "takes_value": true,
+            "help": "Item id or path"
+          }
+        ]
+      },
+      {
+        "name": "approve",
+        "about": "Approve a plan (requires a TTY and the confirmation code)",
+        "args": [
+          {
+            "id": "plan",
+            "value_names": [
+              "PLAN"
+            ],
+            "required": true,
+            "global": false,
+            "positional": true,
+            "takes_value": true,
+            "help": "Plan file to approve"
+          }
+        ]
+      },
+      {
+        "name": "apply",
+        "about": "Apply an approved plan",
+        "args": [
+          {
+            "id": "plan",
+            "long": "plan",
+            "value_names": [
+              "FILE"
+            ],
+            "required": true,
+            "global": false,
+            "positional": false,
+            "takes_value": true,
+            "help": "Approved plan file"
+          }
+        ]
+      },
+      {
+        "name": "runs",
+        "about": "List past runs"
+      },
+      {
+        "name": "undo",
+        "about": "Restore the items of a run from the trash",
+        "args": [
+          {
+            "id": "run_id",
+            "value_names": [
+              "RUN_ID"
+            ],
+            "required": true,
+            "global": false,
+            "positional": true,
+            "takes_value": true,
+            "help": "Run id from `runs`"
+          }
+        ]
+      },
+      {
+        "name": "purge",
+        "about": "Permanently delete items this tool moved to the trash",
+        "args": [
+          {
+            "id": "purge_now",
+            "long": "purge-now",
+            "value_names": [
+              "PURGE_NOW"
+            ],
+            "required": false,
+            "global": false,
+            "positional": false,
+            "takes_value": false,
+            "possible_values": [
+              "true",
+              "false"
+            ],
+            "help": "Delete now instead of after the retention period (TTY only)"
+          }
+        ]
+      },
+      {
+        "name": "policy",
+        "about": "Manage unattended cleaning by an approved policy",
+        "subcommands": [
+          {
+            "name": "check",
+            "about": "Validate the policy file"
+          },
+          {
+            "name": "approve",
+            "about": "Approve the current policy file"
+          },
+          {
+            "name": "run",
+            "about": "Run the approved policy once"
+          },
+          {
+            "name": "install",
+            "about": "Install the OS scheduled task for the policy"
+          },
+          {
+            "name": "uninstall",
+            "about": "Remove the OS scheduled task"
+          }
+        ]
+      },
+      {
+        "name": "doctor",
+        "about": "Check permissions, snapshots and the state directory"
+      },
+      {
+        "name": "emergency",
+        "about": "Free the reserve file when the disk is full, then clean"
+      },
+      {
+        "name": "tui",
+        "about": "Open the terminal UI"
+      },
+      {
+        "name": "mcp",
+        "about": "Run the MCP server on stdio"
+      },
+      {
+        "name": "agent",
+        "about": "Agent subset: always JSON, cannot approve",
+        "subcommands": [
+          {
+            "name": "scan",
+            "about": "Scan (JSON)",
+            "args": [
+              {
+                "id": "scope",
+                "long": "scope",
+                "value_names": [
+                  "SCOPE"
+                ],
+                "required": false,
+                "global": false,
+                "positional": false,
+                "takes_value": true,
+                "default_values": [
+                  "global"
+                ],
+                "possible_values": [
+                  "global",
+                  "projects",
+                  "all"
+                ],
+                "help": "What to scan"
+              },
+              {
+                "id": "roots",
+                "long": "root",
+                "value_names": [
+                  "DIR"
+                ],
+                "required": false,
+                "global": false,
+                "positional": false,
+                "takes_value": true,
+                "help": "Project root for the `projects` scope (repeatable)"
+              }
+            ]
+          },
+          {
+            "name": "plan",
+            "about": "Build a plan (JSON)",
+            "args": [
+              {
+                "id": "free",
+                "long": "free",
+                "value_names": [
+                  "SIZE"
+                ],
+                "required": false,
+                "global": false,
+                "positional": false,
+                "takes_value": true,
+                "help": "Pick the cheapest items until this much space is reclaimable, e.g. 50GB"
+              },
+              {
+                "id": "risks",
+                "long": "risk",
+                "value_names": [
+                  "RISK"
+                ],
+                "required": false,
+                "global": false,
+                "positional": false,
+                "takes_value": true,
+                "help": "Risk levels to include (repeatable): regenerable, redownload, user-data"
+              },
+              {
+                "id": "min_size",
+                "long": "min-size",
+                "value_names": [
+                  "SIZE"
+                ],
+                "required": false,
+                "global": false,
+                "positional": false,
+                "takes_value": true,
+                "help": "Skip items smaller than this, e.g. 100MB"
+              },
+              {
+                "id": "older_than",
+                "long": "older-than",
+                "value_names": [
+                  "AGE"
+                ],
+                "required": false,
+                "global": false,
+                "positional": false,
+                "takes_value": true,
+                "help": "Only items untouched for this long, e.g. 14d"
+              },
+              {
+                "id": "output",
+                "long": "output",
+                "short": "o",
+                "value_names": [
+                  "FILE"
+                ],
+                "required": false,
+                "global": false,
+                "positional": false,
+                "takes_value": true,
+                "help": "Write the plan to this file"
+              }
+            ]
+          },
+          {
+            "name": "apply",
+            "about": "Apply an approved plan (JSON; exit 75 while unapproved)",
+            "args": [
+              {
+                "id": "plan",
+                "long": "plan",
+                "value_names": [
+                  "FILE"
+                ],
+                "required": true,
+                "global": false,
+                "positional": false,
+                "takes_value": true,
+                "help": "Approved plan file"
+              }
+            ]
+          },
+          {
+            "name": "status",
+            "about": "Show pending plans and recent runs (JSON)"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@
 use kit9_sweep_core::Os;
 
 pub mod approver;
+pub mod doctor;
 pub mod fs;
 pub mod paths;
 pub mod process;

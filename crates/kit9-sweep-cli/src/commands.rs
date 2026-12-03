@@ -1,9 +1,8 @@
 //! Command dispatch. Each command calls the engine; M0 use cases are stubs,
 //! so most commands print a `not_implemented` JSON error and exit 1.
 
-use kit9_sweep_core::i18n::{self, LangSource, format, text};
-use kit9_sweep_core::output::DoctorView;
-use kit9_sweep_core::{ErrorCode, ExitCode, Lang, RunId, SCHEMA_VERSION, schema_tag};
+use kit9_sweep_core::i18n::LangSource;
+use kit9_sweep_core::{ErrorCode, ExitCode, Lang, RunId};
 use kit9_sweep_engine::EngineError;
 use kit9_sweep_engine::usecases::purge::PurgeRequest;
 use kit9_sweep_engine::usecases::scan::{ScanRequest, ScanScope};
@@ -109,44 +108,5 @@ fn command_name(command: &Command) -> String {
 }
 
 fn doctor(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
-    let view = DoctorView {
-        schema: schema_tag("doctor"),
-        version: env!("CARGO_PKG_VERSION").to_owned(),
-        os: kit9_sweep_platform::CURRENT_OS,
-        lang,
-        lang_source: source,
-        state_dir: kit9_sweep_platform::state_dir().display().to_string(),
-        config_dir: kit9_sweep_platform::config_dir().display().to_string(),
-        schema_version: SCHEMA_VERSION,
-    };
-    if cli.json {
-        output::print_json(&view);
-        return ExitCode::Success;
-    }
-    let lang_name = text(lang, &format!("lang.{}", lang.code()));
-    let source_name = text(lang, &source.label_key());
-    println!("{}", text(lang, "doctor.title"));
-    println!(
-        "{}",
-        format(lang, "doctor.version", &[("version", &view.version)])
-    );
-    println!("{}", format(lang, "doctor.os", &[("os", view.os.as_str())]));
-    println!(
-        "{}",
-        format(
-            lang,
-            "doctor.lang",
-            &[("lang", &lang_name), ("source", &source_name)]
-        )
-    );
-    println!(
-        "{}",
-        format(lang, "doctor.state_dir", &[("path", &view.state_dir)])
-    );
-    println!(
-        "{}",
-        format(lang, "doctor.config_dir", &[("path", &view.config_dir)])
-    );
-    println!("{}", i18n::text(lang, "doctor.checks_pending"));
-    ExitCode::Success
+    crate::doctor::run(cli, lang, source)
 }

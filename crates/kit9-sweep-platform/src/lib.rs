@@ -12,11 +12,11 @@
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 compile_error!("kit9-sweep supports macOS, Windows and Linux only");
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use kit9_sweep_core::Os;
-use kit9_sweep_engine::ports::Approver;
+use kit9_sweep_engine::ports::{Approver, PortResult};
 use kit9_sweep_engine::{Engine, Ports};
 use kit9_sweep_rules::{PathVars, RuleSet, RulesError};
 
@@ -92,6 +92,47 @@ pub fn biometric_approver() -> Option<Box<dyn Approver>> {
 /// An engine wired to the real adapters and the embedded rules.
 pub fn engine() -> Result<Engine, RulesError> {
     Ok(Engine::new(ports(), RuleSet::embedded()?, path_vars()))
+}
+
+/// Total and available bytes on a volume.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VolumeSpace {
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+}
+
+/// Result of probing macOS Full Disk Access.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FullDiskAccessStatus {
+    Granted,
+    Denied,
+    Unknown,
+}
+
+/// Result of checking for macOS local APFS snapshots on `/`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LocalSnapshotsStatus {
+    None,
+    Present(usize),
+    Unavailable(String),
+}
+
+/// Queries total and available bytes on the volume containing `path` without
+/// following symlinks, junctions or reparse points.
+pub fn volume_space(path: &Path) -> PortResult<VolumeSpace> {
+    native::doctor::volume_space(path)
+}
+
+/// Probes macOS Full Disk Access. Returns `None` on operating systems without
+/// Full Disk Access.
+pub fn check_full_disk_access() -> Option<FullDiskAccessStatus> {
+    native::doctor::check_full_disk_access()
+}
+
+/// Checks for local APFS snapshots on `/`. Returns `None` on operating systems
+/// without macOS APFS local snapshots.
+pub fn check_local_snapshots() -> Option<LocalSnapshotsStatus> {
+    native::doctor::check_local_snapshots()
 }
 
 #[cfg(test)]

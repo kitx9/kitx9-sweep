@@ -1,0 +1,19 @@
+[package]
+name = "xtask"
+description = "Workspace maintenance tasks for kit9-sweep (not published)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+clap.workspace = true
+kit9-sweep-cli = { path = "../kit9-sweep-cli" }
+kit9-sweep-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

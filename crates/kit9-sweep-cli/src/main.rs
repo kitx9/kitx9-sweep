@@ -1,8 +1,10 @@
 //! `kit9-sweep`: the single binary for humans, scripts, agents and the
 //! scheduled policy runner. There is no daemon.
 
-mod cli;
+use kit9_sweep_cli::cli;
+
 mod commands;
+mod doctor;
 mod lang;
 mod output;
 

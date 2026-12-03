@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Approval",
+  "type": "object",
+  "properties": {
+    "at": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "by": {
+      "$ref": "#/$defs/ApprovedBy"
+    },
+    "expires_at": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "plan_hash": {
+      "$ref": "#/$defs/PlanHash"
+    },
+    "schema": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "plan_hash",
+    "by",
+    "at",
+    "expires_at"
+  ],
+  "$defs": {
+    "ApprovedBy": {
+      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kit9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
+      "type": "string"
+    },
+    "PlanHash": {
+      "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "format": "int64"
+    }
+  }
+}

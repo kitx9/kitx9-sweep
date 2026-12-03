@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plan",
+  "description": "An immutable plan. Create with [`Plan::new`]; the hash covers every other\nfield, so any edit makes [`Plan::verify_hash`] fail.",
+  "type": "object",
+  "properties": {
+    "created_at": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "expires_at": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PlanItem"
+      }
+    },
+    "os": {
+      "$ref": "#/$defs/Os"
+    },
+    "plan_hash": {
+      "$ref": "#/$defs/PlanHash"
+    },
+    "schema": {
+      "type": "string"
+    },
+    "totals": {
+      "$ref": "#/$defs/Totals"
+    }
+  },
+  "required": [
+    "schema",
+    "plan_hash",
+    "os",
+    "created_at",
+    "expires_at",
+    "items",
+    "totals"
+  ],
+  "$defs": {
+    "Category": {
+      "type": "string",
+      "enum": [
+        "xcode",
+        "node",
+        "rust",
+        "go",
+        "python",
+        "java",
+        "package-manager",
+        "containers",
+        "simulators",
+        "browser",
+        "app-cache",
+        "system-cache",
+        "logs",
+        "temp",
+        "project-build",
+        "downloads",
+        "large-old",
+        "other"
+      ]
+    },
+    "FileIdentity": {
+      "description": "Identity of a file system object, recorded at scan time and re-checked\nright before any action.\n\nOn macOS and Linux `device`/`inode` are `st_dev`/`st_ino`. On Windows they\nare the volume serial number and the file index.",
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "inode": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "mtime": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "nlink": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "device",
+        "inode",
+        "nlink",
+        "size",
+        "mtime"
+      ]
+    },
+    "HeldBy": {
+      "description": "A process that holds files under an item (open file or working directory).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "pid",
+        "name"
+      ]
+    },
+    "Item": {
+      "description": "One cleanable location found by a scan.\n\nText is stored as message keys (`reason_key`, `cost_key`), never as\nrendered text, so items and plans are language-neutral and plan hashes do\nnot depend on the display language. Output types in [`crate::output`]\nrender the text.",
+      "type": "object",
+      "properties": {
+        "bytes_logical": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "bytes_reclaimable": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "cost_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estimate": {
+          "type": "boolean"
+        },
+        "held_by": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/HeldBy"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/ItemId"
+        },
+        "identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "description": "Absolute path as UTF-8. Non-UTF-8 paths are reported as scan warnings\nand never become items.",
+          "type": "string"
+        },
+        "reason_key": {
+          "type": "string"
+        },
+        "risk": {
+          "$ref": "#/$defs/Risk"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "selected": {
+          "description": "Whether the item is selected by default for a plan.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "category",
+        "risk",
+        "rule",
+        "bytes_logical",
+        "bytes_reclaimable",
+        "estimate",
+        "reason_key",
+        "selected"
+      ]
+    },
+    "ItemId": {
+      "description": "Short stable id of an item within a scan, derived from its path.",
+      "type": "string"
+    },
+    "Os": {
+      "type": "string",
+      "enum": [
+        "macos",
+        "windows",
+        "linux"
+      ]
+    },
+    "PlanAction": {
+      "description": "What applying a plan item does.",
+      "oneOf": [
+        {
+          "description": "Move the path to the OS trash. Undoable until purged.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "trash"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Run the owning tool's own cleanup command. Not undoable.",
+          "type": "object",
+          "properties": {
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "native-command"
+            },
+            "program": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "program",
+            "args"
+          ]
+        }
+      ]
+    },
+    "PlanHash": {
+      "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "PlanItem": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/PlanAction"
+        },
+        "item": {
+          "$ref": "#/$defs/Item"
+        }
+      },
+      "required": [
+        "item",
+        "action"
+      ]
+    },
+    "Risk": {
+      "oneOf": [
+        {
+          "description": "Rebuilt automatically by the owning tool (build caches, web caches).",
+          "type": "string",
+          "const": "regenerable"
+        },
+        {
+          "description": "Recovered by downloading again (package stores, browser binaries,\nsimulator runtimes). Plans show the cost.",
+          "type": "string",
+          "const": "redownload"
+        },
+        {
+          "description": "Only the user can decide (large and old files, downloads). Listed but\nnever selected automatically.",
+          "type": "string",
+          "const": "user-data"
+        },
+        {
+          "description": "Never part of a plan, even when explicitly requested.",
+          "type": "string",
+          "const": "protected"
+        }
+      ]
+    },
+    "RuleId": {
+      "description": "A rule id: `<group>.<name>`, lowercase ASCII letters, digits and `-`,\nfor example `node.pnpm-store`.",
+      "type": "string"
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "Totals": {
+      "description": "The three size figures every item reports.\n\n* `bytes_logical`: sum of file sizes (what most cleaners show).\n* `bytes_reclaimable`: allocated blocks that deleting the item actually\n  returns, after removing hardlinks still referenced from elsewhere\n  (deduplicated by file identity and link count).\n* `estimate`: `true` when clones or snapshots may share blocks, so\n  `bytes_reclaimable` is an upper bound.",
+      "type": "object",
+      "properties": {
+        "bytes_logical": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "bytes_reclaimable": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "estimate": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "bytes_logical",
+        "bytes_reclaimable",
+        "estimate",
+        "items"
+      ]
+    }
+  }
+}

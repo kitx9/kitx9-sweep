@@ -1,11 +1,15 @@
+use std::ffi::CString;
 use std::fs;
 use std::io::ErrorKind;
+use std::mem::MaybeUninit;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
-use std::process::Command;
 
 use kit9_sweep_core::{FileIdentity, Timestamp};
 use kit9_sweep_engine::ports::{DirEntry, EntryKind, FileSystem, FsMeta, PortError, PortResult};
+
+use crate::VolumeSpace;
 
 /// Directory walking with `lstat` semantics; identity is `(st_dev, st_ino)` with `st_nlink`.
 ///
@@ -77,23 +81,97 @@ impl FileSystem for NativeFileSystem {
         Ok(out)
     }
 
-    /// Uses `df -Pk` (POSIX output, 1024-byte blocks): `unsafe` is forbidden
-    /// in this workspace, so `statvfs` is not called directly.
     fn volume_free_bytes(&self, path: &Path) -> PortResult<u64> {
-        let out = Command::new("df")
-            .args(["-Pk"])
-            .arg(path)
-            .output()
-            .map_err(|e| map_err(path, e))?;
-        if !out.status.success() {
-            return Err(PortError::Io(format!("df failed for {}", path.display())));
+        volume_space(path).map(|space| space.free_bytes)
+    }
+}
+
+/// Queries total and available bytes on the volume containing `path` using `libc::statvfs`.
+///
+/// Never follows a symlink at `path`; if `path` is a symlink, queries its parent directory.
+pub(crate) fn volume_space(path: &Path) -> PortResult<VolumeSpace> {
+    let meta = fs::symlink_metadata(path).map_err(|e| map_err(path, e))?;
+    let query_path = if meta.file_type().is_symlink() {
+        match path.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
         }
-        String::from_utf8_lossy(&out.stdout)
-            .lines()
-            .nth(1)
-            .and_then(|l| l.split_whitespace().nth(3))
-            .and_then(|v| v.parse::<u64>().ok())
-            .map(|kb| kb * 1024)
-            .ok_or_else(|| PortError::Io(format!("cannot parse df output for {}", path.display())))
+    } else {
+        path
+    };
+
+    let c_path = CString::new(query_path.as_os_str().as_bytes())
+        .map_err(|_| PortError::Io(format!("path contains interior NUL: {}", path.display())))?;
+    let mut stat = MaybeUninit::<libc::statvfs>::uninit();
+
+    // SAFETY: `c_path` is a valid NUL-terminated C string and `stat` points to
+    // writable, properly aligned storage for `libc::statvfs`.
+    let rc = unsafe { libc::statvfs(c_path.as_ptr(), stat.as_mut_ptr()) };
+    if rc != 0 {
+        return Err(map_err(query_path, std::io::Error::last_os_error()));
+    }
+
+    // SAFETY: `libc::statvfs` returned 0, so `stat` has been initialized by the OS.
+    let stat = unsafe { stat.assume_init() };
+    // Field widths in `libc::statvfs` vary across Unix targets (e.g. `u32` vs `u64`).
+    #[allow(clippy::useless_conversion)]
+    let (block_size, total_bytes, free_bytes) = {
+        let block_size = if stat.f_frsize > 0 {
+            u64::from(stat.f_frsize)
+        } else {
+            u64::from(stat.f_bsize)
+        };
+        let total = u64::from(stat.f_blocks).saturating_mul(block_size);
+        let free = u64::from(stat.f_bavail).saturating_mul(block_size);
+        (block_size, total, free)
+    };
+    let _ = block_size;
+
+    Ok(VolumeSpace {
+        total_bytes,
+        free_bytes,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn volume_free_and_space_succeed_for_temp_dir() {
+        let tmp = std::env::temp_dir();
+        let space = volume_space(&tmp).expect("statvfs succeeds on temp_dir");
+        assert!(space.total_bytes > 0);
+        assert!(space.free_bytes <= space.total_bytes);
+
+        let free = NativeFileSystem
+            .volume_free_bytes(&tmp)
+            .expect("volume_free_bytes succeeds");
+        assert!(free > 0);
+    }
+
+    #[test]
+    fn volume_space_does_not_follow_dangling_symlink() {
+        let dir = std::env::temp_dir().join(format!(
+            "kit9-sweep-statvfs-link-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let link = dir.join("dangling");
+        symlink("/nonexistent/kit9-sweep/target", &link).unwrap();
+
+        // If statvfs followed the symlink, it would fail with NotFound.
+        let space = volume_space(&link).expect("queries parent instead of following symlink");
+        assert!(space.total_bytes > 0);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn volume_space_returns_not_found_for_missing_path() {
+        let err = volume_space(Path::new("/nonexistent/kit9-sweep/volume-space")).unwrap_err();
+        assert!(matches!(err, PortError::NotFound(_)), "{err:?}");
     }
 }

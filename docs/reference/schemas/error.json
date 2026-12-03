@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ErrorView",
+  "description": "`kit9-sweep/error@1`: printed on stdout for every failed command.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "$ref": "#/$defs/ErrorCode"
+    },
+    "exit_code": {
+      "type": "integer",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0
+    },
+    "message": {
+      "type": "string"
+    },
+    "schema": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "code",
+    "exit_code",
+    "message"
+  ],
+  "$defs": {
+    "ErrorCode": {
+      "type": "string",
+      "enum": [
+        "not_implemented",
+        "invalid_arguments",
+        "invalid_plan",
+        "plan_expired",
+        "plan_hash_mismatch",
+        "approval_required",
+        "approval_needs_tty",
+        "audit_unavailable",
+        "permission_denied",
+        "partial_run",
+        "not_found",
+        "internal"
+      ]
+    }
+  }
+}

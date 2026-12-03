@@ -1,0 +1,323 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AuditRecord",
+  "description": "One line of `audit.jsonl`.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "$ref": "#/$defs/Timestamp"
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/ApprovedBy"
+        },
+        "event": {
+          "type": "string",
+          "const": "plan-approved"
+        },
+        "plan_hash": {
+          "$ref": "#/$defs/PlanHash"
+        }
+      },
+      "required": [
+        "event",
+        "plan_hash",
+        "by"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "run-started"
+        },
+        "plan_hash": {
+          "$ref": "#/$defs/PlanHash"
+        },
+        "run_id": {
+          "$ref": "#/$defs/RunId"
+        }
+      },
+      "required": [
+        "event",
+        "run_id",
+        "plan_hash"
+      ]
+    },
+    {
+      "description": "Written before the action on `path` is attempted.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string",
+          "const": "action-intent"
+        },
+        "path": {
+          "type": "string"
+        },
+        "run_id": {
+          "$ref": "#/$defs/RunId"
+        }
+      },
+      "required": [
+        "event",
+        "run_id",
+        "path",
+        "action"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "action-result"
+        },
+        "path": {
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/RunOutcome"
+        },
+        "run_id": {
+          "$ref": "#/$defs/RunId"
+        }
+      },
+      "required": [
+        "event",
+        "run_id",
+        "path",
+        "result"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "run-finished"
+        },
+        "run_id": {
+          "$ref": "#/$defs/RunId"
+        }
+      },
+      "required": [
+        "event",
+        "run_id"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "undo"
+        },
+        "path": {
+          "type": "string"
+        },
+        "run_id": {
+          "$ref": "#/$defs/RunId"
+        }
+      },
+      "required": [
+        "event",
+        "run_id",
+        "path"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "event": {
+          "type": "string",
+          "const": "purge"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "path",
+        "bytes"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "policy-approved"
+        },
+        "policy_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "policy_hash"
+      ]
+    }
+  ],
+  "required": [
+    "at"
+  ],
+  "$defs": {
+    "ApprovedBy": {
+      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kit9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
+      "type": "string"
+    },
+    "PlanHash": {
+      "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "RunId": {
+      "description": "Run id: unique per apply, sortable by start time.",
+      "type": "string"
+    },
+    "RunOutcome": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "trashed"
+            },
+            "ticket": {
+              "$ref": "#/$defs/TrashTicket"
+            }
+          },
+          "required": [
+            "outcome",
+            "ticket"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "exit_status": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "outcome": {
+              "type": "string",
+              "const": "native-command-ran"
+            }
+          },
+          "required": [
+            "outcome",
+            "exit_status"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "skipped"
+            },
+            "reason": {
+              "$ref": "#/$defs/SkipReason"
+            }
+          },
+          "required": [
+            "outcome",
+            "reason"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "outcome": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "outcome",
+            "code"
+          ]
+        }
+      ]
+    },
+    "SkipReason": {
+      "description": "Why an item was skipped at apply time.",
+      "oneOf": [
+        {
+          "description": "Path no longer exists.",
+          "type": "string",
+          "const": "missing"
+        },
+        {
+          "description": "Inode, mtime or size differ from the plan.",
+          "type": "string",
+          "const": "changed"
+        },
+        {
+          "description": "A running process holds files under it.",
+          "type": "string",
+          "const": "held"
+        },
+        {
+          "description": "Matches the protected list.",
+          "type": "string",
+          "const": "protected"
+        },
+        {
+          "description": "The path is or became a symlink, junction or reparse point.",
+          "type": "string",
+          "const": "link"
+        }
+      ]
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "TrashTicket": {
+      "description": "Where a trashed item went, so it can be restored or purged. Purge only\never touches locations recorded in a ticket.",
+      "type": "object",
+      "properties": {
+        "bytes_reclaimable": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "original_path": {
+          "type": "string"
+        },
+        "trash_path": {
+          "type": "string"
+        },
+        "trashed_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "original_path",
+        "trash_path",
+        "trashed_at",
+        "bytes_reclaimable"
+      ]
+    }
+  }
+}
