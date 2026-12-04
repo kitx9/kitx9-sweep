@@ -34,6 +34,10 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Command::Policy {
             action: PolicyCommand::Uninstall,
         } => engine.policy_uninstall(),
+        Command::Apply(args) => return crate::cmd::apply::run(&engine, args, lang, cli.json),
+        Command::Agent {
+            action: AgentCommand::Apply(args),
+        } => return crate::cmd::apply::run(&engine, args, lang, true),
         Command::Doctor => return doctor(cli, lang, source),
         Command::Mcp => {
             let server = kit9_sweep_mcp::McpServer::new(engine);

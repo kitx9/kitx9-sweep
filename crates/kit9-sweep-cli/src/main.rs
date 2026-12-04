@@ -3,6 +3,7 @@
 
 use kit9_sweep_cli::cli;
 
+mod cmd;
 mod commands;
 mod doctor;
 mod lang;

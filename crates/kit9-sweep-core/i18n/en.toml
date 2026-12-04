@@ -96,6 +96,21 @@ compaction = "Reclaimable is the tool's own figure inside the VM (0 if unknown);
 [scan.not_selected]
 min_age = "Not selected: modified more recently than the rule's minimum age."
 
+[apply]
+freed_now = "Freed now: {size}"
+pending_trash = "Moved to the trash (freed after purge): {size}"
+skipped = "Skipped or failed: {count}"
+skipped_item = "  {path}: {reason}"
+run_id = "Run: {id}"
+
+[apply.reason]
+missing = "no longer exists"
+changed = "changed since the plan was made"
+held = "in use by a running process"
+protected = "protected"
+link = "is a link"
+failed = "failed ({code})"
+
 [lang_source]
 flag = "--lang flag"
 env = "KIT9_SWEEP_LANG"

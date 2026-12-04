@@ -71,7 +71,6 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
         (&["plan"], "plan"),
         (&["explain", "abc"], "explain"),
         (&["approve", "plan.json"], "approve"),
-        (&["apply", "--plan", "plan.json"], "apply"),
         (&["runs"], "runs"),
         (&["undo", "r1"], "undo"),
         (&["purge"], "purge"),
@@ -80,7 +79,6 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
         (&["tui"], "tui"),
         (&["mcp"], "mcp"),
         (&["agent", "plan"], "agent plan"),
-        (&["agent", "apply", "--plan", "p.json"], "agent apply"),
         (&["agent", "status"], "agent status"),
     ];
     for (args, name) in cases {
@@ -92,6 +90,18 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
         assert_eq!(v["exit_code"], 1);
         let expected = i18n::format(Lang::En, "error.not_implemented", &[("command", name)]);
         assert_eq!(v["message"], expected, "{args:?}");
+    }
+}
+
+#[test]
+fn apply_with_a_bad_target_prints_an_invalid_plan_error() {
+    for args in [
+        &["apply", "--plan", "plan.json"][..],
+        &["agent", "apply", "--plan", "p.json"][..],
+    ] {
+        let out = run(args, &[]);
+        assert_eq!(out.status.code(), Some(1), "{args:?}");
+        assert_eq!(json(&out)["code"], "invalid_plan", "{args:?}");
     }
 }
 

@@ -12,6 +12,7 @@ publish.workspace = true
 kit9-sweep-core.workspace = true
 kit9-sweep-engine.workspace = true
 kit9-sweep-rules.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
 libc = "0.2"
