@@ -3,7 +3,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Category, Risk, RuleId, Timestamp};
+use crate::{Category, Risk, RuleId, Timestamp, schema_tag};
 
 /// Short stable id of an item within a scan, derived from its path.
 #[derive(
@@ -108,6 +108,24 @@ pub struct Item {
     pub identity: Option<FileIdentity>,
     /// Whether the item is selected by default for a plan.
     pub selected: bool,
+}
+
+/// The latest scan, stored so `plan` and `explain` can reuse it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ScanRecord {
+    pub schema: String,
+    pub created_at: Timestamp,
+    pub items: Vec<Item>,
+}
+
+impl ScanRecord {
+    pub fn new(created_at: Timestamp, items: Vec<Item>) -> Self {
+        Self {
+            schema: schema_tag("scan-record"),
+            created_at,
+            items,
+        }
+    }
 }
 
 #[cfg(test)]

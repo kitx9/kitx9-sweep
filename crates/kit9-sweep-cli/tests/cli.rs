@@ -68,8 +68,6 @@ fn usage_errors_exit_two() {
 #[test]
 fn unimplemented_commands_print_json_error_and_exit_one() {
     let cases: &[(&[&str], &str)] = &[
-        (&["plan"], "plan"),
-        (&["explain", "abc"], "explain"),
         (&["approve", "plan.json"], "approve"),
         (&["runs"], "runs"),
         (&["undo", "r1"], "undo"),
@@ -78,7 +76,6 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
         (&["emergency"], "emergency"),
         (&["tui"], "tui"),
         (&["mcp"], "mcp"),
-        (&["agent", "plan"], "agent plan"),
         (&["agent", "status"], "agent status"),
     ];
     for (args, name) in cases {
@@ -91,6 +88,57 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
         let expected = i18n::format(Lang::En, "error.not_implemented", &[("command", name)]);
         assert_eq!(v["message"], expected, "{args:?}");
     }
+}
+
+/// Runs with an empty, throwaway home so nothing real is scanned or stored.
+fn run_isolated(args: &[&str]) -> (Output, std::path::PathBuf) {
+    let home = std::env::temp_dir().join(format!(
+        "kit9-sweep-cli-test-{}-{}",
+        std::process::id(),
+        args.join("_").replace(['/', '\\', ':'], "")
+    ));
+    std::fs::create_dir_all(&home).unwrap();
+    let h = home.to_str().unwrap().to_owned();
+    let out = run(
+        args,
+        &[
+            ("HOME", &h),
+            ("USERPROFILE", &h),
+            ("LOCALAPPDATA", &h),
+            ("APPDATA", &h),
+            ("XDG_STATE_HOME", &h),
+            ("XDG_CACHE_HOME", &h),
+            ("XDG_CONFIG_HOME", &h),
+            ("XDG_DATA_HOME", &h),
+        ],
+    );
+    (out, home)
+}
+
+#[test]
+fn plan_with_nothing_to_clean_is_empty_json_and_agent_plan_is_json() {
+    for args in [&["plan", "--json"][..], &["agent", "plan"][..]] {
+        let (out, home) = run_isolated(args);
+        assert_eq!(out.status.code(), Some(0), "{args:?}");
+        let v = json(&out);
+        assert_eq!(v["schema"], "kit9-sweep/plan-view@1");
+        assert_eq!(v["totals"]["items"], 0);
+        assert_eq!(v["items"].as_array().unwrap().len(), 0);
+        let _ = std::fs::remove_dir_all(home);
+    }
+}
+
+#[test]
+fn plan_rejects_bad_arguments_and_explain_reports_unknown_paths() {
+    let (out, home) = run_isolated(&["plan", "--free", "lots"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(json(&out)["code"], "invalid_arguments");
+    let _ = std::fs::remove_dir_all(home);
+
+    let (out, home) = run_isolated(&["explain", "/definitely/not/scanned"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(json(&out)["code"], "not_found");
+    let _ = std::fs::remove_dir_all(home);
 }
 
 #[test]

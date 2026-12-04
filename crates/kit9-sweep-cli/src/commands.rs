@@ -8,6 +8,7 @@ use kit9_sweep_engine::usecases::purge::PurgeRequest;
 use kit9_sweep_engine::usecases::scan::{ScanRequest, ScanScope};
 
 use crate::cli::{AgentCommand, Cli, Command, PolicyCommand, ScanArgs, Scope};
+use crate::cmd;
 use crate::output;
 
 pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
@@ -24,6 +25,11 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         } => engine.scan(&scan_request(args)).map(|items| {
             output::print_scan(&items, lang, true);
         }),
+        Command::Plan(args) => return cmd::plan::run(&engine, args, lang, cli.json),
+        Command::Agent {
+            action: AgentCommand::Plan(args),
+        } => return cmd::plan::run(&engine, args, lang, true),
+        Command::Explain { target } => return cmd::explain::run(&engine, target, lang, cli.json),
         Command::Undo { run_id } => engine.undo(&RunId(run_id.clone())).map(drop),
         Command::Purge { purge_now } => engine
             .purge(&PurgeRequest {

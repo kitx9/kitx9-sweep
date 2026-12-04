@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExplainView",
+  "description": "`kit9-sweep/explain@1`: why an item is or is not in a plan.",
+  "type": "object",
+  "properties": {
+    "in_plan": {
+      "type": "boolean"
+    },
+    "item": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ItemView"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "path": {
+      "type": "string"
+    },
+    "plan_hash": {
+      "description": "The newest saved plan that contains the item.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanHash"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reasons": {
+      "description": "Why the item is not selected; empty when it is in a plan.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ReasonView"
+      }
+    },
+    "risk": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Risk"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rule": {
+      "description": "The rule that matched, when the path is a scanned item.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RuleId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "path",
+    "in_plan",
+    "reasons"
+  ],
+  "$defs": {
+    "Category": {
+      "type": "string",
+      "enum": [
+        "xcode",
+        "node",
+        "rust",
+        "go",
+        "python",
+        "java",
+        "package-manager",
+        "containers",
+        "simulators",
+        "browser",
+        "app-cache",
+        "system-cache",
+        "logs",
+        "temp",
+        "project-build",
+        "downloads",
+        "large-old",
+        "other"
+      ]
+    },
+    "HeldBy": {
+      "description": "A process that holds files under an item (open file or working directory).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "pid",
+        "name"
+      ]
+    },
+    "ItemId": {
+      "description": "Short stable id of an item within a scan, derived from its path.",
+      "type": "string"
+    },
+    "ItemView": {
+      "description": "`kit9-sweep/item@1`: an item as shown to agents and humans.",
+      "type": "object",
+      "properties": {
+        "bytes_logical": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "bytes_reclaimable": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "cost": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estimate": {
+          "type": "boolean"
+        },
+        "held_by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HeldBy"
+          }
+        },
+        "id": {
+          "$ref": "#/$defs/ItemId"
+        },
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "risk": {
+          "$ref": "#/$defs/Risk"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "schema": {
+          "type": "string"
+        },
+        "selected": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "path",
+        "category",
+        "risk",
+        "bytes_logical",
+        "bytes_reclaimable",
+        "estimate",
+        "reason",
+        "rule",
+        "held_by",
+        "selected"
+      ]
+    },
+    "PlanHash": {
+      "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "ReasonView": {
+      "description": "One reason an item is, or is not, in a plan.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Stable code, e.g. `held`, `protected`, `min_age`, `risk_filter`.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "Risk": {
+      "oneOf": [
+        {
+          "description": "Rebuilt automatically by the owning tool (build caches, web caches).",
+          "type": "string",
+          "const": "regenerable"
+        },
+        {
+          "description": "Recovered by downloading again (package stores, browser binaries,\nsimulator runtimes). Plans show the cost.",
+          "type": "string",
+          "const": "redownload"
+        },
+        {
+          "description": "Only the user can decide (large and old files, downloads). Listed but\nnever selected automatically.",
+          "type": "string",
+          "const": "user-data"
+        },
+        {
+          "description": "Never part of a plan, even when explicitly requested.",
+          "type": "string",
+          "const": "protected"
+        }
+      ]
+    },
+    "RuleId": {
+      "description": "A rule id: `<group>.<name>`, lowercase ASCII letters, digits and `-`,\nfor example `node.pnpm-store`.",
+      "type": "string"
+    }
+  }
+}

@@ -27,7 +27,7 @@ pub use category::Category;
 pub use error::ErrorCode;
 pub use exit::ExitCode;
 pub use i18n::Lang;
-pub use item::{Bytes, FileIdentity, HeldBy, Item, ItemId};
+pub use item::{Bytes, FileIdentity, HeldBy, Item, ItemId, ScanRecord};
 pub use os::Os;
 pub use plan::{Plan, PlanAction, PlanHash, PlanItem, Totals};
 pub use risk::Risk;

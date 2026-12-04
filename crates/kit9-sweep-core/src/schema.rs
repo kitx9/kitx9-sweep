@@ -3,8 +3,8 @@
 
 use schemars::{Schema, schema_for};
 
-use crate::output::{DoctorView, ErrorView, ItemView, ScanView};
-use crate::{ApplyReport, Approval, Plan, Run, audit::AuditRecord};
+use crate::output::{DoctorView, ErrorView, ExplainView, ItemView, PlanView, ScanView};
+use crate::{ApplyReport, Approval, Plan, Run, ScanRecord, audit::AuditRecord};
 
 /// Every top-level JSON document, keyed by its schema kind.
 pub fn all() -> Vec<(&'static str, Schema)> {
@@ -18,6 +18,9 @@ pub fn all() -> Vec<(&'static str, Schema)> {
         ("apply", schema_for!(ApplyReport)),
         ("audit", schema_for!(AuditRecord)),
         ("doctor", schema_for!(DoctorView)),
+        ("plan-view", schema_for!(PlanView)),
+        ("explain", schema_for!(ExplainView)),
+        ("scan-record", schema_for!(ScanRecord)),
     ]
 }
 
@@ -26,7 +29,7 @@ mod tests {
     #[test]
     fn schemas_generate() {
         let all = super::all();
-        assert_eq!(all.len(), 9);
+        assert_eq!(all.len(), 12);
         for (name, schema) in all {
             let json = serde_json::to_value(&schema).unwrap();
             assert!(json.is_object(), "{name}");

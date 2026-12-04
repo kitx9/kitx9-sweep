@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use kit9_sweep_core::{Approval, Plan, PlanHash, Run, RunId};
+use kit9_sweep_core::{Approval, Plan, PlanHash, Run, RunId, ScanRecord};
 
 use super::PortResult;
 
@@ -17,6 +17,11 @@ pub trait StateStore: Send + Sync {
 
     fn save_approval(&self, approval: &Approval) -> PortResult<()>;
     fn load_approval(&self, hash: &PlanHash) -> PortResult<Option<Approval>>;
+
+    /// Stores the latest scan, replacing the previous one.
+    fn save_scan(&self, scan: &ScanRecord) -> PortResult<()>;
+    /// The latest stored scan, or `None` when there is none yet.
+    fn load_latest_scan(&self) -> PortResult<Option<ScanRecord>>;
 
     fn save_run(&self, run: &Run) -> PortResult<()>;
     fn load_run(&self, id: &RunId) -> PortResult<Run>;

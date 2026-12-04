@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use kit9_sweep_core::{Approval, Plan, PlanHash, Run, RunId};
+use kit9_sweep_core::{Approval, Plan, PlanHash, Run, RunId, ScanRecord};
 
 use crate::ports::{PortError, PortResult, StateStore};
 
@@ -17,6 +17,7 @@ struct StateInner {
     plans: BTreeMap<PlanHash, Plan>,
     approvals: BTreeMap<PlanHash, Approval>,
     runs: BTreeMap<RunId, Run>,
+    scan: Option<ScanRecord>,
 }
 
 impl MemoryStateStore {
@@ -67,6 +68,15 @@ impl StateStore for MemoryStateStore {
 
     fn load_approval(&self, hash: &PlanHash) -> PortResult<Option<Approval>> {
         Ok(self.inner.lock().unwrap().approvals.get(hash).cloned())
+    }
+
+    fn save_scan(&self, scan: &ScanRecord) -> PortResult<()> {
+        self.inner.lock().unwrap().scan = Some(scan.clone());
+        Ok(())
+    }
+
+    fn load_latest_scan(&self) -> PortResult<Option<ScanRecord>> {
+        Ok(self.inner.lock().unwrap().scan.clone())
     }
 
     fn save_run(&self, run: &Run) -> PortResult<()> {

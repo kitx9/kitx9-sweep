@@ -6,7 +6,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::{self, Lang};
-use crate::{Bytes, Category, ErrorCode, HeldBy, Item, ItemId, Risk, RuleId, Totals, schema_tag};
+use crate::{
+    Bytes, Category, ErrorCode, HeldBy, Item, ItemId, Plan, PlanAction, PlanHash, Risk, RuleId,
+    Timestamp, Totals, schema_tag,
+};
 
 /// `kit9-sweep/error@1`: printed on stdout for every failed command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -81,6 +84,86 @@ impl ScanView {
             totals: Totals::of(items),
         }
     }
+}
+
+/// One item of a plan as shown to agents and humans.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PlanItemView {
+    #[serde(flatten)]
+    pub item: ItemView,
+    pub action: PlanAction,
+    pub undoable: bool,
+}
+
+/// `kit9-sweep/plan-view@1`: a plan with rendered text, the confirmation code
+/// a human retypes to approve, and any shortfall against `--free`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PlanView {
+    pub schema: String,
+    pub plan_hash: PlanHash,
+    pub confirmation_code: String,
+    pub created_at: Timestamp,
+    pub expires_at: Timestamp,
+    pub items: Vec<PlanItemView>,
+    pub totals: Totals,
+    /// Bytes still missing when `--free` could not be met.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shortfall_bytes: Option<u64>,
+    /// Where the plan file was written, when `-o` was given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+}
+
+impl PlanView {
+    pub fn render(plan: &Plan, shortfall: Option<u64>, lang: Lang) -> Self {
+        Self {
+            schema: schema_tag("plan-view"),
+            plan_hash: plan.plan_hash.clone(),
+            confirmation_code: plan.plan_hash.confirmation_code(),
+            created_at: plan.created_at,
+            expires_at: plan.expires_at,
+            items: plan
+                .items
+                .iter()
+                .map(|p| PlanItemView {
+                    item: ItemView::render(&p.item, lang),
+                    action: p.action.clone(),
+                    undoable: p.action.undoable(),
+                })
+                .collect(),
+            totals: plan.totals,
+            shortfall_bytes: shortfall,
+            file: None,
+        }
+    }
+}
+
+/// One reason an item is, or is not, in a plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ReasonView {
+    /// Stable code, e.g. `held`, `protected`, `min_age`, `risk_filter`.
+    pub code: String,
+    pub message: String,
+}
+
+/// `kit9-sweep/explain@1`: why an item is or is not in a plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ExplainView {
+    pub schema: String,
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<ItemView>,
+    /// The rule that matched, when the path is a scanned item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<RuleId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risk: Option<Risk>,
+    pub in_plan: bool,
+    /// The newest saved plan that contains the item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_hash: Option<PlanHash>,
+    /// Why the item is not selected; empty when it is in a plan.
+    pub reasons: Vec<ReasonView>,
 }
 
 #[cfg(test)]

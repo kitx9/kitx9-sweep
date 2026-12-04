@@ -265,6 +265,7 @@ dependencies = [
  "libc",
  "objc2",
  "objc2-foundation",
+ "serde",
  "serde_json",
  "windows-sys",
 ]
