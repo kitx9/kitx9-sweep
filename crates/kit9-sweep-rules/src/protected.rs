@@ -97,9 +97,9 @@ pub enum ProtectedMatch {
 pub struct ProtectedList {
     os: Os,
     names: Vec<String>,
-    paths: Vec<PathBuf>,
+    paths: Vec<(PathBuf, Vec<String>)>,
     /// Browser profile roots; the flag says whether cache dirs are exempt.
-    profiles: Vec<(PathBuf, bool)>,
+    profiles: Vec<(PathBuf, Vec<String>, bool)>,
     cache_names: Vec<String>,
 }
 
@@ -165,7 +165,8 @@ impl ProtectedList {
             .chain(&os_section.browser_profiles)
         {
             if let Ok(p) = vars::expand(t, vars) {
-                list.profiles.push((p, true));
+                let comps = components(&p, list.os);
+                list.profiles.push((p, comps, true));
             }
         }
         Ok(list)
@@ -229,13 +230,17 @@ impl ProtectedList {
 
     /// Adds a protected path. The list can only grow.
     pub fn add_path(&mut self, path: impl Into<PathBuf>) {
-        self.paths.push(path.into());
+        let p = path.into();
+        let comps = components(&p, self.os);
+        self.paths.push((p, comps));
     }
 
     /// Adds a browser profile root. Everything inside is protected; roots
     /// added here have no cache exemption.
     pub fn add_browser_profile(&mut self, path: impl Into<PathBuf>) {
-        self.profiles.push((path.into(), false));
+        let p = path.into();
+        let comps = components(&p, self.os);
+        self.profiles.push((p, comps, false));
     }
 
     fn case_insensitive(&self) -> bool {
@@ -251,24 +256,22 @@ impl ProtectedList {
                 return Some(ProtectedMatch::Name(name.clone()));
             }
         }
-        for protected in &self.paths {
-            let pc = components(protected, self.os);
-            if prefix_matches(&pc, &comps, ci) {
+        for (protected, pc) in &self.paths {
+            if prefix_matches(pc, &comps, ci) {
                 return Some(ProtectedMatch::Inside(protected.clone()));
             }
-            if prefix_matches(&comps, &pc, ci) {
+            if prefix_matches(&comps, pc, ci) {
                 return Some(ProtectedMatch::Contains(protected.clone()));
             }
         }
-        for (root, exempt_caches) in &self.profiles {
-            let rc = components(root, self.os);
-            if prefix_matches(&rc, &comps, ci) {
+        for (root, rc, exempt_caches) in &self.profiles {
+            if prefix_matches(rc, &comps, ci) {
                 if *exempt_caches && self.is_cache_exempt(&comps[rc.len()..], ci) {
                     continue;
                 }
                 return Some(ProtectedMatch::Inside(root.clone()));
             }
-            if prefix_matches(&comps, &rc, ci) {
+            if prefix_matches(&comps, rc, ci) {
                 return Some(ProtectedMatch::Contains(root.clone()));
             }
         }

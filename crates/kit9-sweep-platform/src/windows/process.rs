@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::mem::{MaybeUninit, size_of};
-use std::os::windows::ffi::OsStrExt;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 
@@ -9,13 +10,19 @@ use kit9_sweep_engine::ports::{
     EntryKind, FileSystem, PortError, PortResult, ProcessInfo, ProcessProbe,
 };
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_ACCESS_DENIED, ERROR_MORE_DATA, ERROR_SUCCESS, GetLastError, HANDLE,
+    CloseHandle, ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_LOCK_VIOLATION, ERROR_MORE_DATA,
+    ERROR_NO_MORE_FILES, ERROR_SHARING_VIOLATION, ERROR_SUCCESS, GetLastError, HANDLE,
     INVALID_HANDLE_VALUE, MAX_PATH, STILL_ACTIVE, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Security::{
     EqualSid, GetTokenInformation, PSID, TOKEN_QUERY, TOKEN_USER, TokenUser,
 };
-use windows_sys::Win32::Storage::FileSystem::GetFullPathNameW;
+use windows_sys::Win32::Storage::FileSystem::{
+    CreateFileW, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+    FILE_FLAG_OPEN_REPARSE_POINT, FIND_FIRST_EX_LARGE_FETCH, FindClose, FindExInfoBasic,
+    FindExSearchNameMatch, FindFirstFileExW, FindNextFileW, GetFullPathNameW, OPEN_EXISTING,
+    WIN32_FIND_DATAW,
+};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
@@ -114,9 +121,68 @@ fn to_rm_wide(path: &Path) -> PortResult<Vec<u16>> {
     Ok(full)
 }
 
-/// Collects regular files at or under `path` without ever following symlinks,
-/// junctions, or reparse points.
-fn collect_files_no_follow(path: &Path) -> PortResult<Vec<PathBuf>> {
+struct OwnedFindHandle(HANDLE);
+
+impl Drop for OwnedFindHandle {
+    fn drop(&mut self) {
+        if !self.0.is_null() && self.0 != INVALID_HANDLE_VALUE {
+            // SAFETY: `self.0` is a valid FindFirstFileExW search handle owned by this guard.
+            unsafe {
+                FindClose(self.0);
+            }
+        }
+    }
+}
+
+/// Fast sharing-mode pre-filter: tries opening `path` with `DELETE` access and
+/// `dwShareMode = 0` (exclusive, without `FILE_FLAG_DELETE_ON_CLOSE`, so nothing
+/// is modified). Using `DELETE` instead of `FILE_READ_DATA` avoids triggering
+/// antivirus read-on-open scanning while still returning `ERROR_SHARING_VIOLATION`
+/// whenever any process holds an open handle to the file.
+fn is_file_possibly_held(path: &Path) -> bool {
+    let Ok(wide) = to_extended_wide(path) else {
+        return false;
+    };
+    // SAFETY: `wide` is NUL-terminated UTF-16; all pointer parameters are valid or null.
+    let raw = unsafe {
+        CreateFileW(
+            wide.as_ptr(),
+            DELETE,
+            0,
+            null(),
+            OPEN_EXISTING,
+            FILE_FLAG_OPEN_REPARSE_POINT,
+            null_mut(),
+        )
+    };
+    if raw != INVALID_HANDLE_VALUE {
+        let _handle = OwnedHandle(raw);
+        return false;
+    }
+    // SAFETY: `GetLastError` reads the calling thread's last-error code.
+    let err = unsafe { GetLastError() };
+    matches!(err, ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+}
+
+fn is_dot_or_dotdot(name: &[u16]) -> bool {
+    const DOT: u16 = b'.' as u16;
+    name == [DOT] || name == [DOT, DOT]
+}
+
+fn to_find_pattern(dir: &Path) -> PortResult<Vec<u16>> {
+    let mut wide = to_extended_wide(dir)?;
+    wide.pop();
+    if wide.last().copied() != Some(b'\\' as u16) {
+        wide.push(b'\\' as u16);
+    }
+    wide.push(b'*' as u16);
+    wide.push(0);
+    Ok(wide)
+}
+
+/// Collects regular files at or under `path` that appear to be held open by
+/// another process, without ever following symlinks, junctions, or reparse points.
+fn collect_possibly_held_files(path: &Path) -> PortResult<Vec<PathBuf>> {
     let fs = NativeFileSystem;
     let meta = match fs.symlink_metadata(path) {
         Ok(m) => m,
@@ -125,32 +191,76 @@ fn collect_files_no_follow(path: &Path) -> PortResult<Vec<PathBuf>> {
     };
 
     match meta.kind {
-        EntryKind::File => Ok(vec![path.to_path_buf()]),
+        EntryKind::File => {
+            if is_file_possibly_held(path) {
+                Ok(vec![path.to_path_buf()])
+            } else {
+                Ok(Vec::new())
+            }
+        }
         EntryKind::Link | EntryKind::Other => Ok(Vec::new()),
         EntryKind::Dir => {
-            let mut files = Vec::new();
+            let mut held_candidates = Vec::new();
             let mut stack = vec![path.to_path_buf()];
             while let Some(dir) = stack.pop() {
-                let entries = match fs.read_dir(&dir) {
-                    Ok(entries) => entries,
-                    Err(
-                        PortError::PermissionDenied(_)
-                        | PortError::NotFound(_)
-                        | PortError::IsLink(_),
-                    ) => {
+                let Ok(pattern) = to_find_pattern(&dir) else {
+                    continue;
+                };
+                let mut find_data = MaybeUninit::<WIN32_FIND_DATAW>::uninit();
+                // SAFETY: `pattern` is NUL-terminated UTF-16 and `find_data` is a valid out buffer.
+                let raw_find = unsafe {
+                    FindFirstFileExW(
+                        pattern.as_ptr(),
+                        FindExInfoBasic,
+                        find_data.as_mut_ptr().cast(),
+                        FindExSearchNameMatch,
+                        null(),
+                        FIND_FIRST_EX_LARGE_FETCH,
+                    )
+                };
+                if raw_find == INVALID_HANDLE_VALUE {
+                    // SAFETY: `GetLastError` reads the calling thread's last-error code.
+                    let err = unsafe { GetLastError() };
+                    if err == ERROR_FILE_NOT_FOUND || err == ERROR_ACCESS_DENIED {
                         continue;
                     }
-                    Err(err) => return Err(err),
-                };
-                for entry in entries {
-                    match entry.meta.kind {
-                        EntryKind::File => files.push(entry.path),
-                        EntryKind::Dir => stack.push(entry.path),
-                        EntryKind::Link | EntryKind::Other => {}
+                    continue;
+                }
+                let find_handle = OwnedFindHandle(raw_find);
+                // SAFETY: `FindFirstFileExW` succeeded and initialized `find_data`.
+                let mut data = unsafe { find_data.assume_init() };
+
+                loop {
+                    let name_len = data
+                        .cFileName
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(data.cFileName.len());
+                    let name_slice = &data.cFileName[..name_len];
+
+                    if !is_dot_or_dotdot(name_slice) {
+                        let attrs = data.dwFileAttributes;
+                        // Never follow symlinks, junctions, or other reparse points.
+                        if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) == 0 {
+                            let child_path = dir.join(OsString::from_wide(name_slice));
+                            if (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0 {
+                                stack.push(child_path);
+                            } else if is_file_possibly_held(&child_path) {
+                                held_candidates.push(child_path);
+                            }
+                        }
+                    }
+
+                    // SAFETY: `find_handle.0` is a valid search handle and `data` is writable.
+                    let has_next = unsafe { FindNextFileW(find_handle.0, &mut data) };
+                    if has_next == 0 {
+                        // SAFETY: `GetLastError` reads the calling thread's last-error code.
+                        let _ = unsafe { GetLastError() == ERROR_NO_MORE_FILES };
+                        break;
                     }
                 }
             }
-            Ok(files)
+            Ok(held_candidates)
         }
     }
 }
@@ -241,7 +351,7 @@ pub(crate) fn is_pid_alive(pid: u32) -> bool {
 
 impl ProcessProbe for NativeProcessProbe {
     fn holders(&self, path: &Path) -> PortResult<Vec<HeldBy>> {
-        let files = collect_files_no_follow(path)?;
+        let files = collect_possibly_held_files(path)?;
         if files.is_empty() {
             return Ok(Vec::new());
         }

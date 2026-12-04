@@ -146,7 +146,18 @@ pub fn expand(template: &str, vars: &PathVars) -> Result<PathBuf, RulesError> {
         })?
     };
     for part in parts {
-        path.push(part);
+        if vars.os == Os::Windows {
+            path.push(part);
+        } else {
+            // Unix templates always use `/`, even when expanded on a Windows host
+            // (where `PathBuf::push` would insert `\`).
+            let mut s = path.into_os_string();
+            if !s.as_encoded_bytes().ends_with(b"/") {
+                s.push("/");
+            }
+            s.push(part);
+            path = PathBuf::from(s);
+        }
     }
     Ok(path)
 }
@@ -172,10 +183,9 @@ mod tests {
     #[test]
     fn expands_with_vars() {
         let vars = PathVars::new(Os::Linux).with(Var::Cache, "/home/u/.cache");
-        assert_eq!(
-            expand("{cache}/go-build", &vars).unwrap(),
-            PathBuf::from("/home/u/.cache/go-build")
-        );
+        let expanded = expand("{cache}/go-build", &vars).unwrap();
+        assert_eq!(expanded, PathBuf::from("/home/u/.cache/go-build"));
+        assert_eq!(expanded.to_string_lossy(), "/home/u/.cache/go-build");
         assert!(expand("{home}/x", &vars).is_err(), "missing value");
     }
 }
