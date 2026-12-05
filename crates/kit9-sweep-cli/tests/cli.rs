@@ -68,7 +68,6 @@ fn usage_errors_exit_two() {
 #[test]
 fn unimplemented_commands_print_json_error_and_exit_one() {
     let cases: &[(&[&str], &str)] = &[
-        (&["approve", "plan.json"], "approve"),
         (&["runs"], "runs"),
         (&["undo", "r1"], "undo"),
         (&["purge"], "purge"),

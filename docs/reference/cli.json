@@ -162,15 +162,15 @@
         "about": "Approve a plan (requires a TTY and the confirmation code)",
         "args": [
           {
-            "id": "plan",
+            "id": "target",
             "value_names": [
-              "PLAN"
+              "PLAN_HASH|FILE"
             ],
             "required": true,
             "global": false,
             "positional": true,
             "takes_value": true,
-            "help": "Plan file to approve"
+            "help": "Plan hash (64 hex characters) or plan file to approve"
           }
         ]
       },

@@ -37,6 +37,7 @@
         "plan_hash_mismatch",
         "approval_required",
         "approval_needs_tty",
+        "approval_denied",
         "audit_unavailable",
         "permission_denied",
         "partial_run",

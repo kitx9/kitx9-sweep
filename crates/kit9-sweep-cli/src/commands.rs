@@ -44,6 +44,9 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Command::Agent {
             action: AgentCommand::Apply(args),
         } => return crate::cmd::apply::run(&engine, args, lang, true),
+        Command::Approve { target } => {
+            return crate::cmd::approve::run(&engine, target, lang, cli.json);
+        }
         Command::Doctor => return doctor(cli, lang, source),
         Command::Mcp => {
             let server = kit9_sweep_mcp::McpServer::new(engine);

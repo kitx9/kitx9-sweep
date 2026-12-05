@@ -1,4 +1,4 @@
-use kit9_sweep_core::{ErrorCode, ExitCode, PlanHash};
+use kit9_sweep_core::{ErrorCode, ExitCode, PendingApproval, PlanHash};
 
 use crate::PortError;
 
@@ -18,6 +18,8 @@ pub enum EngineError {
     ApprovalRequired(PlanHash),
     #[error("approval requires an interactive terminal")]
     ApprovalNeedsTty,
+    #[error("the plan was not approved")]
+    ApprovalDenied,
     #[error("audit log unavailable: {0}")]
     AuditUnavailable(String),
     #[error("rules: {0}")]
@@ -35,6 +37,7 @@ impl EngineError {
             EngineError::PlanHashMismatch => ErrorCode::PlanHashMismatch,
             EngineError::ApprovalRequired(_) => ErrorCode::ApprovalRequired,
             EngineError::ApprovalNeedsTty => ErrorCode::ApprovalNeedsTty,
+            EngineError::ApprovalDenied => ErrorCode::ApprovalDenied,
             EngineError::AuditUnavailable(_) => ErrorCode::AuditUnavailable,
             EngineError::Rules(_) => ErrorCode::Internal,
             EngineError::Port(PortError::PermissionDenied(_)) => ErrorCode::PermissionDenied,
@@ -46,6 +49,12 @@ impl EngineError {
 
     pub fn exit_code(&self) -> ExitCode {
         self.code().exit_code()
+    }
+}
+
+impl From<PendingApproval> for EngineError {
+    fn from(p: PendingApproval) -> Self {
+        EngineError::ApprovalRequired(p.plan_hash)
     }
 }
 

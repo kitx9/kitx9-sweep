@@ -22,7 +22,7 @@ pub mod run;
 pub mod schema;
 pub mod time;
 
-pub use approval::{Approval, ApprovedBy};
+pub use approval::{Approval, ApprovedBy, PendingApproval};
 pub use category::Category;
 pub use error::ErrorCode;
 pub use exit::ExitCode;

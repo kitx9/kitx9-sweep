@@ -83,8 +83,9 @@ pub enum Command {
         target: String,
     },
     Approve {
-        /// Plan file to approve.
-        plan: PathBuf,
+        /// Plan hash (64 hex characters) or plan file to approve.
+        #[arg(value_name = "PLAN_HASH|FILE")]
+        target: String,
     },
     Apply(ApplyArgs),
     Runs,

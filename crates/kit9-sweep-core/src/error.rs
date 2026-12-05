@@ -16,6 +16,7 @@ pub enum ErrorCode {
     PlanHashMismatch,
     ApprovalRequired,
     ApprovalNeedsTty,
+    ApprovalDenied,
     AuditUnavailable,
     PermissionDenied,
     PartialRun,
@@ -24,7 +25,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 12] = [
+    pub const ALL: [ErrorCode; 13] = [
         ErrorCode::NotImplemented,
         ErrorCode::InvalidArguments,
         ErrorCode::InvalidPlan,
@@ -32,6 +33,7 @@ impl ErrorCode {
         ErrorCode::PlanHashMismatch,
         ErrorCode::ApprovalRequired,
         ErrorCode::ApprovalNeedsTty,
+        ErrorCode::ApprovalDenied,
         ErrorCode::AuditUnavailable,
         ErrorCode::PermissionDenied,
         ErrorCode::PartialRun,

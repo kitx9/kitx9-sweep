@@ -74,6 +74,32 @@ impl Approval {
     }
 }
 
+/// The `code` of every [`PendingApproval`] body.
+pub const PENDING_APPROVAL_CODE: &str = "pending_approval";
+
+/// Why `apply` exits 75: the plan has no valid human approval yet. Printed as
+/// JSON so an agent knows what to tell the human:
+/// `{code: "pending_approval", plan_hash, confirmation_code, how}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PendingApproval {
+    pub code: String,
+    pub plan_hash: PlanHash,
+    pub confirmation_code: String,
+    /// The command a human runs to approve, e.g. `kit9-sweep approve <hash>`.
+    pub how: String,
+}
+
+impl PendingApproval {
+    pub fn new(plan_hash: PlanHash) -> Self {
+        Self {
+            code: PENDING_APPROVAL_CODE.to_owned(),
+            confirmation_code: plan_hash.confirmation_code(),
+            how: format!("kit9-sweep approve {plan_hash}"),
+            plan_hash,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,5 +135,16 @@ mod tests {
         assert!(a.covers(&h, Timestamp(99)));
         assert!(!a.covers(&h, Timestamp(100)));
         assert!(!a.covers(&PlanHash("b".repeat(64)), Timestamp(1)));
+    }
+
+    #[test]
+    fn pending_approval_body() {
+        let h = PlanHash(format!("ab12{}", "0".repeat(60)));
+        let json = serde_json::to_value(PendingApproval::new(h.clone())).unwrap();
+        assert_eq!(json["code"], "pending_approval");
+        assert_eq!(json["plan_hash"], h.as_str());
+        assert_eq!(json["confirmation_code"], "AB12");
+        assert_eq!(json["how"], format!("kit9-sweep approve {h}"));
+        assert_eq!(json.as_object().unwrap().len(), 4);
     }
 }
