@@ -194,7 +194,26 @@
       },
       {
         "name": "runs",
-        "about": "List past runs"
+        "about": "List past runs",
+        "subcommands": [
+          {
+            "name": "show",
+            "about": "Show details of a single run",
+            "args": [
+              {
+                "id": "run_id",
+                "value_names": [
+                  "RUN_ID"
+                ],
+                "required": true,
+                "global": false,
+                "positional": true,
+                "takes_value": true,
+                "help": "Run id from `runs`"
+              }
+            ]
+          }
+        ]
       },
       {
         "name": "undo",

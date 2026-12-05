@@ -145,11 +145,7 @@ fn use_case_stubs_report_not_implemented() {
     let e = &w.engine;
     assert_eq!(e.os(), Os::Linux);
     assert!(matches!(
-        e.purge(&Default::default()),
-        Err(EngineError::NotImplemented("purge"))
-    ));
-    assert!(matches!(
-        e.undo(&RunId("r".into())),
-        Err(EngineError::NotImplemented("undo"))
+        e.policy_uninstall(),
+        Err(EngineError::NotImplemented("policy uninstall"))
     ));
 }

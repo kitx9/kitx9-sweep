@@ -68,9 +68,6 @@ fn usage_errors_exit_two() {
 #[test]
 fn unimplemented_commands_print_json_error_and_exit_one() {
     let cases: &[(&[&str], &str)] = &[
-        (&["runs"], "runs"),
-        (&["undo", "r1"], "undo"),
-        (&["purge"], "purge"),
         (&["policy", "run"], "policy run"),
         (&["emergency"], "emergency"),
         (&["tui"], "tui"),
@@ -207,13 +204,35 @@ fn language_precedence_flag_env_config_default() {
 
 #[test]
 fn json_text_follows_language_codes_do_not() {
-    let out = run(&["--lang", "vi", "runs"], &[]);
+    let out = run(&["--lang", "vi", "emergency"], &[]);
     let v = json(&out);
     assert_eq!(v["code"], "not_implemented");
     assert_eq!(
         v["message"],
-        i18n::format(Lang::Vi, "error.not_implemented", &[("command", "runs")])
+        i18n::format(
+            Lang::Vi,
+            "error.not_implemented",
+            &[("command", "emergency")]
+        )
     );
+}
+
+#[test]
+fn purge_now_without_tty_is_refused() {
+    let out = run(&["purge", "--purge-now"], &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let v = json(&out);
+    assert_eq!(v["schema"], "kit9-sweep/error@1");
+    assert_eq!(v["code"], "approval_needs_tty");
+    assert_eq!(v["exit_code"], 1);
+}
+
+#[test]
+fn runs_show_help_exits_zero() {
+    let out = run(&["runs", "show", "--help"], &[]);
+    assert_eq!(out.status.code(), Some(0));
+    let help = String::from_utf8_lossy(&out.stdout);
+    assert!(help.contains("RUN_ID"), "{help}");
 }
 
 /// Builds a temp home holding a Go build cache; returns (home, go-build dir).

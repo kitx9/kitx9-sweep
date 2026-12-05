@@ -8,5 +8,6 @@ pub mod guard;
 pub mod plan;
 pub mod policy;
 pub mod purge;
+pub mod runs;
 pub mod scan;
 pub mod undo;

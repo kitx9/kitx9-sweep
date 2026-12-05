@@ -2,9 +2,8 @@
 //! so most commands print a `not_implemented` JSON error and exit 1.
 
 use kit9_sweep_core::i18n::LangSource;
-use kit9_sweep_core::{ErrorCode, ExitCode, Lang, RunId};
+use kit9_sweep_core::{ErrorCode, ExitCode, Lang};
 use kit9_sweep_engine::EngineError;
-use kit9_sweep_engine::usecases::purge::PurgeRequest;
 use kit9_sweep_engine::usecases::scan::{ScanRequest, ScanScope};
 
 use crate::cli::{AgentCommand, Cli, Command, PolicyCommand, ScanArgs, Scope};
@@ -30,13 +29,13 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
             action: AgentCommand::Plan(args),
         } => return cmd::plan::run(&engine, args, lang, true),
         Command::Explain { target } => return cmd::explain::run(&engine, target, lang, cli.json),
-        Command::Undo { run_id } => engine.undo(&RunId(run_id.clone())).map(drop),
-        Command::Purge { purge_now } => engine
-            .purge(&PurgeRequest {
-                now: *purge_now,
-                ..PurgeRequest::default()
-            })
-            .map(drop),
+        Command::Runs { action } => {
+            return crate::cmd::runs::run(&engine, action.as_ref(), lang, cli.json);
+        }
+        Command::Undo { run_id } => return crate::cmd::undo::run(&engine, run_id, lang, cli.json),
+        Command::Purge { purge_now } => {
+            return crate::cmd::purge::run(&engine, *purge_now, lang, cli.json);
+        }
         Command::Policy {
             action: PolicyCommand::Uninstall,
         } => engine.policy_uninstall(),
@@ -74,7 +73,7 @@ fn scan_request(args: &ScanArgs) -> ScanRequest {
     }
 }
 
-fn engine_error(lang: Lang, e: &EngineError) -> ExitCode {
+pub(crate) fn engine_error(lang: Lang, e: &EngineError) -> ExitCode {
     let detail = e.to_string();
     let command = match e {
         EngineError::NotImplemented(name) => *name,
@@ -90,7 +89,7 @@ fn command_name(command: &Command) -> String {
         Command::Explain { .. } => "explain".into(),
         Command::Approve { .. } => "approve".into(),
         Command::Apply(_) => "apply".into(),
-        Command::Runs => "runs".into(),
+        Command::Runs { .. } => "runs".into(),
         Command::Undo { .. } => "undo".into(),
         Command::Purge { .. } => "purge".into(),
         Command::Policy { action } => format!(

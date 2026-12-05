@@ -88,7 +88,10 @@ pub enum Command {
         target: String,
     },
     Apply(ApplyArgs),
-    Runs,
+    Runs {
+        #[command(subcommand)]
+        action: Option<RunsCommand>,
+    },
     Undo {
         /// Run id from `runs`.
         run_id: String,
@@ -110,6 +113,14 @@ pub enum Command {
     Agent {
         #[command(subcommand)]
         action: AgentCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum RunsCommand {
+    Show {
+        /// Run id from `runs`.
+        run_id: String,
     },
 }
 
@@ -138,6 +149,7 @@ const SUMMARIES: &[(&[&str], &str)] = &[
     (&["approve"], "cli.cmd.approve"),
     (&["apply"], "cli.cmd.apply"),
     (&["runs"], "cli.cmd.runs"),
+    (&["runs", "show"], "cli.cmd.runs_show"),
     (&["undo"], "cli.cmd.undo"),
     (&["purge"], "cli.cmd.purge"),
     (&["policy"], "cli.cmd.policy"),
