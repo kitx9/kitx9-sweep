@@ -35,3 +35,6 @@ workspace = true
 [dev-dependencies]
 kit9-sweep-engine = { workspace = true, features = ["testing"] }
 serde_json.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+portable-pty = "0.9"

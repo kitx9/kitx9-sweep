@@ -4,7 +4,9 @@ use std::path::Path;
 
 use kit9_sweep_core::i18n::{format, text};
 use kit9_sweep_core::run::SkipReason;
-use kit9_sweep_core::{ApplyReport, ExitCode, Lang, Plan, PlanHash, RunOutcome, RunStatus};
+use kit9_sweep_core::{
+    ApplyReport, ExitCode, Lang, PendingApproval, Plan, PlanHash, RunOutcome, RunStatus,
+};
 use kit9_sweep_engine::{Engine, EngineError};
 
 use crate::cli::ApplyArgs;
@@ -21,6 +23,11 @@ pub fn run(engine: &Engine, args: &ApplyArgs, lang: Lang, json: bool) -> ExitCod
                 print!("{}", render(&report, lang));
             }
             exit_code(&report)
+        }
+        Err(EngineError::ApprovalRequired(hash)) => {
+            // The one body for exit 75: what an agent tells the human.
+            output::print_json(&PendingApproval::new(hash));
+            ExitCode::ApprovalPending
         }
         Err(e) => {
             let detail = e.to_string();

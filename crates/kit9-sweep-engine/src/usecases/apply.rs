@@ -44,7 +44,7 @@ impl Engine {
         if plan.is_expired(now) {
             return Err(EngineError::PlanExpired);
         }
-        self.stored_approval_check(plan)?;
+        self.require_approval(plan, now)?;
 
         let state_dir = self.ports().state.state_dir();
         let guard = self.guard(&state_dir, &[])?;
@@ -92,18 +92,6 @@ impl Engine {
             run_id: run.id.clone(),
         });
         Ok(ApplyReport::from_run(&run, freed_now))
-    }
-
-    /// The approval check, kept in one function: a valid [`Approval`]
-    /// covering the plan hash must exist in the state store.
-    ///
-    /// [`Approval`]: kit9_sweep_core::Approval
-    fn stored_approval_check(&self, plan: &Plan) -> Result<(), EngineError> {
-        let now = self.ports().clock.now();
-        match self.ports().state.load_approval(&plan.plan_hash)? {
-            Some(a) if a.covers(&plan.plan_hash, now) => Ok(()),
-            _ => Err(EngineError::ApprovalRequired(plan.plan_hash.clone())),
-        }
     }
 
     fn audit(&self, event: AuditEvent) -> Result<(), EngineError> {

@@ -1,5 +1,5 @@
-//! Command dispatch. Each command calls the engine; M0 use cases are stubs,
-//! so most commands print a `not_implemented` JSON error and exit 1.
+//! Command dispatch. Each command calls the engine; commands whose use case is
+//! still a stub print a `not_implemented` JSON error and exit 1.
 
 use kit9_sweep_core::i18n::LangSource;
 use kit9_sweep_core::{ErrorCode, ExitCode, Lang};
@@ -16,12 +16,12 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Err(e) => return output::error(lang, ErrorCode::Internal, &[("detail", &e.to_string())]),
     };
     let result: Result<(), EngineError> = match &cli.command {
-        Command::Scan(args) => engine.scan(&scan_request(args)).map(|items| {
+        Command::Scan(args) => engine.scan_and_save(&scan_request(args)).map(|items| {
             output::print_scan(&items, lang, cli.json);
         }),
         Command::Agent {
             action: AgentCommand::Scan(args),
-        } => engine.scan(&scan_request(args)).map(|items| {
+        } => engine.scan_and_save(&scan_request(args)).map(|items| {
             output::print_scan(&items, lang, true);
         }),
         Command::Plan(args) => return cmd::plan::run(&engine, args, lang, cli.json),
