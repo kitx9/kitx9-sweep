@@ -5,9 +5,7 @@ use std::collections::BTreeMap;
 use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::output::{ErrorView, Excluded, ScanView};
-use kitx9_sweep_core::{
-    Category, ErrorCode, ExitCode, Item, Lang, PendingApproval, PlanHash, Totals,
-};
+use kitx9_sweep_core::{Category, ErrorCode, ExitCode, Item, Lang, PendingApproval, Totals};
 use kitx9_sweep_engine::EngineError;
 use serde::Serialize;
 
@@ -29,8 +27,8 @@ pub fn error(lang: Lang, code: ErrorCode, args: &[(&str, &str)]) -> ExitCode {
 
 /// Prints the `pending@1` document and returns exit 75: the one body for
 /// "this plan waits for a human approval".
-pub fn pending_approval(plan_hash: PlanHash) -> ExitCode {
-    print_json(&PendingApproval::new(plan_hash));
+pub fn pending_approval(doc: &PendingApproval) -> ExitCode {
+    print_json(doc);
     ExitCode::ApprovalPending
 }
 
@@ -42,8 +40,8 @@ pub fn not_implemented(lang: Lang, command: &str) -> ExitCode {
 /// for a plan waiting on approval) and returns its exit code. The one place
 /// the CLI maps engine errors to output.
 pub fn engine_error(lang: Lang, e: &EngineError) -> ExitCode {
-    if let EngineError::PendingApproval(hash) = e {
-        return pending_approval(hash.clone());
+    if let Some(doc) = e.pending(lang) {
+        return pending_approval(&doc);
     }
     let view = e.view(lang);
     print_json(&view);

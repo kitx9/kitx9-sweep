@@ -15,7 +15,7 @@ mod state;
 mod tool;
 mod trash;
 
-pub use approver::{ApprovalDecision, Approver};
+pub use approver::{ApprovalDecision, Approver, PolicyDecision};
 pub use audit::AuditLog;
 pub use clock::Clock;
 pub use fs::{DirEntry, EntryKind, FileSystem, FsMeta};

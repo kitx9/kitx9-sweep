@@ -1,6 +1,6 @@
 use kitx9_sweep_core::i18n::{self, Lang};
 use kitx9_sweep_core::output::ErrorView;
-use kitx9_sweep_core::{ErrorCode, ExitCode, ItemId, PendingApproval, PlanHash, RunId};
+use kitx9_sweep_core::{ErrorCode, ExitCode, ItemId, PendingApproval, PlanHash, PolicyGap, RunId};
 
 use crate::PortError;
 use crate::usecases::plan::Exclusion;
@@ -88,15 +88,28 @@ pub enum EngineError {
     PlanExpired,
     #[error("plan content does not match its hash")]
     PlanHashMismatch,
-    #[error("plan {0} is waiting for approval")]
-    PendingApproval(PlanHash),
+    /// No approval covers the plan, and neither does the auto-approve
+    /// policy, for the reasons in `policy_gaps`.
+    #[error("plan {plan_hash} is waiting for approval")]
+    PendingApproval {
+        plan_hash: PlanHash,
+        policy_gaps: Vec<PolicyGap>,
+    },
     #[error("approval requires an interactive terminal")]
     ApprovalNeedsTty,
     #[error("the plan was not approved")]
     ApprovalDenied,
-    /// Too many wrong confirmation codes for this plan in this process.
-    #[error("too many wrong confirmation codes; the plan is locked")]
+    /// Too many wrong confirmation codes for this plan (or for the policy)
+    /// in this process.
+    #[error("too many wrong confirmation codes; locked until restart")]
     ApprovalLocked,
+    /// The auto-approve settings are not valid.
+    #[error("{0}")]
+    InvalidPolicy(String),
+    /// The change turns on or widens auto-approve, so it needs a human to
+    /// type the policy's code through an approver.
+    #[error("turning on or widening auto-approve needs the policy's code")]
+    PolicyNeedsApproval,
     #[error("cannot plan the selection: {0}")]
     Selection(#[from] SelectionError),
     /// The plan already has a run that used its approval up.
@@ -127,7 +140,9 @@ impl EngineError {
             EngineError::InvalidPlan(_) => ErrorCode::InvalidPlan,
             EngineError::PlanExpired => ErrorCode::PlanExpired,
             EngineError::PlanHashMismatch => ErrorCode::PlanHashMismatch,
-            EngineError::PendingApproval(_) => ErrorCode::PendingApproval,
+            EngineError::PendingApproval { .. } => ErrorCode::PendingApproval,
+            EngineError::InvalidPolicy(_) => ErrorCode::InvalidPolicy,
+            EngineError::PolicyNeedsApproval => ErrorCode::PolicyNeedsApproval,
             EngineError::ApprovalNeedsTty => ErrorCode::ApprovalNeedsTty,
             EngineError::ApprovalDenied | EngineError::ApprovalLocked => ErrorCode::ApprovalDenied,
             EngineError::Selection(SelectionError::NoScan) => ErrorCode::NotFound,
@@ -175,7 +190,19 @@ impl EngineError {
         args
     }
 
-    /// The `error@3` document for this error: the one mapping from engine
+    /// The `pending@1` document for [`EngineError::PendingApproval`], with
+    /// the policy gaps in `lang`; `None` for every other error.
+    pub fn pending(&self, lang: Lang) -> Option<PendingApproval> {
+        match self {
+            EngineError::PendingApproval {
+                plan_hash,
+                policy_gaps,
+            } => Some(PendingApproval::new(plan_hash.clone()).with_policy_gaps(policy_gaps, lang)),
+            _ => None,
+        }
+    }
+
+    /// The `error@5` document for this error: the one mapping from engine
     /// errors to JSON, used by the CLI, the TUI and the desktop app.
     pub fn view(&self, lang: Lang) -> ErrorView {
         let args = self.message_args(lang);
@@ -186,7 +213,10 @@ impl EngineError {
 
 impl From<PendingApproval> for EngineError {
     fn from(p: PendingApproval) -> Self {
-        EngineError::PendingApproval(p.plan_hash)
+        EngineError::PendingApproval {
+            plan_hash: p.plan_hash,
+            policy_gaps: p.policy_gaps.iter().map(|g| g.code).collect(),
+        }
     }
 }
 
@@ -198,9 +228,12 @@ mod tests {
     fn maps_to_exit_codes() {
         assert_eq!(EngineError::NotImplemented("scan").exit_code().code(), 1);
         assert_eq!(
-            EngineError::PendingApproval(PlanHash("a".into()))
-                .exit_code()
-                .code(),
+            EngineError::PendingApproval {
+                plan_hash: PlanHash("a".into()),
+                policy_gaps: vec![PolicyGap::PolicyOff],
+            }
+            .exit_code()
+            .code(),
             75
         );
         assert_eq!(

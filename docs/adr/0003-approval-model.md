@@ -21,16 +21,19 @@ reviewed, and the agent needs an unambiguous "wait" signal.
 * Plans contain message keys, never rendered text, so the hash does not
   depend on the display language.
 * **Approval records** `{plan_hash, by, at, expires_at}` are stored in the
-  state directory. `by` is `tty`, `tui`, `gui` or `policy:<policy_hash>`.
-  There is no agent channel.
+  state directory. `by` is `tty`, `tui` or `gui`. There is no agent
+  channel. A run the auto-approve policy let happen records `approved_by:
+  policy` with the policy hash instead; see
+  [ADR 0010](0010-auto-approve-policy.md).
 * **TTY approval** requires an interactive stdin and retyping a 4-character
   confirmation code: the first four hex characters of the hash, uppercased.
-* **Exit code 75** (`EX_TEMPFAIL`) from `apply` and `policy run` means
-  "waiting for approval, retry later". Agents poll or ask the human; they do
-  not treat it as a failure. The body is one document, `kitx9-sweep/pending@1`
-  (`code: "pending_approval"`, the plan hash, the confirmation code and the
-  command the human must run); the same code is the `ErrorCode` value on
-  every other surface.
+* **Exit code 75** (`EX_TEMPFAIL`) from `apply` means "waiting for
+  approval, retry later". Agents poll or ask the human; they do not treat it
+  as a failure. The body is one document, `kitx9-sweep/pending@1`
+  (`code: "pending_approval"`, the plan hash, the confirmation code, the
+  command the human must run, and `policy_gaps`: why the auto-approve policy
+  did not cover the plan); the same code is the `ErrorCode` value on every
+  other surface.
 * All exit codes (0, 1, 2, 3, 75, 77) are defined once, in
   `kitx9_sweep_core::ExitCode`.
 * A golden test pins the hash of a sample plan. Changing the canonical form
@@ -56,10 +59,23 @@ reviewed, and the agent needs an unambiguous "wait" signal.
   never blocks.
 * `approve` and `apply` also check the plan against the engine's rules
   before anything else: a known schema version, every item's rule known,
-  every action exactly the one its rule gives, and totals equal to the sum
-  of the items. A plan file's hash is computed by whoever wrote the file, so
+  every item's path one its rule targets on this system, its category,
+  risk and reason the rule's, every action exactly the one its rule gives,
+  no two items for one directory or one inside another, and totals equal
+  to the sum of the items. A plan file's hash is computed by whoever wrote the file, so
   it binds the approval to the content but does not vouch for it. Plans are
   `plan@3` (and `scan-record@3`): unknown fields are rejected.
+
+## Amendment: auto-approve policy (2026-12-06)
+
+A human may turn on an auto-approve policy once; `apply` then runs plans the
+policy covers without a per-plan code. Turning it on or widening it needs
+the policy's own code, typed by hand like a plan code; turning it off or
+narrowing it needs none; agents can only read it. The rules above (used-up
+plans, rules check, apply lock, re-verification) apply to policy runs too,
+and a plan the policy approves must also match, item by item, what its
+rules find on disk at apply time.
+See [ADR 0010](0010-auto-approve-policy.md).
 
 ## Consequences
 

@@ -4,7 +4,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    FileIdentity, ItemId, PlanHash, RUN_SCHEMA_VERSION, Timestamp, schema_tag, schema_tag_version,
+    ApprovedBy, FileIdentity, ItemId, PlanHash, PolicyHash, RUN_SCHEMA_VERSION, Timestamp,
+    schema_tag, schema_tag_version,
 };
 
 /// Run id: unique per apply, sortable by start time. The form is
@@ -211,6 +212,17 @@ pub struct Run {
     pub finished_at: Option<Timestamp>,
     pub status: RunStatus,
     pub entries: Vec<RunEntry>,
+    /// Who let the run happen: a human surface, or `policy`. Absent in runs
+    /// written before `run@4`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_by: Option<ApprovedBy>,
+    /// The auto-approve policy that covered the plan, when `approved_by` is
+    /// `policy`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_hash: Option<PolicyHash>,
+    /// Whether the run started without a human approving this plan.
+    #[serde(default)]
+    pub auto: bool,
 }
 
 impl Run {
@@ -223,6 +235,9 @@ impl Run {
             finished_at: None,
             status: RunStatus::Completed,
             entries: vec![],
+            approved_by: None,
+            policy_hash: None,
+            auto: false,
         }
     }
 

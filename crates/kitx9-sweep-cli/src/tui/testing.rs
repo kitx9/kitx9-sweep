@@ -210,7 +210,7 @@ pub fn sample_items() -> Vec<Item> {
             "/home/u/.npm/_cacache",
             Category::Node,
             "node.npm-cache",
-            Risk::Regenerable,
+            Risk::Redownload,
             1536,
         ),
         estimate,

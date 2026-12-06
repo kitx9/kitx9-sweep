@@ -29,7 +29,7 @@ Dependencies point inward only (see [ADR 0001](adr/0001-layering.md)).
 | `kitx9-sweep-engine` | Use cases (`scan`, `plan`, `approve`, `apply`, `undo`, `purge`, `policy`) and the port traits; in-memory fakes behind the `testing` feature | only through ports |
 | `kitx9-sweep-platform` | Adapters implementing the ports, one module per OS, one file per port per OS | yes |
 | `kitx9-sweep-mcp` | MCP server on stdio (agent subset) | stdio |
-| `kitx9-sweep-cli` | The `kitx9-sweep` binary: human commands, `agent …`, `policy run`, TUI (feature `tui`) | yes |
+| `kitx9-sweep-cli` | The `kitx9-sweep` binary: human commands, `agent …`, `policy show`/`policy auto on|off`, TUI (feature `tui`) | yes |
 
 ## Ports
 
@@ -38,10 +38,10 @@ Dependencies point inward only (see [ADR 0001](adr/0001-layering.md)).
 | `FileSystem` | Read-only walking with link-free metadata | `lstat`, `(st_dev, st_ino)` | volume serial + file index, `\\?\` long paths | `lstat`, `(st_dev, st_ino)` |
 | `Trash` | Move to trash, restore, purge own items | `~/.Trash` | Recycle Bin | freedesktop trash |
 | `ProcessProbe` | Directories held by running processes | `libproc` | Restart Manager | `/proc/*/fd`, `/proc/*/cwd` |
-| `Scheduler` | Unattended policy runs | LaunchAgent | Task Scheduler | systemd user timer |
-| `Approver` | Interactive approval | TTY/TUI/GUI, optional Touch ID | TTY/TUI/GUI, optional Windows Hello | TTY/TUI/GUI |
+| `Scheduler` | Scheduled runs (not used yet) | LaunchAgent | Task Scheduler | systemd user timer |
+| `Approver` | Interactive approval of plans, and of turning on or widening auto-approve | TTY/TUI/GUI, optional Touch ID | TTY/TUI/GUI, optional Windows Hello | TTY/TUI/GUI |
 | `AuditLog` | Durable append-only `audit.jsonl` | common | common | common |
-| `StateStore` | Plans, approvals, runs in the state directory | common | common | common |
+| `StateStore` | Plans, approvals, runs and the auto-approve policy in the state directory | common | common | common |
 | `Clock` | Wall-clock time | common | common | common |
 | `ToolRunner` | A tool's own cleanup and path-query commands, no shell | common | common | common |
 
@@ -60,7 +60,19 @@ implementation there: a plan's status (`Engine::plan_status`), which scan
 items a human may select (`Engine::selection_exclusions`, the `plannable`
 flag of `item@3`) and planning exactly that selection
 (`Engine::plan_selected`), wrong-code limits (`ApprovalAttempts`), and
-"waiting for approval" as the `pending@1` document (`Engine::apply_or_pending`).
+"waiting for approval" as the `pending@1` document (`Engine::apply_or_pending`),
+and whether the auto-approve policy covers a plan (`Engine::policy_coverage`).
+
+## Auto-approve
+
+A human may turn on an auto-approve policy once
+([ADR 0010](adr/0010-auto-approve-policy.md)). When a plan has no approval
+of its own, `apply` checks `policy.json`: if the policy is on and covers
+every item (risk, native command, size), the run goes ahead and records
+`approved_by: policy` with the policy hash; otherwise `apply` returns
+`pending@1` with the reasons (`policy_gaps`). Turning it on or widening it
+goes through an `Approver` with the policy's own 4-character code; turning
+it off or narrowing it needs none; `agent policy` only reads it.
 
 ## Cross-platform rules
 
@@ -79,7 +91,7 @@ flag of `item@3`) and planning exactly that selection
 
 ```text
 scan ──► plan (plan.json + plan_hash) ──► approve ──► apply --plan plan.json
-                                  (TTY / TUI / GUI / policy)    │
+                           (TTY / TUI / GUI, or auto-approve)   │
                                                                 ├─ re-verify each item: identity, mtime,
                                                                 │  size, not held, not a link, not protected
                                                                 ├─ write audit record FIRST (stop on failure)
@@ -112,7 +124,7 @@ Per-user state directory (`kitx9_sweep_platform::state_dir()`):
 | Windows | `%LOCALAPPDATA%\kitx9-sweep\` |
 | Linux | `$XDG_STATE_HOME/kitx9-sweep/` (default `~/.local/state/kitx9-sweep/`) |
 
-It holds `plans/`, `approvals/`, `runs/` and `audit.jsonl`, and is itself on
+It holds `plans/`, `approvals/`, `runs/`, `policy.json` and `audit.jsonl`, and is itself on
 the protected list. The CLI, MCP server and desktop app share it, so a plan an
 agent creates is visible to every approval surface at once.
 
@@ -129,5 +141,5 @@ Defined once in `kitx9_sweep_core::ExitCode`:
 | 75 | Waiting for human approval; retry later (`EX_TEMPFAIL`) |
 | 77 | Missing permission, usually Full Disk Access (`EX_NOPERM`) |
 
-Every failure prints a `kitx9-sweep/error@4` JSON document on stdout with a
+Every failure prints a `kitx9-sweep/error@5` JSON document on stdout with a
 stable `code` and a localized `message`.

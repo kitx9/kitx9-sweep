@@ -15,8 +15,8 @@
   `just reference`, and `pnpm --dir apps/desktop/ui gen:types`.
 * **One casing rule in JSON: `snake_case`** for field names, error codes and every enum value or tag
   (`user_data`, `native_command`, `in_trash`, `identity_mismatch`, `pending_approval`). Never kebab-case or
-  camelCase. Rust enums use `#[serde(rename_all = "snake_case")]`; the exceptions are single-word values and
-  the `ApprovedBy` strings (`tty`, `policy:<hash>`). Rule ids and file names (`app-cache.vscode`, `app-cache.toml`)
+  camelCase. Rust enums use `#[serde(rename_all = "snake_case")]`; the exception is single-word values.
+  Rule ids and file names (`app-cache.vscode`, `app-cache.toml`)
   are identifiers, not enum values, and keep their hyphens.
 * **Views live in core**: every JSON document a surface prints (runs, run-detail, undo, purge, pending, plan-view)
   is defined once in `kitx9-sweep-core/src/output.rs` with `JsonSchema` and registered in `schema::all`. The CLI,
@@ -38,7 +38,8 @@
 * **One engine error mapper**: `EngineError::view(lang)` builds the `error@3` document; surfaces never map error
   codes themselves.
 * **Case-insensitive paths**: ask `Os::case_insensitive()` (macOS and Windows); never match on `Os` variants for it.
-* **Agent surfaces cannot approve**: no approval path in `agent …`, MCP or SDKs.
+* **Agent surfaces cannot approve**: no approval path in `agent …`, MCP or SDKs, and no way to write the
+  auto-approve policy (`agent policy` only reads it; ADR 0010).
 * **Decisions** worth remembering go in an ADR; planned work in a spec under `docs/specs/`.
 * **Commits**: short imperative subject with a scope (`engine: dedup nested items`), body says why.
 * **CI** is `workflow_dispatch` only. Nothing runs on push.

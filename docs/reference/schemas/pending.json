@@ -18,6 +18,14 @@
     "plan_hash": {
       "$ref": "#/$defs/PlanHash"
     },
+    "policy_gaps": {
+      "description": "Why the auto-approve policy did not cover the plan (ADR 0010), e.g.\n`policy_off`, `user_data_item`, `over_max_bytes`.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PolicyGapView"
+      }
+    },
     "schema": {
       "type": "string"
     }
@@ -33,6 +41,67 @@
     "PlanHash": {
       "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
       "type": "string"
+    },
+    "PolicyGap": {
+      "description": "Why the policy did not cover a plan. The order is the report order.",
+      "oneOf": [
+        {
+          "description": "Auto-approve is off (or no policy is stored).",
+          "type": "string",
+          "const": "policy_off"
+        },
+        {
+          "description": "The policy is past its `expires_at`.",
+          "type": "string",
+          "const": "policy_expired"
+        },
+        {
+          "description": "`policy.json` cannot be read; treated as off.",
+          "type": "string",
+          "const": "policy_invalid"
+        },
+        {
+          "description": "An item has risk `user_data` and the policy does not allow it.",
+          "type": "string",
+          "const": "user_data_item"
+        },
+        {
+          "description": "An item has risk `protected` (never covered).",
+          "type": "string",
+          "const": "protected_item"
+        },
+        {
+          "description": "An item runs a native command and the policy does not allow it.",
+          "type": "string",
+          "const": "native_command_item"
+        },
+        {
+          "description": "The plan is larger than `max_bytes`.",
+          "type": "string",
+          "const": "over_max_bytes"
+        },
+        {
+          "description": "An item is not what its rule finds on disk now (another path, risk,\ncategory, object or a larger size, or it is held, protected, too\nyoung or contains another item). Checked only when everything else\nis covered, by re-deriving every item through its rule.",
+          "type": "string",
+          "const": "item_not_from_rule"
+        }
+      ]
+    },
+    "PolicyGapView": {
+      "description": "One reason in `pending@1` `policy_gaps`: a stable code and its text.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/PolicyGap"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
     }
   }
 }

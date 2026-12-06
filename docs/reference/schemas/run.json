@@ -3,6 +3,22 @@
   "title": "Run",
   "type": "object",
   "properties": {
+    "approved_by": {
+      "description": "Who let the run happen: a human surface, or `policy`. Absent in runs\nwritten before `run@4`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovedBy"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "auto": {
+      "description": "Whether the run started without a human approving this plan.",
+      "type": "boolean",
+      "default": false
+    },
     "entries": {
       "type": "array",
       "items": {
@@ -25,6 +41,17 @@
     "plan_hash": {
       "$ref": "#/$defs/PlanHash"
     },
+    "policy_hash": {
+      "description": "The auto-approve policy that covered the plan, when `approved_by` is\n`policy`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PolicyHash"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "schema": {
       "type": "string"
     },
@@ -44,6 +71,16 @@
     "entries"
   ],
   "$defs": {
+    "ApprovedBy": {
+      "description": "The channel that produced an approval: `tty`, `tui`, `gui` or `policy`.\n\n`policy` means the auto-approve policy covered the plan at apply time\n(ADR 0010); the run and the audit record carry the policy hash next to\nit. Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on\npurpose: they cannot approve.",
+      "type": "string",
+      "enum": [
+        "tty",
+        "tui",
+        "gui",
+        "policy"
+      ]
+    },
     "FileIdentity": {
       "description": "Identity of a file system object, recorded at scan time and re-checked\nright before any action.\n\nOn macOS and Linux `device`/`inode` are `st_dev`/`st_ino`. On Windows they\nare the volume serial number and the file index.",
       "type": "object",
@@ -86,6 +123,10 @@
     },
     "PlanHash": {
       "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "PolicyHash": {
+      "description": "blake3 of a policy document's canonical JSON, as 64 lowercase hex\ncharacters. The document has no hash field of its own.",
       "type": "string"
     },
     "RunEntry": {

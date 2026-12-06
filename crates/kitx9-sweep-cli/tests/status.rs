@@ -146,7 +146,7 @@ fn pending_approval_exits_75() {
     let plan = h.plan("a", 0);
     let (code, v) = status(&h, &plan);
     assert_eq!(code, Some(75));
-    assert_eq!(v["schema"], "kitx9-sweep/status@1");
+    assert_eq!(v["schema"], "kitx9-sweep/status@2");
     assert_eq!(v["state"], "pending_approval");
     assert_eq!(v["plan_hash"], plan.plan_hash.as_str());
     assert_eq!(v["expires_at"], plan.expires_at.unix_ms());
@@ -245,7 +245,7 @@ fn without_a_plan_it_lists_recent_plans_and_runs_and_changes_nothing() {
     let empty = h.run(&["agent", "status"]);
     assert_eq!(empty.status.code(), Some(0));
     let v = json(&empty);
-    assert_eq!(v["schema"], "kitx9-sweep/status@1");
+    assert_eq!(v["schema"], "kitx9-sweep/status@2");
     assert_eq!(
         (
             v["plans"].as_array().unwrap().len(),

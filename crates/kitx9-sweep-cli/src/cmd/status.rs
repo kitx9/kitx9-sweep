@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use kitx9_sweep_core::output::{
-    PlanState, PlanStatusView, RecentStatusView, RunStatusView, StatusView,
+    PlanState, PlanStatusView, PolicyStateView, RecentStatusView, RunStatusView, StatusView,
 };
 use kitx9_sweep_core::{ErrorCode, ExitCode, Lang, Plan, PlanHash, schema_tag};
 use kitx9_sweep_engine::usecases::status::PlanStateReport;
@@ -54,9 +54,14 @@ fn execute(
     };
     let Some(plan) = plan else {
         let recent = engine.recent_status()?;
+        let auto_approve = engine.policy_status().view(lang);
         let view = RecentStatusView {
             schema: schema_tag("status"),
-            plans: recent.plans.iter().map(|r| plan_view(r, lang)).collect(),
+            plans: recent
+                .plans
+                .iter()
+                .map(|r| plan_view(r, auto_approve.clone(), lang))
+                .collect(),
             runs: recent
                 .runs
                 .iter()
@@ -67,30 +72,33 @@ fn execute(
                     status: r.status,
                 })
                 .collect(),
+            auto_approve,
         };
         return Ok((StatusView::Recent(view), ExitCode::Success));
     };
     let report = engine.plan_state(&plan)?;
+    let auto_approve = engine.policy_status().view(lang);
     match report.state {
         PlanState::Expired => Err(EngineError::PlanExpired.into()),
         PlanState::PendingApproval => Ok((
-            StatusView::Plan(plan_view(&report, lang)),
+            StatusView::Plan(plan_view(&report, auto_approve, lang)),
             ExitCode::ApprovalPending,
         )),
         _ => Ok((
-            StatusView::Plan(plan_view(&report, lang)),
+            StatusView::Plan(plan_view(&report, auto_approve, lang)),
             ExitCode::Success,
         )),
     }
 }
 
-fn plan_view(r: &PlanStateReport, lang: Lang) -> PlanStatusView {
+fn plan_view(r: &PlanStateReport, auto_approve: PolicyStateView, lang: Lang) -> PlanStatusView {
     PlanStatusView::render(
         &r.plan_hash,
         r.state,
         r.expires_at,
         r.approval.as_ref(),
         r.run.as_ref().map(|s| &s.id),
+        auto_approve,
         lang,
     )
 }

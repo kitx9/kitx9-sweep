@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use kitx9_sweep_core::{Approval, Plan, PlanHash, Run, RunId, ScanRecord};
+use kitx9_sweep_core::{Approval, Plan, PlanHash, Policy, Run, RunId, ScanRecord};
 
 use crate::ports::{PlanLock, PortError, PortResult, StateStore};
 
@@ -32,6 +32,8 @@ struct StateInner {
     runs: BTreeMap<RunId, Run>,
     unreadable_runs: BTreeSet<RunId>,
     scan: Option<ScanRecord>,
+    policy: Option<Policy>,
+    policy_unreadable: bool,
 }
 
 impl MemoryStateStore {
@@ -45,6 +47,12 @@ impl MemoryStateStore {
 }
 
 impl MemoryStateStore {
+    /// Makes `load_policy` fail, like a corrupt `policy.json`, until the
+    /// next `save_policy`.
+    pub fn set_policy_unreadable(&self) {
+        self.inner.lock().unwrap().policy_unreadable = true;
+    }
+
     /// Makes run `id` show up in `list_runs` but fail to load, like a corrupt
     /// run file.
     pub fn add_unreadable_run(&self, id: &str) {
@@ -95,6 +103,21 @@ impl StateStore for MemoryStateStore {
 
     fn load_approval(&self, hash: &PlanHash) -> PortResult<Option<Approval>> {
         Ok(self.inner.lock().unwrap().approvals.get(hash).cloned())
+    }
+
+    fn save_policy(&self, policy: &Policy) -> PortResult<()> {
+        let mut inner = self.inner.lock().unwrap();
+        inner.policy = Some(policy.clone());
+        inner.policy_unreadable = false;
+        Ok(())
+    }
+
+    fn load_policy(&self) -> PortResult<Option<Policy>> {
+        let inner = self.inner.lock().unwrap();
+        if inner.policy_unreadable {
+            return Err(PortError::Io("policy.json: corrupt".into()));
+        }
+        Ok(inner.policy.clone())
     }
 
     fn save_scan(&self, scan: &ScanRecord) -> PortResult<()> {

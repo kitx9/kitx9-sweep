@@ -54,15 +54,6 @@ impl Risk {
     pub const fn auto_selectable(self) -> bool {
         matches!(self, Risk::Regenerable | Risk::Redownload)
     }
-
-    /// Whether an approved policy may act on this risk unattended.
-    pub const fn policy_allowed(self, allow_redownload: bool) -> bool {
-        match self {
-            Risk::Regenerable => true,
-            Risk::Redownload => allow_redownload,
-            Risk::UserData | Risk::Protected => false,
-        }
-    }
 }
 
 impl std::str::FromStr for Risk {
@@ -107,14 +98,9 @@ mod tests {
     }
 
     #[test]
-    fn policy_and_plan_gates() {
+    fn plan_gates() {
         assert!(!Risk::Protected.plannable());
         assert!(Risk::UserData.plannable());
         assert!(!Risk::UserData.auto_selectable());
-        assert!(Risk::Regenerable.policy_allowed(false));
-        assert!(!Risk::Redownload.policy_allowed(false));
-        assert!(Risk::Redownload.policy_allowed(true));
-        assert!(!Risk::UserData.policy_allowed(true));
-        assert!(!Risk::Protected.policy_allowed(true));
     }
 }

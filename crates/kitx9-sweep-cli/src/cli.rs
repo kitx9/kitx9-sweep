@@ -136,11 +136,36 @@ pub enum RunsCommand {
 
 #[derive(Debug, Subcommand)]
 pub enum PolicyCommand {
-    Check,
-    Approve,
-    Run,
-    Install,
-    Uninstall,
+    Show,
+    Auto {
+        #[command(subcommand)]
+        action: AutoCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AutoCommand {
+    On(AutoOnArgs),
+    Off,
+}
+
+/// The limits of `policy auto on`. Leaving a flag out keeps the guard rail
+/// at its default: no user data, no native commands, no size limit, no
+/// expiry.
+#[derive(Debug, Clone, Args)]
+pub struct AutoOnArgs {
+    /// Also run plans with user data items without a code.
+    #[arg(long)]
+    pub allow_user_data: bool,
+    /// Also run native cleanup commands (not undoable) without a code.
+    #[arg(long)]
+    pub allow_native_commands: bool,
+    /// Largest plan one apply may run without a code, e.g. 20G.
+    #[arg(long, value_name = "SIZE")]
+    pub max_size: Option<String>,
+    /// Turn auto-approve off by itself after this long, e.g. 30d or 2w.
+    #[arg(long, value_name = "AGE")]
+    pub expires: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -149,6 +174,8 @@ pub enum AgentCommand {
     Plan(PlanArgs),
     Apply(ApplyArgs),
     Status(StatusArgs),
+    /// Read-only: agents cannot change the policy.
+    Policy,
 }
 
 /// Subcommand path -> message key for its summary.
@@ -163,11 +190,10 @@ const SUMMARIES: &[(&[&str], &str)] = &[
     (&["undo"], "cli.cmd.undo"),
     (&["purge"], "cli.cmd.purge"),
     (&["policy"], "cli.cmd.policy"),
-    (&["policy", "check"], "cli.cmd.policy_check"),
-    (&["policy", "approve"], "cli.cmd.policy_approve"),
-    (&["policy", "run"], "cli.cmd.policy_run"),
-    (&["policy", "install"], "cli.cmd.policy_install"),
-    (&["policy", "uninstall"], "cli.cmd.policy_uninstall"),
+    (&["policy", "show"], "cli.cmd.policy_show"),
+    (&["policy", "auto"], "cli.cmd.policy_auto"),
+    (&["policy", "auto", "on"], "cli.cmd.policy_auto_on"),
+    (&["policy", "auto", "off"], "cli.cmd.policy_auto_off"),
     (&["doctor"], "cli.cmd.doctor"),
     (&["emergency"], "cli.cmd.emergency"),
     (&["tui"], "cli.cmd.tui"),
@@ -177,6 +203,7 @@ const SUMMARIES: &[(&[&str], &str)] = &[
     (&["agent", "plan"], "cli.cmd.agent_plan"),
     (&["agent", "apply"], "cli.cmd.agent_apply"),
     (&["agent", "status"], "cli.cmd.agent_status"),
+    (&["agent", "policy"], "cli.cmd.agent_policy"),
 ];
 
 /// The clap command with summaries rendered in `lang`.

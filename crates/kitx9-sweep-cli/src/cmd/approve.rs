@@ -11,10 +11,12 @@ use std::sync::Mutex;
 use kitx9_sweep_core::display::{duration, size};
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::{
-    Approval, ApprovedBy, ErrorCode, ExitCode, Lang, Plan, PlanAction, Timestamp,
+    Approval, ApprovedBy, ErrorCode, ExitCode, Lang, Plan, PlanAction, Policy, Timestamp,
 };
 use kitx9_sweep_engine::Engine;
-use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortError, PortResult};
+use kitx9_sweep_engine::ports::{
+    ApprovalDecision, Approver, PolicyDecision, PortError, PortResult,
+};
 
 use crate::output;
 use crate::plan_file::{Target, load_plan_target};
@@ -57,9 +59,9 @@ pub fn run(engine: &Engine, target: &str, lang: Lang, json: bool) -> ExitCode {
     }
 }
 
-/// Approves on an interactive terminal: shows the plan, then asks the human
-/// to retype the confirmation code. Anything else, including end of input,
-/// is a denial.
+/// Approves on an interactive terminal: shows the plan (or the proposed
+/// auto-approve policy), then asks the human to retype the confirmation
+/// code. Anything else, including end of input, is a denial.
 pub struct TtyApprover<R, W> {
     lang: Lang,
     io: Mutex<(R, W)>,
@@ -121,6 +123,57 @@ impl<R: BufRead + Send, W: Write + Send> Approver for TtyApprover<R, W> {
             now,
             plan.expires_at,
         )))
+    }
+
+    fn request_policy(
+        &self,
+        policy: &Policy,
+        _current: Option<&Policy>,
+        now: Timestamp,
+    ) -> PortResult<PolicyDecision> {
+        let lang = self.lang;
+        let mut guard = self.io.lock().unwrap_or_else(|e| e.into_inner());
+        let (input, out) = &mut *guard;
+        let hash = policy.hash();
+        let io_err = |e: io::Error| PortError::Io(e.to_string());
+
+        writeln!(
+            out,
+            "{}",
+            format(lang, "policy.proposed", &[("hash", hash.as_str())])
+        )
+        .map_err(io_err)?;
+        out.write_all(
+            crate::cmd::policy::render_limits(policy, now, lang, |ts| {
+                kitx9_sweep_platform::local_utc_offset_secs(ts)
+            })
+            .as_bytes(),
+        )
+        .map_err(io_err)?;
+        writeln!(out).map_err(io_err)?;
+        write!(
+            out,
+            "{}",
+            format(
+                lang,
+                "policy.prompt",
+                &[("code", &hash.confirmation_code())]
+            )
+        )
+        .map_err(io_err)?;
+        out.flush().map_err(io_err)?;
+
+        let mut line = String::new();
+        let read = input.read_line(&mut line).map_err(io_err)?;
+        if read == 0 || !hash.matches_code(&line) {
+            if read == 0 {
+                writeln!(out).map_err(io_err)?;
+            }
+            writeln!(out, "{}", text(lang, "policy.wrong_code")).map_err(io_err)?;
+            out.flush().map_err(io_err)?;
+            return Ok(PolicyDecision::Denied);
+        }
+        Ok(PolicyDecision::Approved(hash))
     }
 }
 
@@ -268,6 +321,45 @@ mod tests {
         // The full hash is not the code either.
         let (decision, _) = ask(&format!("{}\n", plan().plan_hash));
         assert_eq!(decision, ApprovalDecision::Denied);
+    }
+
+    #[test]
+    fn policy_prompt_needs_the_policy_code() {
+        use kitx9_sweep_core::{HumanSurface, PolicySettings};
+
+        let policy = Policy::new(
+            &PolicySettings {
+                enabled: true,
+                ..PolicySettings::default()
+            },
+            NOW,
+            HumanSurface::Tty,
+        );
+        let hash = policy.hash();
+        let code = hash.confirmation_code();
+        let ask = |typed: &str| {
+            let approver = TtyApprover::new(Lang::En, Cursor::new(typed.to_owned()), Vec::new());
+            let decision = approver.request_policy(&policy, None, NOW).unwrap();
+            let (_, out) = approver.into_inner();
+            (decision, String::from_utf8(out).unwrap())
+        };
+        let (decision, out) = ask(&format!(" {} \n", code.to_lowercase()));
+        assert_eq!(decision, PolicyDecision::Approved(hash.clone()));
+        assert!(out.contains(&code) && out.contains(hash.as_str()), "{out}");
+        assert!(out.contains("User data items: not allowed"), "{out}");
+
+        let wrong = if code == "0000" { "1111" } else { "0000" };
+        for typed in [format!("{wrong}\n"), String::new(), "y\n".into()] {
+            let (decision, out) = ask(&typed);
+            assert_eq!(decision, PolicyDecision::Denied, "{typed:?}");
+            assert!(out.contains(&text(Lang::En, "policy.wrong_code")));
+        }
+        // The plan's code scheme does not leak across: a plan code is not
+        // the policy code (unless the hashes happen to share a prefix).
+        let plan_code = plan().plan_hash.confirmation_code();
+        if plan_code != code {
+            assert_eq!(ask(&format!("{plan_code}\n")).0, PolicyDecision::Denied);
+        }
     }
 
     #[test]

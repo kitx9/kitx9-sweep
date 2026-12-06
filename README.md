@@ -64,6 +64,12 @@ carry a `~`.
 A plan is a fixed list of paths, hashed with BLAKE3. Approval binds to that hash: change one item and the old
 approval no longer applies. Approving needs a terminal and the code typed by hand.
 
+Typing a code for every cache cleanup gets old, so a human can turn on **auto-approve** once
+(`kitx9-sweep policy auto on`, which asks for the policy's own code). From then on, plans of regenerable and
+re-download items run without a code; user data, native cleanup commands, a size limit and an expiry stay under
+the human's control (`--allow-user-data`, `--allow-native-commands`, `--max-size 20G`, `--expires 30d`), and every
+automatic run is recorded as approved by `policy`. `policy auto off` turns it off without a code.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-approve-dark.png">
@@ -96,8 +102,10 @@ audit log before each move. Trashed bytes are reported as *pending*, not freed, 
 
 ## For agents
 
-`kitx9-sweep agent …` always speaks JSON and has no way to approve. When a plan is not approved yet, `agent apply`
-stops with exit code **75** and says what the human must run:
+`kitx9-sweep agent …` always speaks JSON and has no way to approve, nor to turn on or change auto-approve
+(`agent policy` only reads it). When auto-approve is on and covers the plan, `agent apply` just runs it. Otherwise,
+or when a plan is not approved yet, `agent apply` stops with exit code **75**, says what the human must run and,
+in `policy_gaps`, why auto-approve did not cover it (`policy_off`, `user_data_item`, `over_max_bytes`…):
 
 <p align="center">
   <img alt="kitx9-sweep agent apply on an unapproved plan: JSON pending_approval and exit code 75" src=".github/assets/agent-pending.png" width="800">
@@ -137,9 +145,9 @@ command instead of deleting files, and marks the item as not undoable.
 ## Status
 
 Early development (0.0.1). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
-`runs`, `undo`, `purge`, `doctor`, `tui` (Scan, Plan, Approve and Runs screens), `agent scan|plan|apply|status`,
-and the desktop app (`apps/desktop/`, with Home, Scan, Plan, Approve, Runs and Doctor views and a tray icon). Not yet:
-the MCP server, `policy` and `emergency`; these print a `not_implemented` JSON error.
+`runs`, `undo`, `purge`, `doctor`, `policy show|auto on|auto off`, `tui` (Scan, Plan, Approve and Runs screens),
+`agent scan|plan|apply|status|policy`, and the desktop app (`apps/desktop/`, with Home, Scan, Plan, Approve, Runs and
+Doctor views and a tray icon). Not yet: the MCP server and `emergency`; these print a `not_implemented` JSON error.
 
 The interface speaks English and Vietnamese (`--lang en|vi`, or `KITX9_SWEEP_LANG`; default English). The Vietnamese
 catalog is still being translated.

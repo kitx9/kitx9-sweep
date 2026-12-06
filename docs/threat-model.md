@@ -30,7 +30,8 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 | Credentials, cookies, keychains, browser logins | Protected list | Never planned, even on request; user rules can only add entries |
 | Directories held by live processes | `ProcessProbe` | Skipped at scan and again at apply |
 | The state directory | Protected list (added at runtime) | Never planned |
-| User data (downloads, large old files) | Risk `user_data` | Listed only, never auto-selected, never touched by policy |
+| User data (downloads, large old files) | Risk `user_data` | Listed only, never auto-selected, never auto-approved unless a human allowed it in the policy |
+| The auto-approve policy | `policy.json` in the state directory | Same file protections as approvals; widening needs a human and the policy's code (control 8) |
 
 ## Controls
 
@@ -81,19 +82,65 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    trashed; `undo` and `purge` act only when the object at the trash path
    still has it, and fail closed when it cannot be read
    ([ADR 0004](adr/0004-trash-first-and-purge.md)).
-8. **Policies are approved by hash.** Editing `policy.toml` invalidates the
-   approval; the next unattended run exits 75. Policies never touch
-   `user_data` or `protected`, and `redownload` only when allowed explicitly.
-9. **Untrusted input** (plan files, rule files, policy files) is parsed with
+8. **Auto-approve is turned on by a human, by hash**
+   ([ADR 0010](adr/0010-auto-approve-policy.md)). The policy document
+   (`policy.json`) is identified by its BLAKE3 hash; turning it on or
+   widening it (user data, native commands, a larger or no size limit, a
+   later or no expiry) needs a human surface and typing the first four
+   characters of the new document's hash, with the same terminal rule and
+   wrong-code lock as plan approval. Turning it off or narrowing it needs no
+   code. `agent …` can only read it (`agent policy`), and neither the agent
+   commands nor the MCP server have a way to write it. The policy covers a
+   plan only when every item is `regenerable` or `redownload` (`user_data`
+   only if allowed, `protected` never), no item runs a native command
+   (unless allowed) and the plan is within `max_bytes`; everything else in
+   this list still applies to the run (used-up plans, rules check, apply
+   lock, re-verification, trash first, audit first). A run it allowed
+   records `approved_by: policy` and the policy hash on the run and in the
+   audit log. A policy file that cannot be read, has unknown fields or
+   another version is treated as off.
+   **Tampering.** `policy.json` is written through the state store exactly
+   like an approval: atomically, `0600` in a `0700` directory on Unix, and a
+   link in place of the file or a store directory is refused, never
+   followed. That is the same protection approvals have, and no more: a
+   process running as the user can write `policy.json` just as it can write
+   an approval file or fake a terminal. This is the accepted risk under
+   "What we do not protect against", but the stakes differ: a forged
+   approval covers one plan, while a forged policy covers every later plan
+   within its limits until it is turned off. Every policy change and every
+   automatic run is in the audit log with the policy hash, so a policy
+   nobody approved shows up there as a hash with no `policy_approved`
+   record.
+9. **Untrusted input** (plan files, rule files, the policy file) is parsed with
    strict schemas and is a fuzzing target. Plans (`plan@3`) reject unknown
    fields in the plan, its plan items and their items
    (`deny_unknown_fields`). Whoever writes a plan file also computes its
    hash, so the hash proves nothing about its content: before approving and
    again before applying, the engine refuses a plan with an unknown schema
-   version, an item whose rule is unknown, an item whose action differs from
-   the one its rule gives (another native program or arguments, or a trash
-   move for a rule with a native command), or totals that differ from the
-   sum of its items. The approve prompt therefore shows only checked totals.
+   version, an item whose rule is unknown, an item whose path is not one its
+   rule targets on this system (the rule's paths and wildcards for this OS,
+   or a directory its project rule names, compared with the scanner's
+   matcher and case rule), an item whose category, risk or reason is not
+   its rule's, an item whose action differs from the one its rule gives
+   (another native program or arguments, or a trash move for a rule with a
+   native command), two items for one directory or one inside another, or
+   totals that differ from the sum of its items. The approve prompt
+   therefore shows only checked totals.
+   **Forged plan file under the policy.** With auto-approve on, no human
+   reads the plan an agent hands to `agent apply --plan`. Without the checks
+   above, a plan file naming a cache rule (say `node.npm-cache`) with the
+   path `~/Documents` and the risk `regenerable` would pass the policy's risk
+   filter and be trashed. The checks above refuse it for every apply,
+   whoever approves (`invalid_plan`, nothing touched). On top of them, when
+   the policy is what approves the plan, the engine derives every item again
+   from a fresh look at the file system through its rule, as a scan would
+   (wildcards listed without following links, the item measured anew, held
+   paths, the protected list, the rule's minimum age, another rule's path
+   inside it), and the item must name the same object (device, inode, size,
+   mtime), with sizes no larger than the plan says. If anything differs the
+   policy does not cover the plan: `apply` returns `pending@1` with the gap
+   `item_not_from_rule` (exit 75) and nothing is touched; a human can still
+   approve it after reading it.
 10. **Native-only rules (`native_only = true`)** measure paths only; the engine must run the native command and never move or delete those paths itself.
 
 ## Residual risks
@@ -102,4 +149,10 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
   `estimate: true` and `doctor` warns about local snapshots.
 * Native cleanup commands are run by the tool that owns the data and cannot
   be undone; plans say so explicitly.
-* An agent can fake a TTY (control 2). Accepted, see above.
+* An agent can fake a TTY (control 2), or write `policy.json` (control 8).
+  Accepted, see above.
+* With auto-approve on, a plan an agent builds runs without a human looking
+  at it. Its items must be exactly what the rules find on disk at apply
+  time (control 9), so it can only trash what a scan would list; the
+  policy's limits, the protected list, re-verification and the trash bound
+  the damage; `undo` restores trashed items.

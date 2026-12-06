@@ -4,14 +4,19 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{ApprovedBy, PlanHash, RunId, RunOutcome, Timestamp};
+use crate::{ApprovedBy, HumanSurface, PlanHash, PolicyHash, RunId, RunOutcome, Timestamp};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum AuditEvent {
+    /// A human approved the plan, or (`by: policy`) the auto-approve policy
+    /// with hash `policy_hash` covered it at apply time. A policy record is
+    /// written right before the run it starts.
     PlanApproved {
         plan_hash: PlanHash,
         by: ApprovedBy,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        policy_hash: Option<PolicyHash>,
     },
     RunStarted {
         run_id: RunId,
@@ -39,8 +44,18 @@ pub enum AuditEvent {
         path: String,
         bytes: u64,
     },
+    /// A human typed the code to turn on or widen the auto-approve policy;
+    /// written before `policy.json` is replaced.
     PolicyApproved {
-        policy_hash: String,
+        policy_hash: PolicyHash,
+        by: HumanSurface,
+    },
+    /// The policy was turned off or narrowed (no code needed); written
+    /// before `policy.json` is replaced.
+    PolicyNarrowed {
+        policy_hash: PolicyHash,
+        by: HumanSurface,
+        enabled: bool,
     },
 }
 

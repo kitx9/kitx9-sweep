@@ -23,8 +23,8 @@ pub fn run(engine: &Engine, args: &ApplyArgs, lang: Lang, json: bool) -> ExitCod
             }
             exit_code(&report)
         }
-        // The one body for exit 75: what an agent tells the human.
-        Err(EngineError::PendingApproval(hash)) => output::pending_approval(hash),
+        // The one body for exit 75 (`pending@1`, with why the auto-approve
+        // policy did not cover the plan): what an agent tells the human.
         Err(e) => output::engine_error(lang, &e),
     }
 }
@@ -114,15 +114,15 @@ mod tests {
         let item = Item {
             id: ItemId::from_path(path),
             path: path.into(),
-            category: Category::Go,
+            category: Category::AppCache,
             risk: Risk::Regenerable,
-            rule: RuleId::new("python.pip-cache").unwrap(),
+            rule: RuleId::new("app-cache.user-apps").unwrap(),
             bytes: Bytes {
                 bytes_logical: 10,
                 bytes_reclaimable: 4096,
                 estimate: false,
             },
-            reason_key: "rule.go.build-cache.reason".into(),
+            reason_key: "rule.app-cache.user-apps.reason".into(),
             cost_key: None,
             held_by: vec![],
             contains_protected: false,
