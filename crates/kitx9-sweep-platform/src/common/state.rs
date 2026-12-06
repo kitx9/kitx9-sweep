@@ -3,7 +3,7 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use kitx9_sweep_core::{Approval, Plan, PlanHash, Run, RunId, ScanRecord};
+use kitx9_sweep_core::{Approval, Plan, PlanHash, Policy, Run, RunId, ScanRecord};
 use kitx9_sweep_engine::ports::{PlanLock, PortError, PortResult, StateStore};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -13,13 +13,14 @@ const APPROVALS: &str = "approvals";
 const RUNS: &str = "runs";
 const LOCKS: &str = "locks";
 const SCAN_FILE: &str = "scan.json";
+const POLICY_FILE: &str = "policy.json";
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// JSON files in the per-user state directory: `plans/<hash>.json`,
-/// `approvals/<hash>.json`, `runs/<run-id>.json` and `scan.json` (the latest
-/// scan), plus `locks/<hash>.lock` (per-plan apply locks, see
-/// [`StateStore::lock_plan`]).
+/// `approvals/<hash>.json`, `runs/<run-id>.json`, `scan.json` (the latest
+/// scan) and `policy.json` (the auto-approve policy), plus `locks/<hash>.lock`
+/// (per-plan apply locks, see [`StateStore::lock_plan`]).
 ///
 /// Every write goes to a temporary file in the same directory (created
 /// exclusively, so no existing path or link is followed), is synced, and is
@@ -186,6 +187,19 @@ impl StateStore for FsStateStore {
 
     fn load_approval(&self, hash: &PlanHash) -> PortResult<Option<Approval>> {
         Self::read(&self.file(APPROVALS, hash.as_str())?)
+    }
+
+    /// Written exactly like an approval: temporary file, sync, rename;
+    /// `0600` in a `0700` directory on Unix; a link in place of the file or
+    /// the directory is refused.
+    fn save_policy(&self, policy: &Policy) -> PortResult<()> {
+        self.write(&self.dir, &self.dir.join(POLICY_FILE), policy)
+    }
+
+    /// A link in place of `policy.json` is refused, not read; a file that
+    /// does not parse as `policy@1` (unknown fields included) is an error.
+    fn load_policy(&self) -> PortResult<Option<Policy>> {
+        Self::read(&self.dir.join(POLICY_FILE))
     }
 
     fn save_scan(&self, scan: &ScanRecord) -> PortResult<()> {
@@ -449,6 +463,82 @@ mod tests {
         fs::create_dir(&target).unwrap();
         symlink(&target, t.0.join("state/locks")).unwrap();
         assert!(matches!(store.lock_plan(&a), Err(PortError::IsLink(_))));
+        assert!(fs::read_dir(&target).unwrap().next().is_none());
+    }
+
+    #[test]
+    fn policy_round_trips_and_bad_files_are_errors() {
+        use kitx9_sweep_core::{HumanSurface, PolicySettings};
+
+        let t = TempDir::new("policy");
+        let store = FsStateStore::new(t.0.join("state"));
+        assert_eq!(store.load_policy().unwrap(), None);
+        let p = Policy::new(
+            &PolicySettings {
+                enabled: true,
+                max_bytes: Some(5),
+                ..PolicySettings::default()
+            },
+            Timestamp(1),
+            HumanSurface::Tty,
+        );
+        store.save_policy(&p).unwrap();
+        assert_eq!(store.load_policy().unwrap(), Some(p.clone()));
+        let file = t.0.join("state/policy.json");
+        let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        v["allow_everything"] = true.into();
+        fs::write(&file, serde_json::to_vec(&v).unwrap()).unwrap();
+        assert!(store.load_policy().is_err(), "unknown fields are refused");
+        fs::write(&file, b"{").unwrap();
+        assert!(store.load_policy().is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn policy_file_is_private_and_links_are_refused() {
+        use kitx9_sweep_core::{HumanSurface, PolicySettings};
+        use std::os::unix::fs::{MetadataExt, symlink};
+
+        let t = TempDir::new("policy-perm");
+        let store = FsStateStore::new(t.0.join("state"));
+        let on = PolicySettings {
+            enabled: true,
+            ..PolicySettings::default()
+        };
+        let p = Policy::new(&on, Timestamp(1), HumanSurface::Tty);
+        store.save_policy(&p).unwrap();
+        let file = t.0.join("state/policy.json");
+        assert_eq!(fs::metadata(&file).unwrap().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(t.0.join("state")).unwrap().mode() & 0o777,
+            0o700
+        );
+
+        // A link planted in place of policy.json is neither read nor
+        // written through.
+        let outside = t.0.join("outside.json");
+        fs::write(&outside, serde_json::to_vec(&p).unwrap()).unwrap();
+        fs::remove_file(&file).unwrap();
+        symlink(&outside, &file).unwrap();
+        assert!(matches!(store.load_policy(), Err(PortError::IsLink(_))));
+        let before = fs::read(&outside).unwrap();
+        // Saving replaces the link itself (rename over it); the target is
+        // never written.
+        store.save_policy(&p).unwrap();
+        assert_eq!(fs::read(&outside).unwrap(), before);
+        assert!(
+            !fs::symlink_metadata(&file)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+
+        // A link in place of the state directory is refused.
+        let target = t.0.join("elsewhere");
+        fs::create_dir(&target).unwrap();
+        symlink(&target, t.0.join("linked-state")).unwrap();
+        let store = FsStateStore::new(t.0.join("linked-state"));
+        assert!(store.save_policy(&p).is_err());
         assert!(fs::read_dir(&target).unwrap().next().is_none());
     }
 

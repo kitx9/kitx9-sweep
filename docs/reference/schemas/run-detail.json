@@ -79,8 +79,14 @@
   ],
   "$defs": {
     "ApprovedBy": {
-      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
-      "type": "string"
+      "description": "The channel that produced an approval: `tty`, `tui`, `gui` or `policy`.\n\n`policy` means the auto-approve policy covered the plan at apply time\n(ADR 0010); the run and the audit record carry the policy hash next to\nit. Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on\npurpose: they cannot approve.",
+      "type": "string",
+      "enum": [
+        "tty",
+        "tui",
+        "gui",
+        "policy"
+      ]
     },
     "FileIdentity": {
       "description": "Identity of a file system object, recorded at scan time and re-checked\nright before any action.\n\nOn macOS and Linux `device`/`inode` are `st_dev`/`st_ino`. On Windows they\nare the volume serial number and the file index.",

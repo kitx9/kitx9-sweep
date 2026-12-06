@@ -386,6 +386,12 @@ mod tests {
         for e in ErrorCode::ALL {
             used.push(e.message_key());
         }
+        for s in crate::PolicyState::ALL {
+            used.push(s.label_key());
+        }
+        for g in crate::PolicyGap::ALL {
+            used.push(g.message_key());
+        }
         let sources = code_sources();
         let unused: Vec<_> = catalog(Lang::En)
             .keys()

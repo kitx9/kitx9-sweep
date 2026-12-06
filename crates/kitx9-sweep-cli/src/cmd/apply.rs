@@ -23,8 +23,8 @@ pub fn run(engine: &Engine, args: &ApplyArgs, lang: Lang, json: bool) -> ExitCod
             }
             exit_code(&report)
         }
-        // The one body for exit 75: what an agent tells the human.
-        Err(EngineError::PendingApproval(hash)) => output::pending_approval(hash),
+        // The one body for exit 75 (`pending@1`, with why the auto-approve
+        // policy did not cover the plan): what an agent tells the human.
         Err(e) => output::engine_error(lang, &e),
     }
 }

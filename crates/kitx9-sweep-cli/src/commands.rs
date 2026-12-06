@@ -7,7 +7,7 @@ use kitx9_sweep_core::{ErrorCode, ExitCode, Item, Lang};
 use kitx9_sweep_engine::usecases::scan::{ScanRequest, ScanScope};
 use kitx9_sweep_engine::{Engine, EngineError};
 
-use crate::cli::{AgentCommand, Cli, Command, PolicyCommand, ScanArgs, Scope};
+use crate::cli::{AgentCommand, AutoCommand, Cli, Command, PolicyCommand, ScanArgs, Scope};
 use crate::cmd;
 use crate::output;
 
@@ -37,9 +37,10 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Command::Purge { purge_now } => {
             return crate::cmd::purge::run(&engine, *purge_now, lang, cli.json);
         }
-        Command::Policy {
-            action: PolicyCommand::Uninstall,
-        } => engine.policy_uninstall(),
+        Command::Policy { action } => return cmd::policy::run(&engine, action, lang, cli.json),
+        Command::Agent {
+            action: AgentCommand::Policy,
+        } => return cmd::policy::agent(&engine, lang),
         Command::Apply(args) => return crate::cmd::apply::run(&engine, args, lang, cli.json),
         Command::Agent {
             action: AgentCommand::Apply(args),
@@ -107,11 +108,13 @@ fn command_name(command: &Command) -> String {
         Command::Policy { action } => format!(
             "policy {}",
             match action {
-                PolicyCommand::Check => "check",
-                PolicyCommand::Approve => "approve",
-                PolicyCommand::Run => "run",
-                PolicyCommand::Install => "install",
-                PolicyCommand::Uninstall => "uninstall",
+                PolicyCommand::Show => "show",
+                PolicyCommand::Auto {
+                    action: AutoCommand::On(_),
+                } => "auto on",
+                PolicyCommand::Auto {
+                    action: AutoCommand::Off,
+                } => "auto off",
             }
         ),
         Command::Doctor => "doctor".into(),
@@ -126,6 +129,7 @@ fn command_name(command: &Command) -> String {
                 AgentCommand::Plan(_) => "plan",
                 AgentCommand::Apply(_) => "apply",
                 AgentCommand::Status(_) => "status",
+                AgentCommand::Policy => "policy",
             }
         ),
     }

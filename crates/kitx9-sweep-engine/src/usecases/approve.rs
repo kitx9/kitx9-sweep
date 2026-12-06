@@ -71,7 +71,8 @@ impl Engine {
                 at: now,
                 event: AuditEvent::PlanApproved {
                     plan_hash: approval.plan_hash.clone(),
-                    by: approval.by.clone(),
+                    by: approval.by,
+                    policy_hash: None,
                 },
             })
             .map_err(|e| EngineError::AuditUnavailable(e.to_string()))?;
@@ -90,8 +91,8 @@ impl Engine {
         &self,
         plan: &Plan,
         now: Timestamp,
-    ) -> Result<Approval, PendingApproval> {
-        let pending = || PendingApproval::new(plan.plan_hash.clone());
+    ) -> Result<Approval, Box<PendingApproval>> {
+        let pending = || Box::new(PendingApproval::new(plan.plan_hash.clone()));
         if !plan.verify_hash() || plan.is_expired(now) {
             return Err(pending());
         }
@@ -277,6 +278,12 @@ mod tests {
             fn load_approval(&self, _: &PlanHash) -> PortResult<Option<Approval>> {
                 Ok(None)
             }
+            fn save_policy(&self, _: &kitx9_sweep_core::Policy) -> PortResult<()> {
+                panic!("must not save")
+            }
+            fn load_policy(&self) -> PortResult<Option<kitx9_sweep_core::Policy>> {
+                Ok(None)
+            }
             fn save_run(&self, _: &kitx9_sweep_core::Run) -> PortResult<()> {
                 Ok(())
             }
@@ -360,7 +367,7 @@ mod tests {
         assert_eq!(pending.code, "pending_approval");
         assert_eq!(pending.confirmation_code, q.plan_hash.confirmation_code());
         assert_eq!(pending.how, format!("kitx9-sweep approve {}", q.plan_hash));
-        let err: EngineError = pending.into();
+        let err: EngineError = (*pending).into();
         assert_eq!(err.exit_code().code(), 75);
 
         // Editing the approved plan while keeping its hash field does not

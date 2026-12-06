@@ -10,11 +10,11 @@ use crate::display;
 use crate::i18n::{self, Lang};
 use crate::{
     Approval, Bytes, Category, ErrorCode, ExitCode, HeldBy, Item, ItemId, Plan, PlanAction,
-    PlanHash, Risk, RuleId, RunEntry, RunId, RunStatus, TicketSkipReason, Timestamp, Totals,
-    schema_tag,
+    PlanHash, Policy, PolicyHash, PolicyState, Risk, RuleId, RunEntry, RunId, RunStatus,
+    TicketSkipReason, Timestamp, Totals, schema_tag,
 };
 
-/// `kitx9-sweep/error@4`: printed on stdout for every failed command.
+/// `kitx9-sweep/error@5`: printed on stdout for every failed command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ErrorView {
     pub schema: String,
@@ -269,6 +269,8 @@ pub struct PlanStatusView {
     pub run_id: Option<RunId>,
     /// What the agent or the human should do next, in the selected language.
     pub next: String,
+    /// The auto-approve policy (ADR 0010).
+    pub auto_approve: PolicyStateView,
 }
 
 impl PlanStatusView {
@@ -278,6 +280,7 @@ impl PlanStatusView {
         expires_at: Timestamp,
         approval: Option<&Approval>,
         run_id: Option<&RunId>,
+        auto_approve: PolicyStateView,
         lang: Lang,
     ) -> Self {
         let hash = plan_hash.as_str();
@@ -288,9 +291,10 @@ impl PlanStatusView {
             state,
             expires_at,
             approved_at: approval.map(|a| a.at),
-            approved_by: approval.map(|a| a.by.clone()),
+            approved_by: approval.map(|a| a.by),
             run_id: run_id.cloned(),
             next: i18n::format(lang, &state.next_key(), &[("hash", hash), ("run", run)]),
+            auto_approve,
         }
     }
 }
@@ -310,9 +314,56 @@ pub struct RecentStatusView {
     pub schema: String,
     pub plans: Vec<PlanStatusView>,
     pub runs: Vec<RunStatusView>,
+    /// The auto-approve policy (ADR 0010).
+    pub auto_approve: PolicyStateView,
 }
 
-/// `kitx9-sweep/status@1`: one plan's state, or the recent plans and runs.
+/// The auto-approve policy as `agent status`, `doctor` and `policy show`
+/// report it. Times stay UTC milliseconds inside `policy`; `message` is the
+/// state in words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PolicyStateView {
+    pub state: PolicyState,
+    /// Hash of the stored document; its first four characters are the code a
+    /// human typed to turn it on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_hash: Option<PolicyHash>,
+    /// The stored `policy@1` document, when one can be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy: Option<Policy>,
+    pub message: String,
+}
+
+impl PolicyStateView {
+    pub fn render(state: PolicyState, policy: Option<&Policy>, lang: Lang) -> Self {
+        Self {
+            state,
+            policy_hash: policy.map(Policy::hash),
+            policy: policy.cloned(),
+            message: i18n::text(lang, &state.label_key()),
+        }
+    }
+}
+
+/// `kitx9-sweep/policy-status@1`: the body of `policy show --json` and
+/// `agent policy`. Read-only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PolicyView {
+    pub schema: String,
+    #[serde(flatten)]
+    pub status: PolicyStateView,
+}
+
+impl PolicyView {
+    pub fn new(status: PolicyStateView) -> Self {
+        Self {
+            schema: schema_tag("policy-status"),
+            status,
+        }
+    }
+}
+
+/// `kitx9-sweep/status@2`: one plan's state, or the recent plans and runs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum StatusView {
@@ -589,7 +640,7 @@ mod tests {
         assert_eq!(en.exit_code, 75);
         let json = serde_json::to_value(&en).unwrap();
         assert_eq!(json["code"], "pending_approval");
-        assert_eq!(json["schema"], "kitx9-sweep/error@4");
+        assert_eq!(json["schema"], "kitx9-sweep/error@5");
     }
 }
 
@@ -601,6 +652,7 @@ pub enum DoctorCheckCode {
     LocalSnapshots,
     StateDirWritable,
     HomeVolumeSpace,
+    AutoApprove,
 }
 
 impl DoctorCheckCode {
@@ -610,6 +662,7 @@ impl DoctorCheckCode {
             DoctorCheckCode::LocalSnapshots => "local_snapshots",
             DoctorCheckCode::StateDirWritable => "state_dir_writable",
             DoctorCheckCode::HomeVolumeSpace => "home_volume_space",
+            DoctorCheckCode::AutoApprove => "auto_approve",
         }
     }
 }
@@ -654,7 +707,7 @@ pub struct DoctorCheckView {
     pub remediation: Option<String>,
 }
 
-/// `kitx9-sweep/doctor@1`: environment report.
+/// `kitx9-sweep/doctor@2`: environment report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct DoctorView {
     pub schema: String,

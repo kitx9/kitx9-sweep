@@ -499,7 +499,7 @@ impl ApproveScreen {
                             lang,
                             "tui.approve.approved",
                             &[
-                                ("by", &String::from(a.by.clone())),
+                                ("by", &String::from(a.by)),
                                 (
                                     "at",
                                     &display::local_time(a.at, app.backend.tz_offset_secs(a.at)),
@@ -723,7 +723,7 @@ impl ScreenView for ApproveScreen {
             // Not an error: the plan is waiting for a human approval again.
             Ok(ApplyOutcome::PendingApproval(doc)) => {
                 self.apply_error = None;
-                self.waiting = Some(doc.clone());
+                self.waiting = Some(doc.clone().localized(ctx.lang));
             }
             Err(e) => self.apply_error = Some(e.to_string()),
         }

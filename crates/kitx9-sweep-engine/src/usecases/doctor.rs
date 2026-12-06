@@ -4,7 +4,7 @@ use std::path::Path;
 
 use kitx9_sweep_core::i18n::{LangSource, format, format_plural, text};
 use kitx9_sweep_core::output::{DoctorCheckCode, DoctorCheckStatus, DoctorCheckView, DoctorView};
-use kitx9_sweep_core::{Lang, SCHEMA_VERSION, schema_tag};
+use kitx9_sweep_core::{Lang, PolicyState, SCHEMA_VERSION, schema_tag};
 use kitx9_sweep_rules::Var;
 
 use crate::Engine;
@@ -60,7 +60,8 @@ impl Engine {
     /// follows from the view: see [`DoctorView::exit_code`].
     pub fn doctor(&self, lang: Lang, lang_source: LangSource) -> DoctorView {
         let state_dir = self.state_dir();
-        let checks = evaluate_checks(&self.probe_inputs(&state_dir), &state_dir, lang);
+        let mut checks = evaluate_checks(&self.probe_inputs(&state_dir), &state_dir, lang);
+        checks.push(auto_approve_check(self.policy_status().state, lang));
         DoctorView {
             schema: schema_tag("doctor"),
             version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -72,6 +73,24 @@ impl Engine {
             schema_version: SCHEMA_VERSION,
             checks,
         }
+    }
+}
+
+/// The auto-approve policy: off and on are fine; an expired policy or a
+/// `policy.json` that cannot be read is a warning (both cover nothing).
+fn auto_approve_check(state: PolicyState, lang: Lang) -> DoctorCheckView {
+    let (status, key) = match state {
+        PolicyState::Off => (DoctorCheckStatus::Ok, "doctor.check.auto_approve.off"),
+        PolicyState::On => (DoctorCheckStatus::Ok, "doctor.check.auto_approve.on"),
+        PolicyState::Expired => (DoctorCheckStatus::Warn, "doctor.check.auto_approve.expired"),
+        PolicyState::Invalid => (DoctorCheckStatus::Warn, "doctor.check.auto_approve.invalid"),
+    };
+    DoctorCheckView {
+        code: DoctorCheckCode::AutoApprove,
+        status,
+        message: text(lang, key),
+        remediation: (status == DoctorCheckStatus::Warn)
+            .then(|| text(lang, "doctor.check.auto_approve.howto")),
     }
 }
 

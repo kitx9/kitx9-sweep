@@ -10,6 +10,7 @@
   },
   "oneOf": [
     {
+      "description": "A human approved the plan, or (`by: policy`) the auto-approve policy\nwith hash `policy_hash` covered it at apply time. A policy record is\nwritten right before the run it starts.",
       "type": "object",
       "properties": {
         "by": {
@@ -21,6 +22,16 @@
         },
         "plan_hash": {
           "$ref": "#/$defs/PlanHash"
+        },
+        "policy_hash": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolicyHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -157,19 +168,49 @@
       ]
     },
     {
+      "description": "A human typed the code to turn on or widen the auto-approve policy;\nwritten before `policy.json` is replaced.",
       "type": "object",
       "properties": {
+        "by": {
+          "$ref": "#/$defs/HumanSurface"
+        },
         "event": {
           "type": "string",
           "const": "policy_approved"
         },
         "policy_hash": {
-          "type": "string"
+          "$ref": "#/$defs/PolicyHash"
         }
       },
       "required": [
         "event",
-        "policy_hash"
+        "policy_hash",
+        "by"
+      ]
+    },
+    {
+      "description": "The policy was turned off or narrowed (no code needed); written\nbefore `policy.json` is replaced.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/HumanSurface"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "event": {
+          "type": "string",
+          "const": "policy_narrowed"
+        },
+        "policy_hash": {
+          "$ref": "#/$defs/PolicyHash"
+        }
+      },
+      "required": [
+        "event",
+        "policy_hash",
+        "by",
+        "enabled"
       ]
     }
   ],
@@ -178,8 +219,14 @@
   ],
   "$defs": {
     "ApprovedBy": {
-      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
-      "type": "string"
+      "description": "The channel that produced an approval: `tty`, `tui`, `gui` or `policy`.\n\n`policy` means the auto-approve policy covered the plan at apply time\n(ADR 0010); the run and the audit record carry the policy hash next to\nit. Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on\npurpose: they cannot approve.",
+      "type": "string",
+      "enum": [
+        "tty",
+        "tui",
+        "gui",
+        "policy"
+      ]
     },
     "FileIdentity": {
       "description": "Identity of a file system object, recorded at scan time and re-checked\nright before any action.\n\nOn macOS and Linux `device`/`inode` are `st_dev`/`st_ino`. On Windows they\nare the volume serial number and the file index.",
@@ -217,8 +264,21 @@
         "mtime"
       ]
     },
+    "HumanSurface": {
+      "description": "The human surface that wrote a policy document. Agents have no variant:\nthey cannot write a policy.",
+      "type": "string",
+      "enum": [
+        "tty",
+        "tui",
+        "gui"
+      ]
+    },
     "PlanHash": {
       "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "PolicyHash": {
+      "description": "blake3 of a policy document's canonical JSON, as 64 lowercase hex\ncharacters. The document has no hash field of its own.",
       "type": "string"
     },
     "RunId": {

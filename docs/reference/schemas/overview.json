@@ -68,8 +68,14 @@
   ],
   "$defs": {
     "ApprovedBy": {
-      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
-      "type": "string"
+      "description": "The channel that produced an approval: `tty`, `tui`, `gui` or `policy`.\n\n`policy` means the auto-approve policy covered the plan at apply time\n(ADR 0010); the run and the audit record carry the policy hash next to\nit. Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on\npurpose: they cannot approve.",
+      "type": "string",
+      "enum": [
+        "tty",
+        "tui",
+        "gui",
+        "policy"
+      ]
     },
     "LatestScanView": {
       "description": "The latest stored scan, summarized.",

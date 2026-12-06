@@ -76,7 +76,7 @@ fn tui_refuses_to_start_without_a_terminal() {
         String::from_utf8_lossy(&out.stderr)
     );
     let v = json(&out);
-    assert_eq!(v["schema"], "kitx9-sweep/error@4");
+    assert_eq!(v["schema"], "kitx9-sweep/error@5");
     assert_eq!(v["code"], "invalid_arguments");
     let detail = i18n::text(Lang::En, "tui.not_tty");
     assert!(v["message"].as_str().unwrap().contains(&detail), "{v}");
@@ -84,16 +84,12 @@ fn tui_refuses_to_start_without_a_terminal() {
 
 #[test]
 fn unimplemented_commands_print_json_error_and_exit_one() {
-    let cases: &[(&[&str], &str)] = &[
-        (&["policy", "run"], "policy run"),
-        (&["emergency"], "emergency"),
-        (&["mcp"], "mcp"),
-    ];
+    let cases: &[(&[&str], &str)] = &[(&["emergency"], "emergency"), (&["mcp"], "mcp")];
     for (args, name) in cases {
         let out = run(args, &[]);
         assert_eq!(out.status.code(), Some(1), "{args:?}");
         let v = json(&out);
-        assert_eq!(v["schema"], "kitx9-sweep/error@4", "{args:?}");
+        assert_eq!(v["schema"], "kitx9-sweep/error@5", "{args:?}");
         assert_eq!(v["code"], "not_implemented", "{args:?}");
         assert_eq!(v["exit_code"], 1);
         let expected = i18n::format(Lang::En, "error.not_implemented", &[("command", name)]);
@@ -237,7 +233,7 @@ fn purge_now_without_tty_is_refused() {
     let out = run(&["purge", "--purge-now"], &[]);
     assert_eq!(out.status.code(), Some(1));
     let v = json(&out);
-    assert_eq!(v["schema"], "kitx9-sweep/error@4");
+    assert_eq!(v["schema"], "kitx9-sweep/error@5");
     assert_eq!(v["code"], "purge_needs_tty");
     assert_eq!(v["exit_code"], 1);
     assert!(v["message"].as_str().unwrap().contains("72 hours"), "{v}");
@@ -335,7 +331,7 @@ fn doctor_json_and_human_include_checks() {
         out.status.code()
     );
     let v = json(&out);
-    assert_eq!(v["schema"], "kitx9-sweep/doctor@1");
+    assert_eq!(v["schema"], "kitx9-sweep/doctor@2");
     let checks = v["checks"].as_array().expect("checks is an array");
     assert!(
         checks.len() >= 2,
@@ -344,6 +340,7 @@ fn doctor_json_and_human_include_checks() {
     let codes: Vec<&str> = checks.iter().map(|c| c["code"].as_str().unwrap()).collect();
     assert!(codes.contains(&"state_dir_writable"));
     assert!(codes.contains(&"home_volume_space"));
+    assert!(codes.contains(&"auto_approve"));
     for check in checks {
         assert!(check["status"].is_string());
         assert!(check["message"].is_string());

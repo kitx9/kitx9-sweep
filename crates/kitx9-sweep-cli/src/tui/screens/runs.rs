@@ -910,14 +910,14 @@ fn approved_by_short(by: Option<&ApprovedBy>, lang: Lang) -> String {
         Some(ApprovedBy::Tty) => "tty".to_owned(),
         Some(ApprovedBy::Tui) => "tui".to_owned(),
         Some(ApprovedBy::Gui) => "gui".to_owned(),
-        Some(ApprovedBy::Policy { .. }) => text(lang, "tui.runs.approved_policy"),
+        Some(ApprovedBy::Policy) => text(lang, "tui.runs.approved_policy"),
         None => text(lang, "tui.runs.approved_unknown"),
     }
 }
 
 fn approved_by_full(by: Option<&ApprovedBy>, lang: Lang) -> String {
     match by {
-        Some(v) => String::from(v.clone()),
+        Some(v) => String::from(*v),
         None => text(lang, "tui.runs.approved_unknown"),
     }
 }

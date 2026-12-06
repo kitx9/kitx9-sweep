@@ -72,16 +72,17 @@ export type SkipReason = "missing" | "changed" | "held" | "protected" | "link";
  */
 export type RunStatus = ("completed" | "undone") | "partial" | "failed";
 /**
- * The channel that produced an approval. Serialized as a string:
- * `tty`, `tui`, `gui` or `policy:<policy_hash>`.
+ * The channel that produced an approval: `tty`, `tui`, `gui` or `policy`.
  *
- * Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:
- * they cannot approve.
+ * `policy` means the auto-approve policy covered the plan at apply time
+ * (ADR 0010); the run and the audit record carry the policy hash next to
+ * it. Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on
+ * purpose: they cannot approve.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ApprovedBy".
  */
-export type ApprovedBy = string;
+export type ApprovedBy = "tty" | "tui" | "gui" | "policy";
 /**
  * blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64
  * lowercase hex characters.
@@ -101,6 +102,7 @@ export type AuditRecord =
       by: ApprovedBy;
       event: "plan_approved";
       plan_hash: PlanHash;
+      policy_hash?: PolicyHash | null;
     }
   | {
       event: "run_started";
@@ -134,9 +136,24 @@ export type AuditRecord =
       path: string;
     }
   | {
+      by: HumanSurface;
       event: "policy_approved";
-      policy_hash: string;
+      policy_hash: PolicyHash;
+    }
+  | {
+      by: HumanSurface;
+      enabled: boolean;
+      event: "policy_narrowed";
+      policy_hash: PolicyHash;
     };
+/**
+ * blake3 of a policy document's canonical JSON, as 64 lowercase hex
+ * characters. The document has no hash field of its own.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PolicyHash".
+ */
+export type PolicyHash = string;
 /**
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "RunOutcome".
@@ -159,12 +176,21 @@ export type RunOutcome =
       outcome: "failed";
     };
 /**
+ * The human surface that wrote a policy document. Agents have no variant:
+ * they cannot write a policy.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "HumanSurface".
+ */
+export type HumanSurface = "tty" | "tui" | "gui";
+/**
  * Stable identifier for an environment check run by `doctor`.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "DoctorCheckCode".
  */
-export type DoctorCheckCode = "full_disk_access" | "local_snapshots" | "state_dir_writable" | "home_volume_space";
+export type DoctorCheckCode =
+  "full_disk_access" | "local_snapshots" | "state_dir_writable" | "home_volume_space" | "auto_approve";
 /**
  * Outcome of a single `doctor` check.
  *
@@ -207,6 +233,8 @@ export type ErrorCode =
   | "run_unreadable"
   | "plan_apply_in_progress"
   | "purge_needs_tty"
+  | "invalid_policy"
+  | "policy_needs_approval"
   | "audit_unavailable"
   | "permission_denied"
   | "partial_run"
@@ -256,6 +284,20 @@ export type RuleId = string;
  */
 export type PermissionSummary = "ok" | "missing" | "unknown";
 /**
+ * Why the policy did not cover a plan. The order is the report order.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PolicyGap".
+ */
+export type PolicyGap =
+  | "policy_off"
+  | "policy_expired"
+  | "policy_invalid"
+  | "user_data_item"
+  | "protected_item"
+  | "native_command_item"
+  | "over_max_bytes";
+/**
  * What applying a plan item does.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -280,7 +322,14 @@ export type PlanAction =
  */
 export type PlanStatusCode = ("approved" | "expired" | "applied") | "pending";
 /**
- * `kitx9-sweep/status@1`: one plan's state, or the recent plans and runs.
+ * The state of the stored policy.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PolicyState".
+ */
+export type PolicyState = "off" | "on" | "expired" | "invalid";
+/**
+ * `kitx9-sweep/status@2`: one plan's state, or the recent plans and runs.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "StatusView".
@@ -368,6 +417,8 @@ export interface Kitx9SweepSchemas {
   PendingApproval: PendingApproval;
   PlanView: PlanView;
   Plan: Plan;
+  PolicyView: PolicyView;
+  Policy: Policy;
   PurgeReportView: PurgeReportView;
   RunDetailView: RunDetailView;
   Run: Run;
@@ -466,7 +517,7 @@ export interface Approval {
   schema: string;
 }
 /**
- * `kitx9-sweep/doctor@1`: environment report.
+ * `kitx9-sweep/doctor@2`: environment report.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "DoctorView".
@@ -495,7 +546,7 @@ export interface DoctorCheckView {
   status: DoctorCheckStatus;
 }
 /**
- * `kitx9-sweep/error@4`: printed on stdout for every failed command.
+ * `kitx9-sweep/error@5`: printed on stdout for every failed command.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ErrorView".
@@ -694,7 +745,22 @@ export interface PendingApproval {
    */
   how: string;
   plan_hash: PlanHash;
+  /**
+   * Why the auto-approve policy did not cover the plan (ADR 0010), e.g.
+   * `policy_off`, `user_data_item`, `over_max_bytes`.
+   */
+  policy_gaps?: PolicyGapView[];
   schema: string;
+}
+/**
+ * One reason in `pending@1` `policy_gaps`: a stable code and its text.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PolicyGapView".
+ */
+export interface PolicyGapView {
+  code: PolicyGap;
+  message: string;
 }
 /**
  * `kitx9-sweep/plan-view@3`: a plan with rendered text, the confirmation code
@@ -856,6 +922,63 @@ export interface Item {
   selected: boolean;
 }
 /**
+ * `kitx9-sweep/policy-status@1`: the body of `policy show --json` and
+ * `agent policy`. Read-only.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PolicyView".
+ */
+export interface PolicyView {
+  message: string;
+  /**
+   * The stored `policy@1` document, when one can be read.
+   */
+  policy?: Policy | null;
+  /**
+   * Hash of the stored document; its first four characters are the code a
+   * human typed to turn it on.
+   */
+  policy_hash?: PolicyHash | null;
+  schema: string;
+  state: PolicyState;
+}
+/**
+ * `kitx9-sweep/policy@1`, stored as `policy.json` in the state directory.
+ *
+ * With no stored document, or one that cannot be read, auto-approve is off.
+ * Unknown fields are rejected.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "Policy".
+ */
+export interface Policy {
+  /**
+   * Whether native cleanup commands (not undoable) may run without a code.
+   */
+  allow_native_commands?: boolean;
+  /**
+   * Whether items of risk `user_data` may run without a code.
+   */
+  allow_user_data?: boolean;
+  /**
+   * The human surface that wrote a policy document. Agents have no variant:
+   * they cannot write a policy.
+   */
+  approved_by: "tty" | "tui" | "gui";
+  created_at: Timestamp;
+  enabled: boolean;
+  /**
+   * After this instant the policy covers nothing. Absent: no expiry.
+   */
+  expires_at?: Timestamp | null;
+  /**
+   * Largest plan, in bytes, one apply may run without a code. Absent: no
+   * limit.
+   */
+  max_bytes?: number | null;
+  schema: string;
+}
+/**
  * `kitx9-sweep/purge@2`: result of a purge.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -922,10 +1045,24 @@ export interface RunDetailView {
  * via the `definition` "Run".
  */
 export interface Run {
+  /**
+   * Who let the run happen: a human surface, or `policy`. Absent in runs
+   * written before `run@4`.
+   */
+  approved_by?: ApprovedBy | null;
+  /**
+   * Whether the run started without a human approving this plan.
+   */
+  auto?: boolean;
   entries: RunEntry[];
   finished_at?: Timestamp | null;
   id: RunId;
   plan_hash: PlanHash;
+  /**
+   * The auto-approve policy that covered the plan, when `approved_by` is
+   * `policy`.
+   */
+  policy_hash?: PolicyHash | null;
   schema: string;
   started_at: Timestamp;
   status: RunStatus;
@@ -973,6 +1110,7 @@ export interface ScanView {
 export interface PlanStatusView {
   approved_at?: Timestamp | null;
   approved_by?: ApprovedBy | null;
+  auto_approve: PolicyStateView;
   expires_at: Timestamp;
   /**
    * What the agent or the human should do next, in the selected language.
@@ -987,15 +1125,48 @@ export interface PlanStatusView {
   state: PlanState;
 }
 /**
+ * The auto-approve policy (ADR 0010).
+ */
+export interface PolicyStateView {
+  message: string;
+  /**
+   * The stored `policy@1` document, when one can be read.
+   */
+  policy?: Policy | null;
+  /**
+   * Hash of the stored document; its first four characters are the code a
+   * human typed to turn it on.
+   */
+  policy_hash?: PolicyHash | null;
+  state: PolicyState;
+}
+/**
  * `agent status` without a plan: the most recent plans and runs.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "RecentStatusView".
  */
 export interface RecentStatusView {
+  auto_approve: PolicyStateView1;
   plans: PlanStatusView[];
   runs: RunStatusView[];
   schema: string;
+}
+/**
+ * The auto-approve policy (ADR 0010).
+ */
+export interface PolicyStateView1 {
+  message: string;
+  /**
+   * The stored `policy@1` document, when one can be read.
+   */
+  policy?: Policy | null;
+  /**
+   * Hash of the stored document; its first four characters are the code a
+   * human typed to turn it on.
+   */
+  policy_hash?: PolicyHash | null;
+  state: PolicyState;
 }
 /**
  * One run in the recent-runs list of `agent status`.
@@ -1025,4 +1196,25 @@ export interface UndoReportView {
   schema: string;
   skipped_count: number;
   status: RunStatus;
+}
+/**
+ * The auto-approve policy as `agent status`, `doctor` and `policy show`
+ * report it. Times stay UTC milliseconds inside `policy`; `message` is the
+ * state in words.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PolicyStateView".
+ */
+export interface PolicyStateView2 {
+  message: string;
+  /**
+   * The stored `policy@1` document, when one can be read.
+   */
+  policy?: Policy | null;
+  /**
+   * Hash of the stored document; its first four characters are the code a
+   * human typed to turn it on.
+   */
+  policy_hash?: PolicyHash | null;
+  state: PolicyState;
 }

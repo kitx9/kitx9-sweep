@@ -215,7 +215,9 @@ pub(crate) fn apply_inner(
 ) -> Result<ApplyResult, ErrorView> {
     match engine.apply_or_pending(&PlanHash(hash.to_owned())) {
         Ok(ApplyOutcome::Applied(report)) => Ok(ApplyResult::Applied(report)),
-        Ok(ApplyOutcome::PendingApproval(pending)) => Ok(ApplyResult::Pending(pending)),
+        Ok(ApplyOutcome::PendingApproval(pending)) => {
+            Ok(ApplyResult::Pending(pending.localized(lang)))
+        }
         Err(e) => Err(map_engine_error(lang, &e)),
     }
 }
@@ -729,7 +731,7 @@ paths.windows = ["{home}/Downloads/archive"]
     fn doctor_and_overview_read_the_engine_and_change_nothing() {
         let (_world, engine) = test_world();
         let doctor = doctor_inner(&engine, Lang::En, LangSource::Default);
-        assert_eq!(doctor.schema, "kitx9-sweep/doctor@1");
+        assert_eq!(doctor.schema, "kitx9-sweep/doctor@2");
         assert!(!doctor.checks.is_empty());
 
         assert!(
@@ -1093,8 +1095,10 @@ paths.windows = ["{home}/Downloads/archive"]
                 "plan_hash".into(),
                 "confirmation_code".into(),
                 "how".into(),
+                "policy_gaps".into(),
             ])
         );
+        assert_eq!(json["policy_gaps"][0]["code"], "policy_off");
     }
 
     #[test]

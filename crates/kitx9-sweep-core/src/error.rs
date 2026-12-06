@@ -27,6 +27,12 @@ pub enum ErrorCode {
     // An immediate purge (`--purge-now`, or a retention below the default)
     // was asked for without an interactive terminal.
     PurgeNeedsTty,
+    // The auto-approve settings asked for are not valid (e.g. an expiry in
+    // the past).
+    InvalidPolicy,
+    // The change turns on or widens auto-approve, which needs a human to
+    // type the policy's code.
+    PolicyNeedsApproval,
     AuditUnavailable,
     PermissionDenied,
     PartialRun,
@@ -35,7 +41,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 18] = [
+    pub const ALL: [ErrorCode; 20] = [
         ErrorCode::NotImplemented,
         ErrorCode::InvalidArguments,
         ErrorCode::InvalidPlan,
@@ -49,6 +55,8 @@ impl ErrorCode {
         ErrorCode::RunUnreadable,
         ErrorCode::PlanApplyInProgress,
         ErrorCode::PurgeNeedsTty,
+        ErrorCode::InvalidPolicy,
+        ErrorCode::PolicyNeedsApproval,
         ErrorCode::AuditUnavailable,
         ErrorCode::PermissionDenied,
         ErrorCode::PartialRun,

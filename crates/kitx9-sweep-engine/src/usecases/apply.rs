@@ -9,8 +9,8 @@ use std::path::Path;
 use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
-    ApplyReport, Item, PendingApproval, Plan, PlanAction, PlanHash, PlanItem, Run, RunEntry, RunId,
-    RunOutcome, RunStatus, Timestamp,
+    ApplyReport, ApprovedBy, Item, Lang, PendingApproval, Plan, PlanAction, PlanHash, PlanItem,
+    PolicyHash, Run, RunEntry, RunId, RunOutcome, RunStatus, Timestamp,
 };
 
 use crate::ports::{EntryKind, PortError, ToolInvocation};
@@ -32,23 +32,37 @@ pub enum ApplyOutcome {
     PendingApproval(PendingApproval),
 }
 
+/// What let an apply go ahead.
+enum Authority {
+    /// A human approval record for this plan.
+    Human(ApprovedBy),
+    /// The auto-approve policy with this hash covered the plan.
+    Policy(PolicyHash),
+}
+
 impl Engine {
     /// [`Engine::apply`], with "waiting for approval" as an
-    /// [`ApplyOutcome::PendingApproval`] instead of an error.
+    /// [`ApplyOutcome::PendingApproval`] instead of an error. The policy gap
+    /// texts are in English; call [`PendingApproval::localized`] for
+    /// another language.
     pub fn apply_or_pending(&self, hash: &PlanHash) -> Result<ApplyOutcome, EngineError> {
         match self.apply(hash) {
             Ok(report) => Ok(ApplyOutcome::Applied(report)),
-            Err(EngineError::PendingApproval(hash)) => {
-                Ok(ApplyOutcome::PendingApproval(PendingApproval::new(hash)))
-            }
-            Err(e) => Err(e),
+            Err(e) => match e.pending(Lang::En) {
+                Some(doc) => Ok(ApplyOutcome::PendingApproval(doc)),
+                None => Err(e),
+            },
         }
     }
 
     /// Applies the stored plan `hash`.
     ///
-    /// Returns [`EngineError::PendingApproval`] (exit 75) when no valid
-    /// approval covers the hash. For each item: re-verify identity, links,
+    /// Runs when a valid human approval covers the hash, or else when the
+    /// auto-approve policy covers the plan (ADR 0010); the run then records
+    /// `approved_by: policy`, the policy hash and `auto`, and the audit log
+    /// gets a `plan_approved` record by `policy` before the run starts.
+    /// Otherwise returns [`EngineError::PendingApproval`] (exit 75) with
+    /// why the policy did not cover it. For each item: re-verify identity, links,
     /// holders and the protected list; write the audit record first; then
     /// trash or run the native command. A run with skipped items reports
     /// status `partial` (exit 3).
@@ -87,7 +101,7 @@ impl Engine {
         // One approval, one apply: after a run (even one undone since), the
         // plan needs a new plan and a new approval.
         self.ensure_not_applied(plan)?;
-        self.require_approval(plan, now)?;
+        let authority = self.authority(plan, now)?;
 
         let state_dir = self.ports().state.state_dir();
         let guard = self.guard(&state_dir, &[])?;
@@ -96,6 +110,25 @@ impl Engine {
         // leaves a run that undo and purge can use.
         run.status = RunStatus::Failed;
         let mut freed_now = 0u64;
+
+        match authority {
+            Authority::Human(by) => run.approved_by = Some(by),
+            Authority::Policy(policy_hash) => {
+                // Audit first: the record of the automatic approval comes
+                // before anything is touched.
+                self.audit(AuditEvent::PlanApproved {
+                    plan_hash: plan.plan_hash.clone(),
+                    by: ApprovedBy::Policy,
+                    policy_hash: Some(policy_hash.clone()),
+                })?;
+                // Like `approve`, keep the plan (it may come from a file) so
+                // `runs` and `agent status` can find it by hash.
+                self.ports().state.save_plan(plan)?;
+                run.approved_by = Some(ApprovedBy::Policy);
+                run.policy_hash = Some(policy_hash);
+                run.auto = true;
+            }
+        }
 
         self.audit(AuditEvent::RunStarted {
             run_id: run.id.clone(),
@@ -144,6 +177,21 @@ impl Engine {
             run_id: run.id.clone(),
         });
         Ok(ApplyReport::from_run(&run, freed_now))
+    }
+
+    /// A human approval of `plan`, or else the auto-approve policy, or the
+    /// `pending@1` error naming why the policy did not cover it.
+    fn authority(&self, plan: &Plan, now: Timestamp) -> Result<Authority, EngineError> {
+        if let Ok(approval) = self.require_approval(plan, now) {
+            return Ok(Authority::Human(approval.by));
+        }
+        match self.policy_coverage_at(plan, now) {
+            Ok(hash) => Ok(Authority::Policy(hash)),
+            Err(policy_gaps) => Err(EngineError::PendingApproval {
+                plan_hash: plan.plan_hash.clone(),
+                policy_gaps,
+            }),
+        }
     }
 
     /// A run id no stored run has: `run-<unix ms>-<8 hex digits>`. The time
@@ -418,7 +466,7 @@ mod tests {
     fn unapproved_plan_is_pending_and_touches_nothing() {
         let (w, plan) = setup(&[PATH]);
         let err = w.engine.apply_plan(&plan).unwrap_err();
-        assert!(matches!(err, EngineError::PendingApproval(_)));
+        assert!(matches!(err, EngineError::PendingApproval { .. }));
         assert_eq!(err.exit_code().code(), 75);
         assert!(w.trash.tickets().is_empty());
         assert!(w.audit.records().is_empty());
@@ -432,7 +480,7 @@ mod tests {
             .set(Timestamp(w.clock.now().unix_ms() + 2 * 3_600_000));
         // The plan itself (24h) is still valid; only the approval expired.
         let err = w.engine.apply_plan(&plan).unwrap_err();
-        assert!(matches!(err, EngineError::PendingApproval(_)));
+        assert!(matches!(err, EngineError::PendingApproval { .. }));
     }
 
     #[test]
@@ -819,7 +867,7 @@ mod tests {
                 .identity;
         assert_eq!(ticket.identity, Some(at_trash));
         assert!(ticket.is_in_trash());
-        assert_eq!(run.schema, "kitx9-sweep/run@3");
+        assert_eq!(run.schema, "kitx9-sweep/run@4");
     }
 
     #[test]

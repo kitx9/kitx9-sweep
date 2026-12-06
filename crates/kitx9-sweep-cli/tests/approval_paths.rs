@@ -72,6 +72,54 @@ fn no_agent_command_can_reach_approve() {
     assert_eq!(mcp.get_subcommands().count(), 0);
 }
 
+/// `agent policy` only reads: it takes no subcommand and no argument, so no
+/// agent command can turn auto-approve on, widen it or even narrow it.
+#[test]
+fn agent_policy_is_read_only() {
+    let root = Cli::command();
+    let agent = root.find_subcommand("agent").expect("agent command");
+    let policy = agent.find_subcommand("policy").expect("agent policy");
+    assert_eq!(policy.get_subcommands().count(), 0);
+    assert_eq!(
+        policy
+            .get_arguments()
+            .filter(|a| !a.is_global_set())
+            .count(),
+        0
+    );
+    let mut all = vec![];
+    walk(agent, vec![], &mut all);
+    for (path, cmd) in all {
+        let name = cmd.get_name();
+        assert!(
+            !["auto", "on", "set", "widen", "enable"].contains(&name),
+            "agent command {path:?} could write the policy"
+        );
+    }
+    let out = Command::new(env!("CARGO_BIN_EXE_kitx9-sweep"))
+        .args(["agent", "policy", "auto", "on"])
+        .stdin(Stdio::null())
+        .output()
+        .expect("binary runs");
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn policy_auto_on_has_no_bypass_flag() {
+    let root = Cli::command();
+    let on = root
+        .find_subcommand("policy")
+        .and_then(|p| p.find_subcommand("auto"))
+        .and_then(|a| a.find_subcommand("on"))
+        .expect("policy auto on");
+    for arg in on.get_arguments() {
+        if let Some(long) = arg.get_long() {
+            assert!(!BYPASS_FLAGS.contains(&long), "policy auto on has --{long}");
+        }
+        assert_ne!(arg.get_short(), Some('y'));
+    }
+}
+
 #[test]
 fn approve_has_no_bypass_flag() {
     let root = Cli::command();

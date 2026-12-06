@@ -4,10 +4,12 @@
 use schemars::{Schema, schema_for};
 
 use crate::output::{
-    DoctorView, ErrorView, ExplainView, ItemView, OverviewView, PlanView, PurgeReportView,
-    RunDetailView, RunsView, ScanView, StatusView, UndoReportView,
+    DoctorView, ErrorView, ExplainView, ItemView, OverviewView, PlanView, PolicyView,
+    PurgeReportView, RunDetailView, RunsView, ScanView, StatusView, UndoReportView,
 };
-use crate::{ApplyReport, Approval, PendingApproval, Plan, Run, ScanRecord, audit::AuditRecord};
+use crate::{
+    ApplyReport, Approval, PendingApproval, Plan, Policy, Run, ScanRecord, audit::AuditRecord,
+};
 
 /// Every top-level JSON document, keyed by its schema kind.
 pub fn all() -> Vec<(&'static str, Schema)> {
@@ -31,6 +33,8 @@ pub fn all() -> Vec<(&'static str, Schema)> {
         ("undo", schema_for!(UndoReportView)),
         ("purge", schema_for!(PurgeReportView)),
         ("overview", schema_for!(OverviewView)),
+        ("policy", schema_for!(Policy)),
+        ("policy-status", schema_for!(PolicyView)),
     ]
 }
 
@@ -75,8 +79,8 @@ mod tests {
             let mut found = Vec::new();
             names(&json, &mut found);
             for name in found {
-                // `schema` tags (`kitx9-sweep/run@3`) and `policy:<hash>` are not enum values.
-                if name.starts_with("kitx9-sweep/") || name.contains(':') {
+                // `schema` tags (`kitx9-sweep/run@3`) are not enum values.
+                if name.starts_with("kitx9-sweep/") {
                     continue;
                 }
                 assert!(
@@ -97,6 +101,8 @@ mod tests {
             "undo",
             "purge",
             "plan-view",
+            "policy",
+            "policy-status",
         ] {
             assert!(kinds.contains(&kind), "{kind} is not registered");
         }
@@ -105,7 +111,7 @@ mod tests {
     #[test]
     fn schemas_generate() {
         let all = super::all();
-        assert_eq!(all.len(), 19);
+        assert_eq!(all.len(), 21);
         for (name, schema) in all {
             let json = serde_json::to_value(&schema).unwrap();
             assert!(json.is_object(), "{name}");

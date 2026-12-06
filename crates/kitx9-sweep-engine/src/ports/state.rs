@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use kitx9_sweep_core::{Approval, Plan, PlanHash, Run, RunId, ScanRecord};
+use kitx9_sweep_core::{Approval, Plan, PlanHash, Policy, Run, RunId, ScanRecord};
 
 use super::PortResult;
 
@@ -43,6 +43,14 @@ pub trait StateStore: Send + Sync {
 
     fn save_approval(&self, approval: &Approval) -> PortResult<()>;
     fn load_approval(&self, hash: &PlanHash) -> PortResult<Option<Approval>>;
+
+    /// Replaces the auto-approve policy (`policy.json`). File-backed stores
+    /// write it like an approval: atomically, private, links refused.
+    fn save_policy(&self, policy: &Policy) -> PortResult<()>;
+    /// The stored auto-approve policy, `None` when there is none. A file
+    /// that cannot be read or parsed is an error; the engine treats it as
+    /// off.
+    fn load_policy(&self) -> PortResult<Option<Policy>>;
 
     /// Stores the latest scan, replacing the previous one.
     fn save_scan(&self, scan: &ScanRecord) -> PortResult<()>;

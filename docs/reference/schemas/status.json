@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "StatusView",
-  "description": "`kitx9-sweep/status@1`: one plan's state, or the recent plans and runs.",
+  "description": "`kitx9-sweep/status@2`: one plan's state, or the recent plans and runs.",
   "anyOf": [
     {
       "$ref": "#/$defs/PlanStatusView"
@@ -12,8 +12,23 @@
   ],
   "$defs": {
     "ApprovedBy": {
-      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
-      "type": "string"
+      "description": "The channel that produced an approval: `tty`, `tui`, `gui` or `policy`.\n\n`policy` means the auto-approve policy covered the plan at apply time\n(ADR 0010); the run and the audit record carry the policy hash next to\nit. Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on\npurpose: they cannot approve.",
+      "type": "string",
+      "enum": [
+        "tty",
+        "tui",
+        "gui",
+        "policy"
+      ]
+    },
+    "HumanSurface": {
+      "description": "The human surface that wrote a policy document. Agents have no variant:\nthey cannot write a policy.",
+      "type": "string",
+      "enum": [
+        "tty",
+        "tui",
+        "gui"
+      ]
     },
     "PlanHash": {
       "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
@@ -78,6 +93,10 @@
             }
           ]
         },
+        "auto_approve": {
+          "description": "The auto-approve policy (ADR 0010).",
+          "$ref": "#/$defs/PolicyStateView"
+        },
         "expires_at": {
           "$ref": "#/$defs/Timestamp"
         },
@@ -111,13 +130,141 @@
         "plan_hash",
         "state",
         "expires_at",
-        "next"
+        "next",
+        "auto_approve"
+      ]
+    },
+    "Policy": {
+      "description": "`kitx9-sweep/policy@1`, stored as `policy.json` in the state directory.\n\nWith no stored document, or one that cannot be read, auto-approve is off.\nUnknown fields are rejected.",
+      "type": "object",
+      "properties": {
+        "allow_native_commands": {
+          "description": "Whether native cleanup commands (not undoable) may run without a code.",
+          "type": "boolean",
+          "default": false
+        },
+        "allow_user_data": {
+          "description": "Whether items of risk `user_data` may run without a code.",
+          "type": "boolean",
+          "default": false
+        },
+        "approved_by": {
+          "description": "The human surface that wrote this document.",
+          "$ref": "#/$defs/HumanSurface"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "expires_at": {
+          "description": "After this instant the policy covers nothing. Absent: no expiry.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_bytes": {
+          "description": "Largest plan, in bytes, one apply may run without a code. Absent: no\nlimit.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "schema": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "enabled",
+        "created_at",
+        "approved_by"
+      ]
+    },
+    "PolicyHash": {
+      "description": "blake3 of a policy document's canonical JSON, as 64 lowercase hex\ncharacters. The document has no hash field of its own.",
+      "type": "string"
+    },
+    "PolicyState": {
+      "description": "The state of the stored policy.",
+      "oneOf": [
+        {
+          "description": "No policy is stored, or it is turned off.",
+          "type": "string",
+          "const": "off"
+        },
+        {
+          "description": "Enabled and not expired: covered plans run without a code.",
+          "type": "string",
+          "const": "on"
+        },
+        {
+          "description": "Enabled, but past `expires_at`: covers nothing.",
+          "type": "string",
+          "const": "expired"
+        },
+        {
+          "description": "`policy.json` exists but cannot be read or has an unknown schema:\ntreated as off.",
+          "type": "string",
+          "const": "invalid"
+        }
+      ]
+    },
+    "PolicyStateView": {
+      "description": "The auto-approve policy as `agent status`, `doctor` and `policy show`\nreport it. Times stay UTC milliseconds inside `policy`; `message` is the\nstate in words.",
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "policy": {
+          "description": "The stored `policy@1` document, when one can be read.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Policy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy_hash": {
+          "description": "Hash of the stored document; its first four characters are the code a\nhuman typed to turn it on.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolicyHash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/PolicyState"
+        }
+      },
+      "required": [
+        "state",
+        "message"
       ]
     },
     "RecentStatusView": {
       "description": "`agent status` without a plan: the most recent plans and runs.",
       "type": "object",
       "properties": {
+        "auto_approve": {
+          "description": "The auto-approve policy (ADR 0010).",
+          "$ref": "#/$defs/PolicyStateView"
+        },
         "plans": {
           "type": "array",
           "items": {
@@ -137,7 +284,8 @@
       "required": [
         "schema",
         "plans",
-        "runs"
+        "runs",
+        "auto_approve"
       ]
     },
     "RunId": {
