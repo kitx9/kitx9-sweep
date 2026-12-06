@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import { getHomeDir } from './api/app';
-import type { Lang, PlanAction, PlanItemView } from './api/types.gen';
-import { currentLang, t } from './i18n';
+import type { PlanAction, PlanItemView } from './api/types.gen';
+import { t } from './i18n';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -36,13 +36,19 @@ export function formatPath(path: string, home: string | null | undefined = homeD
   return path;
 }
 
-/** Local time in the app language (never the OS locale). */
-export function formatTime(timestampMs: number, lang: Lang = currentLang.value): string {
-  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(timestampMs));
+/**
+ * Local time with its UTC offset, `2026-12-07 06:00 +07:00`: the same text the
+ * CLI and the TUI show (see docs/development/conventions.md). The offset is
+ * the one in force at `timestampMs`.
+ */
+export function formatTime(timestampMs: number): string {
+  const d = new Date(timestampMs);
+  const two = (n: number) => String(Math.abs(n)).padStart(2, '0');
+  const offsetMin = -d.getTimezoneOffset();
+  const sign = offsetMin < 0 ? '-' : '+';
+  const date = `${String(d.getFullYear()).padStart(4, '0')}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  const time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return `${date} ${time} ${sign}${two(Math.trunc(Math.abs(offsetMin) / 60))}:${two(Math.abs(offsetMin) % 60)}`;
 }
 
 export function formatRelativeExpiry(expiresAtMs: number, nowMs: number = Date.now()): string {

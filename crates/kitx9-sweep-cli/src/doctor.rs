@@ -244,8 +244,8 @@ fn evaluate_volume_space(space: VolumeSpace, lang: Lang) -> DoctorCheckView {
     } else {
         (u128::from(used_bytes) * 100 / u128::from(space.total_bytes)) as u64
     };
-    let free = format_bytes(space.free_bytes);
-    let total = format_bytes(space.total_bytes);
+    let free = kitx9_sweep_core::display::size(space.free_bytes);
+    let total = kitx9_sweep_core::display::size(space.total_bytes);
     let pct = used_percent.to_string();
 
     if is_low {
@@ -358,25 +358,6 @@ fn print_human(view: &DoctorView, lang: Lang, source: LangSource) {
                 )
             );
         }
-    }
-}
-
-fn format_bytes(bytes: u64) -> String {
-    const KIB: f64 = 1024.0;
-    const MIB: f64 = KIB * 1024.0;
-    const GIB: f64 = MIB * 1024.0;
-    const TIB: f64 = GIB * 1024.0;
-    let b = bytes as f64;
-    if b >= TIB {
-        format!("{:.1} TiB", b / TIB)
-    } else if b >= GIB {
-        format!("{:.1} GiB", b / GIB)
-    } else if b >= MIB {
-        format!("{:.1} MiB", b / MIB)
-    } else if b >= KIB {
-        format!("{:.1} KiB", b / KIB)
-    } else {
-        format!("{bytes} B")
     }
 }
 

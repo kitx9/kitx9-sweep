@@ -1,8 +1,8 @@
  kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
-Run            Time             Plan     By     Items     Freed   Pending Undone
-run-003        2026-12-06 05:00 a1b2c3d4 tui        2       0 B   2.5 MiB no
-run-002        2026-12-06 02:00 bbbbbbbb policy     0       0 B       0 B yes
-run-001        2026-12-06 00:00 436bcb6f tty        3   4.0 MiB   1.5 MiB no
+Run        Time                    Plan         By     Items     Freed   Pending
+run-003    2026-12-06 05:00 +00:00 a1b2c3d4a1b2 tui        2       0 B   2.5 MiB
+run-002    2026-12-06 02:00 +00:00 bbbbbbbbbbbb policy     0       0 B       0 B
+run-001    2026-12-06 00:00 +00:00 436bcb6f1563 tty        3   4.0 MiB   1.5 MiB
 
 
 
@@ -10,7 +10,7 @@ run-001        2026-12-06 00:00 436bcb6f tty        3   4.0 MiB   1.5 MiB no
 
 
 ┌ Run run-003 ─────────────────────────────────────────────────────────────────┐
-│Time: 2026-12-06 05:00  Plan: a1b2c3d4  By: tui  Status: Completed            │
+│Time: 2026-12-06 05:00 +00:00  Plan: a1b2c3d4a1b2  By: tui  Status: Completed │
 │Items: 2  Freed: 0 B  Pending trash: 2.5 MiB                                  │
 │Path                                         Outcome                      Size│
 │~/.cargo/registry                            trashed                   2.0 MiB│

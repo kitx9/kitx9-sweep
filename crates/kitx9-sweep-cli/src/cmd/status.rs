@@ -5,7 +5,6 @@
 //! overview); 75 waiting for approval; 1 the plan does not exist or has
 //! expired, with the error `code` saying which.
 
-use std::fs;
 use std::path::Path;
 
 use kitx9_sweep_core::output::{
@@ -17,6 +16,7 @@ use kitx9_sweep_engine::{Engine, EngineError};
 
 use crate::cli::StatusArgs;
 use crate::output;
+use crate::plan_file::{Target, is_plan_hash, load_plan_target};
 
 pub fn run(engine: &Engine, args: &StatusArgs, lang: Lang) -> ExitCode {
     match execute(engine, args, lang) {
@@ -27,14 +27,7 @@ pub fn run(engine: &Engine, args: &StatusArgs, lang: Lang) -> ExitCode {
         Err(Failure::Usage(detail)) => {
             output::error(lang, ErrorCode::InvalidArguments, &[("detail", &detail)])
         }
-        Err(Failure::Engine(e)) => {
-            let detail = e.to_string();
-            output::error(
-                lang,
-                e.code(),
-                &[("command", "agent status"), ("detail", &detail)],
-            )
-        }
+        Err(Failure::Engine(e)) => output::engine_error(lang, &e),
     }
 }
 
@@ -102,44 +95,19 @@ fn plan_view(r: &PlanStateReport, lang: Lang) -> PlanStatusView {
     )
 }
 
-fn is_hash(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
 fn load_hash(engine: &Engine, hash: &str) -> Result<Plan, Failure> {
-    if !is_hash(hash) {
+    if !is_plan_hash(hash) {
         return Err(Failure::Usage(format!("{hash}: not a plan hash")));
     }
-    Ok(engine.load_plan(&PlanHash(hash.to_ascii_lowercase()))?)
+    Ok(engine.load_plan(&PlanHash(hash.to_owned()))?)
 }
 
 /// A `--plan` value is a plan file, or a plan hash like `apply --plan`.
 fn load_target(engine: &Engine, target: &Path) -> Result<Plan, Failure> {
-    // Never follow a link to a plan file.
-    match fs::symlink_metadata(target) {
-        Ok(m) if m.file_type().is_file() => {}
-        Ok(_) => {
-            return Err(EngineError::InvalidPlan(format!(
-                "{}: not a regular file",
-                target.display()
-            ))
-            .into());
-        }
-        Err(_) => {
-            let s = target.to_string_lossy();
-            if is_hash(&s) {
-                return load_hash(engine, &s);
-            }
-            return Err(EngineError::Port(kitx9_sweep_engine::PortError::NotFound(
-                target.display().to_string(),
-            ))
-            .into());
-        }
-    }
-    let text = fs::read_to_string(target)
-        .map_err(|e| EngineError::InvalidPlan(format!("{}: {e}", target.display())))?;
-    let plan: Plan =
-        serde_json::from_str(&text).map_err(|e| EngineError::InvalidPlan(e.to_string()))?;
+    let plan = match load_plan_target(target)? {
+        Target::Plan(plan) => *plan,
+        Target::Hash(hash) => return load_hash(engine, hash.as_str()),
+    };
     if !plan.verify_hash() {
         return Err(EngineError::PlanHashMismatch.into());
     }

@@ -10,11 +10,10 @@
 use std::cell::Cell;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::run::SkipReason;
-use kitx9_sweep_core::{
-    ApprovedBy, Lang, RunEntry, RunId, RunOutcome, RunStatus, TicketState, Timestamp,
-};
+use kitx9_sweep_core::{ApprovedBy, Lang, RunEntry, RunId, RunOutcome, RunStatus, TicketState};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::undo::UndoReport;
@@ -24,20 +23,22 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph, Wrap};
 
-use crate::cmd::runs::format_timestamp;
 use crate::tui::app::{Action, App, AppEvent, Ctx, ScreenView};
 use crate::tui::backend::{BackendError, BackendResult};
 use crate::tui::theme::Theme;
 use crate::tui::widgets::{self, Hint};
 
-// List column widths (exact fit at 80 cols with 1-space gaps: 14+16+8+6+5+9+9+6 + 7 = 80).
-const TIME_W: usize = 16;
-const PLAN_W: usize = 8;
+// List column widths. The time column holds the local time with its offset;
+// the Undone column is dropped below `UNDONE_MIN_WIDTH` (the dimmed row
+// still marks undone runs).
+const TIME_W: usize = 23;
+const PLAN_W: usize = display::SHORT_HASH_LEN;
 const BY_W: usize = 6;
 const ITEMS_W: usize = 5;
 const FREED_W: usize = 9;
 const PENDING_W: usize = 9;
 const UNDONE_W: usize = 6;
+const UNDONE_MIN_WIDTH: usize = 96;
 
 // Detail entry column widths.
 const OUTCOME_W: usize = 22;
@@ -150,7 +151,7 @@ impl RunsScreen {
                         "tui.runs.purge_done",
                         &[
                             ("items", &report.purged_items.to_string()),
-                            ("bytes", &widgets::human_size(report.freed_bytes)),
+                            ("bytes", &display::size(report.freed_bytes)),
                             ("skipped", &report.skipped_young.to_string()),
                         ],
                     ));
@@ -295,11 +296,18 @@ impl RunsScreen {
         let [header, rows_area] =
             Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).areas(area);
 
-        let fixed = TIME_W + PLAN_W + BY_W + ITEMS_W + FREED_W + PENDING_W + UNDONE_W + 7;
+        let show_undone = area.width as usize >= UNDONE_MIN_WIDTH;
+        let fixed = TIME_W
+            + PLAN_W
+            + BY_W
+            + ITEMS_W
+            + FREED_W
+            + PENDING_W
+            + if show_undone { UNDONE_W + 7 } else { 6 };
         let id_w = (area.width as usize).saturating_sub(fixed).max(6);
 
-        let header_text = format!(
-            "{} {} {} {} {} {} {} {}",
+        let mut header_text = format!(
+            "{} {} {} {} {} {} {}",
             widgets::fit(&text(lang, "tui.runs.col.id"), id_w),
             widgets::fit(&text(lang, "tui.runs.col.time"), TIME_W),
             widgets::fit(&text(lang, "tui.runs.col.plan"), PLAN_W),
@@ -307,8 +315,11 @@ impl RunsScreen {
             widgets::fit_right(&text(lang, "tui.runs.col.items"), ITEMS_W),
             widgets::fit_right(&text(lang, "tui.runs.col.freed"), FREED_W),
             widgets::fit_right(&text(lang, "tui.runs.col.pending"), PENDING_W),
-            widgets::fit(&text(lang, "tui.runs.col.undone"), UNDONE_W),
         );
+        if show_undone {
+            header_text.push(' ');
+            header_text.push_str(&widgets::fit(&text(lang, "tui.runs.col.undone"), UNDONE_W));
+        }
         frame.render_widget(
             Paragraph::new(Line::styled(
                 header_text,
@@ -336,7 +347,8 @@ impl RunsScreen {
             .skip(offset)
             .take(height)
             .map(|(pos, run)| {
-                let mut line = run_row(theme, lang, run, id_w);
+                let offset = app.backend.tz_offset_secs(run.started_at);
+                let mut line = run_row(theme, lang, run, id_w, offset, show_undone);
                 if pos == self.cursor {
                     line = line.patch_style(theme.cursor());
                 }
@@ -375,8 +387,14 @@ impl RunsScreen {
                 lang,
                 "tui.runs.detail_meta",
                 &[
-                    ("time", &short_datetime(run.started_at)),
-                    ("plan", &short_hash(run.plan_hash.as_str())),
+                    (
+                        "time",
+                        &display::local_time(
+                            run.started_at,
+                            app.backend.tz_offset_secs(run.started_at),
+                        ),
+                    ),
+                    ("plan", &run.plan_hash.short()),
                     ("by", &approved_by_full(run.approved_by.as_ref(), lang)),
                     ("status", &status_label(lang, run.status)),
                 ],
@@ -389,8 +407,8 @@ impl RunsScreen {
                 "tui.runs.detail_totals",
                 &[
                     ("items", &run.items.to_string()),
-                    ("freed", &widgets::human_size(run.freed)),
-                    ("pending", &widgets::human_size(run.pending_trash)),
+                    ("freed", &display::size(run.freed)),
+                    ("pending", &display::size(run.pending_trash)),
                 ],
             ),
             theme.dim(),
@@ -761,7 +779,14 @@ impl ScreenView for RunsScreen {
     }
 }
 
-fn run_row(theme: &Theme, lang: Lang, run: &RunSummary, id_w: usize) -> Line<'static> {
+fn run_row(
+    theme: &Theme,
+    lang: Lang,
+    run: &RunSummary,
+    id_w: usize,
+    tz_offset: i64,
+    show_undone: bool,
+) -> Line<'static> {
     let base = if run.undone {
         theme.dim()
     } else {
@@ -777,15 +802,15 @@ fn run_row(theme: &Theme, lang: Lang, run: &RunSummary, id_w: usize) -> Line<'st
     } else {
         theme.dim()
     };
-    Line::from(vec![
+    let mut spans = vec![
         Span::styled(widgets::fit(&run.id.0, id_w), base),
         Span::raw(" "),
-        Span::styled(widgets::fit(&short_datetime(run.started_at), TIME_W), base),
-        Span::raw(" "),
         Span::styled(
-            widgets::fit(&short_hash(run.plan_hash.as_str()), PLAN_W),
-            theme.dim(),
+            widgets::fit(&display::local_time(run.started_at, tz_offset), TIME_W),
+            base,
         ),
+        Span::raw(" "),
+        Span::styled(widgets::fit(&run.plan_hash.short(), PLAN_W), theme.dim()),
         Span::raw(" "),
         Span::styled(
             widgets::fit(&approved_by_short(run.approved_by.as_ref(), lang), BY_W),
@@ -794,18 +819,21 @@ fn run_row(theme: &Theme, lang: Lang, run: &RunSummary, id_w: usize) -> Line<'st
         Span::raw(" "),
         Span::styled(widgets::fit_right(&run.items.to_string(), ITEMS_W), base),
         Span::raw(" "),
-        Span::styled(
-            widgets::fit_right(&widgets::human_size(run.freed), FREED_W),
-            base,
-        ),
+        Span::styled(widgets::fit_right(&display::size(run.freed), FREED_W), base),
         Span::raw(" "),
         Span::styled(
-            widgets::fit_right(&widgets::human_size(run.pending_trash), PENDING_W),
+            widgets::fit_right(&display::size(run.pending_trash), PENDING_W),
             base,
         ),
-        Span::raw(" "),
-        Span::styled(widgets::fit(&undone_text, UNDONE_W), undone_style),
-    ])
+    ];
+    if show_undone {
+        spans.push(Span::raw(" "));
+        spans.push(Span::styled(
+            widgets::fit(&undone_text, UNDONE_W),
+            undone_style,
+        ));
+    }
+    Line::from(spans)
 }
 
 fn entry_row(
@@ -834,7 +862,7 @@ fn entry_row(
                     theme.warn(),
                 ),
             };
-            (label, style, widgets::human_size(ticket.bytes_reclaimable))
+            (label, style, display::size(ticket.bytes_reclaimable))
         }
         RunOutcome::NativeCommandRan { exit_status } => (
             format(
@@ -874,20 +902,6 @@ fn entry_row(
             theme.normal(),
         ),
     ])
-}
-
-/// Formats a timestamp as `YYYY-MM-DD HH:MM`.
-fn short_datetime(ts: Timestamp) -> String {
-    let iso = format_timestamp(ts);
-    if iso.len() >= 16 {
-        format!("{} {}", &iso[..10], &iso[11..16])
-    } else {
-        iso
-    }
-}
-
-fn short_hash(hash: &str) -> String {
-    hash.chars().take(PLAN_W).collect()
 }
 
 fn approved_by_short(by: Option<&ApprovedBy>, lang: Lang) -> String {

@@ -24,6 +24,13 @@ impl Os {
             Os::Linux => "linux",
         }
     }
+
+    /// Whether paths on this OS compare equal ignoring ASCII case. The
+    /// default file systems of macOS and Windows are case-insensitive; Linux
+    /// is case-sensitive. Every path comparison and glob match uses this.
+    pub const fn case_insensitive(self) -> bool {
+        matches!(self, Os::Macos | Os::Windows)
+    }
 }
 
 impl std::fmt::Display for Os {

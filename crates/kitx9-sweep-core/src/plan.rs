@@ -45,6 +45,19 @@ impl PlanHash {
             .collect::<String>()
             .to_ascii_uppercase()
     }
+
+    /// Whether `typed` is this plan's confirmation code: surrounding
+    /// whitespace and letter case are ignored, nothing else is. Every human
+    /// approver (terminal, TUI, desktop) checks the code with this.
+    pub fn matches_code(&self, typed: &str) -> bool {
+        let code = self.confirmation_code();
+        code.len() == 4 && typed.trim().eq_ignore_ascii_case(&code)
+    }
+
+    /// The first [`crate::display::SHORT_HASH_LEN`] characters, for display.
+    pub fn short(&self) -> String {
+        crate::display::short_hash(&self.0)
+    }
 }
 
 impl std::fmt::Display for PlanHash {

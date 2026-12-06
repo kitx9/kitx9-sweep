@@ -6,6 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::approval::ApprovedBy;
+use crate::display;
 use crate::i18n::{self, Lang};
 use crate::{
     Approval, Bytes, Category, ErrorCode, ExitCode, HeldBy, Item, ItemId, Plan, PlanAction,
@@ -312,6 +313,72 @@ pub struct ExplainView {
     pub plan_hash: Option<PlanHash>,
     /// Why the item is not selected; empty when it is in a plan.
     pub reasons: Vec<ReasonView>,
+}
+
+impl ExplainView {
+    /// Builds the view from the facts `explain` found: the scanned `item`
+    /// (when the path is one), the newest plan that holds it, and the
+    /// reasons it is not selected as `(code, message_key)` pairs.
+    pub fn new(
+        path: &str,
+        item: Option<&Item>,
+        plan_hash: Option<PlanHash>,
+        reasons: &[(&str, &str)],
+        lang: Lang,
+    ) -> Self {
+        Self {
+            schema: schema_tag("explain"),
+            path: path.to_owned(),
+            item: item.map(|i| ItemView::render(i, lang)),
+            rule: item.map(|i| i.rule.clone()),
+            risk: item.map(|i| i.risk),
+            in_plan: plan_hash.is_some(),
+            plan_hash,
+            reasons: reasons
+                .iter()
+                .map(|(code, key)| ReasonView {
+                    code: (*code).to_owned(),
+                    message: i18n::text(lang, key),
+                })
+                .collect(),
+        }
+    }
+
+    /// The human text of `explain`, one fact per line. The view already holds
+    /// the localized item reason and reason messages; `lang` renders labels.
+    pub fn render(&self, lang: Lang) -> String {
+        let mut out = String::new();
+        let line = |out: &mut String, key: &str, args: &[(&str, &str)]| {
+            out.push_str(&i18n::format(lang, key, args));
+            out.push('\n');
+        };
+        line(&mut out, "explain.path", &[("path", &self.path)]);
+        if let Some(item) = &self.item {
+            line(&mut out, "explain.rule", &[("rule", item.rule.as_str())]);
+            line(
+                &mut out,
+                "explain.risk",
+                &[("risk", &i18n::text(lang, &item.risk.label_key()))],
+            );
+            line(
+                &mut out,
+                "explain.size",
+                &[("size", &display::size(item.bytes.bytes_reclaimable))],
+            );
+            out.push_str(&format!("  {}\n", item.reason));
+        }
+        match &self.plan_hash {
+            Some(PlanHash(hash)) => line(&mut out, "explain.in_plan", &[("hash", hash)]),
+            None => {
+                out.push_str(&i18n::text(lang, "explain.not_in_plan"));
+                out.push('\n');
+                for r in &self.reasons {
+                    line(&mut out, "explain.reason_line", &[("message", &r.message)]);
+                }
+            }
+        }
+        out
+    }
 }
 
 /// One run in `runs` and `runs show`.

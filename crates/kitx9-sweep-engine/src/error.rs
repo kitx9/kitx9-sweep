@@ -1,4 +1,5 @@
-use kitx9_sweep_core::{ErrorCode, ExitCode, PendingApproval, PlanHash, RunId};
+use kitx9_sweep_core::output::ErrorView;
+use kitx9_sweep_core::{ErrorCode, ExitCode, Lang, PendingApproval, PlanHash, RunId};
 
 use crate::PortError;
 
@@ -87,6 +88,14 @@ impl EngineError {
             _ => {}
         }
         args
+    }
+
+    /// The `error@3` document for this error: the one mapping from engine
+    /// errors to JSON, used by the CLI, the TUI and the desktop app.
+    pub fn view(&self, lang: Lang) -> ErrorView {
+        let args = self.message_args();
+        let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        ErrorView::new(lang, self.code(), &args)
     }
 }
 

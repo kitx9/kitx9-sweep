@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::{
     ApplyReport, Approval, ApprovedBy, Plan, PlanAction, PlanHash, RunOutcome, Timestamp,
@@ -23,7 +24,6 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::output;
 use crate::tui::app::{Action, App, AppEvent, Ctx, Screen, ScreenView};
 use crate::tui::backend::{PlanStatus, PlanView};
 use crate::tui::widgets::{self, Hint};
@@ -32,8 +32,6 @@ use crate::tui::widgets::{self, Hint};
 const MAX_WRONG: u8 = 3;
 /// Length of the confirmation code.
 const CODE_LEN: usize = 4;
-/// Characters of the plan hash shown in titles and the picker.
-const SHORT_HASH: usize = 12;
 /// Lines the footer uses below the plan.
 const FOOTER_H: u16 = 5;
 
@@ -61,8 +59,7 @@ impl TuiApprover {
 
 impl Approver for TuiApprover {
     fn request(&self, plan: &Plan, now: Timestamp) -> PortResult<ApprovalDecision> {
-        let code = plan.plan_hash.confirmation_code();
-        if !self.typed.trim().eq_ignore_ascii_case(&code) {
+        if !plan.plan_hash.matches_code(&self.typed) {
             self.denied.store(true, Ordering::SeqCst);
             return Ok(ApprovalDecision::Denied);
         }
@@ -241,32 +238,6 @@ impl ApproveScreen {
     }
 }
 
-fn short(hash: &PlanHash) -> &str {
-    &hash.as_str()[..SHORT_HASH.min(hash.as_str().len())]
-}
-
-/// `2026-12-06 14:05 UTC`.
-fn utc(t: Timestamp) -> String {
-    let minutes = t.unix_ms().div_euclid(60_000);
-    let days = minutes.div_euclid(1440);
-    let in_day = minutes.rem_euclid(1440);
-    // Civil date from days since 1970-01-01.
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    format!(
-        "{year:04}-{month:02}-{day:02} {:02}:{:02} UTC",
-        in_day / 60,
-        in_day % 60
-    )
-}
-
 fn command_line(program: &str, args: &[String]) -> String {
     let mut s = program.to_owned();
     for a in args {
@@ -307,15 +278,15 @@ impl ApproveScreen {
                 lang,
                 "tui.approve.picker_row",
                 &[
-                    ("hash", short(&v.plan.plan_hash)),
+                    ("hash", &v.plan.plan_hash.short()),
                     ("items", &v.plan.totals.items.to_string()),
                     (
                         "size",
-                        &widgets::human_size(v.plan.totals.bytes.bytes_reclaimable),
+                        &display::size(v.plan.totals.bytes.bytes_reclaimable),
                     ),
                     (
                         "duration",
-                        &output::duration(lang, v.now, v.plan.expires_at),
+                        &display::duration(lang, v.now, v.plan.expires_at),
                     ),
                     ("state", &state),
                 ],
@@ -347,15 +318,12 @@ impl ApproveScreen {
                 ("items", &plan.totals.items.to_string()),
                 (
                     "reclaimable",
-                    &widgets::human_size(plan.totals.bytes.bytes_reclaimable),
+                    &display::size(plan.totals.bytes.bytes_reclaimable),
                 ),
-                (
-                    "logical",
-                    &widgets::human_size(plan.totals.bytes.bytes_logical),
-                ),
+                ("logical", &display::size(plan.totals.bytes.bytes_logical)),
                 (
                     "duration",
-                    &output::duration(lang, view.now, plan.expires_at),
+                    &display::duration(lang, view.now, plan.expires_at),
                 ),
             ],
         );
@@ -365,7 +333,7 @@ impl ApproveScreen {
                     format(
                         lang,
                         "tui.approve.title",
-                        &[("hash", short(&plan.plan_hash))],
+                        &[("hash", &plan.plan_hash.short())],
                     ),
                     theme.bold(),
                 ),
@@ -390,7 +358,7 @@ impl ApproveScreen {
             let mut spans = vec![
                 Span::raw("  "),
                 Span::raw(widgets::fit_right(
-                    &widgets::human_size(p.item.bytes.bytes_reclaimable),
+                    &display::size(p.item.bytes.bytes_reclaimable),
                     10,
                 )),
                 Span::raw(" "),
@@ -490,8 +458,11 @@ impl ApproveScreen {
                             "tui.approve.approved",
                             &[
                                 ("by", &String::from(a.by.clone())),
-                                ("at", &utc(a.at)),
-                                ("duration", &output::duration(lang, view.now, a.expires_at)),
+                                (
+                                    "at",
+                                    &display::local_time(a.at, app.backend.tz_offset_secs(a.at)),
+                                ),
+                                ("duration", &display::duration(lang, view.now, a.expires_at)),
                             ],
                         ),
                         theme.ok(),
@@ -526,7 +497,7 @@ impl ApproveScreen {
         let hash = self
             .current
             .as_ref()
-            .map(|v| short(&v.plan.plan_hash).to_owned())
+            .map(|v| v.plan.plan_hash.short())
             .unwrap_or_default();
         let mut lines = vec![
             Line::styled(
@@ -536,15 +507,12 @@ impl ApproveScreen {
             Line::default(),
             Line::from(vec![
                 Span::raw(text(lang, "tui.approve.freed_now")),
-                Span::styled(
-                    format!(" {}", widgets::human_size(report.freed_now)),
-                    theme.ok(),
-                ),
+                Span::styled(format!(" {}", display::size(report.freed_now)), theme.ok()),
             ]),
             Line::from(vec![
                 Span::raw(text(lang, "tui.approve.pending_trash")),
                 Span::styled(
-                    format!(" {}", widgets::human_size(report.pending_trash)),
+                    format!(" {}", display::size(report.pending_trash)),
                     theme.warn(),
                 ),
             ]),
@@ -801,15 +769,13 @@ mod tests {
     }
 
     #[test]
-    fn formats_dates_and_durations() {
-        assert_eq!(utc(NOW), "2026-12-06 00:00 UTC");
-        assert_eq!(utc(Timestamp::from_unix_ms(0)), "1970-01-01 00:00 UTC");
+    fn formats_durations() {
         assert_eq!(
-            output::duration(kitx9_sweep_core::Lang::En, NOW, NOW.plus_hours(24)),
+            display::duration(kitx9_sweep_core::Lang::En, NOW, NOW.plus_hours(24)),
             "24 h 0 min"
         );
         assert_eq!(
-            output::duration(kitx9_sweep_core::Lang::En, NOW.plus_hours(2), NOW),
+            display::duration(kitx9_sweep_core::Lang::En, NOW.plus_hours(2), NOW),
             "<1 min"
         );
     }

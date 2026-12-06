@@ -2,12 +2,12 @@
 
 use std::io::IsTerminal;
 
+use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::{ExitCode, Lang};
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 
-use crate::commands::engine_error;
 use crate::output;
 
 pub fn run(engine: &Engine, purge_now: bool, lang: Lang, json: bool) -> ExitCode {
@@ -26,7 +26,7 @@ pub fn run(engine: &Engine, purge_now: bool, lang: Lang, json: bool) -> ExitCode
             }
             ExitCode::Success
         }
-        Err(e) => engine_error(lang, &e),
+        Err(e) => output::engine_error(lang, &e),
     }
 }
 
@@ -41,7 +41,7 @@ pub fn render_purge(report: &PurgeReport, lang: Lang) -> String {
             "purge.summary",
             &[
                 ("items", &report.purged_items.to_string()),
-                ("bytes", &output::human_size(report.freed_bytes)),
+                ("bytes", &display::size(report.freed_bytes)),
             ],
         ));
         out.push('\n');
