@@ -47,7 +47,51 @@
   "doctor": {
     "title": "Doctor",
     "placeholderTitle": "Health checks will live here",
-    "placeholderBody": "This page will check that kitx9-sweep can read your disk, where its state and trash records live, and whether anything needs your attention."
+    "placeholderBody": "This page will check that kitx9-sweep can read your disk, where its state and trash records live, and whether anything needs your attention.",
+    "subtitle": "Checks that kitx9-sweep can read what it needs and write its own state.",
+    "refresh": "Run checks",
+    "refreshing": "Checking...",
+    "loading": "Running checks...",
+    "errorTitle": "Failed to run checks",
+    "retry": "Try again",
+    "howToFix": "How to fix",
+    "copy": "Copy",
+    "copied": "Copied",
+    "status": {
+      "ok": "OK",
+      "warn": "Needs attention",
+      "fail": "Failing"
+    },
+    "check": {
+      "full_disk_access": "Full Disk Access",
+      "local_snapshots": "Local snapshots",
+      "state_dir_writable": "State directory",
+      "home_volume_space": "Home volume space"
+    },
+    "environment": {
+      "title": "Environment",
+      "version": "Version",
+      "os": "Operating system",
+      "lang": "Language",
+      "langSource": "Language source",
+      "stateDir": "State directory",
+      "configDir": "Config directory"
+    },
+    "os": {
+      "macos": "macOS",
+      "windows": "Windows",
+      "linux": "Linux"
+    },
+    "langSource": {
+      "flag": "Command-line flag",
+      "env": "Environment variable",
+      "config": "Config file",
+      "default": "Default"
+    },
+    "summary": {
+      "allOk": "All checks passed",
+      "attention": "{count} check(s) need attention"
+    }
   },
   "ui": {
     "segmentedBar": {
@@ -180,7 +224,8 @@
       "freed": "Freed now",
       "pendingTrash": "Pending in trash",
       "undone": "Undone",
-      "actions": "Actions"
+      "actions": "Actions",
+      "status": "Status"
     },
     "undoneYes": "Yes",
     "undoneNo": "No",
@@ -213,7 +258,11 @@
         "held": "held by process",
         "protected": "protected",
         "link": "symlink or junction"
-      }
+      },
+      "stateRestored": "Restored",
+      "statePurged": "Purged",
+      "stateGone": "Gone from trash",
+      "stateLeft": "Left in trash"
     },
     "undo": {
       "dialogTitle": "Undo run",
@@ -239,7 +288,7 @@
     },
     "purge": {
       "dialogTitle": "Purge trashed items",
-      "retentionRule": "Retention rule: items moved to the trash by kitx9-sweep are kept for 72 hours before purge permanently deletes them.",
+      "retentionRule": "Retention rule: items moved to the trash by kitx9-sweep are kept for 72 hours before purge permanently deletes them. Newer items are skipped.",
       "trashScopeNote": "Only items recorded in non-undone kitx9-sweep runs are touched. Other files in your system trash are never deleted.",
       "irreversibleWarning": "Purged items are permanently deleted and can no longer be undone.",
       "confirmPrompt": "Type purge to confirm permanent deletion:",
@@ -253,6 +302,12 @@
       "resultSkippedYoung": "Skipped {count} item(s) still within the 72-hour retention window.",
       "resultSkippedIdentity": "Left {count} item(s) in the trash: they are not provably the ones kitx9-sweep moved there.",
       "dismiss": "Dismiss"
+    },
+    "summary": {
+      "pending": "Pending in trash",
+      "pendingHint": "Still restorable until purged",
+      "undoable": "Runs you can still undo",
+      "undoableHint": "of {total} runs"
     }
   },
   "plan": {

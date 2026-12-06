@@ -27,6 +27,7 @@ const data = {
   runs: read('runs'),
   run: read('run'),
   undo: read('undo'),
+  doctor: read('doctor'),
 };
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -64,6 +65,7 @@ function installMock(d) {
       return d.pending;
     },
     runs: () => d.runs,
+    doctor: () => d.doctor,
     run_detail: () => d.run,
     undo: () => d.undo,
     purge: () => ({ schema: 'kitx9-sweep/purge@1', purged: [], freed: 0, skipped: [] }),
@@ -112,7 +114,7 @@ const scenes = [
     act: async (page) => {
       await page.locator('table tbody tr').first().click();
       await page.waitForSelector('text=' + data.run.id);
-      // The runs table must fit beside the details panel without scrolling.
+      // The runs table must fit its box without scrolling, with the drawer open.
       const clipped = await page.evaluate(() => {
         const box = document.querySelector('table').parentElement;
         return box.scrollWidth - box.clientWidth;
@@ -120,6 +122,7 @@ const scenes = [
       if (clipped > 0) throw new Error(`the runs table is ${clipped}px wider than its box`);
     },
   },
+  { name: 'doctor', url: `${base}#/doctor`, wait: '[data-testid="doctor-check"]' },
 ];
 
 try {

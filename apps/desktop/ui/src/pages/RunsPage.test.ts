@@ -71,18 +71,34 @@ beforeEach(() => {
 });
 
 describe('RunsPage', () => {
-  it('drops the plan and approved-by columns while the details panel is open', async () => {
+  it('opens the details as a drawer over the table without hiding any column', async () => {
     vi.mocked(listRuns).mockResolvedValue(sampleRuns);
     vi.mocked(getRunDetail).mockResolvedValue(sampleDetail);
     const wrapper = mount(RunsPage);
     await flushPromises();
-    const planHeader = () => wrapper.findAll('thead th')[2]!;
-    expect(planHeader().classes()).not.toContain('hidden');
+    const headers = wrapper.findAll('thead th').length;
 
     await wrapper.findAll('tbody tr')[0]!.trigger('click');
     await flushPromises();
-    expect(planHeader().classes()).toContain('hidden');
-    expect(wrapper.findAll('thead th')[3]!.classes()).toContain('hidden');
+    expect(wrapper.find('aside').exists()).toBe(true);
+    expect(wrapper.text()).toContain('b'.repeat(64));
+    expect(wrapper.text()).toContain('gui');
+    expect(wrapper.findAll('thead th')).toHaveLength(headers);
+    expect(wrapper.findAll('thead th').every((th) => !th.classes().includes('hidden'))).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(wrapper.find('aside').exists()).toBe(false);
+  });
+
+  it('shows the pending-in-trash total and how many runs can still be undone', async () => {
+    vi.mocked(listRuns).mockResolvedValue(sampleRuns);
+    const wrapper = mount(RunsPage);
+    await flushPromises();
+    const strip = wrapper.find('[data-testid="runs-summary"]');
+    expect(strip.text()).toContain('2.0 KiB');
+    expect(strip.text()).toContain('1');
+    expect(strip.text()).toContain('of 2 runs');
   });
 
   it('lists runs newest first and disables Undo for undone runs', async () => {
@@ -94,16 +110,12 @@ describe('RunsPage', () => {
     const rows = wrapper.findAll('tbody tr');
     expect(rows).toHaveLength(2);
     expect(rows[0]?.text()).toContain('run-2026-02');
-    expect(rows[0]?.text()).toContain('bbbbbbbbbbbb');
-    expect(rows[0]?.text()).toContain('gui');
+    expect(rows[0]?.text()).toContain('Completed');
     expect(rows[0]?.text()).toContain('4.0 KiB');
     expect(rows[0]?.text()).toContain('2.0 KiB');
-    expect(rows[0]?.text()).toContain('No');
 
     expect(rows[1]?.text()).toContain('run-2026-01');
-    expect(rows[1]?.text()).toContain('aaaaaaaaaaaa');
-    expect(rows[1]?.text()).toContain('tty');
-    expect(rows[1]?.text()).toContain('Yes');
+    expect(rows[1]?.text()).toContain('Undone');
 
     const undoButtons = wrapper
       .findAll('tbody button')
@@ -132,6 +144,22 @@ describe('RunsPage', () => {
     expect(wrapper.text()).toContain('Trashed (2.0 KiB)');
     expect(wrapper.text()).toContain('/home/u/go/pkg/mod');
     expect(wrapper.text()).toContain('Native command (exit 0)');
+  });
+
+  it('shows the per-entry state of a trashed item', async () => {
+    vi.mocked(listRuns).mockResolvedValue(sampleRuns);
+    const restored = structuredClone(sampleDetail);
+    const first = restored.entries[0]!;
+    if (first.outcome === 'trashed') {
+      first.ticket.state = { kind: 'restored', at: 1_796_518_900_000 };
+    }
+    vi.mocked(getRunDetail).mockResolvedValue(restored);
+    const wrapper = mount(RunsPage);
+    await flushPromises();
+    await wrapper.findAll('tbody tr')[0]!.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('aside').text()).toContain('Restored');
+    expect(wrapper.find('aside').text()).not.toContain('Trashed (2.0 KiB)');
   });
 
   it('requires confirm dialog for undo, shows results, and reloads runs', async () => {

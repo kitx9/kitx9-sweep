@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import type { RunSummary } from '../../api/runs';
+import { formatTime } from '../../format';
+import { formatBytes, t } from '../../i18n';
+import Button from '../ui/Button.vue';
+import RunStatusBadge from './RunStatusBadge.vue';
+
+defineProps<{ runs: RunSummary[]; activeId: string | null }>();
+
+const emit = defineEmits<{ details: [run: RunSummary]; undo: [run: RunSummary] }>();
+</script>
+
+<template>
+  <div class="overflow-x-auto rounded-card border border-line bg-surface shadow-sm">
+    <table class="w-full border-collapse text-left text-sm tabular-nums">
+      <thead class="bg-surface-2 text-xs font-medium text-muted">
+        <tr>
+          <th class="px-4 py-2.5">{{ t('runs.columns.date') }}</th>
+          <th class="px-3 py-2.5 text-right">{{ t('runs.columns.items') }}</th>
+          <th class="px-3 py-2.5 text-right">{{ t('runs.columns.pendingTrash') }}</th>
+          <th class="px-3 py-2.5 text-right">{{ t('runs.columns.freed') }}</th>
+          <th class="px-3 py-2.5">{{ t('runs.columns.status') }}</th>
+          <th class="px-4 py-2.5 text-right">{{ t('runs.columns.actions') }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        <tr
+          v-for="run in runs"
+          :key="run.id"
+          class="cursor-pointer hover:bg-surface-2"
+          :class="activeId === run.id ? 'bg-accent-soft' : ''"
+          @click="emit('details', run)"
+        >
+          <td class="px-4 py-3">
+            <div data-testid="run-date-cell">{{ formatTime(run.started_at) }}</div>
+            <div class="mt-0.5 font-mono text-xs text-muted">{{ run.id }}</div>
+          </td>
+          <td class="whitespace-nowrap px-3 py-3 text-right">{{ run.items }}</td>
+          <td
+            class="whitespace-nowrap px-3 py-3 text-right"
+            :class="run.pending_trash > 0 ? 'text-pending' : 'text-muted'"
+          >
+            {{ formatBytes(run.pending_trash) }}
+          </td>
+          <td class="whitespace-nowrap px-3 py-3 text-right">{{ formatBytes(run.freed) }}</td>
+          <td class="whitespace-nowrap px-3 py-3"><RunStatusBadge :status="run.status" /></td>
+          <td class="whitespace-nowrap px-4 py-3 text-right" @click.stop>
+            <div class="inline-flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                :disabled="run.undone"
+                :title="run.undone ? t('runs.undoneDisabledTitle') : undefined"
+                @click="emit('undo', run)"
+              >
+                {{ t('runs.undoButton') }}
+              </Button>
+              <Button variant="ghost" size="sm" @click="emit('details', run)">
+                {{ t('runs.detailsButton') }}
+              </Button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>
