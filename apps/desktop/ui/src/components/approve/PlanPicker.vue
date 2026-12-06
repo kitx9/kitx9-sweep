@@ -18,13 +18,13 @@ const emit = defineEmits<{ pick: [plan: DesktopPlanView] }>();
         @click="emit('pick', p)"
       >
         <span class="flex flex-col gap-1">
-          <span class="font-mono text-sm text-text">{{ shortHash(p.plan_hash) }}</span>
-          <span class="text-xs text-muted tabular-nums">
+          <span class="font-mono text-body text-text">{{ shortHash(p.plan_hash) }}</span>
+          <span class="text-caption text-muted tabular-nums">
             {{ t('approve.itemCount', { count: p.totals.items }) }} ·
             {{ p.totals.estimate ? '~' : '' }}{{ formatBytes(p.totals.bytes_reclaimable) }}
           </span>
         </span>
-        <span class="flex items-center gap-2 text-xs text-muted">
+        <span class="flex items-center gap-2 text-caption text-muted">
           <span class="rounded-full bg-pending-soft px-2 py-0.5 text-pending">
             {{ t('approve.expiresAt', { when: formatRelativeExpiry(p.expires_at) }) }}
           </span>

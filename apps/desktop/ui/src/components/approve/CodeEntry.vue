@@ -90,7 +90,7 @@ function setRef(i: number, el: unknown) {
 <template>
   <form class="flex flex-col items-center gap-5" @submit.prevent="complete && !disabled && emit('submit')">
     <div class="flex flex-col items-center gap-2">
-      <span class="text-xs text-muted">{{ t('approve.codeShown') }}</span>
+      <span class="text-caption text-muted">{{ t('approve.codeShown') }}</span>
       <div class="rounded-card border border-line bg-surface-2 px-8 py-4">
         <span
           data-testid="shown-code"
@@ -99,10 +99,10 @@ function setRef(i: number, el: unknown) {
         >
       </div>
     </div>
-    <p class="max-w-md text-center text-sm text-muted">{{ t('approve.codeHelp') }}</p>
+    <p class="max-w-md text-center text-body text-muted">{{ t('approve.codeHelp') }}</p>
 
     <div class="flex flex-col items-center gap-2">
-      <span id="approve-code-label" class="text-sm font-medium text-text">{{ t('approve.codeLabel') }}</span>
+      <span id="approve-code-label" class="text-body font-medium text-text">{{ t('approve.codeLabel') }}</span>
       <div class="flex gap-2" role="group" aria-labelledby="approve-code-label" data-testid="code-inputs">
         <input
           v-for="i in LEN"
@@ -130,7 +130,7 @@ function setRef(i: number, el: unknown) {
           @focus="($event.target as HTMLInputElement).select()"
         />
       </div>
-      <p v-if="!locked" data-testid="attempts-left" class="text-xs text-muted tabular-nums">
+      <p v-if="!locked" data-testid="attempts-left" class="text-caption text-muted tabular-nums">
         {{ t('approve.attemptsLeft', { left: attemptsLeft }) }}
       </p>
     </div>
@@ -139,7 +139,7 @@ function setRef(i: number, el: unknown) {
       v-if="error"
       role="alert"
       data-testid="code-error"
-      class="text-sm text-danger"
+      class="text-body text-danger"
     >
       {{ error }}
     </p>
@@ -147,7 +147,7 @@ function setRef(i: number, el: unknown) {
       v-if="locked"
       role="alert"
       data-testid="locked"
-      class="w-full rounded-control border border-danger bg-danger-soft px-4 py-3 text-sm text-danger"
+      class="w-full rounded-control border border-danger bg-danger-soft px-4 py-3 text-body text-danger"
     >
       <div class="font-semibold">{{ t('approve.lockedTitle') }}</div>
       <p class="mt-1">{{ t('approve.lockedNext') }}</p>

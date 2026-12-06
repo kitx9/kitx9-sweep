@@ -29,23 +29,23 @@ const groups = computed(() => {
 
 <template>
   <Card>
-    <dl class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+    <dl class="grid grid-cols-2 gap-4 text-body sm:grid-cols-4">
       <div>
-        <dt class="text-xs text-muted">{{ t('approve.hash') }}</dt>
+        <dt class="text-caption text-muted">{{ t('approve.hash') }}</dt>
         <dd class="font-mono text-text" data-testid="short-hash">{{ shortHash(plan.plan_hash) }}</dd>
       </div>
       <div>
-        <dt class="text-xs text-muted">{{ t('approve.items') }}</dt>
+        <dt class="text-caption text-muted">{{ t('approve.items') }}</dt>
         <dd class="tabular-nums text-text">{{ plan.totals.items }}</dd>
       </div>
       <div>
-        <dt class="text-xs text-muted">{{ t('approve.total') }}</dt>
+        <dt class="text-caption text-muted">{{ t('approve.total') }}</dt>
         <dd class="tabular-nums text-text">
           {{ plan.totals.estimate ? '~' : '' }}{{ formatBytes(plan.totals.bytes_reclaimable) }}
         </dd>
       </div>
       <div>
-        <dt class="text-xs text-muted">{{ t('approve.expires') }}</dt>
+        <dt class="text-caption text-muted">{{ t('approve.expires') }}</dt>
         <dd class="text-text" :title="formatTime(plan.expires_at)" data-testid="expires">
           {{ formatRelativeExpiry(plan.expires_at) }}
         </dd>
@@ -57,7 +57,7 @@ const groups = computed(() => {
       v-if="irreversibleCount > 0"
       role="alert"
       data-testid="irreversible-warning"
-      class="mt-4 rounded-control border border-pending bg-pending-soft px-4 py-3 text-sm text-text"
+      class="mt-4 rounded-control border border-pending bg-pending-soft px-4 py-3 text-body text-text"
     >
       <div class="font-semibold">{{ t('approve.irreversibleTitle', { count: irreversibleCount }) }}</div>
       <p class="mt-1 text-muted">{{ t('approve.irreversibleBody') }}</p>
@@ -66,7 +66,7 @@ const groups = computed(() => {
     <div class="mt-4 max-h-72 overflow-y-auto rounded-control border border-line" data-testid="item-list">
       <section v-for="g in groups" :key="g.category">
         <h3
-          class="sticky top-0 flex items-center justify-between bg-surface-2 px-3 py-1.5 text-xs font-medium text-muted"
+          class="sticky top-0 flex items-center justify-between bg-surface-2 px-3 py-1.5 text-caption font-medium text-muted"
         >
           <span>{{ t(`category.${g.category}`) }}</span>
           <span class="tabular-nums">{{ g.items.length }}</span>
@@ -79,16 +79,16 @@ const groups = computed(() => {
             :data-undoable="item.undoable"
           >
             <div class="min-w-0">
-              <div class="truncate font-mono text-xs text-text" :title="item.path">
+              <div class="truncate font-mono text-caption text-text" :title="item.path">
                 {{ formatPath(item.path, plan.home_dir) }}
               </div>
-              <div v-if="!item.undoable" class="text-xs font-medium text-pending">
+              <div v-if="!item.undoable" class="text-caption font-medium text-pending">
                 {{ t('approve.notUndoable') }}
               </div>
             </div>
             <div class="flex shrink-0 items-center gap-3">
               <RiskBadge :risk="item.risk" />
-              <span class="w-20 text-right text-xs tabular-nums text-muted">
+              <span class="w-20 text-right text-caption tabular-nums text-muted">
                 {{ item.estimate ? '~' : '' }}{{ formatBytes(item.bytes_reclaimable) }}
               </span>
             </div>

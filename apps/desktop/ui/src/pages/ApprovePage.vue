@@ -18,6 +18,7 @@ import PlanPicker from '../components/approve/PlanPicker.vue';
 import PlanSummary from '../components/approve/PlanSummary.vue';
 import StateBlock from '../components/StateBlock.vue';
 import Card from '../components/ui/Card.vue';
+import PageHeader from '../components/ui/PageHeader.vue';
 import { sortPlanItems } from '../format';
 import { t } from '../i18n';
 
@@ -167,12 +168,9 @@ async function apply() {
 </script>
 
 <template>
-  <div class="h-full min-h-0 overflow-y-auto bg-bg p-6">
-    <div class="mx-auto flex max-w-[720px] flex-col gap-5">
-      <header>
-        <h1 class="text-xl font-semibold text-text">{{ t('approve.title') }}</h1>
-        <p class="mt-1 text-sm text-muted">{{ t('approve.subtitle') }}</p>
-      </header>
+  <div class="h-full min-h-0 overflow-y-auto p-page">
+    <div class="mx-auto flex max-w-[720px] flex-col gap-6">
+      <PageHeader :title="t('approve.title')" :subtitle="t('approve.subtitle')" />
 
       <StateBlock v-if="loading" kind="loading" :message="t('approve.loading')" />
 

@@ -99,7 +99,10 @@ const scenes = [
     act: async (page) => {
       await page.getByRole('button').filter({ hasText: /apply/i }).first().click();
       await page.waitForSelector('[data-testid="waiting"]');
-      await page.fill('#approve-code', data.plan.confirmation_code);
+      // One character per box; the page moves focus on by itself.
+      for (const [i, ch] of [...data.plan.confirmation_code].entries()) {
+        await page.fill(`[data-testid="code-input-${i}"]`, ch);
+      }
     },
   },
   {
