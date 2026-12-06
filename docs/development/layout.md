@@ -10,7 +10,7 @@ crates/
   kitx9-sweep-cli/        the kitx9-sweep binary
   xtask/                  generates docs/reference (`just reference`)
 fuzz/                     cargo-fuzz targets, outside the workspace
-scripts/                  install, demo home, README screenshots, English-only check (see scripts/README.md)
+scripts/                  install, demo home, README screenshots (terminal and desktop), English-only check (see scripts/README.md)
 docs/
   adr/                    architecture decision records
   specs/                  planned work

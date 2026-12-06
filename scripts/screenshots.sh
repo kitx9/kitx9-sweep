@@ -6,11 +6,11 @@ usage() {
   cat <<'USAGE'
 Usage: scripts/screenshots.sh [--out <dir>]
 
-Builds the release binary, creates a demo home (scripts/demo-home.sh),
-runs scan, plan, agent apply (exit 75), approve (the code is typed through
-expect), apply, runs, undo and doctor against it, and renders each scene to
-a PNG in <dir> (default: .github/assets). The demo home is deleted at the
-end. Needs: freeze (charmbracelet), expect; on macOS, sips resizes images.
+Builds the release binary, creates a demo home (scripts/demo-home.sh), runs
+scan, plan and agent apply (exit 75) against it, and renders the agent apply
+scene to agent-pending.png in <dir> (default: .github/assets). The desktop
+screenshots come from scripts/screenshots-desktop.sh. The demo home is deleted
+at the end. Needs: freeze (charmbracelet); on macOS, sips resizes the image.
 USAGE
 }
 
@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
 done
 
 cd "$(dirname "$0")/.."
-for tool in freeze expect; do
+for tool in freeze; do
   command -v "$tool" >/dev/null || { echo "missing tool: $tool" >&2; exit 1; }
 done
 
@@ -45,13 +45,12 @@ export HOME="$demo" XDG_CACHE_HOME="$demo/.cache" XDG_STATE_HOME="$demo/.local/s
 prompt() { printf '\033[38;5;71m$\033[0m \033[1m%s\033[0m\n' "$1"; }
 k=kitx9-sweep
 
-{ prompt "$k scan"; "$bin" scan; } > "$work/scan.txt"
-{ prompt "$k plan"; "$bin" plan | grep -v '^Expires'; } > "$work/plan.txt"
+"$bin" scan >/dev/null
+"$bin" plan >/dev/null
 
 plan_file="$(find "$demo" -path '*kitx9-sweep/plans/*.json' | head -1)"
 [ -n "$plan_file" ] || { echo "no plan file was written" >&2; exit 1; }
 hash="$(basename "$plan_file" .json)"
-code="$(printf '%s' "${hash:0:4}" | tr 'a-f' 'A-F')"
 
 {
   prompt "$k agent apply --plan $hash.json"
@@ -59,25 +58,7 @@ code="$(printf '%s' "${hash:0:4}" | tr 'a-f' 'A-F')"
   printf '\033[38;5;245m# exit code %s: waiting for a human\033[0m\n' "$rc"
 } > "$work/agent-pending.txt"
 
-cat > "$work/approve.exp" <<EXP
-log_user 1
-spawn -noecho $bin approve $hash
-expect -re "code"
-sleep 0.3
-send "$code\r"
-expect eof
-EXP
-{ prompt "$k approve $hash"; expect "$work/approve.exp" | tr -d '\r'; } > "$work/approve.txt"
-
-{
-  prompt "$k apply --plan $hash.json"; "$bin" apply --plan "$plan_file"; echo
-  prompt "$k runs"; "$bin" runs; echo
-  run="$("$bin" runs | awk 'NR==1 {print $1}')"
-  prompt "$k undo $run"; "$bin" undo "$run"
-} > "$work/apply-undo.txt"
-{ prompt "$k doctor"; "$bin" doctor; } > "$work/doctor.txt"
-
-for scene in scan plan agent-pending approve apply-undo doctor; do
+for scene in agent-pending; do
   # Show the demo home as ~ so the images do not carry a temporary path.
   sed -i.bak "s#$demo#~#g" "$work/$scene.txt"
   freeze -x "cat $work/$scene.txt" --window --theme dracula --background "#1e1f29" \
