@@ -40,9 +40,61 @@
   },
   "home": {
     "title": "Trang chủ",
-    "placeholderTitle": "Phần tổng quan sẽ nằm ở đây",
-    "placeholderBody": "Trang này sẽ hiển thị dung lượng ổ đĩa mà engine đo được, những gì đang chờ trong thùng rác, các kế hoạch đang chờ phê duyệt và lần chạy gần nhất. Trong lúc chờ, hãy bắt đầu từ trang Quét.",
-    "goToScan": "Đến trang Quét"
+    "subtitle": "Ổ đĩa này có gì và việc nào đang chờ bạn.",
+    "scanButton": "Quét",
+    "loading": "Đang tải tổng quan...",
+    "errorTitle": "Không tải được tổng quan",
+    "retry": "Thử lại",
+    "disk": {
+      "title": "Ổ đĩa",
+      "foundOf": "có thể dọn, trên {free} còn trống của ổ đĩa này",
+      "found": "có thể dọn",
+      "noScan": "Chưa có lần quét nào nên chưa có gì để ước tính.",
+      "noScanAction": "Chạy quét",
+      "noVolume": "Hệ điều hành không báo dung lượng của ổ đĩa này.",
+      "other": "Dữ liệu khác",
+      "reclaimable": "Có thể thu hồi (ước tính)",
+      "pending": "Chờ trong thùng rác",
+      "free": "Còn trống"
+    },
+    "tiles": {
+      "waiting": "Đang chờ bạn duyệt",
+      "waitingHint": "Các kế hoạch bạn chưa duyệt. Không có gì chạy cho đến khi bạn duyệt.",
+      "waitingNone": "Không có kế hoạch nào đang chờ.",
+      "waitingAction": "Đến trang Duyệt",
+      "trash": "Trong thùng rác",
+      "trashHint": "Đang chờ trong thùng rác. Dọn sạch thùng rác sẽ giải phóng dung lượng này.",
+      "trashAction": "Mở Lịch sử chạy",
+      "lastScan": "Lần quét gần nhất",
+      "never": "Chưa bao giờ",
+      "neverHint": "Chưa có lần quét nào được lưu.",
+      "lastScanHint": "{time} · {items} mục"
+    },
+    "relative": {
+      "justNow": "vừa xong",
+      "minutesAgo": "{n} phút trước",
+      "hoursAgo": "{n} giờ trước",
+      "daysAgo": "{n} ngày trước"
+    },
+    "health": {
+      "title": "Sức khỏe",
+      "open": "Mở Doctor",
+      "unavailable": "Không chạy được các kiểm tra sức khỏe.",
+      "check": {
+        "full_disk_access": "Quyền truy cập đĩa",
+        "local_snapshots": "Bản chụp cục bộ",
+        "state_dir_writable": "Thư mục trạng thái",
+        "home_volume_space": "Dung lượng trống"
+      }
+    },
+    "runs": {
+      "title": "Lần chạy gần đây",
+      "open": "Tất cả lần chạy",
+      "emptyTitle": "Chưa có lần chạy nào",
+      "emptyBody": "Các kế hoạch đã áp dụng sẽ hiện ở đây.",
+      "items": "{n} mục",
+      "pending": "{size} chờ trong thùng rác"
+    }
   },
   "doctor": {
     "title": "Chẩn đoán",

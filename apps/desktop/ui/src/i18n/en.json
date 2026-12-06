@@ -40,9 +40,61 @@
   },
   "home": {
     "title": "Home",
-    "placeholderTitle": "An overview will live here",
-    "placeholderBody": "This page will show the disk usage the engine measured, what is pending in trash, plans waiting for approval and the last run. Until then, start from Scan.",
-    "goToScan": "Go to Scan"
+    "subtitle": "What is on this disk, and what is waiting on you.",
+    "scanButton": "Scan",
+    "loading": "Loading overview...",
+    "errorTitle": "Could not load the overview",
+    "retry": "Try again",
+    "disk": {
+      "title": "Disk",
+      "foundOf": "found to clean, of {free} free on this disk",
+      "found": "found to clean",
+      "noScan": "No scan yet, so there is nothing to estimate.",
+      "noScanAction": "Run a scan",
+      "noVolume": "The operating system did not report the size of this disk.",
+      "other": "Other data",
+      "reclaimable": "Reclaimable (estimate)",
+      "pending": "Pending in trash",
+      "free": "Free"
+    },
+    "tiles": {
+      "waiting": "Waiting for your approval",
+      "waitingHint": "Plans you have not approved yet. Nothing runs until you do.",
+      "waitingNone": "No plans are waiting.",
+      "waitingAction": "Go to Approve",
+      "trash": "In the trash",
+      "trashHint": "Pending in trash. Purging the trash frees this space.",
+      "trashAction": "Open Runs",
+      "lastScan": "Last scan",
+      "never": "Never",
+      "neverHint": "No scan has been stored yet.",
+      "lastScanHint": "{time} · {items} items"
+    },
+    "relative": {
+      "justNow": "just now",
+      "minutesAgo": "{n} min ago",
+      "hoursAgo": "{n} h ago",
+      "daysAgo": "{n} d ago"
+    },
+    "health": {
+      "title": "Health",
+      "open": "Open Doctor",
+      "unavailable": "The health checks could not be run.",
+      "check": {
+        "full_disk_access": "Disk access",
+        "local_snapshots": "Local snapshots",
+        "state_dir_writable": "State folder",
+        "home_volume_space": "Free space"
+      }
+    },
+    "runs": {
+      "title": "Recent runs",
+      "open": "All runs",
+      "emptyTitle": "No runs yet",
+      "emptyBody": "Applied plans will show up here.",
+      "items": "{n} items",
+      "pending": "{size} pending in trash"
+    }
   },
   "doctor": {
     "title": "Doctor",
