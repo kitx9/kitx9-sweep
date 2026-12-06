@@ -43,6 +43,9 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Command::Agent {
             action: AgentCommand::Apply(args),
         } => return crate::cmd::apply::run(&engine, args, lang, true),
+        Command::Agent {
+            action: AgentCommand::Status(args),
+        } => return crate::cmd::status::run(&engine, args, lang),
         Command::Approve { target } => {
             return crate::cmd::approve::run(&engine, target, lang, cli.json);
         }
@@ -115,7 +118,7 @@ fn command_name(command: &Command) -> String {
                 AgentCommand::Scan(_) => "scan",
                 AgentCommand::Plan(_) => "plan",
                 AgentCommand::Apply(_) => "apply",
-                AgentCommand::Status => "status",
+                AgentCommand::Status(_) => "status",
             }
         ),
     }

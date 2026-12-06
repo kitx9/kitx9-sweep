@@ -6,4 +6,5 @@ pub mod explain;
 pub mod plan;
 pub mod purge;
 pub mod runs;
+pub mod status;
 pub mod undo;

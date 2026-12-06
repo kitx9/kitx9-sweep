@@ -29,7 +29,7 @@ agent = "Agent subset: always JSON, cannot approve"  # TODO(vi)
 agent_scan = "Scan (JSON)"  # TODO(vi)
 agent_plan = "Build a plan (JSON)"  # TODO(vi)
 agent_apply = "Apply an approved plan (JSON; exit 75 while unapproved)"  # TODO(vi)
-agent_status = "Show pending plans and recent runs (JSON)"  # TODO(vi)
+agent_status = "Xem trạng thái một kế hoạch, hoặc các kế hoạch và lần chạy gần đây (JSON; thoát 75 khi chưa được duyệt)"
 policy_check = "Validate the policy file"  # TODO(vi)
 policy_approve = "Approve the current policy file"  # TODO(vi)
 policy_run = "Run the approved policy once"  # TODO(vi)
@@ -121,12 +121,29 @@ not_undoable = " (cannot be undone)"  # TODO(vi)
 totals = "Items: {items}"  # TODO(vi)
 total_reclaimable = "Reclaimable: {size}"  # TODO(vi)
 shortfall = "Shortfall: the plan frees {size} less than requested."  # TODO(vi)
-expires = "Expires: {at} (unix ms)"  # TODO(vi)
+expires = "Hết hạn: {at}"
 hash = "Plan hash: {hash}"  # TODO(vi)
-confirm = "Approve with: kitx9-sweep approve <plan file>, then type the code {code}"  # TODO(vi)
-file = "Plan file: {path}"  # TODO(vi)
-saved = "Saved in the state directory."  # TODO(vi)
+confirm = "Duyệt bằng: {command}, rồi nhập mã {code}"
+file = "Tệp kế hoạch: {path}"
 free_met = "Target of {size} is met."  # TODO(vi)
+
+[time]
+now = "bây giờ"
+in_minutes = "sau {n} phút"
+in_hours = "sau {n} giờ"
+in_days = "sau {n} ngày"
+ago_minutes = "{n} phút trước"
+ago_hours = "{n} giờ trước"
+ago_days = "{n} ngày trước"
+when = "{date} ({relative})"
+
+[status.next]
+pending_approval = "Nhờ người dùng chạy: kitx9-sweep approve {hash} (mã thoát 75 nghĩa là hãy chờ)"
+approved = "Chạy: kitx9-sweep agent apply --plan {hash}"
+expired = "Kế hoạch đã hết hạn. Chạy: kitx9-sweep agent plan"
+applied = "Không cần làm gì thêm. Người dùng có thể khôi phục bằng: kitx9-sweep undo {run}"
+partly_applied = "Một số mục đã bị bỏ qua. Xem chi tiết bằng: kitx9-sweep runs show {run}"
+undone = "Không cần làm gì thêm. Lần chạy đã được hoàn tác."
 
 [explain]
 rule = "Rule: {rule}"  # TODO(vi)

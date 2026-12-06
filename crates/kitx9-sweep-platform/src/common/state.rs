@@ -182,6 +182,10 @@ impl StateStore for FsStateStore {
         Self::read(&path)?.ok_or_else(|| PortError::NotFound(hash.to_string()))
     }
 
+    fn plan_path(&self, hash: &PlanHash) -> Option<PathBuf> {
+        self.file(PLANS, hash.as_str()).ok()
+    }
+
     fn list_plans(&self) -> PortResult<Vec<PlanHash>> {
         Ok(self.list(PLANS)?.into_iter().map(PlanHash).collect())
     }

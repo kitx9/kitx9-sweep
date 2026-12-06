@@ -55,7 +55,7 @@ impl Engine {
         })
     }
 
-    fn summarize_run(&self, run: &Run) -> RunSummary {
+    pub(crate) fn summarize_run(&self, run: &Run) -> RunSummary {
         let approved_by = self
             .ports()
             .state

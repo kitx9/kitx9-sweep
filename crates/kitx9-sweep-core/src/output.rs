@@ -5,10 +5,11 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::approval::ApprovedBy;
 use crate::i18n::{self, Lang};
 use crate::{
-    Bytes, Category, ErrorCode, HeldBy, Item, ItemId, Plan, PlanAction, PlanHash, Risk, RuleId,
-    Timestamp, Totals, schema_tag,
+    Approval, Bytes, Category, ErrorCode, HeldBy, Item, ItemId, Plan, PlanAction, PlanHash, Risk,
+    RuleId, RunId, RunStatus, Timestamp, Totals, schema_tag,
 };
 
 /// `kitx9-sweep/error@1`: printed on stdout for every failed command.
@@ -136,6 +137,110 @@ impl PlanView {
             file: None,
         }
     }
+}
+
+/// Lifecycle state of a plan, as reported by `agent status`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanState {
+    /// Waiting for a human approval (exit 75).
+    PendingApproval,
+    /// Approved and not yet applied.
+    Approved,
+    /// Past its expiry without being applied.
+    Expired,
+    /// Applied; every item ran.
+    Applied,
+    /// Applied, but some items were skipped or failed.
+    PartlyApplied,
+    /// Applied, then undone.
+    Undone,
+}
+
+impl PlanState {
+    /// Stable wire name, the same as the JSON value.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            PlanState::PendingApproval => "pending_approval",
+            PlanState::Approved => "approved",
+            PlanState::Expired => "expired",
+            PlanState::Applied => "applied",
+            PlanState::PartlyApplied => "partly_applied",
+            PlanState::Undone => "undone",
+        }
+    }
+
+    /// Message key of the `next` text for this state.
+    pub fn next_key(self) -> String {
+        format!("status.next.{}", self.as_str())
+    }
+}
+
+/// One plan's state: the body of `agent status` for a single plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PlanStatusView {
+    pub schema: String,
+    pub plan_hash: PlanHash,
+    pub state: PlanState,
+    pub expires_at: Timestamp,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_at: Option<Timestamp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_by: Option<ApprovedBy>,
+    /// The run that applied the plan, when it was applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<RunId>,
+    /// What the agent or the human should do next, in the selected language.
+    pub next: String,
+}
+
+impl PlanStatusView {
+    pub fn render(
+        plan_hash: &PlanHash,
+        state: PlanState,
+        expires_at: Timestamp,
+        approval: Option<&Approval>,
+        run_id: Option<&RunId>,
+        lang: Lang,
+    ) -> Self {
+        let hash = plan_hash.as_str();
+        let run = run_id.map(|r| r.0.as_str()).unwrap_or("");
+        Self {
+            schema: schema_tag("status"),
+            plan_hash: plan_hash.clone(),
+            state,
+            expires_at,
+            approved_at: approval.map(|a| a.at),
+            approved_by: approval.map(|a| a.by.clone()),
+            run_id: run_id.cloned(),
+            next: i18n::format(lang, &state.next_key(), &[("hash", hash), ("run", run)]),
+        }
+    }
+}
+
+/// One run in the recent-runs list of `agent status`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RunStatusView {
+    pub run_id: RunId,
+    pub plan_hash: PlanHash,
+    pub started_at: Timestamp,
+    pub status: RunStatus,
+}
+
+/// `agent status` without a plan: the most recent plans and runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RecentStatusView {
+    pub schema: String,
+    pub plans: Vec<PlanStatusView>,
+    pub runs: Vec<RunStatusView>,
+}
+
+/// `kitx9-sweep/status@1`: one plan's state, or the recent plans and runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum StatusView {
+    Plan(PlanStatusView),
+    Recent(RecentStatusView),
 }
 
 /// One reason an item is, or is not, in a plan.

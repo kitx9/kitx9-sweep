@@ -118,7 +118,7 @@ command instead of deleting files, and marks the item as not undoable.
 
 Early development (0.0.1). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
 `runs`, `undo`, `purge`, `doctor`, and `agent scan|plan|apply`. Not yet: the MCP server, `policy`, `emergency`,
-`tui`, `agent status` and a desktop app; these print a `not_implemented` JSON error.
+`tui` and a desktop app; these print a `not_implemented` JSON error.
 
 The interface speaks English and Vietnamese (`--lang en|vi`, or `KITX9_SWEEP_LANG`; default English). The Vietnamese
 catalog is still being translated.
