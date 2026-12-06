@@ -202,8 +202,12 @@ impl Engine {
         let mut stack = vec![root.to_owned()];
         let mut visited = 0u64;
         while let Some(dir) = stack.pop() {
-            let Ok(entries) = self.ports().fs.read_dir(&dir) else {
-                continue;
+            let entries = match self.ports().fs.read_dir(&dir) {
+                Ok(entries) => entries,
+                // Gone since the scan: nothing below it can be protected.
+                Err(PortError::NotFound(_)) => continue,
+                // Unreadable: it might hide something protected, so fail closed.
+                Err(_) => return true,
             };
             for e in entries {
                 visited += 1;
