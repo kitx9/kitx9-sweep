@@ -231,5 +231,56 @@
       "resultSkippedYoung": "Skipped {count} item(s) still within the 72-hour retention window.",
       "dismiss": "Dismiss"
     }
+  },
+  "plan": {
+    "title": "Plan",
+    "subtitle": "Saved cleanup plans from this app and agents. Plans expire after 24 hours.",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "savedPlans": "Saved plans",
+    "loadingList": "Loading saved plans...",
+    "loadingDetail": "Loading plan details...",
+    "emptyList": "No saved plans yet. Create one from Scan or let an agent prepare one.",
+    "selectPrompt": "Select a saved plan to inspect its items.",
+    "errorListTitle": "Could not load saved plans",
+    "errorDetailTitle": "Could not load plan",
+    "retry": "Try again",
+    "itemCount": "{count} items",
+    "itemCountOne": "1 item",
+    "created": "Created",
+    "expires": "Expires",
+    "planHash": "Plan hash",
+    "reviewAndApprove": "Review and approve",
+    "totals": {
+      "items": "Items",
+      "reclaimable": "Reclaimable",
+      "logical": "Logical size"
+    },
+    "estimateNote": "Sizes marked with ~ are estimates (clones, snapshots, or shared blocks may change the actual figure).",
+    "notUndoableBadge": "Not undoable",
+    "notUndoableNotice": "{count} item(s) run a native command and cannot be undone. They are listed first.",
+    "nativeCommand": "Command: {cmd}",
+    "columns": {
+      "path": "Path",
+      "category": "Category",
+      "risk": "Risk",
+      "size": "Reclaimable",
+      "reason": "Reason & cost"
+    },
+    "status": {
+      "pending": "Pending approval",
+      "approved": "Approved",
+      "expired": "Expired",
+      "applied": "Applied"
+    },
+    "relative": {
+      "inHours": "in {n} h",
+      "inMinutes": "in {n} min",
+      "inLessThanMinute": "in <1 min",
+      "expiredHoursAgo": "expired {n} h ago",
+      "expiredMinutesAgo": "expired {n} min ago",
+      "expiredDaysAgo": "expired {n} d ago",
+      "expiredJustNow": "expired just now"
+    }
   }
 }

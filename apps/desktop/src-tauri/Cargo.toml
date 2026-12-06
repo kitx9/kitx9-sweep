@@ -19,6 +19,7 @@ tauri-build = { version = "2", features = [] }
 kitx9-sweep-core = { path = "../../../crates/kitx9-sweep-core" }
 kitx9-sweep-engine = { path = "../../../crates/kitx9-sweep-engine" }
 kitx9-sweep-platform = { path = "../../../crates/kitx9-sweep-platform" }
+kitx9-sweep-rules = { path = "../../../crates/kitx9-sweep-rules" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }
@@ -28,7 +29,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [dev-dependencies]
 kitx9-sweep-engine = { path = "../../../crates/kitx9-sweep-engine", features = ["testing"] }
-kitx9-sweep-rules = { path = "../../../crates/kitx9-sweep-rules" }
 
 [profile.release]
 codegen-units = 1

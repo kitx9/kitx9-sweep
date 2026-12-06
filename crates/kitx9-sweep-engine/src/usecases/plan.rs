@@ -17,6 +17,7 @@
 //!   command (not undoable); every other item is moved to the trash.
 
 use std::cmp::Reverse;
+use std::collections::HashSet;
 use std::path::Path;
 
 use kitx9_sweep_core::{
@@ -69,6 +70,27 @@ pub struct PlanOutcome {
     pub saved: bool,
 }
 
+/// Lifecycle state of a saved plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanStatus {
+    Pending,
+    Approved,
+    Expired,
+    Applied,
+}
+
+impl PlanStatus {
+    /// Stable wire name for JSON/IPC.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            PlanStatus::Pending => "pending",
+            PlanStatus::Approved => "approved",
+            PlanStatus::Expired => "expired",
+            PlanStatus::Applied => "applied",
+        }
+    }
+}
+
 /// Summary of a saved plan, returned newest first by [`Engine::list_plans`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlanSummary {
@@ -78,7 +100,7 @@ pub struct PlanSummary {
     pub items: u64,
     pub bytes_reclaimable: u64,
     pub estimate: bool,
-    pub approved: bool,
+    pub status: PlanStatus,
 }
 
 /// Why an item is not in a plan.
@@ -356,20 +378,17 @@ impl Engine {
     /// Lists all saved plans in the state store, newest first.
     ///
     /// Unreadable or corrupt plan files are skipped so one bad file does not
-    /// hide valid plans. `approved` is true only when a stored approval covers
-    /// the plan hash at the current clock time.
+    /// hide valid plans. Each summary carries its current [`PlanStatus`].
     pub fn list_plans(&self) -> Result<Vec<PlanSummary>, EngineError> {
         let now = self.ports().clock.now();
+        let applied = self.applied_plan_hashes()?;
         let hashes = self.ports().state.list_plans()?;
         let mut summaries = Vec::with_capacity(hashes.len());
         for hash in hashes {
             let Ok(plan) = self.ports().state.load_plan(&hash) else {
                 continue;
             };
-            let approved = matches!(
-                self.ports().state.load_approval(&plan.plan_hash),
-                Ok(Some(a)) if a.covers(&plan.plan_hash, now)
-            );
+            let status = self.plan_status_at(&plan, now, &applied);
             summaries.push(PlanSummary {
                 plan_hash: plan.plan_hash,
                 created_at: plan.created_at,
@@ -377,7 +396,7 @@ impl Engine {
                 items: plan.totals.items,
                 bytes_reclaimable: plan.totals.bytes.bytes_reclaimable,
                 estimate: plan.totals.bytes.estimate,
-                approved,
+                status,
             });
         }
         summaries.sort_by(|a, b| {
@@ -388,9 +407,56 @@ impl Engine {
         Ok(summaries)
     }
 
-    /// Loads one saved plan by its hash.
+    /// Loads one saved plan by its hash and verifies its content hash.
     pub fn load_plan(&self, hash: &PlanHash) -> Result<Plan, EngineError> {
-        Ok(self.ports().state.load_plan(hash)?)
+        let plan = self.ports().state.load_plan(hash)?;
+        if !plan.verify_hash() || &plan.plan_hash != hash {
+            return Err(EngineError::PlanHashMismatch);
+        }
+        Ok(plan)
+    }
+
+    /// Computes the current lifecycle status of `plan`.
+    pub fn plan_status(&self, plan: &Plan) -> Result<PlanStatus, EngineError> {
+        let now = self.ports().clock.now();
+        let applied = self.applied_plan_hashes()?;
+        Ok(self.plan_status_at(plan, now, &applied))
+    }
+
+    fn applied_plan_hashes(&self) -> Result<HashSet<PlanHash>, EngineError> {
+        let state = &self.ports().state;
+        let mut applied = HashSet::new();
+        for run_id in state.list_runs()? {
+            if let Ok(run) = state.load_run(&run_id) {
+                applied.insert(run.plan_hash);
+            }
+        }
+        Ok(applied)
+    }
+
+    fn plan_status_at(
+        &self,
+        plan: &Plan,
+        now: Timestamp,
+        applied: &HashSet<PlanHash>,
+    ) -> PlanStatus {
+        if applied.contains(&plan.plan_hash) {
+            return PlanStatus::Applied;
+        }
+        if plan.is_expired(now) {
+            return PlanStatus::Expired;
+        }
+        if self
+            .ports()
+            .state
+            .load_approval(&plan.plan_hash)
+            .ok()
+            .flatten()
+            .is_some_and(|a| a.covers(&plan.plan_hash, now))
+        {
+            return PlanStatus::Approved;
+        }
+        PlanStatus::Pending
     }
 }
 
@@ -702,13 +768,13 @@ mod tests {
         assert_eq!(list[0].items, 1);
         assert_eq!(list[0].bytes_reclaimable, 4096);
         assert!(list[0].estimate);
-        assert!(!list[0].approved);
+        assert_eq!(list[0].status, PlanStatus::Pending);
 
         assert_eq!(list[1].plan_hash, p1.plan_hash);
         assert_eq!(list[1].items, 1);
         assert_eq!(list[1].bytes_reclaimable, 1024);
         assert!(!list[1].estimate);
-        assert!(list[1].approved);
+        assert_eq!(list[1].status, PlanStatus::Approved);
 
         assert_eq!(w.engine.load_plan(&p1.plan_hash).unwrap(), p1);
         assert!(matches!(
@@ -716,9 +782,90 @@ mod tests {
             Err(EngineError::Port(crate::PortError::NotFound(_)))
         ));
 
-        // Once the approval expires, `approved` becomes false.
+        // Once the plans expire, status becomes Expired.
         w.clock.advance_hours(24);
         let expired_list = w.engine.list_plans().unwrap();
-        assert!(expired_list.iter().all(|s| !s.approved));
+        assert!(expired_list.iter().all(|s| s.status == PlanStatus::Expired));
+    }
+
+    #[test]
+    fn list_plans_and_plan_status_cover_all_statuses_and_tamper() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 4096);
+        w.fs.add_file("/home/u/.cache/go-build/b", 2048);
+
+        // Plan 1: created at T=0, will be applied before expiry.
+        let p1 = w
+            .engine
+            .plan_from(
+                &[item("/home/u/.cache/go-build/a", Risk::Regenerable, 4096)],
+                &PlanRequest::default(),
+            )
+            .unwrap()
+            .plan;
+        let approver = crate::testing::FakeApprover::approving(kitx9_sweep_core::ApprovedBy::Gui);
+        w.engine.approve(&p1.plan_hash, &approver).unwrap();
+        w.engine.apply(&p1.plan_hash).unwrap();
+
+        // Advance 1 hour; Plan 2: created at T=1h, will expire later.
+        w.clock.advance_hours(1);
+        let p2 = w
+            .engine
+            .plan_from(
+                &[item("/home/u/.cache/go-build/b", Risk::Regenerable, 2048)],
+                &PlanRequest::default(),
+            )
+            .unwrap()
+            .plan;
+
+        // Advance 25 hours so p1 and p2 are past their 24h expiry.
+        w.clock.advance_hours(25);
+
+        // Plan 3: created now, approved (not applied).
+        let p3 = w
+            .engine
+            .plan_from(
+                &[item("/home/u/.cache/go-build/c", Risk::Regenerable, 1024)],
+                &PlanRequest::default(),
+            )
+            .unwrap()
+            .plan;
+        w.engine.approve(&p3.plan_hash, &approver).unwrap();
+
+        // Advance 1 hour; Plan 4: newest, pending approval.
+        w.clock.advance_hours(1);
+        let p4 = w
+            .engine
+            .plan_from(
+                &[item("/home/u/.cache/go-build/d", Risk::Regenerable, 512)],
+                &PlanRequest::default(),
+            )
+            .unwrap()
+            .plan;
+
+        let listed = w.engine.list_plans().unwrap();
+        assert_eq!(listed.len(), 4);
+        assert_eq!(listed[0].plan_hash, p4.plan_hash);
+        assert_eq!(listed[0].status, PlanStatus::Pending);
+        assert_eq!(listed[1].plan_hash, p3.plan_hash);
+        assert_eq!(listed[1].status, PlanStatus::Approved);
+        assert_eq!(listed[2].plan_hash, p2.plan_hash);
+        assert_eq!(listed[2].status, PlanStatus::Expired);
+        assert_eq!(listed[3].plan_hash, p1.plan_hash);
+        // Applied stays Applied even after expiry.
+        assert_eq!(listed[3].status, PlanStatus::Applied);
+
+        let loaded = w.engine.load_plan(&p3.plan_hash).unwrap();
+        assert_eq!(loaded.plan_hash, p3.plan_hash);
+        assert_eq!(w.engine.plan_status(&loaded).unwrap(), PlanStatus::Approved);
+
+        // Tampered plan fails hash verification.
+        let mut tampered = p4.clone();
+        tampered.items[0].item.path.push_str(".tampered");
+        w.state.save_plan(&tampered).unwrap();
+        assert!(matches!(
+            w.engine.load_plan(&p4.plan_hash),
+            Err(EngineError::PlanHashMismatch)
+        ));
     }
 }

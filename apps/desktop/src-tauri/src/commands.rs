@@ -13,14 +13,44 @@ use kitx9_sweep_core::{
     RunId, RunStatus, Timestamp, schema_tag,
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
-use kitx9_sweep_engine::usecases::plan::{Explanation, PlanRequest};
+use kitx9_sweep_engine::usecases::plan::{Explanation, PlanRequest, PlanStatus};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
 use kitx9_sweep_engine::usecases::undo::{UndoOutcome, UndoReport};
 use kitx9_sweep_engine::{Engine, EngineError, PortError};
+use kitx9_sweep_rules::Var;
 use serde::Serialize;
 use tauri::State;
+
+/// Plan view enriched with desktop-only lifecycle status and home directory
+/// for `~` path display. Flattens `PlanView` so all standard plan fields stay
+/// at the top level.
+#[derive(Debug, Clone, Serialize)]
+pub struct DesktopPlanView {
+    #[serde(flatten)]
+    pub plan: PlanView,
+    pub status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub home_dir: Option<String>,
+}
+
+fn render_desktop_plan(
+    engine: &Engine,
+    plan: &Plan,
+    status: PlanStatus,
+    lang: Lang,
+) -> DesktopPlanView {
+    DesktopPlanView {
+        plan: PlanView::render(plan, None, lang),
+        status: status.as_str(),
+        home_dir: engine
+            .vars()
+            .get(Var::Home)
+            .and_then(|p| p.to_str())
+            .map(str::to_owned),
+    }
+}
 
 /// Shared desktop application state managed by Tauri.
 #[derive(Debug, Clone)]
@@ -247,44 +277,35 @@ pub(crate) fn create_plan_inner(
     Ok(PlanView::render(&outcome.plan, outcome.shortfall, lang))
 }
 
-pub(crate) fn list_plans_inner(engine: &Engine, lang: Lang) -> Result<Vec<PlanView>, ErrorView> {
-    let hashes = engine
-        .ports()
-        .state
+pub(crate) fn list_plans_inner(
+    engine: &Engine,
+    lang: Lang,
+) -> Result<Vec<DesktopPlanView>, ErrorView> {
+    let summaries = engine
         .list_plans()
-        .map_err(|e| map_engine_error(lang, &EngineError::Port(e)))?;
-    let mut plans = Vec::with_capacity(hashes.len());
-    for hash in hashes {
-        if let Ok(plan) = engine.ports().state.load_plan(&hash) {
-            plans.push(plan);
+        .map_err(|e| map_engine_error(lang, &e))?;
+    let mut views = Vec::with_capacity(summaries.len());
+    for summary in summaries {
+        if let Ok(plan) = engine.load_plan(&summary.plan_hash) {
+            views.push(render_desktop_plan(engine, &plan, summary.status, lang));
         }
     }
-    plans.sort_by(|a, b| {
-        b.created_at
-            .cmp(&a.created_at)
-            .then_with(|| a.plan_hash.as_str().cmp(b.plan_hash.as_str()))
-    });
-    Ok(plans
-        .iter()
-        .map(|p| PlanView::render(p, None, lang))
-        .collect())
+    Ok(views)
 }
 
 pub(crate) fn get_plan_inner(
     engine: &Engine,
     lang: Lang,
     hash: &str,
-) -> Result<PlanView, ErrorView> {
+) -> Result<DesktopPlanView, ErrorView> {
     let plan_hash = PlanHash(hash.to_owned());
     let plan = engine
-        .ports()
-        .state
         .load_plan(&plan_hash)
-        .map_err(|e| map_engine_error(lang, &EngineError::Port(e)))?;
-    if !plan.verify_hash() || plan.plan_hash != plan_hash {
-        return Err(map_engine_error(lang, &EngineError::PlanHashMismatch));
-    }
-    Ok(PlanView::render(&plan, None, lang))
+        .map_err(|e| map_engine_error(lang, &e))?;
+    let status = engine
+        .plan_status(&plan)
+        .map_err(|e| map_engine_error(lang, &e))?;
+    Ok(render_desktop_plan(engine, &plan, status, lang))
 }
 
 pub(crate) fn approve_inner(
@@ -530,7 +551,7 @@ pub async fn create_plan(
 }
 
 #[tauri::command]
-pub async fn list_plans(state: State<'_, AppState>) -> Result<Vec<PlanView>, ErrorView> {
+pub async fn list_plans(state: State<'_, AppState>) -> Result<Vec<DesktopPlanView>, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
     tauri::async_runtime::spawn_blocking(move || list_plans_inner(&engine, lang))
@@ -539,7 +560,10 @@ pub async fn list_plans(state: State<'_, AppState>) -> Result<Vec<PlanView>, Err
 }
 
 #[tauri::command]
-pub async fn get_plan(state: State<'_, AppState>, hash: String) -> Result<PlanView, ErrorView> {
+pub async fn get_plan(
+    state: State<'_, AppState>,
+    hash: String,
+) -> Result<DesktopPlanView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
     tauri::async_runtime::spawn_blocking(move || get_plan_inner(&engine, lang, &hash))
@@ -736,11 +760,78 @@ paths.windows = ["{home}/Downloads/archive"]
         assert_eq!(plan.confirmation_code.len(), 4);
 
         let fetched = get_plan_inner(&engine, Lang::En, plan.plan_hash.as_str()).expect("get plan");
-        assert_eq!(fetched.plan_hash, plan.plan_hash);
+        assert_eq!(fetched.plan.plan_hash, plan.plan_hash);
+        assert_eq!(fetched.status, "pending");
+        assert_eq!(fetched.home_dir.as_deref(), Some("/home/u"));
 
         let listed = list_plans_inner(&engine, Lang::En).expect("list plans");
         assert_eq!(listed.len(), 1);
-        assert_eq!(listed[0].plan_hash, plan.plan_hash);
+        assert_eq!(listed[0].plan.plan_hash, plan.plan_hash);
+        assert_eq!(listed[0].status, "pending");
+    }
+
+    #[test]
+    fn list_and_get_plans_reflect_status_transitions() {
+        let (world, engine) = test_world();
+        let scanned = scan_inner(&engine, Lang::En).unwrap();
+        let go_id = scanned
+            .items
+            .iter()
+            .find(|i| i.rule.as_str() == "go.build-cache")
+            .unwrap()
+            .id
+            .0
+            .clone();
+        let dl_id = scanned
+            .items
+            .iter()
+            .find(|i| i.rule.as_str() == "downloads.old")
+            .unwrap()
+            .id
+            .0
+            .clone();
+
+        let p1 = create_plan_inner(&engine, Lang::En, &[go_id]).unwrap();
+        assert_eq!(
+            get_plan_inner(&engine, Lang::En, p1.plan_hash.as_str())
+                .unwrap()
+                .status,
+            "pending"
+        );
+        let attempts = ApprovalAttempts::default();
+        approve_inner(
+            &engine,
+            Lang::En,
+            &attempts,
+            p1.plan_hash.as_str(),
+            &p1.confirmation_code,
+        )
+        .unwrap();
+        assert_eq!(
+            get_plan_inner(&engine, Lang::En, p1.plan_hash.as_str())
+                .unwrap()
+                .status,
+            "approved"
+        );
+        apply_inner(&engine, Lang::En, p1.plan_hash.as_str()).unwrap();
+        assert_eq!(
+            get_plan_inner(&engine, Lang::En, p1.plan_hash.as_str())
+                .unwrap()
+                .status,
+            "applied"
+        );
+
+        // Create a second plan and let it expire.
+        world.clock.advance_hours(1);
+        let p2 = create_plan_inner(&engine, Lang::En, &[dl_id]).unwrap();
+        world.clock.advance_hours(25);
+
+        let listed = list_plans_inner(&engine, Lang::En).unwrap();
+        assert_eq!(listed.len(), 2);
+        assert_eq!(listed[0].plan.plan_hash, p2.plan_hash);
+        assert_eq!(listed[0].status, "expired");
+        assert_eq!(listed[1].plan.plan_hash, p1.plan_hash);
+        assert_eq!(listed[1].status, "applied");
     }
 
     #[test]
@@ -1073,6 +1164,46 @@ paths.windows = ["{home}/Downloads/archive"]
                 "totals".into(),
             ])
         );
+
+        let desktop_plan = get_plan_inner(&engine, Lang::En, plan_view.plan_hash.as_str()).unwrap();
+        let desktop_plan_json = serde_json::to_value(&desktop_plan).unwrap();
+        assert_eq!(
+            json_keys(&desktop_plan_json),
+            BTreeSet::from([
+                "schema".into(),
+                "plan_hash".into(),
+                "confirmation_code".into(),
+                "created_at".into(),
+                "expires_at".into(),
+                "items".into(),
+                "totals".into(),
+                "status".into(),
+                "home_dir".into(),
+            ])
+        );
+        assert_eq!(
+            json_keys(&desktop_plan_json["items"][0]),
+            BTreeSet::from([
+                "schema".into(),
+                "id".into(),
+                "path".into(),
+                "category".into(),
+                "risk".into(),
+                "bytes_logical".into(),
+                "bytes_reclaimable".into(),
+                "estimate".into(),
+                "reason".into(),
+                "cost".into(),
+                "rule".into(),
+                "held_by".into(),
+                "selected".into(),
+                "action".into(),
+                "undoable".into(),
+            ])
+        );
+        let listed_plans = list_plans_inner(&engine, Lang::En).unwrap();
+        let listed_plan_json = serde_json::to_value(&listed_plans[0]).unwrap();
+        assert_eq!(json_keys(&listed_plan_json), json_keys(&desktop_plan_json));
 
         let approval = approve_inner(
             &engine,
