@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import type { PlanItemView } from '../../api/types.gen';
 import { formatNativeCommand, formatPath } from '../../format';
-import { formatBytes, t } from '../../i18n';
+import { formatBytes, t, tp } from '../../i18n';
 import Badge from '../ui/Badge.vue';
 import RiskBadge from '../RiskBadge.vue';
 
@@ -50,7 +50,7 @@ function notUndoable(item: PlanItemView): boolean {
         </svg>
         {{ t(`category.${category}`) }}
         <span class="text-xs font-normal tabular-nums text-muted">
-          {{ items.length === 1 ? t('plan.itemCountOne') : t('plan.itemCount', { count: items.length }) }}
+          {{ tp('plan.itemCount', items.length) }}
         </span>
       </span>
       <span class="text-sm tabular-nums text-muted">{{ size(total, estimate) }}</span>

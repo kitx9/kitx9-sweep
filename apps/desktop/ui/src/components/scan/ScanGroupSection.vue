@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
-import { formatBytes, t } from '../../i18n';
+import { formatBytes, t, tp } from '../../i18n';
 import { isLocked, type ScanGroup } from './groups';
 import ScanRow from './ScanRow.vue';
 
@@ -71,9 +71,7 @@ const name = computed(() => t(`category.${props.group.category}`));
         />
         <span class="text-body font-medium text-text">{{ name }}</span>
         <span class="text-caption tabular-nums text-muted">{{
-            group.items.length === 1
-              ? t('scan.itemCountOne')
-              : t('scan.itemCount', { count: group.items.length })
+            tp('scan.itemCount', group.items.length)
           }}</span>
         <span class="ml-auto text-body font-medium tabular-nums text-text">
           {{ group.estimate ? '~' : '' }}{{ formatBytes(group.bytes) }}

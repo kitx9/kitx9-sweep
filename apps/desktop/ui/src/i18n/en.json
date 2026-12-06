@@ -16,7 +16,8 @@
       "history": "History",
       "system": "System"
     },
-    "approveBadge": "{count} plan(s) waiting for approval"
+    "approveBadge_one": "{count} plan waiting for approval",
+    "approveBadge_other": "{count} plans waiting for approval"
   },
   "theme": {
     "label": "Theme",
@@ -68,7 +69,8 @@
       "lastScan": "Last scan",
       "never": "Never",
       "neverHint": "No scan has been stored yet.",
-      "lastScanHint": "{time} · {items} items"
+      "lastScanHint_one": "{time} · {items} item",
+      "lastScanHint_other": "{time} · {items} items"
     },
     "relative": {
       "justNow": "just now",
@@ -92,7 +94,8 @@
       "open": "All runs",
       "emptyTitle": "No runs yet",
       "emptyBody": "Applied plans will show up here.",
-      "items": "{n} items",
+      "items_one": "{n} item",
+      "items_other": "{n} items",
       "pending": "{size} pending in trash"
     }
   },
@@ -142,7 +145,8 @@
     },
     "summary": {
       "allOk": "All checks passed",
-      "attention": "{count} check(s) need attention"
+      "attention_one": "{count} check needs attention",
+      "attention_other": "{count} checks need attention"
     }
   },
   "ui": {
@@ -160,8 +164,8 @@
     "createPlan": "Create plan ({count})",
     "creatingPlan": "Creating plan...",
     "totalReclaimable": "Total reclaimable",
-    "itemCount": "{count} items",
-    "itemCountOne": "1 item",
+    "itemCount_one": "{count} item",
+    "itemCount_other": "{count} items",
     "selectedSummary": "{count} selected · {size}",
     "estimateNote": "Sizes marked with ~ are estimates (clones, snapshots, or unread entries may change the actual figure).",
     "searchPlaceholder": "Filter by path, rule, or reason...",
@@ -221,13 +225,15 @@
     "loadFailed": "Could not load the plan.",
     "retry": "Retry",
     "empty": "No plans are waiting for approval.",
-    "itemCount": "{count} items",
+    "itemCount_one": "{count} item",
+    "itemCount_other": "{count} items",
     "expiresAt": "expires {when}",
     "hash": "Plan",
     "items": "Items",
     "total": "Total",
     "expires": "Expires",
-    "irreversibleTitle": "{count} item(s) cannot be undone",
+    "irreversibleTitle_one": "{count} item cannot be undone",
+    "irreversibleTitle_other": "{count} items cannot be undone",
     "irreversibleBody": "These items are not moved to the trash. Once applied they cannot be restored. Check them carefully.",
     "notUndoable": "Cannot be undone",
     "blockedExpired": "This plan has expired and cannot be approved. Create a new plan.",
@@ -237,7 +243,8 @@
     "codeLabel": "Type the code",
     "approve": "Approve",
     "approving": "Approving…",
-    "wrongCode": "Wrong code. {left} attempt(s) left.",
+    "wrongCode_one": "Wrong code. {left} attempt left.",
+    "wrongCode_other": "Wrong code. {left} attempts left.",
     "locked": "Too many wrong codes. This plan is locked until the app restarts.",
     "failed": "Approval failed.",
     "approvedTitle": "Plan approved",
@@ -256,7 +263,8 @@
     "waitingTitle": "Waiting for approval",
     "waitingBody": "This plan is not approved yet, so nothing was applied. Type {code} below, or run {how}.",
     "codeChar": "Character {n} of {total}",
-    "attemptsLeft": "{left} attempt(s) left",
+    "attemptsLeft_one": "{left} attempt left",
+    "attemptsLeft_other": "{left} attempts left",
     "lockedTitle": "This plan is locked",
     "lockedNext": "Restart the app to try again, or create a new plan. Nothing was changed on your disk.",
     "applyWhat": "Apply moves each item to the trash, so you can undo it from Runs. Items marked as not undoable are removed for good."
@@ -353,17 +361,21 @@
       "confirm": "Purge",
       "confirming": "Purging...",
       "resultTitle": "Purge complete",
-      "resultPurged": "Purged {items} item(s) and freed {bytes}.",
+      "resultPurged_one": "Purged {items} item and freed {bytes}.",
+      "resultPurged_other": "Purged {items} items and freed {bytes}.",
       "resultNothing": "No trashed items were eligible to purge.",
-      "resultSkippedYoung": "Skipped {count} item(s) still within the 72-hour retention window.",
-      "resultSkippedIdentity": "Left {count} item(s) in the trash: they are not provably the ones kitx9-sweep moved there.",
+      "resultSkippedYoung_one": "Skipped {count} item still within the 72-hour retention window.",
+      "resultSkippedYoung_other": "Skipped {count} items still within the 72-hour retention window.",
+      "resultSkippedIdentity_one": "Left {count} item in the trash: it is not provably the one kitx9-sweep moved there.",
+      "resultSkippedIdentity_other": "Left {count} items in the trash: they are not provably the ones kitx9-sweep moved there.",
       "dismiss": "Dismiss"
     },
     "summary": {
       "pending": "Pending in trash",
       "pendingHint": "Still restorable until purged",
       "undoable": "Runs you can still undo",
-      "undoableHint": "of {total} runs"
+      "undoableHint_one": "of {total} run",
+      "undoableHint_other": "of {total} runs"
     }
   },
   "plan": {
@@ -379,8 +391,8 @@
     "errorListTitle": "Could not load saved plans",
     "errorDetailTitle": "Could not load plan",
     "retry": "Try again",
-    "itemCount": "{count} items",
-    "itemCountOne": "1 item",
+    "itemCount_one": "{count} item",
+    "itemCount_other": "{count} items",
     "created": "Created",
     "expires": "Expires",
     "planHash": "Plan hash",
@@ -392,7 +404,8 @@
     },
     "estimateNote": "Sizes marked with ~ are estimates (clones, snapshots, or shared blocks may change the actual figure).",
     "notUndoableBadge": "Not undoable",
-    "notUndoableNotice": "{count} item(s) run a native command and cannot be undone. They are listed first.",
+    "notUndoableNotice_one": "{count} item runs a native command and cannot be undone. It is listed first.",
+    "notUndoableNotice_other": "{count} items run a native command and cannot be undone. They are listed first.",
     "nativeCommand": "Command: {cmd}",
     "columns": {
       "path": "Path",

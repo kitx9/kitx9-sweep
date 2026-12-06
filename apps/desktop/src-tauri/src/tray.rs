@@ -7,6 +7,8 @@ use std::time::Duration;
 use kitx9_sweep_core::i18n::{format as i18n_format, text};
 use kitx9_sweep_core::{Lang, Os, PlanHash};
 use kitx9_sweep_engine::Engine;
+
+use crate::lang::SharedLang;
 use kitx9_sweep_engine::usecases::plan::{PlanStatus, PlanSummary};
 use kitx9_sweep_engine::usecases::runs::RunSummary;
 use serde::Serialize;
@@ -274,12 +276,13 @@ fn handle_menu_click<R: Runtime>(app: &AppHandle<R>, id: &str) {
     }
 }
 
-fn update_tray_menu<R: Runtime>(app: &AppHandle<R>, model: TrayModel) {
+fn update_tray_menu<R: Runtime>(app: &AppHandle<R>, model: TrayModel, tooltip: String) {
     let app_handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let Some(tray) = app_handle.tray_by_id(TRAY_ID) else {
             return;
         };
+        let _ = tray.set_tooltip(Some(tooltip));
         match build_tauri_menu(&app_handle, &model) {
             Ok(menu) => {
                 if let Err(err) = tray.set_menu(Some(menu)) {
@@ -304,9 +307,11 @@ fn send_notifications<R: Runtime>(app: &AppHandle<R>, new_plans: &[PlanSummary],
 fn poll_once<R: Runtime>(
     app: &AppHandle<R>,
     engine: &Engine,
-    lang: Lang,
+    shared_lang: &SharedLang,
     tracker: &mut PendingTracker,
 ) {
+    // Read per poll, so a language switch applies to the next menu build.
+    let lang = shared_lang.get();
     let plans = engine.list_plans().unwrap_or_else(|err| {
         tracing::warn!(error = %err, "tray refresh failed to list plans");
         Vec::new()
@@ -318,7 +323,7 @@ fn poll_once<R: Runtime>(
 
     let newly_pending = tracker.observe(&plans);
     let model = build_model(&plans, &runs, lang);
-    update_tray_menu(app, model);
+    update_tray_menu(app, model, text(lang, "tray.tooltip"));
     if !newly_pending.is_empty() {
         send_notifications(app, &newly_pending, lang);
     }
@@ -328,8 +333,9 @@ fn poll_once<R: Runtime>(
 pub fn setup<R: Runtime>(
     app: &AppHandle<R>,
     engine: Engine,
-    lang: Lang,
+    shared_lang: SharedLang,
 ) -> tauri::Result<TrayRefresher> {
+    let lang = shared_lang.get();
     let is_macos = engine.os() == Os::Macos;
     let icon_bytes = if is_macos {
         ICON_MACOS_TEMPLATE
@@ -358,7 +364,7 @@ pub fn setup<R: Runtime>(
         .name("tray-refresh".to_owned())
         .spawn(move || {
             let mut tracker = PendingTracker::default();
-            poll_once(&app_handle, &engine, lang, &mut tracker);
+            poll_once(&app_handle, &engine, &shared_lang, &mut tracker);
 
             loop {
                 match rx.recv_timeout(REFRESH_INTERVAL) {
@@ -375,11 +381,11 @@ pub fn setup<R: Runtime>(
                             }
                         }
                         if should_refresh {
-                            poll_once(&app_handle, &engine, lang, &mut tracker);
+                            poll_once(&app_handle, &engine, &shared_lang, &mut tracker);
                         }
                     }
                     Err(RecvTimeoutError::Timeout) => {
-                        poll_once(&app_handle, &engine, lang, &mut tracker);
+                        poll_once(&app_handle, &engine, &shared_lang, &mut tracker);
                     }
                     Err(RecvTimeoutError::Disconnected) => break,
                 }

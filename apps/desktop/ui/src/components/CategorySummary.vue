@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Category, ItemView } from '../api/types.gen';
-import { formatBytes, t } from '../i18n';
+import { formatBytes, t, tp } from '../i18n';
 
 const props = defineProps<{
   items: ItemView[];
@@ -45,7 +45,7 @@ const totalReclaimable = computed(() =>
 const totalEstimate = computed(() => props.items.some((item) => item.estimate));
 
 function countLabel(count: number): string {
-  return count === 1 ? t('scan.itemCountOne') : t('scan.itemCount', { count });
+  return tp('scan.itemCount', count);
 }
 
 function toggleCategory(cat: Category) {

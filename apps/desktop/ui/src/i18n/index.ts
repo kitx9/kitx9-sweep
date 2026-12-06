@@ -1,5 +1,5 @@
 import { ref } from 'vue';
-import { getLanguage } from '../api/app';
+import { getLanguage, setLanguage as setBackendLanguage } from '../api/app';
 import type { Lang } from '../api/types.gen';
 import en from './en.json';
 import sharedEn from './shared/en.json';
@@ -13,18 +13,6 @@ const sharedCatalogs: Record<Lang, Messages> = { en: sharedEn, vi: sharedVi };
 
 export const currentLang = ref<Lang>('en');
 
-/** localStorage key for the language picked in the sidebar footer. */
-export const LANG_STORAGE_KEY = 'kitx9-sweep.lang';
-
-function storedLanguage(): Lang | null {
-  try {
-    const value = window.localStorage.getItem(LANG_STORAGE_KEY);
-    return value === 'en' || value === 'vi' ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 function applyLanguage(lang: Lang): void {
   currentLang.value = lang;
   if (typeof document !== 'undefined') {
@@ -33,15 +21,10 @@ function applyLanguage(lang: Lang): void {
 }
 
 /**
- * The language the user picked in this app wins; otherwise the one the
- * backend resolved from the config and environment; English if neither.
+ * The language the backend resolved at startup: the one chosen in this app
+ * last time (the backend remembers it), else the environment and config.
  */
 export async function initLanguage(): Promise<Lang> {
-  const stored = storedLanguage();
-  if (stored) {
-    applyLanguage(stored);
-    return stored;
-  }
   try {
     const resolved = await getLanguage();
     applyLanguage(resolved === 'vi' ? 'vi' : 'en');
@@ -51,15 +34,25 @@ export async function initLanguage(): Promise<Lang> {
   return currentLang.value;
 }
 
-/** Switches the UI language and remembers the choice on this machine. */
-export function setLanguage(lang: Lang): void {
+/**
+ * Switches the UI language and tells the backend, which renders reasons,
+ * costs, errors and the tray menu in it from then on and remembers the
+ * choice. Resolves once the backend answered, so a caller can refetch its
+ * data in the new language. The UI follows the choice even if the backend
+ * call fails.
+ */
+export async function setLanguage(lang: Lang): Promise<void> {
   applyLanguage(lang);
   try {
-    window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+    await setBackendLanguage(lang);
   } catch {
-    // Storage can be unavailable; the choice then lasts for this session only.
+    // Outside the Tauri runtime, or the backend refused: the UI text still switches.
   }
+  languageEpoch.value += 1;
 }
+
+/** Bumps after every language switch; pages watch it to refetch their data. */
+export const languageEpoch = ref(0);
 
 function lookup(catalog: Messages, key: string): string | undefined {
   let node: unknown = catalog;
@@ -85,6 +78,39 @@ export function t(key: string, params?: Record<string, string | number>): string
     }
   }
   return value;
+}
+
+/** The plural category of `count` in the current language (`one` or `other`). */
+export function pluralForm(count: number, lang: Lang = currentLang.value): 'one' | 'other' {
+  try {
+    return new Intl.PluralRules(lang).select(count) === 'one' ? 'one' : 'other';
+  } catch {
+    return count === 1 ? 'one' : 'other';
+  }
+}
+
+/**
+ * Like `t`, for a message that depends on a count: the catalogs hold
+ * `<key>_one` and `<key>_other`, and `count` is also passed as a parameter
+ * (named `count` unless `params` names it differently).
+ */
+export function tp(
+  key: string,
+  count: number,
+  params: Record<string, string | number> = {},
+): string {
+  const merged = { count, ...params };
+  const form = pluralForm(count);
+  const specific = `${key}_${form}`;
+  return t(form === 'one' && lookupAny(specific) ? specific : `${key}_other`, merged);
+}
+
+function lookupAny(key: string): boolean {
+  return (
+    lookup(catalogs[currentLang.value], key) !== undefined ||
+    lookup(sharedCatalogs[currentLang.value], key) !== undefined ||
+    lookup(catalogs.en, key) !== undefined
+  );
 }
 
 export function formatBytes(bytes: number): string {

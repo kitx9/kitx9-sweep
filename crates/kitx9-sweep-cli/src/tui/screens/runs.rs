@@ -11,7 +11,7 @@ use std::cell::Cell;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use kitx9_sweep_core::display;
-use kitx9_sweep_core::i18n::{format, text};
+use kitx9_sweep_core::i18n::{format, format_plural, text};
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{ApprovedBy, Lang, RunEntry, RunId, RunOutcome, RunStatus, TicketState};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
@@ -146,9 +146,10 @@ impl RunsScreen {
                         ],
                     ));
                 } else {
-                    ctx.info(format(
+                    ctx.info(format_plural(
                         ctx.lang,
                         "tui.runs.purge_done",
+                        report.purged_items,
                         &[
                             ("items", &report.purged_items.to_string()),
                             ("bytes", &display::size(report.freed_bytes)),

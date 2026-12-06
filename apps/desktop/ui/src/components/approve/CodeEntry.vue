@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { t } from '../../i18n';
+import { t, tp } from '../../i18n';
 import Button from '../ui/Button.vue';
 
 const LEN = 4;
@@ -131,7 +131,7 @@ function setRef(i: number, el: unknown) {
         />
       </div>
       <p v-if="!locked" data-testid="attempts-left" class="text-caption text-muted tabular-nums">
-        {{ t('approve.attemptsLeft', { left: attemptsLeft }) }}
+        {{ tp('approve.attemptsLeft', attemptsLeft, { left: attemptsLeft }) }}
       </p>
     </div>
 

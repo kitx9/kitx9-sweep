@@ -30,6 +30,60 @@ const data = {
   doctor: read('doctor'),
 };
 
+const GIB = 1024 ** 3;
+
+// The doctor and the overview come from the machine that renders the images
+// (disk size, snapshots, permissions, paths). Both are replaced by fixed demo
+// values, so the images are the same on every machine and show no real data.
+const demoVolume = { total_bytes: 494 * GIB, free_bytes: 61 * GIB };
+function demoDoctor(recorded) {
+  const total = '494.0 GiB';
+  const free = '61.0 GiB';
+  const usedPercent = Math.round(((494 - 61) / 494) * 100);
+  return {
+    ...recorded,
+    os: 'macos',
+    lang: 'en',
+    lang_source: 'default',
+    checks: [
+      { code: 'full_disk_access', status: 'ok', message: 'Full Disk Access is granted.' },
+      { code: 'local_snapshots', status: 'ok', message: 'No local APFS snapshots present on /.' },
+      {
+        code: 'state_dir_writable',
+        status: 'ok',
+        message: 'State directory is writable: ~/Library/Application Support/kitx9-sweep',
+      },
+      {
+        code: 'home_volume_space',
+        status: 'ok',
+        message: `Home volume has ${free} free of ${total} (${usedPercent}% used).`,
+      },
+    ],
+    state_dir: '~/Library/Application Support/kitx9-sweep',
+    config_dir: '~/Library/Application Support/kitx9-sweep',
+  };
+}
+
+// A scan, one plan waiting for approval and one run with bytes in the trash.
+// The clock is fixed to just after the run, so "26 min ago" never changes.
+const run = data.runs.runs[0];
+const NOW_MS = run.started_at + 20 * 60 * 1000;
+data.doctor = demoDoctor(data.doctor);
+data.overview = demoOverview(data);
+function demoOverview(d) {
+  const recent = d.runs.runs.slice(0, 3);
+  return {
+    schema: 'kitx9-sweep/overview@1',
+    home_volume: demoVolume,
+    latest_scan: { created_at: run.started_at - 6 * 60 * 1000, totals: d.scan.totals },
+    pending_trash_bytes: recent.reduce((sum, r) => sum + r.pending_trash, 0),
+    permission: 'ok',
+    plans_waiting_for_approval: 1,
+    recent_runs: recent,
+    runs_skipped: 0,
+  };
+}
+
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const server = createServer((req, res) => {
   const rel = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
@@ -66,6 +120,7 @@ function installMock(d) {
     },
     runs: () => d.runs,
     doctor: () => d.doctor,
+    overview: () => d.overview,
     run_detail: () => d.run,
     undo: () => d.undo,
     purge: () => ({ schema: 'kitx9-sweep/purge@1', purged: [], freed: 0, skipped: [] }),
@@ -88,6 +143,12 @@ const planUrl = `${base}#/plan?hash=${data.plan.plan_hash}`;
 const approveUrl = `${base}#/approve?hash=${data.plan.plan_hash}`;
 
 const scenes = [
+  {
+    name: 'home',
+    url: `${base}#/`,
+    wait: '[data-part="run"]',
+    clock: NOW_MS,
+  },
   {
     name: 'scan',
     url: `${base}#/scan`,
@@ -137,6 +198,7 @@ try {
     for (const scene of scenes) {
       const page = await context.newPage();
       await page.addInitScript(installMock, data);
+      if (scene.clock) await page.clock.setFixedTime(scene.clock);
       await page.goto(scene.url);
       await page.waitForSelector(scene.wait, { timeout: 15000 });
       if (scene.act) await scene.act(page);

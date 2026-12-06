@@ -267,8 +267,8 @@ describe('RunsPage', () => {
     expect(purgeTrash).toHaveBeenCalledWith();
     expect(listRuns).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('Purged 1 item(s) and freed 2.0 KiB.');
-    expect(wrapper.text()).toContain('Skipped 1 item(s)');
+    expect(wrapper.text()).toContain('Purged 1 item and freed 2.0 KiB.');
+    expect(wrapper.text()).toContain('Skipped 1 item');
   });
 
   it('renders empty and error states', async () => {

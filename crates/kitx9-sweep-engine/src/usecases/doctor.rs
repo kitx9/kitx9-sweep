@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use kitx9_sweep_core::i18n::{LangSource, format, text};
+use kitx9_sweep_core::i18n::{LangSource, format, format_plural, text};
 use kitx9_sweep_core::output::{DoctorCheckCode, DoctorCheckStatus, DoctorCheckView, DoctorView};
 use kitx9_sweep_core::{Lang, SCHEMA_VERSION, schema_tag};
 use kitx9_sweep_rules::Var;
@@ -115,9 +115,10 @@ fn evaluate_checks(probes: &ProbeInputs, state_dir: &Path, lang: Lang) -> Vec<Do
                 DoctorCheckView {
                     code: DoctorCheckCode::LocalSnapshots,
                     status: DoctorCheckStatus::Warn,
-                    message: format(
+                    message: format_plural(
                         lang,
                         "doctor.check.local_snapshots.present",
+                        *count as u64,
                         &[("count", &count_str)],
                     ),
                     remediation: Some(text(lang, "doctor.check.local_snapshots.howto")),

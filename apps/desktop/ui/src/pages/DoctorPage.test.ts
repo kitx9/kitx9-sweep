@@ -40,7 +40,7 @@ describe('DoctorPage', () => {
     expect(cards[0]!.find('[data-testid="doctor-remediation"]').text()).toContain('Open System Settings');
     expect(cards[1]!.find('[data-testid="doctor-remediation"]').exists()).toBe(false);
     expect(cards[2]!.attributes('data-status')).toBe('warn');
-    expect(wrapper.find('[data-testid="doctor-summary"]').text()).toContain('2 check(s) need attention');
+    expect(wrapper.find('[data-testid="doctor-summary"]').text()).toContain('2 checks need attention');
   });
 
   it('shows version, OS, language with its source and copyable directories', async () => {

@@ -20,7 +20,7 @@ import StateBlock from '../components/StateBlock.vue';
 import Card from '../components/ui/Card.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
 import { sortPlanItems } from '../format';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
 
 const route = useRoute();
 const router = useRouter();
@@ -134,7 +134,7 @@ async function submit() {
     if (locked.value) {
       codeError.value = t('approve.locked');
     } else if (isErrorView(err) && err.code === 'approval_denied') {
-      codeError.value = t('approve.wrongCode', { left: attemptsLeft.value });
+      codeError.value = tp('approve.wrongCode', attemptsLeft.value, { left: attemptsLeft.value });
     } else {
       codeError.value = formatApiError(err, t('approve.failed'));
     }
