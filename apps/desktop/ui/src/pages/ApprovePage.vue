@@ -3,10 +3,19 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { approvalStatus } from '../api/approval';
 import { formatApiError, isErrorView } from '../api/errors';
-import { applyPlan, approvePlan, getPlan, listPlans } from '../api/plans';
-import { listRuns } from '../api/runs';
-import type { ApplyReport, Approval, PlanView } from '../api/types.gen';
+import {
+  applyPlan,
+  approvePlan,
+  getPlan,
+  listPlans,
+  type DesktopPlanView,
+  type PlanStatus,
+} from '../api/plans';
+import type { ApplyReport, Approval } from '../api/types.gen';
+import StateBlock from '../components/StateBlock.vue';
+import PlanStatusChip from '../components/PlanStatusChip.vue';
 import RiskBadge from '../components/RiskBadge.vue';
+import { formatPath, formatTime, shortHash, sortPlanItems } from '../format';
 import { formatBytes, t } from '../i18n';
 
 const route = useRoute();
@@ -19,9 +28,10 @@ const hash = computed(() => {
 
 const loading = ref(false);
 const loadError = ref<string | null>(null);
-const pending = ref<PlanView[]>([]);
-const plan = ref<PlanView | null>(null);
-const applied = ref(false);
+const pending = ref<DesktopPlanView[]>([]);
+const plan = ref<DesktopPlanView | null>(null);
+// Engine-reported lifecycle state; the page never recomputes it.
+const status = ref<PlanStatus>('pending');
 
 const code = ref('');
 const submitting = ref(false);
@@ -34,24 +44,18 @@ const applying = ref(false);
 const applyError = ref<string | null>(null);
 const report = ref<ApplyReport | null>(null);
 
-const shortHash = (h: string) => h.slice(0, 12);
-const formatTime = (ts: number) => new Date(ts).toLocaleString();
-
-const expired = computed(() => plan.value !== null && plan.value.expires_at <= Date.now());
-
 // Plans that cannot be undone come first, with a warning.
-const sortedItems = computed(() => {
-  if (!plan.value) return [];
-  return [...plan.value.items].sort((a, b) => Number(a.undoable) - Number(b.undoable));
-});
+const sortedItems = computed(() => (plan.value ? sortPlanItems(plan.value.items) : []));
 const irreversibleCount = computed(() => sortedItems.value.filter((i) => !i.undoable).length);
 
 // Why this plan cannot be approved, if it cannot.
 const blockedReason = computed<string | null>(() => {
-  if (applied.value) return t('approve.blockedApplied');
-  if (expired.value) return t('approve.blockedExpired');
+  if (status.value === 'applied') return t('approve.blockedApplied');
+  if (status.value === 'expired') return t('approve.blockedExpired');
   return null;
 });
+// An approved plan goes straight to Apply, without a second approval.
+const showApproved = computed(() => status.value === 'approved' || report.value !== null);
 const canType = computed(() => !blockedReason.value && !locked.value && !submitting.value);
 
 async function loadPlan(h: string) {
@@ -62,13 +66,13 @@ async function loadPlan(h: string) {
   report.value = null;
   code.value = '';
   codeError.value = null;
-  applied.value = false;
+  status.value = 'pending';
   try {
-    const [p, status, runs] = await Promise.all([getPlan(h), approvalStatus(h), listRuns()]);
+    const [p, attempts] = await Promise.all([getPlan(h), approvalStatus(h)]);
     plan.value = p;
-    attemptsLeft.value = status.attempts_left;
-    locked.value = status.locked;
-    applied.value = runs.some((r) => r.plan_hash === h);
+    status.value = p.status;
+    attemptsLeft.value = attempts.attempts_left;
+    locked.value = attempts.locked;
   } catch (err) {
     loadError.value = formatApiError(err, t('approve.loadFailed'));
   } finally {
@@ -81,9 +85,8 @@ async function loadPending() {
   loadError.value = null;
   plan.value = null;
   try {
-    const [plans, runs] = await Promise.all([listPlans(), listRuns()]);
-    const done = new Set(runs.map((r) => r.plan_hash));
-    pending.value = plans.filter((p) => !done.has(p.plan_hash) && p.expires_at > Date.now());
+    const plans = await listPlans();
+    pending.value = plans.filter((p) => p.status === 'pending');
   } catch (err) {
     loadError.value = formatApiError(err, t('approve.loadFailed'));
   } finally {
@@ -99,7 +102,7 @@ function refresh() {
 onMounted(refresh);
 watch(hash, refresh);
 
-function pick(p: PlanView) {
+function pick(p: DesktopPlanView) {
   void router.push({ name: 'approve', query: { hash: p.plan_hash } });
 }
 
@@ -109,13 +112,14 @@ async function submit() {
   codeError.value = null;
   try {
     approval.value = await approvePlan(plan.value.plan_hash, code.value);
+    status.value = 'approved';
   } catch (err) {
     code.value = '';
     // The backend owns the attempt counter; ask it instead of counting here.
     try {
-      const status = await approvalStatus(plan.value.plan_hash);
-      attemptsLeft.value = status.attempts_left;
-      locked.value = status.locked;
+      const attempts = await approvalStatus(plan.value.plan_hash);
+      attemptsLeft.value = attempts.attempts_left;
+      locked.value = attempts.locked;
     } catch {
       /* keep the previous counter */
     }
@@ -132,12 +136,12 @@ async function submit() {
 }
 
 async function apply() {
-  if (!plan.value || !approval.value) return;
+  if (!plan.value || status.value !== 'approved') return;
   applying.value = true;
   applyError.value = null;
   try {
     report.value = await applyPlan(plan.value.plan_hash);
-    applied.value = true;
+    status.value = 'applied';
   } catch (err) {
     applyError.value = formatApiError(err, t('approve.applyFailed'));
   } finally {
@@ -161,40 +165,20 @@ function onInput(e: Event) {
       <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">{{ t('approve.subtitle') }}</p>
     </header>
 
-    <div
-      v-if="loading"
-      class="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-    >
-      {{ t('approve.loading') }}
-    </div>
+    <StateBlock v-if="loading" kind="loading" :message="t('approve.loading')" />
 
-    <div
-      v-else-if="loadError"
-      role="alert"
-      class="flex flex-col items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-5 dark:border-rose-900 dark:bg-rose-950/50"
-    >
-      <div class="text-sm font-semibold text-rose-900 dark:text-rose-100">
-        {{ t('approve.errorTitle') }}
-      </div>
-      <p class="text-sm text-rose-800 dark:text-rose-200">{{ loadError }}</p>
-      <button
-        type="button"
-        class="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-800 dark:bg-rose-600 dark:hover:bg-rose-500"
-        @click="refresh"
-      >
-        {{ t('approve.retry') }}
-      </button>
-    </div>
+    <StateBlock
+  v-else-if="loadError"
+  kind="error"
+  :title="t('approve.errorTitle')"
+  :message="loadError"
+  :retry-label="t('approve.retry')"
+  @retry="refresh"
+/>
 
     <!-- Picker -->
     <template v-else-if="!hash">
-      <div
-        v-if="pending.length === 0"
-        data-testid="approve-empty"
-        class="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-      >
-        {{ t('approve.empty') }}
-      </div>
+      <StateBlock v-if="pending.length === 0" kind="empty" data-testid="approve-empty" :message="t('approve.empty')" />
       <ul v-else class="flex flex-col gap-2">
         <li v-for="p in pending" :key="p.plan_hash">
           <button
@@ -218,7 +202,7 @@ function onInput(e: Event) {
       <section
         class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
       >
-        <dl class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+        <dl class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
           <div>
             <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.hash') }}</dt>
             <dd class="font-mono text-slate-900 dark:text-slate-100" data-testid="short-hash">
@@ -234,6 +218,10 @@ function onInput(e: Event) {
             <dd class="tabular-nums text-slate-900 dark:text-slate-100">
               {{ plan.totals.estimate ? '~' : '' }}{{ formatBytes(plan.totals.bytes_reclaimable) }}
             </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.status') }}</dt>
+            <dd><PlanStatusChip :status="status" /></dd>
           </div>
           <div>
             <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.expires') }}</dt>
@@ -263,7 +251,7 @@ function onInput(e: Event) {
         >
           <div class="min-w-0">
             <div class="truncate font-mono text-xs text-slate-900 dark:text-slate-100" :title="item.path">
-              {{ item.path }}
+              {{ formatPath(item.path, plan.home_dir) }}
             </div>
             <div v-if="!item.undoable" class="text-xs font-medium text-amber-700 dark:text-amber-300">
               {{ t('approve.notUndoable') }}
@@ -280,7 +268,7 @@ function onInput(e: Event) {
 
       <!-- Blocked -->
       <div
-        v-if="blockedReason && !approval"
+        v-if="blockedReason && !showApproved"
         role="alert"
         data-testid="blocked"
         class="rounded-md border border-slate-300 bg-slate-100 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
@@ -290,14 +278,14 @@ function onInput(e: Event) {
 
       <!-- Approved -->
       <section
-        v-else-if="approval"
+        v-else-if="showApproved"
         data-testid="approved"
         class="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/40"
       >
         <div class="font-semibold text-emerald-900 dark:text-emerald-100">
           {{ t('approve.approvedTitle') }}
         </div>
-        <p class="text-emerald-800 dark:text-emerald-200">
+        <p v-if="approval" class="text-emerald-800 dark:text-emerald-200">
           {{ t('approve.approvedBy', { by: approval.by, when: formatTime(approval.at) }) }}
         </p>
         <p class="text-emerald-800 dark:text-emerald-200">{{ t('approve.agentCanApply') }}</p>

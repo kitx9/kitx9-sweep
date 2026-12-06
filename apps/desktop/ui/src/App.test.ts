@@ -16,6 +16,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 
 vi.mock('./api/app', () => ({
   getLanguage: vi.fn(async () => 'en'),
+  getHomeDir: vi.fn(async () => null),
 }));
 
 import { listen } from '@tauri-apps/api/event';

@@ -1,5 +1,7 @@
-import type { Lang, PlanAction, PlanItemView } from '../api/types.gen';
-import { t } from '../i18n';
+import { ref } from 'vue';
+import { getHomeDir } from './api/app';
+import type { Lang, PlanAction, PlanItemView } from './api/types.gen';
+import { currentLang, t } from './i18n';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -9,9 +11,21 @@ export function shortHash(hash: string): string {
   return hash.slice(0, 12);
 }
 
-export function formatPathWithTilde(path: string, homeDir?: string | null): string {
-  if (homeDir) {
-    const trimmed = homeDir.replace(/[/\\]+$/, '');
+/** Home directory reported by the backend; used to shorten paths to `~`. */
+export const homeDir = ref<string | null>(null);
+
+export async function initHomeDir(): Promise<void> {
+  try {
+    homeDir.value = await getHomeDir();
+  } catch {
+    homeDir.value = null;
+  }
+}
+
+/** Shortens a path under the home directory to `~`. Never guesses the home from OS patterns. */
+export function formatPath(path: string, home: string | null | undefined = homeDir.value): string {
+  if (home) {
+    const trimmed = home.replace(/[/\\]+$/, '');
     if (trimmed.length > 0 && path.startsWith(trimmed)) {
       const rest = path.slice(trimmed.length);
       if (rest.length === 0 || rest.startsWith('/') || rest.startsWith('\\')) {
@@ -19,14 +33,11 @@ export function formatPathWithTilde(path: string, homeDir?: string | null): stri
       }
     }
   }
-  const fallback = path.match(/^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)(?=$|[/\\])/);
-  if (fallback && fallback[1]) {
-    return `~${path.slice(fallback[1].length)}`;
-  }
   return path;
 }
 
-export function formatLocalTime(timestampMs: number, lang: Lang): string {
+/** Local time in the app language (never the OS locale). */
+export function formatTime(timestampMs: number, lang: Lang = currentLang.value): string {
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',

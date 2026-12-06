@@ -2,6 +2,7 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { onMounted, onUnmounted } from 'vue';
 import { RouterLink, RouterView, useRouter } from 'vue-router';
+import { initHomeDir } from './format';
 import { initLanguage, t } from './i18n';
 
 interface TrayNavigatePayload {
@@ -15,6 +16,7 @@ let disposed = false;
 
 onMounted(async () => {
   void initLanguage();
+  void initHomeDir();
   try {
     const stop = await listen<TrayNavigatePayload>('tray:navigate', (event) => {
       if (event.payload.route === '/approve') {

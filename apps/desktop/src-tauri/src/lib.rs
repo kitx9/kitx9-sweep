@@ -40,6 +40,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_language,
+            commands::get_home_dir,
             commands::scan,
             commands::explain,
             commands::create_plan,
