@@ -36,6 +36,11 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 
 1. **Plan → approve → apply.** Plans are immutable files identified by
    `plan_hash` (blake3 over canonical JSON) and expire after 24 hours.
+   One approval is good for one apply: a plan that already has a run
+   (completed, partial, undone since, or failed after it trashed or ran
+   anything) is refused by `apply` and by `approve` (`plan_already_applied`)
+   on every surface. Undoing a run does not give its approval back, so an
+   agent cannot re-run a plan a human approved once.
 2. **Approval needs a human surface.** `approve` requires a TTY *and* typing
    a 4-character code derived from the hash, so `yes |` or a careless command
    cannot approve. The TUI and desktop app approve by direct interaction.
@@ -66,7 +71,11 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    destructive step; if the write fails, nothing happens.
 7. **Trash first.** Items go to the OS trash and can be restored with
    `undo`. `purge` deletes only items kitx9-sweep trashed itself, after a
-   retention period (72 hours by default). Immediate purge is human-only.
+   retention period (72 hours by default). Immediate purge is human-only:
+   the engine treats `--purge-now` and any configured retention below 72
+   hours alike, and refuses both (`purge_needs_tty`) unless stdin and stdout
+   are a terminal, whatever surface or config file asks. Every surface reads
+   the retention from the same `config.toml` loader.
    Trash names are reused, so each ticket records the identity (device and
    inode, or volume serial and file index, plus size and mtime) of what was
    trashed; `undo` and `purge` act only when the object at the trash path
@@ -76,7 +85,15 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    approval; the next unattended run exits 75. Policies never touch
    `user_data` or `protected`, and `redownload` only when allowed explicitly.
 9. **Untrusted input** (plan files, rule files, policy files) is parsed with
-   strict schemas (`deny_unknown_fields`) and is a fuzzing target.
+   strict schemas and is a fuzzing target. Plans (`plan@3`) reject unknown
+   fields in the plan, its plan items and their items
+   (`deny_unknown_fields`). Whoever writes a plan file also computes its
+   hash, so the hash proves nothing about its content: before approving and
+   again before applying, the engine refuses a plan with an unknown schema
+   version, an item whose rule is unknown, an item whose action differs from
+   the one its rule gives (another native program or arguments, or a trash
+   move for a rule with a native command), or totals that differ from the
+   sum of its items. The approve prompt therefore shows only checked totals.
 10. **Native-only rules (`native_only = true`)** measure paths only; the engine must run the native command and never move or delete those paths itself.
 
 ## Residual risks

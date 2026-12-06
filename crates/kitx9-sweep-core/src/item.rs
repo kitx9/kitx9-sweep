@@ -99,7 +99,11 @@ impl FileIdentity {
 /// rendered text, so items and plans are language-neutral and plan hashes do
 /// not depend on the display language. Output types in [`crate::output`]
 /// render the text.
+///
+/// Unknown fields are rejected: items are read back from plan files, which
+/// are untrusted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Item {
     pub id: ItemId,
     /// Absolute path as UTF-8. Non-UTF-8 paths are reported as scan warnings

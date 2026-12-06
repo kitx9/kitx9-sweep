@@ -39,6 +39,10 @@ impl Engine {
     /// Applies a plan that is not (necessarily) in the state store, such as
     /// a plan file given on the command line. The hash, expiry and approval
     /// checks are the same as for [`Engine::apply`].
+    ///
+    /// Refuses, before anything is touched: a plan whose actions or totals
+    /// differ from what the rules give ([`EngineError::InvalidPlan`]), and a
+    /// plan that already has a run ([`EngineError::PlanAlreadyApplied`]).
     pub fn apply_plan(&self, plan: &Plan) -> Result<ApplyReport, EngineError> {
         if !plan.verify_hash() {
             return Err(EngineError::PlanHashMismatch);
@@ -47,6 +51,10 @@ impl Engine {
         if plan.is_expired(now) {
             return Err(EngineError::PlanExpired);
         }
+        self.check_plan_rules(plan)?;
+        // One approval, one apply: after a run (even one undone since), the
+        // plan needs a new plan and a new approval.
+        self.ensure_not_applied(plan)?;
         self.require_approval(plan, now)?;
 
         let state_dir = self.ports().state.state_dir();
@@ -352,7 +360,7 @@ mod tests {
         let items = paths
             .iter()
             .map(|p| PlanItem {
-                item: item(&w, p, "go.build-cache"),
+                item: item(&w, p, "python.pip-cache"),
                 action: PlanAction::Trash,
             })
             .collect();
@@ -440,7 +448,7 @@ mod tests {
             plan.items.push(PlanItem {
                 item: Item {
                     identity: None,
-                    ..item(&w, "/home/u/.cache/a", "go.build-cache")
+                    ..item(&w, "/home/u/.cache/a", "python.pip-cache")
                 },
                 action: PlanAction::Trash,
             });
@@ -449,7 +457,7 @@ mod tests {
         extra("/home/u/.cache/c");
         extra("/home/u/.cache/gone");
         extra("/home/u/.ssh/key");
-        plan.plan_hash = plan.compute_hash();
+        let plan = Plan::new(Os::Linux, plan.created_at, plan.items);
         approve(&w, &plan);
         w.process.hold("/home/u/.cache/a/f", 42, "foo");
         let report = w.engine.apply_plan(&plan).unwrap();
@@ -509,37 +517,62 @@ mod tests {
         assert!(w.fs.exists(PATH));
     }
 
-    #[test]
-    fn native_only_paths_are_never_moved() {
-        let w = FakeWorld::new();
-        let path = "/home/u/.local/share/containers/disk";
-        w.fs.add_file(path, 10);
-        let rule = w
-            .engine
+    fn native_only_rule(w: &FakeWorld) -> RuleId {
+        w.engine
             .rules()
             .all()
             .iter()
             .find(|r| r.native.as_ref().is_some_and(|n| n.native_only))
             .expect("a native_only rule exists")
             .id
-            .clone();
+            .clone()
+    }
+
+    /// Nothing at all happened: no trash move, no command, no audit record,
+    /// no run.
+    fn assert_untouched(w: &FakeWorld) {
+        assert!(w.trash.tickets().is_empty());
+        assert!(w.tools.calls().is_empty());
+        assert!(w.audit.records().is_empty());
+        assert!(w.state.list_runs().unwrap().is_empty());
+    }
+
+    #[test]
+    fn native_only_paths_are_never_moved() {
+        let path = "/home/u/.local/share/containers";
+        let w = FakeWorld::new();
+        w.fs.add_file(format!("{path}/f"), 10);
+        let rule = native_only_rule(&w);
         let native = w.engine.rules().get(&rule).unwrap().native.clone().unwrap();
         let mut it = item(&w, path, rule.as_str());
         it.identity = None;
-        let mk = |action| PlanItem {
-            item: it.clone(),
-            action,
-        };
+
+        // A plan file that asks to trash a native_only path is refused whole.
+        let forged = Plan::new(
+            Os::Linux,
+            w.clock.now(),
+            vec![PlanItem {
+                item: it.clone(),
+                action: PlanAction::Trash,
+            }],
+        );
+        approve(&w, &forged);
+        let err = w.engine.apply_plan(&forged).unwrap_err();
+        assert!(matches!(err, EngineError::InvalidPlan(_)), "{err:?}");
+        assert_untouched(&w);
+        assert!(w.fs.exists(path));
+
+        // The rule's own command runs and moves nothing.
         let plan = Plan::new(
             Os::Linux,
             w.clock.now(),
-            vec![
-                mk(PlanAction::Trash),
-                mk(PlanAction::NativeCommand {
+            vec![PlanItem {
+                item: it,
+                action: PlanAction::NativeCommand {
                     program: native.program.clone(),
                     args: native.args.clone(),
-                }),
-            ],
+                },
+            }],
         );
         approve(&w, &plan);
         let args: Vec<&str> = native.args.iter().map(String::as_str).collect();
@@ -550,9 +583,133 @@ mod tests {
         assert_eq!(w.tools.calls().len(), 1);
         assert_eq!(report.freed_now, 4096);
         assert_eq!(report.pending_trash, 0);
+    }
+
+    #[test]
+    fn forged_native_commands_are_refused_before_anything_runs() {
+        let path = "/home/u/.cache/go-build";
+        let w = FakeWorld::new();
+        w.fs.add_file(format!("{path}/f"), 10);
+        let it = item(&w, path, "go.build-cache");
+        let forged_actions = [
+            // Another program.
+            PlanAction::NativeCommand {
+                program: "rm".into(),
+                args: vec!["-rf".into(), "/home/u".into()],
+            },
+            // The right program, other arguments.
+            PlanAction::NativeCommand {
+                program: "go".into(),
+                args: vec!["clean".into(), "-modcache".into()],
+            },
+            // A trash move for a rule that has a native command.
+            PlanAction::Trash,
+        ];
+        for action in forged_actions {
+            let plan = Plan::new(
+                Os::Linux,
+                w.clock.now(),
+                vec![PlanItem {
+                    item: it.clone(),
+                    action: action.clone(),
+                }],
+            );
+            approve(&w, &plan);
+            let err = w.engine.apply_plan(&plan).unwrap_err();
+            assert!(matches!(err, EngineError::InvalidPlan(_)), "{action:?}");
+            assert_untouched(&w);
+        }
+    }
+
+    #[test]
+    fn unknown_rules_and_forged_totals_are_refused() {
+        let (w, plan) = setup(&[PATH]);
+
+        let mut unknown = plan.items.clone();
+        unknown[0].item.rule = RuleId::new("made.up").unwrap();
+        let unknown = Plan::new(Os::Linux, w.clock.now(), unknown);
+        approve(&w, &unknown);
+        let err = w.engine.apply_plan(&unknown).unwrap_err();
+        assert!(matches!(err, EngineError::InvalidPlan(ref d) if d.contains("unknown rule")));
+
+        // A writer that lowers the totals and recomputes the hash.
+        let mut low = plan.clone();
+        low.totals.bytes.bytes_reclaimable = 1;
+        low.plan_hash = low.compute_hash();
+        approve(&w, &low);
+        let err = w.engine.apply_plan(&low).unwrap_err();
+        assert!(matches!(err, EngineError::InvalidPlan(ref d) if d.contains("totals")));
+
+        let mut schema = plan.clone();
+        schema.schema = "kitx9-sweep/plan@9".into();
+        schema.plan_hash = schema.compute_hash();
+        approve(&w, &schema);
+        let err = w.engine.apply_plan(&schema).unwrap_err();
+        assert!(matches!(err, EngineError::InvalidPlan(ref d) if d.contains("schema")));
+        assert_untouched(&w);
+    }
+
+    #[test]
+    fn approval_is_used_up_by_apply_even_after_undo() {
+        let (w, plan) = setup(&[PATH]);
+        approve(&w, &plan);
+        let report = w.engine.apply_plan(&plan).unwrap();
+        assert!(!w.fs.exists(PATH));
+
+        // Undo puts it back; the approval is still within its lifetime.
+        w.engine.undo(&report.run_id).unwrap();
+        assert!(w.fs.exists(PATH));
+        assert!(w.engine.require_approval(&plan, w.clock.now()).is_ok());
+
+        let trashed = w.trash.tickets().len();
+        let audit = w.audit.records().len();
+        let err = w.engine.apply_plan(&plan).unwrap_err();
+        assert!(
+            matches!(&err, EngineError::PlanAlreadyApplied(id) if id == &report.run_id),
+            "{err:?}"
+        );
+        assert_eq!(err.code(), kitx9_sweep_core::ErrorCode::PlanAlreadyApplied);
+        assert!(w.fs.exists(PATH), "nothing was trashed again");
+        assert_eq!(w.trash.tickets().len(), trashed);
+        assert_eq!(w.audit.records().len(), audit);
+        assert_eq!(w.state.list_runs().unwrap().len(), 1);
+        // Same by hash.
+        w.state.save_plan(&plan).unwrap();
         assert!(matches!(
-            &report.skipped[0].outcome,
-            RunOutcome::Failed { code } if code == "native_only"
+            w.engine.apply(&plan.plan_hash),
+            Err(EngineError::PlanAlreadyApplied(_))
+        ));
+    }
+
+    #[test]
+    fn a_failed_run_that_touched_nothing_leaves_the_approval_usable() {
+        let (w, plan) = setup(&[PATH]);
+        approve(&w, &plan);
+        // A run that stopped before its first action.
+        let mut run = Run::new(
+            RunId("run-1-00000000".into()),
+            plan.plan_hash.clone(),
+            w.clock.now(),
+        );
+        run.status = RunStatus::Failed;
+        w.state.save_run(&run).unwrap();
+        assert_eq!(w.engine.applied_run(&plan.plan_hash).unwrap(), None);
+        let report = w.engine.apply_plan(&plan).unwrap();
+        assert_eq!(report.status, RunStatus::Completed);
+
+        // A failed run that trashed something uses it up.
+        let (w, plan) = setup(&["/home/u/.cache/a", "/home/u/.cache/b"]);
+        approve(&w, &plan);
+        w.trash.panic_on("/home/u/.cache/b");
+        let engine = w.engine.clone();
+        let crashed =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| engine.apply_plan(&plan)));
+        assert!(crashed.is_err());
+        let id = w.state.list_runs().unwrap()[0].clone();
+        assert_eq!(w.state.load_run(&id).unwrap().status, RunStatus::Failed);
+        assert!(matches!(
+            w.engine.apply_plan(&plan),
+            Err(EngineError::PlanAlreadyApplied(ref r)) if r == &id
         ));
     }
 
@@ -635,11 +792,16 @@ mod tests {
 
     #[test]
     fn two_runs_in_the_same_millisecond_get_distinct_ids() {
-        let (w, plan) = setup(&["/home/u/.cache/a"]);
-        approve(&w, &plan);
+        let (w, both) = setup(&["/home/u/.cache/a", "/home/u/.cache/b"]);
+        let plans: Vec<Plan> = both
+            .items
+            .into_iter()
+            .map(|i| Plan::new(Os::Linux, both.created_at, vec![i]))
+            .collect();
+        plans.iter().for_each(|p| approve(&w, p));
         // The clock does not move between the two applies.
-        let first = w.engine.apply_plan(&plan).unwrap();
-        let second = w.engine.apply_plan(&plan).unwrap();
+        let first = w.engine.apply_plan(&plans[0]).unwrap();
+        let second = w.engine.apply_plan(&plans[1]).unwrap();
         assert_ne!(first.run_id, second.run_id);
         let prefix = format!("run-{}-", w.clock.now().unix_ms());
         assert!(first.run_id.0.starts_with(&prefix), "{}", first.run_id);

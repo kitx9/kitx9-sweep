@@ -101,7 +101,7 @@
       ]
     },
     "Item": {
-      "description": "One cleanable location found by a scan.\n\nText is stored as message keys (`reason_key`, `cost_key`), never as\nrendered text, so items and plans are language-neutral and plan hashes do\nnot depend on the display language. Output types in [`crate::output`]\nrender the text.",
+      "description": "One cleanable location found by a scan.\n\nText is stored as message keys (`reason_key`, `cost_key`), never as\nrendered text, so items and plans are language-neutral and plan hashes do\nnot depend on the display language. Output types in [`crate::output`]\nrender the text.\n\nUnknown fields are rejected: items are read back from plan files, which\nare untrusted.",
       "type": "object",
       "properties": {
         "bytes_logical": {
@@ -168,6 +168,7 @@
           "type": "boolean"
         }
       },
+      "additionalProperties": false,
       "required": [
         "id",
         "path",

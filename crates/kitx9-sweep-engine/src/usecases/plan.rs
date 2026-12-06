@@ -21,7 +21,8 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use kitx9_sweep_core::{
-    Item, Os, Plan, PlanAction, PlanHash, PlanItem, Risk, ScanRecord, Timestamp,
+    Item, Os, Plan, PlanAction, PlanHash, PlanItem, Risk, Run, RunId, RunOutcome, RunStatus,
+    ScanRecord, Timestamp,
 };
 
 use crate::usecases::guard::{Guard, GuardVerdict};
@@ -237,7 +238,9 @@ impl Engine {
         out
     }
 
-    fn action_for(&self, item: &Item) -> PlanAction {
+    /// The action the rules give `item`: its rule's native command, or a
+    /// move to the trash.
+    pub(crate) fn action_for(&self, item: &Item) -> PlanAction {
         match self.rules().get(&item.rule).and_then(|r| r.native.as_ref()) {
             Some(n) => PlanAction::NativeCommand {
                 program: n.program.clone(),
@@ -438,11 +441,77 @@ impl Engine {
         Ok(self.plan_status_at(plan, now, &applied))
     }
 
+    /// The newest run that used up the approval of plan `hash`, if any.
+    /// See [`run_uses_approval`] for which runs count.
+    pub fn applied_run(&self, hash: &PlanHash) -> Result<Option<RunId>, EngineError> {
+        let state = &self.ports().state;
+        let mut newest: Option<(Timestamp, RunId)> = None;
+        for run_id in state.list_runs()? {
+            let Ok(run) = state.load_run(&run_id) else {
+                continue;
+            };
+            if &run.plan_hash == hash
+                && run_uses_approval(&run)
+                && newest.as_ref().is_none_or(|(at, _)| run.started_at >= *at)
+            {
+                newest = Some((run.started_at, run.id));
+            }
+        }
+        Ok(newest.map(|(_, id)| id))
+    }
+
+    /// Refuses `plan` when a run already used its approval up: an approval
+    /// is good for one apply. Undoing that run does not give it back.
+    pub(crate) fn ensure_not_applied(&self, plan: &Plan) -> Result<(), EngineError> {
+        match self.applied_run(&plan.plan_hash)? {
+            Some(run_id) => Err(EngineError::PlanAlreadyApplied(run_id)),
+            None => Ok(()),
+        }
+    }
+
+    /// Checks a plan, which may come from an untrusted file, against this
+    /// engine's rules: a known schema version, every item's rule known and
+    /// its action exactly the one the rule gives (the same native command
+    /// and arguments, or a trash move), and totals that are the sum of the
+    /// items. The hash cannot vouch for any of this: whoever wrote the file
+    /// computed it.
+    pub(crate) fn check_plan_rules(&self, plan: &Plan) -> Result<(), EngineError> {
+        if !plan.has_known_schema() {
+            return Err(EngineError::InvalidPlan(format!(
+                "unknown schema {:?}",
+                plan.schema
+            )));
+        }
+        for plan_item in &plan.items {
+            let item = &plan_item.item;
+            if self.rules().get(&item.rule).is_none() {
+                return Err(EngineError::InvalidPlan(format!(
+                    "{}: unknown rule {}",
+                    item.path, item.rule
+                )));
+            }
+            if plan_item.action != self.action_for(item) {
+                return Err(EngineError::InvalidPlan(format!(
+                    "{}: the action differs from what rule {} does",
+                    item.path, item.rule
+                )));
+            }
+        }
+        if !plan.totals_match() {
+            return Err(EngineError::InvalidPlan(
+                "the totals differ from the sum of the items".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
     fn applied_plan_hashes(&self) -> Result<HashSet<PlanHash>, EngineError> {
         let state = &self.ports().state;
         let mut applied = HashSet::new();
         for run_id in state.list_runs()? {
-            if let Ok(run) = state.load_run(&run_id) {
+            if let Ok(run) = state.load_run(&run_id)
+                && run_uses_approval(&run)
+            {
                 applied.insert(run.plan_hash);
             }
         }
@@ -473,6 +542,20 @@ impl Engine {
         }
         PlanStatus::Pending
     }
+}
+
+/// Whether `run` used up its plan's approval: every run that finished
+/// (completed, partial, or undone since), and a failed run that trashed or
+/// ran anything. A failed run that touched nothing (it stopped before its
+/// first action) leaves the approval usable.
+pub(crate) fn run_uses_approval(run: &Run) -> bool {
+    run.status != RunStatus::Failed
+        || run.entries.iter().any(|e| {
+            matches!(
+                e.outcome,
+                RunOutcome::Trashed { .. } | RunOutcome::NativeCommandRan { .. }
+            )
+        })
 }
 
 /// Applies the nesting rules to the eligible items. A plan never holds an

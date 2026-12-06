@@ -4,30 +4,49 @@ use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
 use kitx9_sweep_core::{RunOutcome, RunStatus, TicketSkipReason, TicketState};
 
 use crate::usecases::ticket::TicketCheck;
-use crate::{Engine, EngineError, PortError};
+use crate::{Config, Engine, EngineError, PortError};
 
-/// Default time trashed items are kept before `purge` deletes them.
+/// Default time trashed items are kept before `purge` deletes them. It is
+/// also the shortest retention a purge without a human terminal may use.
 pub const DEFAULT_RETENTION_HOURS: i64 = 72;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PurgeRequest {
+    /// From [`Config::purge_retention_hours`]; build the request with
+    /// [`PurgeRequest::from_config`] so every surface uses the same value.
     pub retention_hours: i64,
-    /// `--purge-now`: ignore retention. Humans only (TTY required); agent
-    /// and policy surfaces never set it.
+    /// `--purge-now`: ignore retention.
     pub now: bool,
-    /// Whether the caller is an interactive human terminal. Must be `true`
-    /// when `now` is set; defaults to `false` so non-TTY/agent callers are
-    /// refused by default.
+    /// Whether the caller is a human at an interactive terminal (stdin and
+    /// stdout both terminals, or the TUI). An immediate purge (see
+    /// [`PurgeRequest::is_immediate`]) is refused without one. Agent,
+    /// policy and GUI callers leave it `false`.
     pub is_tty: bool,
+}
+
+impl PurgeRequest {
+    /// The request a surface sends: retention from `config`, plus the
+    /// caller's `--purge-now` flag and terminal state.
+    pub fn from_config(config: &Config, now: bool, is_tty: bool) -> Self {
+        Self {
+            retention_hours: config.purge_retention_hours,
+            now,
+            is_tty,
+        }
+    }
+
+    /// Whether this purge may delete items sooner than the default
+    /// retention: `--purge-now`, or any retention below
+    /// [`DEFAULT_RETENTION_HOURS`] (a config file can set that as easily as
+    /// a flag). Such a purge needs a human terminal.
+    pub fn is_immediate(&self) -> bool {
+        self.now || self.retention_hours < DEFAULT_RETENTION_HOURS
+    }
 }
 
 impl Default for PurgeRequest {
     fn default() -> Self {
-        Self {
-            retention_hours: DEFAULT_RETENTION_HOURS,
-            now: false,
-            is_tty: false,
-        }
+        Self::from_config(&Config::default(), false, false)
     }
 }
 
@@ -38,6 +57,10 @@ impl Engine {
     /// Deletes only trash tickets recorded in runs, older than retention.
     /// Never empties the user's whole trash.
     ///
+    /// An immediate purge ([`PurgeRequest::is_immediate`]) without a human
+    /// terminal is refused with [`EngineError::PurgeNeedsTty`] before
+    /// anything is read or deleted.
+    ///
     /// Each ticket is checked first: the object at its trash path must be
     /// the one recorded at trash time, or it is skipped. The audit record is
     /// written only after that check passes, right before the delete, so
@@ -45,8 +68,8 @@ impl Engine {
     /// new state is saved in its run at once; restored, purged, gone and
     /// skipped tickets are not touched again.
     pub fn purge(&self, request: &PurgeRequest) -> Result<PurgeReport, EngineError> {
-        if request.now && !request.is_tty {
-            return Err(EngineError::ApprovalNeedsTty);
+        if request.is_immediate() && !request.is_tty {
+            return Err(EngineError::PurgeNeedsTty);
         }
 
         let now = self.ports().clock.now();
@@ -198,10 +221,71 @@ mod tests {
                 ..PurgeRequest::default()
             })
             .unwrap_err();
-        assert!(matches!(err, EngineError::ApprovalNeedsTty));
+        assert!(matches!(err, EngineError::PurgeNeedsTty));
+        assert_eq!(err.code(), kitx9_sweep_core::ErrorCode::PurgeNeedsTty);
         assert_eq!(w.trash.tickets().len(), 1);
         assert!(w.trash.purged().is_empty());
         assert!(w.audit.records().is_empty());
+    }
+
+    #[test]
+    fn any_retention_below_the_default_is_an_immediate_purge() {
+        for hours in [0, 1, 24, DEFAULT_RETENTION_HOURS - 1, -5] {
+            let w = FakeWorld::new();
+            seed_run_with_ticket(&w, "run-1", "/home/u/.cache/young", 400);
+            // Old enough for the short retention, not for the default one.
+            w.clock.advance_hours(DEFAULT_RETENTION_HOURS - 1);
+            let config = Config {
+                purge_retention_hours: hours,
+                ..Config::default()
+            };
+
+            // Without a human terminal: refused, nothing read or deleted.
+            let request = PurgeRequest::from_config(&config, false, false);
+            assert!(request.is_immediate(), "{hours}");
+            let err = w.engine.purge(&request).unwrap_err();
+            assert!(matches!(err, EngineError::PurgeNeedsTty), "{hours}");
+            assert!(w.trash.purged().is_empty());
+            assert!(w.audit.records().is_empty());
+            let run = w.state.load_run(&RunId("run-1".into())).unwrap();
+            assert!(matches!(
+                &run.entries[0].outcome,
+                RunOutcome::Trashed { ticket } if ticket.is_in_trash()
+            ));
+
+            // At a terminal the short retention applies.
+            let report = w
+                .engine
+                .purge(&PurgeRequest::from_config(&config, false, true))
+                .unwrap();
+            assert_eq!(report.purged_items, 1, "{hours}");
+        }
+    }
+
+    #[test]
+    fn default_or_longer_retention_needs_no_terminal() {
+        for hours in [DEFAULT_RETENTION_HOURS, 168] {
+            let w = FakeWorld::new();
+            seed_run_with_ticket(&w, "run-1", "/home/u/.cache/old", 400);
+            let config = Config {
+                purge_retention_hours: hours,
+                ..Config::default()
+            };
+            let request = PurgeRequest::from_config(&config, false, false);
+            assert!(!request.is_immediate());
+
+            w.clock.advance_hours(hours - 1);
+            assert_eq!(w.engine.purge(&request).unwrap().skipped_young, 1);
+            w.clock.advance_hours(1);
+            assert_eq!(w.engine.purge(&request).unwrap().purged_items, 1);
+        }
+        // The flag alone still needs a terminal.
+        let flagged = PurgeRequest::from_config(&Config::default(), true, false);
+        assert!(flagged.is_immediate());
+        assert_eq!(
+            PurgeRequest::default(),
+            PurgeRequest::from_config(&Config::default(), false, false)
+        );
     }
 
     #[test]
@@ -462,11 +546,11 @@ mod tests {
         let w = FakeWorld::new();
         seed_run_with_ticket(&w, "run-1", "/home/u/.cache/item", 256);
 
-        w.clock.advance_hours(24);
+        w.clock.advance_hours(72);
         let young = w
             .engine
             .purge(&PurgeRequest {
-                retention_hours: 48,
+                retention_hours: 96,
                 ..PurgeRequest::default()
             })
             .unwrap();
@@ -477,7 +561,7 @@ mod tests {
         let ready = w
             .engine
             .purge(&PurgeRequest {
-                retention_hours: 48,
+                retention_hours: 96,
                 ..PurgeRequest::default()
             })
             .unwrap();

@@ -20,7 +20,7 @@ pub fn run() {
     std::panic::set_hook(Box::new(|info| tracing::error!("panic: {info}")));
 
     let engine = kitx9_sweep_platform::engine().expect("failed to initialize sweep engine");
-    let (resolved_lang, source) = lang::resolve();
+    let (resolved_lang, source) = lang::resolve(&kitx9_sweep_platform::load_config());
     tracing::info!(lang = %resolved_lang, source = %source.code(), "starting desktop app");
 
     tauri::Builder::default()

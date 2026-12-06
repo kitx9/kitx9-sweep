@@ -1887,7 +1887,6 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-notification",
- "toml 0.9.12+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
 ]
@@ -1913,6 +1912,7 @@ dependencies = [
  "objc2-foundation",
  "serde",
  "serde_json",
+ "toml 0.9.12+spec-1.1.0",
  "windows 0.101.0",
  "windows-sys 0.101.0",
 ]

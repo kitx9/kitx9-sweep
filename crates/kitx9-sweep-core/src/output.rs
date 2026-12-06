@@ -13,7 +13,7 @@ use crate::{
     schema_tag,
 };
 
-/// `kitx9-sweep/error@2`: printed on stdout for every failed command.
+/// `kitx9-sweep/error@3`: printed on stdout for every failed command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ErrorView {
     pub schema: String,
@@ -470,7 +470,7 @@ mod tests {
         assert_eq!(en.exit_code, 75);
         let json = serde_json::to_value(&en).unwrap();
         assert_eq!(json["code"], "pending_approval");
-        assert_eq!(json["schema"], "kitx9-sweep/error@2");
+        assert_eq!(json["schema"], "kitx9-sweep/error@3");
     }
 }
 

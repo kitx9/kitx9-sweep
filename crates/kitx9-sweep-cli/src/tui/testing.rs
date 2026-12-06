@@ -11,6 +11,7 @@ use kitx9_sweep_core::{
     ApplyReport, Approval, Bytes, Category, HeldBy, Item, ItemId, Lang, Plan, PlanHash, Risk,
     RuleId, RunId, ScanRecord, Timestamp,
 };
+use kitx9_sweep_engine::Config;
 use kitx9_sweep_engine::ports::{Approver, Clock, StateStore};
 use kitx9_sweep_engine::testing::FakeWorld;
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanSummary};
@@ -49,6 +50,7 @@ pub struct FakeBackend {
     pub world: FakeWorld,
     items: Mutex<Vec<Item>>,
     calls: Mutex<Vec<Call>>,
+    config: Mutex<Config>,
 }
 
 impl FakeBackend {
@@ -57,7 +59,12 @@ impl FakeBackend {
             world: FakeWorld::new(),
             items: Mutex::new(items),
             calls: Mutex::new(Vec::new()),
+            config: Mutex::new(Config::default()),
         }
+    }
+
+    pub fn set_config(&self, config: Config) {
+        *self.config.lock().unwrap() = config;
     }
 
     pub fn calls(&self) -> Vec<Call> {
@@ -121,6 +128,10 @@ impl TuiBackend for FakeBackend {
     fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport> {
         self.record(Call::Purge(request.clone()));
         Ok(self.world.engine.purge(request)?)
+    }
+
+    fn config(&self) -> Config {
+        self.config.lock().unwrap().clone()
     }
 
     fn plan_view(&self, hash: &PlanHash) -> BackendResult<PlanView> {

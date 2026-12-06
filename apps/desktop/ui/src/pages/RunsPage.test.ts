@@ -235,7 +235,7 @@ describe('RunsPage', () => {
     expect(emptyWrapper.text()).toContain('No cleanup runs recorded yet.');
 
     vi.mocked(listRuns).mockRejectedValueOnce({
-      schema: 'kitx9-sweep/error@2',
+      schema: 'kitx9-sweep/error@3',
       code: 'internal',
       exit_code: 1,
       message: 'State directory unreadable',

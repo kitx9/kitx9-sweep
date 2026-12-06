@@ -8,6 +8,7 @@ use kitx9_sweep_core::{
     Approval, ApprovedBy, Bytes, Category, Item, ItemId, Os, Plan, PlanAction, PlanHash, PlanItem,
     Risk, RuleId, Run, RunEntry, RunId, RunOutcome, RunStatus, TicketSkipReason, TicketState,
 };
+use kitx9_sweep_engine::Config;
 use kitx9_sweep_engine::ports::{Clock, StateStore, Trash};
 use kitx9_sweep_engine::usecases::purge::PurgeRequest;
 use ratatui::style::Color;
@@ -434,8 +435,50 @@ fn purge_confirmed_calls_backend_once_and_reloads() {
         .into_iter()
         .filter(|c| matches!(c, Call::Purge(_)))
         .collect();
-    assert_eq!(purge_calls, vec![Call::Purge(PurgeRequest::default())]);
+    // The TUI runs on a terminal, so its purges are marked as such.
+    let expected = PurgeRequest {
+        is_tty: true,
+        ..PurgeRequest::default()
+    };
+    assert_eq!(purge_calls, vec![Call::Purge(expected)]);
     assert!(h.screen(80, 24).contains("Purged 3 item(s)"));
+}
+
+#[test]
+fn purge_uses_the_configured_retention() {
+    let mut h = open_runs_harness(true);
+    h.backend.set_config(Config {
+        purge_retention_hours: 168,
+        ..Config::default()
+    });
+    // Past the default retention, not past the configured one.
+    h.backend.world.clock.advance_hours(80);
+
+    h.type_str("P");
+    let dialog = h.screen(80, 24);
+    assert!(
+        dialog.contains("168") && !dialog.contains("72 hours"),
+        "{dialog}"
+    );
+    h.type_str("purge");
+    h.press(KeyCode::Enter);
+    h.wait_event(); // PurgeDone
+    h.wait_event(); // RunsLoaded
+
+    let calls: Vec<_> = h
+        .backend
+        .calls()
+        .into_iter()
+        .filter_map(|c| match c {
+            Call::Purge(r) => Some(r),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].retention_hours, 168);
+    assert!(h.backend.world.trash.purged().is_empty());
+    let notice = h.screen(160, 24);
+    assert!(notice.contains("168h retention"), "{notice}");
 }
 
 #[test]

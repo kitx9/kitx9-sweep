@@ -2,26 +2,13 @@
 //! The OS locale is never consulted.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
 
 use kitx9_sweep_core::Lang;
 use kitx9_sweep_core::i18n::{self, LANG_ENV, LangSource};
 
-/// Overrides the config file location (used by tests and portable setups).
-pub const CONFIG_ENV: &str = "KITX9_SWEEP_CONFIG";
-
-pub fn config_path() -> PathBuf {
-    std::env::var_os(CONFIG_ENV)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| kitx9_sweep_platform::config_dir().join("config.toml"))
-}
-
 /// The `lang` value from the config file, if the file exists and has one.
 fn config_lang() -> Option<String> {
-    let src = std::fs::read_to_string(config_path()).ok()?;
-    let table: toml::Table = toml::from_str(&src).ok()?;
-    table.get("lang")?.as_str().map(str::to_owned)
+    kitx9_sweep_platform::load_config().lang
 }
 
 /// Final resolution after parsing; the flag was already validated by clap.

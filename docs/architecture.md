@@ -120,5 +120,5 @@ Defined once in `kitx9_sweep_core::ExitCode`:
 | 75 | Waiting for human approval; retry later (`EX_TEMPFAIL`) |
 | 77 | Missing permission, usually Full Disk Access (`EX_NOPERM`) |
 
-Every failure prints a `kitx9-sweep/error@1` JSON document on stdout with a
+Every failure prints a `kitx9-sweep/error@3` JSON document on stdout with a
 stable `code` and a localized `message`.

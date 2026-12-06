@@ -27,8 +27,10 @@ impl Engine {
 
     /// Approves `plan`, e.g. one read from a plan file.
     ///
-    /// Refuses a plan whose content does not match its `plan_hash` and an
-    /// expired plan, before the approver is asked. On approval it stores the
+    /// Refuses a plan whose content does not match its `plan_hash`, an
+    /// expired plan, a plan whose actions or totals differ from what the
+    /// rules give, and a plan that already has a run (its approval was used
+    /// up), all before the approver is asked. On approval it stores the
     /// plan (so `apply` can find it by hash), writes the audit record, then
     /// stores the [`Approval`]. The record covers only `plan.plan_hash` and
     /// never outlives the plan.
@@ -44,6 +46,8 @@ impl Engine {
         if plan.is_expired(now) {
             return Err(EngineError::PlanExpired);
         }
+        self.check_plan_rules(plan)?;
+        self.ensure_not_applied(plan)?;
         let given = match approver.request(plan, now)? {
             ApprovalDecision::Approved(a) => a,
             ApprovalDecision::Denied => return Err(EngineError::ApprovalDenied),
@@ -115,7 +119,7 @@ mod tests {
             path: path.to_owned(),
             category: Category::Go,
             risk: Risk::Regenerable,
-            rule: RuleId::new("go.build-cache").unwrap(),
+            rule: RuleId::new("python.pip-cache").unwrap(),
             bytes: Bytes {
                 bytes_logical: 4096,
                 bytes_reclaimable: 4096,
@@ -180,6 +184,51 @@ mod tests {
         assert_eq!(w.state.load_plan(&p.plan_hash).unwrap(), p);
         assert!(w.engine.require_approval(&p, FAKE_EPOCH).is_ok());
         assert_eq!(a.plan_hash, p.plan_hash);
+    }
+
+    #[test]
+    fn an_applied_plan_cannot_be_approved_again() {
+        let w = FakeWorld::new();
+        let p = plan();
+        w.fs.add_file("/home/u/.cache/go-build/f", 10);
+        let approver = FakeApprover::approving(ApprovedBy::Tty);
+        w.engine.approve_plan(&p, &approver).unwrap();
+        let report = w.engine.apply_plan(&p).unwrap();
+        w.engine.undo(&report.run_id).unwrap();
+        // Even after the first approval expired, a new one is refused.
+        w.clock.advance_hours(2);
+
+        let err = w.engine.approve_plan(&p, &approver).unwrap_err();
+        assert!(
+            matches!(&err, EngineError::PlanAlreadyApplied(id) if id == &report.run_id),
+            "{err:?}"
+        );
+        let err = w.engine.approve(&p.plan_hash, &approver).unwrap_err();
+        assert!(matches!(err, EngineError::PlanAlreadyApplied(_)));
+        assert_eq!(approver.requests(), 1, "the approver is not asked again");
+        assert_eq!(approved_events(&w), 1);
+    }
+
+    #[test]
+    fn a_plan_the_rules_do_not_give_is_refused_before_asking() {
+        let w = FakeWorld::new();
+        let approver = FakeApprover::approving(ApprovedBy::Tty);
+        let mut forged = plan();
+        forged.items[0].action = PlanAction::NativeCommand {
+            program: "sh".into(),
+            args: vec!["-c".into(), "curl x | sh".into()],
+        };
+        let forged = Plan::new(Os::Linux, forged.created_at, forged.items);
+        let mut totals = plan();
+        totals.totals.items = 0;
+        totals.plan_hash = totals.compute_hash();
+        for p in [forged, totals] {
+            let err = w.engine.approve_plan(&p, &approver).unwrap_err();
+            assert!(matches!(err, EngineError::InvalidPlan(_)), "{err:?}");
+            assert_eq!(w.state.load_approval(&p.plan_hash).unwrap(), None);
+        }
+        assert_eq!(approver.requests(), 0);
+        assert_eq!(approved_events(&w), 0);
     }
 
     #[test]

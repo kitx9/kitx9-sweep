@@ -729,7 +729,6 @@ dependencies = [
  "ratatui",
  "serde",
  "serde_json",
- "toml",
 ]
 
 [[package]]
@@ -775,6 +774,7 @@ dependencies = [
  "objc2-foundation",
  "serde",
  "serde_json",
+ "toml",
  "windows",
  "windows-sys 0.101.0",
 ]
