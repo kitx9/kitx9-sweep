@@ -405,6 +405,29 @@ mod tests {
     }
 
     #[test]
+    fn ancestor_is_skipped_when_a_held_or_protected_path_appears_after_planning() {
+        let (w, plan) = setup(&["/home/u/.cache/a"]);
+        approve(&w, &plan);
+        w.fs.add_file("/home/u/.cache/a/deep/x", 1);
+        w.process.hold("/home/u/.cache/a/deep/x", 9, "late");
+        let report = w.engine.apply_plan(&plan).unwrap();
+        assert_eq!(report.skipped.len(), 1);
+        assert!(w.trash.tickets().is_empty());
+
+        // A protected path inside the planned directory.
+        let (w, plan) = setup(&["/home/u"]);
+        approve(&w, &plan);
+        let report = w.engine.apply_plan(&plan).unwrap();
+        assert_eq!(
+            report.skipped[0].outcome,
+            RunOutcome::Skipped {
+                reason: SkipReason::Protected
+            }
+        );
+        assert!(w.trash.tickets().is_empty());
+    }
+
+    #[test]
     fn audit_failure_stops_before_any_trash_call() {
         let (w, plan) = setup(&[PATH]);
         approve(&w, &plan);
