@@ -268,6 +268,16 @@ mod tests {
     /// only these remain. Add a key here only when it is built in code, and
     /// name the builder.
     const BUILT_AT_RUNTIME: &[&str] = &[
+        // Read by the desktop app: apps/desktop/ui/scripts/gen-i18n.mjs copies
+        // the plan_status and run_status sections into its shared catalogs.
+        "plan_status.applied",
+        "plan_status.approved",
+        "plan_status.expired",
+        "plan_status.pending",
+        "run_status.completed",
+        "run_status.failed",
+        "run_status.partial",
+        "run_status.undone",
         // `format!("status.next.{}")` in core/src/output.rs (PlanState::next_key).
         "status.next.pending_approval",
         "status.next.approved",
