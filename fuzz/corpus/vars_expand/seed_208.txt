@@ -1,0 +1,1 @@
+{local_app_data}/NuGet/v3-cache

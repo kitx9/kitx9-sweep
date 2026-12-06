@@ -1,0 +1,1 @@
+{cache}/microsoft-edge/*/Code Cache

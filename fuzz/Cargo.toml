@@ -1,0 +1,45 @@
+[package]
+name = "kit9-sweep-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+kit9-sweep-core = { path = "../crates/kit9-sweep-core" }
+kit9-sweep-rules = { path = "../crates/kit9-sweep-rules" }
+libfuzzer-sys = "0.4"
+serde_json = "1"
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "plan_json"
+path = "fuzz_targets/plan_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rules_toml"
+path = "fuzz_targets/rules_toml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "protected_match"
+path = "fuzz_targets/protected_match.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vars_expand"
+path = "fuzz_targets/vars_expand.rs"
+test = false
+doc = false
+bench = false

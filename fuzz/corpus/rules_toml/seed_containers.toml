@@ -1,0 +1,40 @@
+# Container runtime rules (Docker, Podman).
+
+[[rule]]
+id = "containers.docker-system"
+category = "containers"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.containers.docker-system.reason"
+cost_key = "rule.containers.docker-system.cost"
+
+[rule.paths]
+macos = ["{home}/Library/Containers/com.docker.docker/Data/vms"]
+windows = ["{local_app_data}/Docker/wsl"]
+linux = ["{data}/docker", "{home}/.docker/desktop"]
+
+[rule.native]
+program = "docker"
+args = ["system", "prune", "-f"]
+native_only = true
+
+[[rule]]
+id = "containers.podman-system"
+category = "containers"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.containers.podman-system.reason"
+cost_key = "rule.containers.podman-system.cost"
+
+[rule.paths]
+macos = ["{home}/.local/share/containers/podman"]
+windows = [
+    "{local_app_data}/podman",
+    "{home}/.local/share/containers/podman",
+]
+linux = ["{data}/containers/storage"]
+
+[rule.native]
+program = "podman"
+args = ["system", "prune", "-f"]
+native_only = true

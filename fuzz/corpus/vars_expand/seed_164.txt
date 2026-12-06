@@ -1,0 +1,1 @@
+{home}/Library/Developer/Xcode/visionOS DeviceSupport

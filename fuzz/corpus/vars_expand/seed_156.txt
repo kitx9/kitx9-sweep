@@ -1,0 +1,1 @@
+{home}/Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack/GPUCache

@@ -1,0 +1,46 @@
+{
+  "schema": "kit9-sweep/plan@1",
+  "plan_hash": "48c232d6f97d600ed9ae82970c892ee71f4e37171b015682036cfe8c662d2c54",
+  "os": "linux",
+  "created_at": 1796000000000,
+  "expires_at": 1796086400000,
+  "items": [
+    {
+      "item": {
+        "id": "5246acbf",
+        "path": "/home/me/.cache/pip",
+        "category": "python",
+        "risk": "redownload",
+        "rule": "python.pip-cache",
+        "bytes_logical": 1024,
+        "bytes_reclaimable": 1024,
+        "estimate": true,
+        "reason_key": "rule.python.pip-cache.reason",
+        "cost_key": "rule.python.pip-cache.cost",
+        "held_by": [
+          {
+            "pid": 1234,
+            "name": "pip"
+          }
+        ],
+        "identity": {
+          "device": 1,
+          "inode": 42,
+          "nlink": 1,
+          "size": 1024,
+          "mtime": 1795900000000
+        },
+        "selected": false
+      },
+      "action": {
+        "kind": "trash"
+      }
+    }
+  ],
+  "totals": {
+    "bytes_logical": 1024,
+    "bytes_reclaimable": 1024,
+    "estimate": true,
+    "items": 1
+  }
+}

@@ -1,0 +1,27 @@
+# JVM rules (Gradle, Maven).
+
+[[rule]]
+id = "java.gradle-cache"
+category = "java"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.java.gradle-cache.reason"
+cost_key = "rule.java.gradle-cache.cost"
+
+[rule.paths]
+macos = ["{home}/.gradle/caches", "{home}/.gradle/wrapper/dists"]
+windows = ["{home}/.gradle/caches", "{home}/.gradle/wrapper/dists"]
+linux = ["{home}/.gradle/caches", "{home}/.gradle/wrapper/dists"]
+
+[[rule]]
+id = "java.maven-repository"
+category = "java"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.java.maven-repository.reason"
+cost_key = "rule.java.maven-repository.cost"
+
+[rule.paths]
+macos = ["{home}/.m2/repository"]
+windows = ["{home}/.m2/repository"]
+linux = ["{home}/.m2/repository"]

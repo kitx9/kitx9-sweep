@@ -1,0 +1,56 @@
+{
+  "schema": "kit9-sweep/plan@1",
+  "plan_hash": "8b9901ce2c6a98ed3a104a178f750aa55c7bd36c3d02b99b457a6cfb3930a963",
+  "os": "macos",
+  "created_at": 1796000000000,
+  "expires_at": 1796086400000,
+  "items": [
+    {
+      "item": {
+        "id": "bc6177bc",
+        "path": "/Users/me/Library/Caches/go-build",
+        "category": "go",
+        "risk": "regenerable",
+        "rule": "go.build-cache",
+        "bytes_logical": 4096,
+        "bytes_reclaimable": 2048,
+        "estimate": false,
+        "reason_key": "rule.go.build-cache.reason",
+        "held_by": [],
+        "selected": true
+      },
+      "action": {
+        "kind": "trash"
+      }
+    },
+    {
+      "item": {
+        "id": "ee114145",
+        "path": "/Users/me/Library/pnpm/store",
+        "category": "go",
+        "risk": "regenerable",
+        "rule": "go.build-cache",
+        "bytes_logical": 8192,
+        "bytes_reclaimable": 4096,
+        "estimate": false,
+        "reason_key": "rule.go.build-cache.reason",
+        "held_by": [],
+        "selected": true
+      },
+      "action": {
+        "kind": "native-command",
+        "program": "pnpm",
+        "args": [
+          "store",
+          "prune"
+        ]
+      }
+    }
+  ],
+  "totals": {
+    "bytes_logical": 12288,
+    "bytes_reclaimable": 6144,
+    "estimate": false,
+    "items": 2
+  }
+}

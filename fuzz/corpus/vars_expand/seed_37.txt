@@ -1,0 +1,1 @@
+{cache}/Google/Chrome/*/Cache

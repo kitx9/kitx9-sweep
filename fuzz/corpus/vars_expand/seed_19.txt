@@ -1,0 +1,1 @@
+{app_data}/Microsoft/Teams/Cache

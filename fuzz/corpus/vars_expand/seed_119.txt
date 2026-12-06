@@ -1,0 +1,1 @@
+{home}/.bun/install/cache

@@ -1,0 +1,1 @@
+{local_app_data}/BraveSoftware/Brave-Browser/User Data

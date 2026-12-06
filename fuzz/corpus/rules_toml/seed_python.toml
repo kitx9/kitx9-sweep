@@ -1,0 +1,43 @@
+# Python rules.
+
+[[rule]]
+id = "python.pip-cache"
+category = "python"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.python.pip-cache.reason"
+cost_key = "rule.python.pip-cache.cost"
+
+[rule.paths]
+macos = ["{cache}/pip"]
+windows = ["{local_app_data}/pip/Cache"]
+linux = ["{cache}/pip"]
+
+[[rule]]
+id = "python.uv-cache"
+category = "python"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.python.uv-cache.reason"
+cost_key = "rule.python.uv-cache.cost"
+
+[rule.paths]
+macos = ["{cache}/uv"]
+windows = ["{local_app_data}/uv/cache"]
+linux = ["{cache}/uv"]
+
+[[rule]]
+id = "python.poetry-cache"
+category = "python"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.python.poetry-cache.reason"
+cost_key = "rule.python.poetry-cache.cost"
+
+[rule.paths]
+macos = ["{cache}/pypoetry/cache", "{cache}/pypoetry/artifacts"]
+windows = [
+    "{local_app_data}/pypoetry/Cache/cache",
+    "{local_app_data}/pypoetry/Cache/artifacts",
+]
+linux = ["{cache}/pypoetry/cache", "{cache}/pypoetry/artifacts"]

@@ -1,0 +1,27 @@
+# Simulator rules (macOS only: other OS sections are absent).
+
+[[rule]]
+id = "simulators.xcode-unavailable"
+category = "simulators"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.simulators.xcode-unavailable.reason"
+cost_key = "rule.simulators.xcode-unavailable.cost"
+
+[rule.paths]
+macos = ["{home}/Library/Developer/CoreSimulator/Devices"]
+
+[rule.native]
+program = "xcrun"
+args = ["simctl", "delete", "unavailable"]
+
+[[rule]]
+id = "simulators.caches"
+category = "simulators"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.simulators.caches.reason"
+cost_key = "rule.simulators.caches.cost"
+
+[rule.paths]
+macos = ["{home}/Library/Developer/CoreSimulator/Caches"]

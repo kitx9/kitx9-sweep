@@ -1,0 +1,1 @@
+{home}/.local/share/NuGet/v3-cache

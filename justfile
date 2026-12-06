@@ -36,4 +36,8 @@ reference:
 reference-check:
     cargo run -p xtask -- reference --check
 
+# Run a fuzz target on nightly for `secs` seconds (default 60).
+fuzz target secs="60":
+    cargo +nightly fuzz run {{target}} -- -max_total_time={{secs}}
+
 ci: fmt-check clippy test reference-check check-all-targets

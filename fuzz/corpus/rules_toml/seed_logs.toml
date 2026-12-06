@@ -1,0 +1,83 @@
+# Application log and crash report rules (user-owned paths only).
+
+[[rule]]
+id = "logs.vscode"
+category = "logs"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.logs.vscode.reason"
+cost_key = "rule.logs.vscode.cost"
+
+[rule.paths]
+macos = ["{config}/Code/logs"]
+windows = ["{app_data}/Code/logs"]
+linux = ["{config}/Code/logs"]
+
+[[rule]]
+id = "logs.cursor"
+category = "logs"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.logs.cursor.reason"
+cost_key = "rule.logs.cursor.cost"
+
+[rule.paths]
+macos = ["{config}/Cursor/logs"]
+windows = ["{app_data}/Cursor/logs"]
+linux = ["{config}/Cursor/logs"]
+
+[[rule]]
+id = "logs.jetbrains"
+category = "logs"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.logs.jetbrains.reason"
+cost_key = "rule.logs.jetbrains.cost"
+
+[rule.paths]
+macos = ["{home}/Library/Logs/JetBrains/*"]
+windows = ["{local_app_data}/JetBrains/*/log"]
+linux = ["{cache}/JetBrains/*/log"]
+
+# User application logs under `~/Library/Logs` on macOS and `~/.local/state`
+# on Linux. More specific rules take precedence over these wildcards for the
+# same path.
+[[rule]]
+id = "logs.user-apps"
+category = "logs"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.logs.user-apps.reason"
+cost_key = "rule.logs.user-apps.cost"
+
+[rule.paths]
+macos = ["{home}/Library/Logs/*"]
+linux = [
+    "{home}/.local/state/*/logs",
+    "{home}/.local/state/*/log",
+    "{home}/.local/state/*/*.log",
+    "{home}/.local/state/*.log",
+]
+
+[[rule]]
+id = "logs.crash-reports"
+category = "logs"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.logs.crash-reports.reason"
+cost_key = "rule.logs.crash-reports.cost"
+
+[rule.paths]
+macos = [
+    "{home}/Library/Logs/DiagnosticReports",
+    "{home}/Library/Application Support/CrashReporter",
+]
+windows = [
+    "{local_app_data}/CrashDumps",
+    "{local_app_data}/Microsoft/Windows/WER/ReportArchive",
+    "{local_app_data}/Microsoft/Windows/WER/ReportQueue",
+]
+linux = [
+    "{cache}/abrt",
+    "{data}/apport",
+]

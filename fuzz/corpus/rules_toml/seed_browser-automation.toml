@@ -1,0 +1,27 @@
+# Browser automation cache rules (Playwright, Puppeteer).
+
+[[rule]]
+id = "browser.playwright"
+category = "browser"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.browser.playwright.reason"
+cost_key = "rule.browser.playwright.cost"
+
+[rule.paths]
+macos = ["{cache}/ms-playwright"]
+windows = ["{local_app_data}/ms-playwright"]
+linux = ["{cache}/ms-playwright"]
+
+[[rule]]
+id = "browser.puppeteer"
+category = "browser"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.browser.puppeteer.reason"
+cost_key = "rule.browser.puppeteer.cost"
+
+[rule.paths]
+macos = ["{home}/.cache/puppeteer"]
+windows = ["{home}/.cache/puppeteer"]
+linux = ["{home}/.cache/puppeteer"]

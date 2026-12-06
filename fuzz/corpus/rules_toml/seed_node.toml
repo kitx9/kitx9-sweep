@@ -1,0 +1,61 @@
+# Node.js rules.
+
+[[rule]]
+id = "node.npm-cache"
+category = "node"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.node.npm-cache.reason"
+cost_key = "rule.node.npm-cache.cost"
+
+[rule.paths]
+macos = ["{home}/.npm/_cacache", "{home}/.npm/_npx"]
+windows = ["{local_app_data}/npm-cache/_cacache", "{local_app_data}/npm-cache/_npx"]
+linux = ["{home}/.npm/_cacache", "{home}/.npm/_npx"]
+
+[[rule]]
+id = "node.pnpm-store"
+category = "node"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.node.pnpm-store.reason"
+cost_key = "rule.node.pnpm-store.cost"
+
+# Default store locations; `native.path_query` asks pnpm for the real one.
+[rule.paths]
+macos = ["{home}/Library/pnpm/store"]
+windows = ["{local_app_data}/pnpm/store"]
+linux = ["{data}/pnpm/store"]
+
+# pnpm removes unreferenced packages itself, keeping hardlinks consistent.
+[rule.native]
+program = "pnpm"
+args = ["store", "prune"]
+path_query = ["store", "path"]
+
+[[rule]]
+id = "node.yarn-cache"
+category = "node"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.node.yarn-cache.reason"
+cost_key = "rule.node.yarn-cache.cost"
+
+[rule.paths]
+macos = ["{cache}/Yarn", "{home}/.yarn/berry/cache"]
+windows = ["{local_app_data}/Yarn/Cache", "{local_app_data}/Yarn/Berry/cache"]
+linux = ["{cache}/yarn", "{home}/.yarn/berry/cache"]
+
+[[rule]]
+id = "node.bun-cache"
+category = "node"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.node.bun-cache.reason"
+cost_key = "rule.node.bun-cache.cost"
+
+[rule.paths]
+macos = ["{home}/.bun/install/cache"]
+windows = ["{home}/.bun/install/cache"]
+linux = ["{home}/.bun/install/cache"]
+

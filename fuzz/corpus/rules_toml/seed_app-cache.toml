@@ -1,0 +1,188 @@
+# Desktop application and IDE cache rules.
+
+[[rule]]
+id = "app-cache.vscode"
+category = "app-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.app-cache.vscode.reason"
+cost_key = "rule.app-cache.vscode.cost"
+
+[rule.paths]
+macos = [
+    "{config}/Code/Cache",
+    "{config}/Code/CachedData",
+    "{config}/Code/CachedExtensionVSIXs",
+    "{config}/Code/Code Cache",
+    "{config}/Code/GPUCache",
+    "{cache}/com.microsoft.VSCode",
+    "{cache}/com.microsoft.VSCode.ShipIt",
+]
+windows = [
+    "{app_data}/Code/Cache",
+    "{app_data}/Code/CachedData",
+    "{app_data}/Code/CachedExtensionVSIXs",
+    "{app_data}/Code/Code Cache",
+    "{app_data}/Code/GPUCache",
+]
+linux = [
+    "{config}/Code/Cache",
+    "{config}/Code/CachedData",
+    "{config}/Code/CachedExtensionVSIXs",
+    "{config}/Code/Code Cache",
+    "{config}/Code/GPUCache",
+]
+
+[[rule]]
+id = "app-cache.cursor"
+category = "app-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.app-cache.cursor.reason"
+cost_key = "rule.app-cache.cursor.cost"
+
+[rule.paths]
+macos = [
+    "{config}/Cursor/Cache",
+    "{config}/Cursor/CachedData",
+    "{config}/Cursor/CachedExtensionVSIXs",
+    "{config}/Cursor/Code Cache",
+    "{config}/Cursor/GPUCache",
+    "{cache}/com.todesktop.230313mzl4w4u92",
+    "{cache}/com.todesktop.230313mzl4w4u92.ShipIt",
+]
+windows = [
+    "{app_data}/Cursor/Cache",
+    "{app_data}/Cursor/CachedData",
+    "{app_data}/Cursor/CachedExtensionVSIXs",
+    "{app_data}/Cursor/Code Cache",
+    "{app_data}/Cursor/GPUCache",
+]
+linux = [
+    "{config}/Cursor/Cache",
+    "{config}/Cursor/CachedData",
+    "{config}/Cursor/CachedExtensionVSIXs",
+    "{config}/Cursor/Code Cache",
+    "{config}/Cursor/GPUCache",
+]
+
+[[rule]]
+id = "app-cache.jetbrains"
+category = "app-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.app-cache.jetbrains.reason"
+cost_key = "rule.app-cache.jetbrains.cost"
+
+# On Windows, JetBrains Toolbox stores installed IDE binaries under
+# `{local_app_data}/JetBrains/Toolbox/apps`, so match only per-IDE cache/index/tmp
+# subdirectories and Toolbox's download cache.
+[rule.paths]
+macos = ["{cache}/JetBrains/*"]
+windows = [
+    "{local_app_data}/JetBrains/*/caches",
+    "{local_app_data}/JetBrains/*/index",
+    "{local_app_data}/JetBrains/*/tmp",
+    "{local_app_data}/JetBrains/Toolbox/cache",
+]
+linux = ["{cache}/JetBrains/*"]
+
+# Electron apps: Cache, Code Cache, and GPUCache directories only.
+[[rule]]
+id = "app-cache.slack"
+category = "app-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.app-cache.slack.reason"
+cost_key = "rule.app-cache.slack.cost"
+
+[rule.paths]
+macos = [
+    "{config}/Slack/Cache",
+    "{config}/Slack/Code Cache",
+    "{config}/Slack/GPUCache",
+    "{home}/Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack/Cache",
+    "{home}/Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack/Code Cache",
+    "{home}/Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack/GPUCache",
+]
+windows = [
+    "{app_data}/Slack/Cache",
+    "{app_data}/Slack/Code Cache",
+    "{app_data}/Slack/GPUCache",
+]
+linux = [
+    "{config}/Slack/Cache",
+    "{config}/Slack/Code Cache",
+    "{config}/Slack/GPUCache",
+]
+
+[[rule]]
+id = "app-cache.discord"
+category = "app-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.app-cache.discord.reason"
+cost_key = "rule.app-cache.discord.cost"
+
+[rule.paths]
+macos = [
+    "{config}/discord/Cache",
+    "{config}/discord/Code Cache",
+    "{config}/discord/GPUCache",
+]
+windows = [
+    "{app_data}/discord/Cache",
+    "{app_data}/discord/Code Cache",
+    "{app_data}/discord/GPUCache",
+]
+linux = [
+    "{config}/discord/Cache",
+    "{config}/discord/Code Cache",
+    "{config}/discord/GPUCache",
+]
+
+[[rule]]
+id = "app-cache.teams"
+category = "app-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.app-cache.teams.reason"
+cost_key = "rule.app-cache.teams.cost"
+
+[rule.paths]
+macos = [
+    "{config}/Microsoft/Teams/Cache",
+    "{config}/Microsoft/Teams/Code Cache",
+    "{config}/Microsoft/Teams/GPUCache",
+    "{home}/Library/Containers/com.microsoft.teams2/Data/Library/Caches/*",
+]
+windows = [
+    "{app_data}/Microsoft/Teams/Cache",
+    "{app_data}/Microsoft/Teams/Code Cache",
+    "{app_data}/Microsoft/Teams/GPUCache",
+    "{local_app_data}/Packages/MSTeams_8wekyb3d8bbwe/LocalCache/Microsoft/MSTeams/EBWebView/Default/Cache",
+    "{local_app_data}/Packages/MSTeams_8wekyb3d8bbwe/LocalCache/Microsoft/MSTeams/EBWebView/Default/Code Cache",
+    "{local_app_data}/Packages/MSTeams_8wekyb3d8bbwe/LocalCache/Microsoft/MSTeams/EBWebView/Default/GPUCache",
+]
+linux = [
+    "{config}/Microsoft/Microsoft Teams/Cache",
+    "{config}/Microsoft/Microsoft Teams/Code Cache",
+    "{config}/Microsoft/Microsoft Teams/GPUCache",
+    "{config}/teams-for-linux/Cache",
+    "{config}/teams-for-linux/Code Cache",
+    "{config}/teams-for-linux/GPUCache",
+]
+
+# Per-app caches on macOS (`~/Library/Caches`) and Linux (`~/.cache`).
+# More specific rules take precedence over this wildcard for the same path.
+[[rule]]
+id = "app-cache.user-apps"
+category = "app-cache"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.app-cache.user-apps.reason"
+cost_key = "rule.app-cache.user-apps.cost"
+
+[rule.paths]
+macos = ["{cache}/*"]
+linux = ["{cache}/*"]

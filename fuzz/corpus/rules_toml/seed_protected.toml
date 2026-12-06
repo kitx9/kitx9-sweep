@@ -1,0 +1,82 @@
+# Hard protected list. Anything matching here never enters a plan, even on
+# explicit request. User files can add entries; nothing can remove them.
+#
+# `names`: basename globs matched against every path component.
+# `paths`: path templates; the path itself, everything under it, and every
+#          ancestor that contains it are protected.
+# `browser_profiles`: path templates of browser profile roots (Windows
+#          "User Data"). Everything inside is protected except the cache
+#          directories named in `cache_dirs`, one or two levels below the root.
+# `cache_dirs`: cache directory names that may be cleaned inside a profile
+#          root. Only this embedded list can name them; user files cannot.
+# Only `*` is supported as a wildcard, within one path component.
+
+[common]
+names = [
+    "Cookies",
+    "Cookies-journal",
+    "Login Data",
+    "Login Data-journal",
+    "cookies.sqlite",
+    "key4.db",
+    "logins.json",
+    ".env",
+    ".env.*",
+]
+paths = [
+    "{home}/.ssh",
+    "{home}/.gnupg",
+    "{home}/.aws",
+    "{home}/.kube",
+    "{home}/.config/gh",
+]
+cache_dirs = [
+    "Cache",
+    "Code Cache",
+    "GPUCache",
+    "DawnCache",
+    "GrShaderCache",
+    "ShaderCache",
+    "Crashpad",
+]
+
+[macos]
+names = ["Keychains"]
+paths = [
+    "{home}/Library/HTTPStorages",
+    "{home}/Library/Cookies",
+    "{home}/Library/Keychains",
+    "/private/tmp/com.apple.launchd.*",
+    "/tmp/com.apple.launchd.*",
+    "/private/var/run/com.apple.launchd.*",
+]
+
+[windows]
+names = []
+paths = [
+    "{app_data}/Microsoft/Credentials",
+    "{local_app_data}/Microsoft/Credentials",
+    "{app_data}/Microsoft/Protect",
+    "{local_app_data}/Microsoft/Protect",
+    "{app_data}/Microsoft/Vault",
+    "{local_app_data}/Microsoft/Vault",
+    "{app_data}/GitHub CLI",
+]
+browser_profiles = [
+    "{local_app_data}/Google/Chrome/User Data",
+    "{local_app_data}/Google/Chrome Beta/User Data",
+    "{local_app_data}/Chromium/User Data",
+    "{local_app_data}/Microsoft/Edge/User Data",
+    "{local_app_data}/BraveSoftware/Brave-Browser/User Data",
+    "{local_app_data}/Vivaldi/User Data",
+    "{app_data}/Opera Software/Opera Stable",
+    "{app_data}/Mozilla/Firefox/Profiles",
+]
+
+[linux]
+names = []
+paths = [
+    "{data}/keyrings",
+    "{home}/.local/share/keyrings",
+    "{home}/.pki",
+]

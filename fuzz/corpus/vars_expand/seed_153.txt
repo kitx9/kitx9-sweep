@@ -1,0 +1,1 @@
+{home}/Library/Containers/com.microsoft.teams2/Data/Library/Caches/*

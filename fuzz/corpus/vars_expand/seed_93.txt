@@ -1,0 +1,1 @@
+{config}/Microsoft/Teams/Code Cache

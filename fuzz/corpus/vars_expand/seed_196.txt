@@ -1,0 +1,1 @@
+{local_app_data}/Microsoft/Edge/User Data/*/Code Cache

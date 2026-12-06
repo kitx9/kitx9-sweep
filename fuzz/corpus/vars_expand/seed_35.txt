@@ -1,0 +1,1 @@
+{cache}/Firefox/Profiles/*/cache2

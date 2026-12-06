@@ -1,0 +1,1 @@
+{cache}/com.apple.Safari/WebKitCache
