@@ -46,6 +46,10 @@ ci: fmt-check clippy test reference-check check-text check-all-targets
 install *args:
     scripts/install.sh {{args}}
 
+# Build the release files into target/dist/<version> (macOS host; see scripts/release.sh -h).
+release *args:
+    scripts/release.sh {{args}}
+
 # Create a demo home with sample caches and print its path.
 demo-home *args:
     scripts/demo-home.sh {{args}}

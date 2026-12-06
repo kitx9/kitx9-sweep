@@ -30,6 +30,18 @@ Download a build from [Releases](https://github.com/kitx9/kitx9-sweep/releases):
 and Windows, and the desktop app for macOS, Windows and Linux arm64. The builds are not signed yet; the release notes
 say how to open them. Or build from source (Rust 1.88+, see [Build from source](#build-from-source)).
 
+To install the command line in one step (the script checks the download against the release's `SHA256SUMS.txt`):
+
+```sh
+# macOS and Linux: installs to ~/.local/bin
+curl -fsSL https://raw.githubusercontent.com/kitx9/kitx9-sweep/main/scripts/get.sh | sh
+```
+
+```powershell
+# Windows PowerShell: installs to %LOCALAPPDATA%\Programs\kitx9-sweep
+irm https://raw.githubusercontent.com/kitx9/kitx9-sweep/main/scripts/get.ps1 | iex
+```
+
 1. **Check the machine**: `kitx9-sweep doctor` reports permissions (Full Disk Access on macOS), local snapshots,
    the state directory and free space.
 2. **Scan** (read-only): `kitx9-sweep scan` lists what can be cleaned, grouped by tool, with its risk and size.
