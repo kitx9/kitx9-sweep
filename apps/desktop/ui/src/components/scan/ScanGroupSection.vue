@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue';
+import { ChevronRight } from 'lucide-vue-next';
 import { formatBytes, t } from '../../i18n';
 import { isLocked, type ScanGroup } from './groups';
 import ScanRow from './ScanRow.vue';
@@ -62,22 +63,19 @@ const name = computed(() => t(`category.${props.group.category}`));
         data-testid="group-toggle"
         @click="emit('toggle-expanded')"
       >
-        <svg
+        <ChevronRight
           class="size-4 shrink-0 text-muted transition-transform"
           :class="expanded ? 'rotate-90' : ''"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+          :stroke-width="1.75"
           aria-hidden="true"
-        >
-          <path d="m9 18 6-6-6-6" />
-        </svg>
-        <span class="text-sm font-medium text-text">{{ name }}</span>
-        <span class="text-xs tabular-nums text-muted">{{ t('scan.itemCount', { count: group.items.length }) }}</span>
-        <span class="ml-auto text-sm font-medium tabular-nums text-text">
+        />
+        <span class="text-body font-medium text-text">{{ name }}</span>
+        <span class="text-caption tabular-nums text-muted">{{
+            group.items.length === 1
+              ? t('scan.itemCountOne')
+              : t('scan.itemCount', { count: group.items.length })
+          }}</span>
+        <span class="ml-auto text-body font-medium tabular-nums text-text">
           {{ group.estimate ? '~' : '' }}{{ formatBytes(group.bytes) }}
         </span>
       </button>

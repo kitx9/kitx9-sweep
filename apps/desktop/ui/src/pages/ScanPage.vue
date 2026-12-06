@@ -209,7 +209,7 @@ onMounted(() => {
       <div
         v-if="planError"
         role="alert"
-        class="rounded-control border border-danger bg-danger-soft px-4 py-3 text-sm text-danger"
+        class="rounded-control border border-danger bg-danger-soft px-4 py-3 text-body text-danger"
       >
         {{ planError }}
       </div>
@@ -228,7 +228,7 @@ onMounted(() => {
       <StateBlock v-else-if="visibleItems.length === 0" kind="empty" :message="t('scan.empty')" />
 
       <template v-else>
-        <p class="text-sm tabular-nums text-muted" data-testid="scan-summary">
+        <p class="text-body tabular-nums text-muted" data-testid="scan-summary">
           {{
             t('scan.foundSummary', {
               count: visibleItems.length,
@@ -248,7 +248,7 @@ onMounted(() => {
 
         <div
           v-if="groups.length === 0"
-          class="rounded-card border border-dashed border-line py-12 text-center text-sm text-muted"
+          class="rounded-card border border-dashed border-line py-12 text-center text-body text-muted"
         >
           {{ t('scan.emptyFiltered') }}
         </div>
@@ -269,7 +269,7 @@ onMounted(() => {
           />
         </div>
 
-        <footer class="flex flex-col gap-1 text-xs text-muted">
+        <footer class="flex flex-col gap-1 text-caption text-muted">
           <p v-if="totalEstimate">{{ t('scan.estimateNote') }}</p>
           <p>{{ t('scan.userDataNote') }}</p>
         </footer>

@@ -3,9 +3,10 @@ import { computed } from 'vue';
 import type { ItemView } from '../../api/types.gen';
 import { formatPath } from '../../format';
 import { formatBytes, t } from '../../i18n';
-import Badge from '../ui/Badge.vue';
+import { Lock } from 'lucide-vue-next';
+import RiskBadge from '../RiskBadge.vue';
 import Button from '../ui/Button.vue';
-import { isLocked, riskTone } from './groups';
+import { isLocked } from './groups';
 
 const props = defineProps<{ item: ItemView; selected: boolean; active: boolean }>();
 const emit = defineEmits<{ toggle: []; explain: [] }>();
@@ -48,35 +49,27 @@ function onSpace(event: KeyboardEvent) {
     />
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">
-        <svg
+        <Lock
           v-if="locked"
           data-testid="scan-lock"
           class="size-3.5 shrink-0 text-muted"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+          :stroke-width="1.75"
           role="img"
           :aria-label="t('scan.locked')"
-        >
-          <rect width="18" height="11" x="3" y="11" rx="2" />
-          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-        </svg>
-        <span class="truncate text-sm font-medium text-text">{{ itemName(item.path) }}</span>
-        <Badge :tone="riskTone(item.risk)">{{ t(`risk.${item.risk}`) }}</Badge>
+        />
+        <span class="truncate text-body font-medium text-text">{{ itemName(item.path) }}</span>
+        <RiskBadge :risk="item.risk" />
       </div>
-      <div class="mt-0.5 truncate font-mono text-xs text-muted" :title="item.path">
+      <div class="mt-0.5 truncate font-mono text-caption text-muted" :title="item.path">
         {{ formatPath(item.path) }}
       </div>
-      <div class="mt-1 text-xs text-muted">
+      <div class="mt-1 text-caption text-muted">
         {{ item.reason }}<template v-if="item.cost"> · {{ item.cost }}</template>
       </div>
-      <div v-if="item.contains_protected" class="mt-1 text-xs text-muted">
+      <div v-if="item.contains_protected" class="mt-1 text-caption text-muted">
         {{ t('scan.containsProtected') }}
       </div>
-      <div v-if="item.held_by.length > 0" class="mt-1 text-xs text-muted">
+      <div v-if="item.held_by.length > 0" class="mt-1 text-caption text-muted">
         {{
           t('scan.heldBy', {
             processes: item.held_by.map((p) => `${p.name} (${p.pid})`).join(', '),
@@ -85,14 +78,14 @@ function onSpace(event: KeyboardEvent) {
       </div>
       <div
         v-else-if="item.exclusion && !item.contains_protected"
-        class="mt-1 text-xs text-muted"
+        class="mt-1 text-caption text-muted"
         data-testid="scan-exclusion"
       >
         {{ item.exclusion.message }}
       </div>
     </div>
     <div class="flex flex-col items-end gap-2">
-      <span class="text-sm font-medium tabular-nums text-text">
+      <span class="text-body font-medium tabular-nums text-text">
         {{ item.estimate ? '~' : '' }}{{ formatBytes(item.bytes_reclaimable) }}
       </span>
       <Button size="sm" variant="ghost" @click="emit('explain')">{{ t('scan.explainButton') }}</Button>

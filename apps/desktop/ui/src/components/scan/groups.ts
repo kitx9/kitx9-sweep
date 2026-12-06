@@ -1,4 +1,4 @@
-import type { Category, ItemView, Risk } from '../../api/types.gen';
+import type { Category, ItemView } from '../../api/types.gen';
 
 export interface ScanGroup {
   category: Category;
@@ -30,17 +30,4 @@ export function groupItems(items: ItemView[]): ScanGroup[] {
     });
   }
   return groups.sort((a, b) => b.bytes - a.bytes || a.category.localeCompare(b.category));
-}
-
-export function riskTone(risk: Risk): string {
-  switch (risk) {
-    case 'regenerable':
-      return 'risk-regenerable';
-    case 'redownload':
-      return 'risk-redownload';
-    case 'user_data':
-      return 'risk-user-data';
-    case 'protected':
-      return 'risk-protected';
-  }
 }
