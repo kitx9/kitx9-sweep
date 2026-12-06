@@ -52,6 +52,17 @@ impl Engine {
             return Err(EngineError::PlanExpired);
         }
         self.check_plan_rules(plan)?;
+        // One apply of a plan at a time. The lock is held until this
+        // function returns, which is after the run is saved, so a second
+        // apply either waits out (refuses on) the lock or sees the run.
+        let _lock = self
+            .ports()
+            .state
+            .lock_plan(&plan.plan_hash)
+            .map_err(|e| match e {
+                PortError::Locked(_) => EngineError::PlanApplyInProgress(plan.plan_hash.clone()),
+                other => EngineError::Port(other),
+            })?;
         // One approval, one apply: after a run (even one undone since), the
         // plan needs a new plan and a new approval.
         self.ensure_not_applied(plan)?;
@@ -863,6 +874,77 @@ mod tests {
                 "flagged={flagged}"
             );
             assert!(w.trash.tickets().is_empty());
+        }
+    }
+
+    #[test]
+    fn an_unreadable_run_file_makes_apply_fail_closed() {
+        let (w, plan) = setup(&[PATH]);
+        approve(&w, &plan);
+        w.state.add_unreadable_run("run-bad");
+        let err = w.engine.apply_plan(&plan).unwrap_err();
+        assert!(
+            matches!(&err, EngineError::RunUnreadable(f) if f == "run-bad"),
+            "{err:?}"
+        );
+        assert_eq!(err.code().code(), "run_unreadable");
+        assert!(w.fs.exists(PATH), "nothing was trashed");
+        assert!(w.trash.tickets().is_empty());
+        assert!(w.audit.records().is_empty());
+        // The lock was released by the refusal.
+        drop(w.state.lock_plan(&plan.plan_hash).unwrap());
+    }
+
+    #[test]
+    fn a_held_plan_lock_refuses_apply_with_its_own_code() {
+        let (w, plan) = setup(&[PATH]);
+        approve(&w, &plan);
+        let held = w.state.lock_plan(&plan.plan_hash).unwrap();
+        let err = w.engine.apply_plan(&plan).unwrap_err();
+        assert!(
+            matches!(&err, EngineError::PlanApplyInProgress(h) if h == &plan.plan_hash),
+            "{err:?}"
+        );
+        assert_eq!(err.code().code(), "plan_apply_in_progress");
+        assert!(w.fs.exists(PATH));
+        assert!(w.state.list_runs().unwrap().is_empty());
+        drop(held);
+        assert_eq!(
+            w.engine.apply_plan(&plan).unwrap().status,
+            RunStatus::Completed
+        );
+    }
+
+    #[test]
+    fn two_applies_of_one_plan_at_the_same_time_run_once() {
+        for _ in 0..20 {
+            let (w, plan) = setup(&[PATH]);
+            approve(&w, &plan);
+            let barrier = std::sync::Barrier::new(2);
+            let results: Vec<_> = std::thread::scope(|s| {
+                let handles: Vec<_> = (0..2)
+                    .map(|_| {
+                        s.spawn(|| {
+                            barrier.wait();
+                            w.engine.apply_plan(&plan)
+                        })
+                    })
+                    .collect();
+                handles.into_iter().map(|h| h.join().unwrap()).collect()
+            });
+            let ok = results.iter().filter(|r| r.is_ok()).count();
+            assert_eq!(ok, 1, "{results:?}");
+            for r in results.iter().filter_map(|r| r.as_ref().err()) {
+                assert!(
+                    matches!(
+                        r,
+                        EngineError::PlanApplyInProgress(_) | EngineError::PlanAlreadyApplied(_)
+                    ),
+                    "{r:?}"
+                );
+            }
+            assert_eq!(w.state.list_runs().unwrap().len(), 1);
+            assert_eq!(w.trash.tickets().len(), 1);
         }
     }
 }

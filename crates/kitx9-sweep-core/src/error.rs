@@ -20,6 +20,10 @@ pub enum ErrorCode {
     ApprovalDenied,
     // The plan already has a run: its approval is used up.
     PlanAlreadyApplied,
+    // A run file could not be read, so whether the plan was applied is unknown.
+    RunUnreadable,
+    // Another apply of the same plan holds its lock.
+    PlanApplyInProgress,
     // An immediate purge (`--purge-now`, or a retention below the default)
     // was asked for without an interactive terminal.
     PurgeNeedsTty,
@@ -31,7 +35,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 16] = [
+    pub const ALL: [ErrorCode; 18] = [
         ErrorCode::NotImplemented,
         ErrorCode::InvalidArguments,
         ErrorCode::InvalidPlan,
@@ -42,6 +46,8 @@ impl ErrorCode {
         ErrorCode::ApprovalNeedsTty,
         ErrorCode::ApprovalDenied,
         ErrorCode::PlanAlreadyApplied,
+        ErrorCode::RunUnreadable,
+        ErrorCode::PlanApplyInProgress,
         ErrorCode::PurgeNeedsTty,
         ErrorCode::AuditUnavailable,
         ErrorCode::PermissionDenied,

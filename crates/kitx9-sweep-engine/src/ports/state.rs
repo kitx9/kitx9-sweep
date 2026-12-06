@@ -4,6 +4,27 @@ use kitx9_sweep_core::{Approval, Plan, PlanHash, Run, RunId, ScanRecord};
 
 use super::PortResult;
 
+/// A held per-plan lock. The lock is released when this value is dropped, and
+/// by the OS when the process dies.
+#[must_use = "the lock is released when this is dropped"]
+pub struct PlanLock {
+    _guard: Box<dyn Send + Sync>,
+}
+
+impl PlanLock {
+    pub fn new(guard: impl Send + Sync + 'static) -> Self {
+        Self {
+            _guard: Box::new(guard),
+        }
+    }
+}
+
+impl std::fmt::Debug for PlanLock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PlanLock")
+    }
+}
+
 /// Persistent state shared by every surface: plans, approvals and runs in
 /// the per-user state directory. The CLI, MCP server and desktop app read the
 /// same store, so a plan an agent creates appears in the GUI at once.
@@ -31,4 +52,15 @@ pub trait StateStore: Send + Sync {
     fn save_run(&self, run: &Run) -> PortResult<()>;
     fn load_run(&self, id: &RunId) -> PortResult<Run>;
     fn list_runs(&self) -> PortResult<Vec<RunId>>;
+    /// The file a saved run lives in, for naming it in messages. `None` when
+    /// the store has no files (in-memory fakes).
+    fn run_path(&self, _id: &RunId) -> Option<PathBuf> {
+        None
+    }
+
+    /// Takes the exclusive lock of plan `hash` without waiting. Returns
+    /// [`PortError::Locked`](super::PortError::Locked) when another holder
+    /// has it. File-backed stores use an OS file lock, so a process that dies
+    /// holding it does not block later applies.
+    fn lock_plan(&self, hash: &PlanHash) -> PortResult<PlanLock>;
 }

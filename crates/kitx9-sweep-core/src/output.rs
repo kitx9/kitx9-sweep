@@ -13,7 +13,7 @@ use crate::{
     schema_tag,
 };
 
-/// `kitx9-sweep/error@3`: printed on stdout for every failed command.
+/// `kitx9-sweep/error@4`: printed on stdout for every failed command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ErrorView {
     pub schema: String,
@@ -332,18 +332,29 @@ pub struct RunSummaryView {
     pub undone: bool,
 }
 
-/// `kitx9-sweep/runs@1`: recorded runs, newest first.
+/// A run file that could not be read and was left out of a listing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SkippedRunView {
+    pub id: RunId,
+    /// The run file, as the state store names it.
+    pub file: String,
+}
+
+/// `kitx9-sweep/runs@2`: recorded runs, newest first, and the run files that
+/// could not be read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RunsView {
     pub schema: String,
     pub runs: Vec<RunSummaryView>,
+    pub skipped: Vec<SkippedRunView>,
 }
 
 impl RunsView {
-    pub fn new(runs: Vec<RunSummaryView>) -> Self {
+    pub fn new(runs: Vec<RunSummaryView>, skipped: Vec<SkippedRunView>) -> Self {
         Self {
             schema: schema_tag("runs"),
             runs,
+            skipped,
         }
     }
 }
@@ -431,7 +442,7 @@ impl UndoReportView {
     }
 }
 
-/// `kitx9-sweep/purge@1`: result of a purge.
+/// `kitx9-sweep/purge@2`: result of a purge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PurgeReportView {
     pub schema: String,
@@ -443,6 +454,8 @@ pub struct PurgeReportView {
     pub skipped_identity: u64,
     /// Entries no longer in the trash (emptied or restored by hand).
     pub gone: u64,
+    /// Run files that could not be read. Nothing was deleted for them.
+    pub skipped_runs: Vec<SkippedRunView>,
 }
 
 impl Default for PurgeReportView {
@@ -454,6 +467,7 @@ impl Default for PurgeReportView {
             skipped_young: 0,
             skipped_identity: 0,
             gone: 0,
+            skipped_runs: Vec::new(),
         }
     }
 }
@@ -470,7 +484,7 @@ mod tests {
         assert_eq!(en.exit_code, 75);
         let json = serde_json::to_value(&en).unwrap();
         assert_eq!(json["code"], "pending_approval");
-        assert_eq!(json["schema"], "kitx9-sweep/error@3");
+        assert_eq!(json["schema"], "kitx9-sweep/error@4");
     }
 }
 

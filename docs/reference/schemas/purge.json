@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PurgeReportView",
-  "description": "`kitx9-sweep/purge@1`: result of a purge.",
+  "description": "`kitx9-sweep/purge@2`: result of a purge.",
   "type": "object",
   "properties": {
     "freed_bytes": {
@@ -29,6 +29,13 @@
       "format": "uint64",
       "minimum": 0
     },
+    "skipped_runs": {
+      "description": "Run files that could not be read. Nothing was deleted for them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SkippedRunView"
+      }
+    },
     "skipped_young": {
       "type": "integer",
       "format": "uint64",
@@ -41,6 +48,30 @@
     "freed_bytes",
     "skipped_young",
     "skipped_identity",
-    "gone"
-  ]
+    "gone",
+    "skipped_runs"
+  ],
+  "$defs": {
+    "RunId": {
+      "description": "Run id: unique per apply, sortable by start time. The form is\n`run-<unix ms>-<suffix>`; the suffix keeps two applies started in the same\nmillisecond apart.",
+      "type": "string"
+    },
+    "SkippedRunView": {
+      "description": "A run file that could not be read and was left out of a listing.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The run file, as the state store names it.",
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/RunId"
+        }
+      },
+      "required": [
+        "id",
+        "file"
+      ]
+    }
+  }
 }

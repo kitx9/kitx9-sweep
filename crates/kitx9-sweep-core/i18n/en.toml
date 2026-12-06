@@ -172,6 +172,7 @@ mins = "{mins} min"
 under_min = "<1 min"
 
 [runs]
+skipped = "Skipped a run file that cannot be read: {file}"
 empty = "No runs recorded yet."
 row = "{id}  {time}  plan:{plan_hash}  by:{approved_by}  items:{items}  freed:{freed}  pending:{pending_trash}  undone:{undone}"
 approved_unknown = "-"
@@ -248,6 +249,8 @@ pending_approval = "This plan is waiting for human approval. Run it again after 
 approval_needs_tty = "Approval requires an interactive terminal."
 approval_denied = "The plan was not approved."
 plan_already_applied = "This plan was already applied in run {run_id}. An approval is used once; create a new plan."
+run_unreadable = "A run file cannot be read, so it is unknown whether this plan was already applied: {file}. Nothing was done. Fix or remove the file."
+plan_apply_in_progress = "Another apply of this plan is running. Wait for it to finish."
 purge_needs_tty = "Purging before the default retention of {hours} hours requires an interactive terminal."
 audit_unavailable = "The audit log cannot be written, so no action was taken."
 permission_denied = "Permission denied: {detail}"

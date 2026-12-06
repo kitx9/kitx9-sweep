@@ -167,6 +167,38 @@ pub fn open_private_append(path: &Path) -> PortResult<File> {
     })
 }
 
+/// Opens (creating it `0600` if missing) the lock file at `path` and takes
+/// an exclusive `flock` on it without waiting. `O_NOFOLLOW` refuses a link at
+/// `path`. The lock belongs to the returned handle: dropping it, or the
+/// process dying, releases it. The file itself is never deleted, so a stale
+/// file does not mean "locked". Returns [`PortError::Locked`] when another
+/// handle holds the lock.
+pub fn lock_exclusive(path: &Path) -> PortResult<File> {
+    use std::os::fd::AsRawFd;
+
+    let mut opts = OpenOptions::new();
+    opts.read(true).write(true).create(true).truncate(false);
+    opts.custom_flags(libc::O_NOFOLLOW).mode(0o600);
+    let file = opts.open(path).map_err(|e| {
+        if e.raw_os_error() == Some(libc::ELOOP) {
+            PortError::IsLink(path.display().to_string())
+        } else {
+            map_err(path, e)
+        }
+    })?;
+    // SAFETY: the descriptor is valid for the lifetime of `file`.
+    let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+    if rc == 0 {
+        return Ok(file);
+    }
+    let e = std::io::Error::last_os_error();
+    if e.kind() == ErrorKind::WouldBlock {
+        Err(PortError::Locked(path.display().to_string()))
+    } else {
+        Err(map_err(path, e))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

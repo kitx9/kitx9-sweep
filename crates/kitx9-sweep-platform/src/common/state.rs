@@ -4,20 +4,22 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use kitx9_sweep_core::{Approval, Plan, PlanHash, Run, RunId, ScanRecord};
-use kitx9_sweep_engine::ports::{PortError, PortResult, StateStore};
+use kitx9_sweep_engine::ports::{PlanLock, PortError, PortResult, StateStore};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 const PLANS: &str = "plans";
 const APPROVALS: &str = "approvals";
 const RUNS: &str = "runs";
+const LOCKS: &str = "locks";
 const SCAN_FILE: &str = "scan.json";
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// JSON files in the per-user state directory: `plans/<hash>.json`,
 /// `approvals/<hash>.json`, `runs/<run-id>.json` and `scan.json` (the latest
-/// scan).
+/// scan), plus `locks/<hash>.lock` (per-plan apply locks, see
+/// [`StateStore::lock_plan`]).
 ///
 /// Every write goes to a temporary file in the same directory (created
 /// exclusively, so no existing path or link is followed), is synced, and is
@@ -207,6 +209,23 @@ impl StateStore for FsStateStore {
     fn list_runs(&self) -> PortResult<Vec<RunId>> {
         Ok(self.list(RUNS)?.into_iter().map(RunId).collect())
     }
+
+    fn run_path(&self, id: &RunId) -> Option<PathBuf> {
+        self.file(RUNS, &id.0).ok()
+    }
+
+    /// An OS file lock on `locks/<hash>.lock`, taken without waiting. The
+    /// kernel releases it when the handle closes or the process dies, so a
+    /// lock file left behind by a killed process does not block anything.
+    /// A link in place of the file or the directory is refused.
+    fn lock_plan(&self, hash: &PlanHash) -> PortResult<PlanLock> {
+        check_id(hash.as_str())?;
+        ensure_dir(&self.dir)?;
+        let dir = self.sub(LOCKS);
+        ensure_dir(&dir)?;
+        let path = dir.join(format!("{}.lock", hash.as_str()));
+        crate::native::fs::lock_exclusive(&path).map(PlanLock::new)
+    }
 }
 
 #[cfg(test)]
@@ -359,6 +378,63 @@ mod tests {
             store.load_plan(&p.plan_hash),
             Err(PortError::Io(_))
         ));
+    }
+
+    #[test]
+    fn plan_lock_is_exclusive_and_released_on_drop() {
+        let t = TempDir::new("lock");
+        let store = FsStateStore::new(t.0.join("state"));
+        let a = PlanHash("a".repeat(64));
+        let b = PlanHash("b".repeat(64));
+
+        let held = store.lock_plan(&a).unwrap();
+        assert!(matches!(store.lock_plan(&a), Err(PortError::Locked(_))));
+        // Another plan is not affected.
+        let _other = store.lock_plan(&b).unwrap();
+        drop(held);
+        let again = store.lock_plan(&a).unwrap();
+        drop(again);
+
+        // The lock file stays behind, and that alone does not block: a stale
+        // file (nobody holds the OS lock) is taken at once.
+        let file = t.0.join(format!("state/locks/{a}.lock"));
+        assert!(file.is_file());
+        let _relocked = store.lock_plan(&a).unwrap();
+        assert!(store.lock_plan(&PlanHash("../x".into())).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn plan_lock_file_is_private_and_links_are_refused() {
+        use std::os::unix::fs::{MetadataExt, symlink};
+
+        let t = TempDir::new("lockperm");
+        let store = FsStateStore::new(t.0.join("state"));
+        let a = PlanHash("a".repeat(64));
+        drop(store.lock_plan(&a).unwrap());
+        let file = t.0.join(format!("state/locks/{a}.lock"));
+        assert_eq!(fs::metadata(&file).unwrap().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(t.0.join("state/locks")).unwrap().mode() & 0o777,
+            0o700
+        );
+
+        // A link planted in place of the lock file is not followed.
+        let outside = t.0.join("outside");
+        fs::write(&outside, b"x").unwrap();
+        fs::remove_file(&file).unwrap();
+        symlink(&outside, &file).unwrap();
+        assert!(matches!(store.lock_plan(&a), Err(PortError::IsLink(_))));
+        assert_eq!(fs::read(&outside).unwrap(), b"x");
+
+        // A link planted in place of the lock directory is not followed.
+        fs::remove_file(&file).unwrap();
+        fs::remove_dir(t.0.join("state/locks")).unwrap();
+        let target = t.0.join("elsewhere");
+        fs::create_dir(&target).unwrap();
+        symlink(&target, t.0.join("state/locks")).unwrap();
+        assert!(matches!(store.lock_plan(&a), Err(PortError::IsLink(_))));
+        assert!(fs::read_dir(&target).unwrap().next().is_none());
     }
 
     #[cfg(unix)]

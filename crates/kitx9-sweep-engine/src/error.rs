@@ -23,6 +23,13 @@ pub enum EngineError {
     /// The plan already has a run that used its approval up.
     #[error("plan was already applied in run {0}")]
     PlanAlreadyApplied(RunId),
+    /// A run file cannot be read, so whether the plan was applied is unknown:
+    /// apply and approve refuse rather than assume it was not.
+    #[error("run file cannot be read: {0}")]
+    RunUnreadable(String),
+    /// Another apply of the same plan holds its lock.
+    #[error("another apply of plan {0} is running")]
+    PlanApplyInProgress(PlanHash),
     /// An immediate purge was asked for without an interactive terminal.
     #[error("purging before the default retention requires an interactive terminal")]
     PurgeNeedsTty,
@@ -45,6 +52,8 @@ impl EngineError {
             EngineError::ApprovalNeedsTty => ErrorCode::ApprovalNeedsTty,
             EngineError::ApprovalDenied => ErrorCode::ApprovalDenied,
             EngineError::PlanAlreadyApplied(_) => ErrorCode::PlanAlreadyApplied,
+            EngineError::RunUnreadable(_) => ErrorCode::RunUnreadable,
+            EngineError::PlanApplyInProgress(_) => ErrorCode::PlanApplyInProgress,
             EngineError::PurgeNeedsTty => ErrorCode::PurgeNeedsTty,
             EngineError::AuditUnavailable(_) => ErrorCode::AuditUnavailable,
             EngineError::Rules(_) => ErrorCode::Internal,
@@ -70,6 +79,7 @@ impl EngineError {
         let mut args = vec![("command", command), ("detail", self.to_string())];
         match self {
             EngineError::PlanAlreadyApplied(run_id) => args.push(("run_id", run_id.0.clone())),
+            EngineError::RunUnreadable(file) => args.push(("file", file.clone())),
             EngineError::PurgeNeedsTty => args.push((
                 "hours",
                 crate::usecases::purge::DEFAULT_RETENTION_HOURS.to_string(),

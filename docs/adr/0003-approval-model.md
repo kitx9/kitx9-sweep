@@ -45,6 +45,15 @@ reviewed, and the agent needs an unambiguous "wait" signal.
   trashed and ran nothing (it stopped before its first action, so the
   approval was never exercised). An undone run still counts: undo restores
   files, not the approval.
+* The check fails closed: if any run file cannot be read, `apply` and
+  `approve` refuse with `run_unreadable`, naming the file, rather than
+  assume the plan was never applied. `runs` and `purge` skip unreadable runs
+  and report them; `purge` deletes nothing for a run it could not read.
+* An apply holds a per-plan OS file lock (`locks/<hash>.lock` in the state
+  directory) from the used-up check until the run is saved. A second
+  concurrent apply of the same plan is refused with `plan_apply_in_progress`.
+  The OS releases the lock when the process dies, so a leftover lock file
+  never blocks.
 * `approve` and `apply` also check the plan against the engine's rules
   before anything else: a known schema version, every item's rule known,
   every action exactly the one its rule gives, and totals equal to the sum

@@ -59,12 +59,13 @@ it('undoRun invokes undo with runId', async () => {
 
 it('purgeTrash invokes purge', async () => {
   const report: PurgeReport = {
-    schema: 'kitx9-sweep/purge@1',
+    schema: 'kitx9-sweep/purge@2',
     purged_items: 2,
     freed_bytes: 4096,
     skipped_young: 1,
     skipped_identity: 0,
     gone: 0,
+    skipped_runs: [],
   };
   vi.mocked(invoke).mockResolvedValue(report);
 

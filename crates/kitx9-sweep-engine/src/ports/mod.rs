@@ -20,7 +20,7 @@ pub use clock::Clock;
 pub use fs::{DirEntry, EntryKind, FileSystem, FsMeta};
 pub use process::{ProcessInfo, ProcessProbe};
 pub use scheduler::{ScheduleSpec, ScheduleStatus, Scheduler};
-pub use state::StateStore;
+pub use state::{PlanLock, StateStore};
 pub use tool::{ToolInvocation, ToolOutput, ToolRunner};
 pub use trash::Trash;
 
@@ -40,6 +40,9 @@ pub enum PortError {
     /// The path is a symlink, junction or reparse point and was not followed.
     #[error("refusing to follow link: {0}")]
     IsLink(String),
+    /// Another holder has the lock (see [`StateStore::lock_plan`]).
+    #[error("locked by another process: {0}")]
+    Locked(String),
     #[error("i/o error: {0}")]
     Io(String),
 }

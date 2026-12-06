@@ -171,6 +171,7 @@ mins = "{mins} phút"
 under_min = "dưới 1 phút"
 
 [runs]
+skipped = "Bỏ qua tệp lần chạy không đọc được: {file}"
 empty = "Chưa có lần chạy nào được ghi lại."
 row = "{id}  {time}  kế hoạch:{plan_hash}  duyệt bởi:{approved_by}  mục:{items}  đã giải phóng:{freed}  chờ trong thùng rác:{pending_trash}  đã hoàn tác:{undone}"
 approved_unknown = "-"
@@ -247,6 +248,8 @@ pending_approval = "Kế hoạch này đang chờ người dùng duyệt. Hãy c
 approval_needs_tty = "Approval requires an interactive terminal."  # TODO(vi)
 approval_denied = "The plan was not approved."  # TODO(vi)
 plan_already_applied = "Kế hoạch này đã được áp dụng trong lần chạy {run_id}. Mỗi phê duyệt chỉ dùng một lần; hãy tạo kế hoạch mới."
+run_unreadable = "Không đọc được một tệp lần chạy nên không biết kế hoạch này đã được áp dụng chưa: {file}. Chưa có gì được thực hiện. Hãy sửa hoặc xóa tệp đó."
+plan_apply_in_progress = "Một lần áp dụng khác của kế hoạch này đang chạy. Hãy đợi nó kết thúc."
 purge_needs_tty = "Xóa vĩnh viễn trước thời hạn lưu giữ mặc định {hours} giờ cần một terminal tương tác."
 audit_unavailable = "The audit log cannot be written, so no action was taken."  # TODO(vi)
 permission_denied = "Permission denied: {detail}"  # TODO(vi)
