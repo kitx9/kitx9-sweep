@@ -1,0 +1,119 @@
+//! Engine access for the TUI.
+//!
+//! Screens never touch the engine directly: they go through [`TuiBackend`],
+//! so tests can run them against fakes and so the TUI holds no cleaning
+//! logic of its own. Methods block; the UI calls the slow ones (scan) from a
+//! background thread through `Ctx::spawn`.
+
+use std::fmt;
+
+use kitx9_sweep_core::{ApplyReport, Approval, Item, PlanHash, Risk, RunId};
+use kitx9_sweep_engine::ports::Approver;
+use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanRequest};
+use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
+use kitx9_sweep_engine::usecases::runs::RunSummary;
+use kitx9_sweep_engine::usecases::scan::ScanRequest;
+use kitx9_sweep_engine::usecases::undo::UndoReport;
+use kitx9_sweep_engine::{Engine, EngineError};
+use kitx9_sweep_rules::Var;
+
+/// A failed engine call, reduced to text for the status line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackendError(pub String);
+
+impl fmt::Display for BackendError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl From<EngineError> for BackendError {
+    fn from(e: EngineError) -> Self {
+        Self(e.to_string())
+    }
+}
+
+pub type BackendResult<T> = Result<T, BackendError>;
+
+/// Everything the screens need from the engine.
+pub trait TuiBackend: Send + Sync + fmt::Debug {
+    /// The user's home directory, used to shorten paths to `~`.
+    fn home(&self) -> Option<String>;
+    /// Scans (global scope) and stores the result as the latest scan.
+    fn scan(&self) -> BackendResult<Vec<Item>>;
+    /// Builds and stores a plan from exactly `items`.
+    fn plan(&self, items: &[Item]) -> BackendResult<PlanOutcome>;
+    fn explain(&self, target: &str) -> BackendResult<Explanation>;
+    /// Records an approval. Only human UIs call this, with their own approver.
+    fn approve(&self, hash: &PlanHash, approver: &dyn Approver) -> BackendResult<Approval>;
+    fn apply(&self, hash: &PlanHash) -> BackendResult<ApplyReport>;
+    fn runs(&self) -> BackendResult<Vec<RunSummary>>;
+    fn undo(&self, run_id: &RunId) -> BackendResult<UndoReport>;
+    fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport>;
+}
+
+/// The plan request that covers exactly the risks present in `items`:
+/// `user-data` is planned only when the user picked such an item by hand.
+pub fn plan_request_for(items: &[Item]) -> PlanRequest {
+    let mut risks = vec![Risk::Regenerable, Risk::Redownload];
+    if items.iter().any(|i| i.risk == Risk::UserData) {
+        risks.push(Risk::UserData);
+    }
+    PlanRequest {
+        risks,
+        ..PlanRequest::default()
+    }
+}
+
+/// The real backend: the engine built by the platform crate.
+#[derive(Debug, Clone)]
+pub struct EngineBackend {
+    engine: Engine,
+}
+
+impl EngineBackend {
+    pub fn new(engine: Engine) -> Self {
+        Self { engine }
+    }
+}
+
+impl TuiBackend for EngineBackend {
+    fn home(&self) -> Option<String> {
+        self.engine
+            .vars()
+            .get(Var::Home)
+            .map(|p| p.display().to_string())
+    }
+
+    fn scan(&self) -> BackendResult<Vec<Item>> {
+        Ok(self.engine.scan_and_save(&ScanRequest::default())?)
+    }
+
+    fn plan(&self, items: &[Item]) -> BackendResult<PlanOutcome> {
+        Ok(self.engine.plan_from(items, &plan_request_for(items))?)
+    }
+
+    fn explain(&self, target: &str) -> BackendResult<Explanation> {
+        Ok(self.engine.explain(target)?)
+    }
+
+    fn approve(&self, hash: &PlanHash, approver: &dyn Approver) -> BackendResult<Approval> {
+        Ok(self.engine.approve(hash, approver)?)
+    }
+
+    fn apply(&self, hash: &PlanHash) -> BackendResult<ApplyReport> {
+        Ok(self.engine.apply(hash)?)
+    }
+
+    fn runs(&self) -> BackendResult<Vec<RunSummary>> {
+        Ok(self.engine.list_runs()?)
+    }
+
+    fn undo(&self, run_id: &RunId) -> BackendResult<UndoReport> {
+        Ok(self.engine.undo(run_id)?)
+    }
+
+    fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport> {
+        Ok(self.engine.purge(request)?)
+    }
+}

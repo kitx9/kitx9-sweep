@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+
+
+
+
+
+
+
+
+
+
+
+               Nothing to clean was found. Press r to scan again.
+
+
+
+
+
+
+
+
+
+
+Space toggle  a group  / filter  e explain  r rescan  p plan  ? help  q quit

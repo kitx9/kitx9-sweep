@@ -440,3 +440,71 @@ cost = "Temporary files older than 7 days are removed; applications recreate nee
 [rule.temp.windows-local-temp]
 reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."  # TODO(vi)
 cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)
+
+[tui]
+coming_soon = "{screen}: sắp ra mắt."
+not_tty = "Giao diện terminal cần một terminal tương tác ở cả stdin và stdout."
+
+[tui.tab]
+scan = "Quét"
+plan = "Kế hoạch"
+approve = "Phê duyệt"
+runs = "Lần chạy"
+
+[tui.hint]
+help = "trợ giúp"
+quit = "thoát"
+toggle = "chọn"
+group = "nhóm"
+filter = "lọc"
+explain = "giải thích"
+rescan = "quét lại"
+plan = "lập kế hoạch"
+apply = "áp dụng"
+clear = "xóa"
+close = "đóng"
+
+[tui.help]
+title = "Phím tắt"
+close = "Nhấn Esc, ? hoặc q để đóng."
+screens = "chuyển màn hình"
+move = "di chuyển con trỏ"
+toggle = "chọn hoặc bỏ chọn mục"
+toggle_group = "chọn hoặc bỏ chọn cả nhóm"
+fold = "thu gọn hoặc mở rộng nhóm; giải thích một mục"
+filter = "lọc theo văn bản (Enter giữ lại, Esc xóa)"
+explain = "giải thích mục đang chọn"
+rescan = "quét lại"
+plan = "lập kế hoạch từ các mục đã chọn"
+help = "hiện trợ giúp này"
+quit = "thoát"
+
+[tui.plan]
+created = "Kế hoạch {hash} đã được tạo từ lựa chọn của bạn."
+
+[tui.scan]
+scanning = "Đang quét..."
+failed = "Quét thất bại: {detail}"
+empty = "Không tìm thấy gì cần dọn. Nhấn r để quét lại."
+no_match = "Không có mục nào khớp với bộ lọc."
+selected = "Đã chọn {count}"
+reclaimable = "Có thể thu hồi: {size}"
+estimate_legend = "(~ = ước tính)"
+filter_prompt = "Lọc: {text}"
+filter_active = "[lọc: {text}]"
+select_first = "Hãy chọn ít nhất một mục trước."
+plan_empty = "Không mục nào đã chọn có thể đưa vào kế hoạch."
+plan_created = "Đã tạo kế hoạch {code}."
+plan_failed = "Không thể tạo kế hoạch: {detail}"
+held_by = "Đang được {name} sử dụng (pid {pid})"
+
+[tui.scan.col]
+item = "Mục"
+risk = "Rủi ro"
+size = "Dung lượng"
+reason = "Lý do"
+
+[tui.explain]
+title = "Giải thích"
+close = "Nhấn Esc để đóng."
+failed = "Không thể giải thích mục này: {detail}"

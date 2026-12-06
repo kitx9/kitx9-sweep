@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+    Item                                                 Risk               Size
+[x] v Node.js (2)                                                       ~4.5 GiB
+[x]   ~/.npm/_cacache                                    Regenerable     1.5 GiB
+[x]   ~/.local/share/pnpm/store                          Re-download    ~3.0 GiB
+[x] v Ru┌ Keys ────────────────────────────────────────────────────────┐00.0 MiB
+[x]   ~/│1-4 / Tab     switch screen                                   │00.0 MiB
+[ ] v Br│Up Down j k   move the cursor                                 │12.0 MiB
+[-]   ~/│Space         tick or untick the item                         │12.0 MiB
+[ ] v Do│a             tick or untick the whole group                  │ 4.0 GiB
+[ ]   ~/│Enter         fold or unfold a group; explain an item         │ 4.0 GiB
+        │/             filter by text (Enter keeps it, Esc clears it)  │
+        │e             explain the selected item                       │
+        │r             scan again                                      │
+        │p             make a plan from the ticked items               │
+        │?             show this help                                  │
+        │q / Esc       quit                                            │
+        │                                                              │
+        │Press Esc, ? or q to close.                                   │
+        └──────────────────────────────────────────────────────────────┘
+
+
+3 selected  Reclaimable: ~5.3 GiB  (~ = estimate)
+Space toggle  a group  / filter  e explain  r rescan  p plan  ? help  q quit

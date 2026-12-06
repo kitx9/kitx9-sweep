@@ -54,6 +54,8 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
                 Err(_) => output::not_implemented(lang, "mcp"),
             };
         }
+        #[cfg(feature = "tui")]
+        Command::Tui => return crate::tui::run(engine, lang),
         other => return output::not_implemented(lang, &command_name(other)),
     };
     match result {

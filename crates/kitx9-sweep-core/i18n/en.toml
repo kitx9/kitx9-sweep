@@ -441,3 +441,71 @@ cost = "Temporary files older than 7 days are removed; applications recreate nee
 [rule.temp.windows-local-temp]
 reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."
 cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
+
+[tui]
+coming_soon = "{screen}: coming soon."
+not_tty = "The terminal UI needs an interactive terminal on stdin and stdout."
+
+[tui.tab]
+scan = "Scan"
+plan = "Plan"
+approve = "Approve"
+runs = "Runs"
+
+[tui.hint]
+help = "help"
+quit = "quit"
+toggle = "toggle"
+group = "group"
+filter = "filter"
+explain = "explain"
+rescan = "rescan"
+plan = "plan"
+apply = "apply"
+clear = "clear"
+close = "close"
+
+[tui.help]
+title = "Keys"
+close = "Press Esc, ? or q to close."
+screens = "switch screen"
+move = "move the cursor"
+toggle = "tick or untick the item"
+toggle_group = "tick or untick the whole group"
+fold = "fold or unfold a group; explain an item"
+filter = "filter by text (Enter keeps it, Esc clears it)"
+explain = "explain the selected item"
+rescan = "scan again"
+plan = "make a plan from the ticked items"
+help = "show this help"
+quit = "quit"
+
+[tui.plan]
+created = "Plan {hash} was created from your selection."
+
+[tui.scan]
+scanning = "Scanning..."
+failed = "Scan failed: {detail}"
+empty = "Nothing to clean was found. Press r to scan again."
+no_match = "No item matches the filter."
+selected = "{count} selected"
+reclaimable = "Reclaimable: {size}"
+estimate_legend = "(~ = estimate)"
+filter_prompt = "Filter: {text}"
+filter_active = "[filter: {text}]"
+select_first = "Tick at least one item first."
+plan_empty = "None of the ticked items can be planned."
+plan_created = "Plan {code} created."
+plan_failed = "Could not create the plan: {detail}"
+held_by = "In use by {name} (pid {pid})"
+
+[tui.scan.col]
+item = "Item"
+risk = "Risk"
+size = "Size"
+reason = "Reason"
+
+[tui.explain]
+title = "Explain"
+close = "Press Esc to close."
+failed = "Could not explain this item: {detail}"
