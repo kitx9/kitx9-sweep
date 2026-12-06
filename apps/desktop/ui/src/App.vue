@@ -1,10 +1,44 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { RouterLink, RouterView } from 'vue-router';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { onMounted, onUnmounted } from 'vue';
+import { RouterLink, RouterView, useRouter } from 'vue-router';
 import { initLanguage, t } from './i18n';
 
-onMounted(() => {
+interface TrayNavigatePayload {
+  route: string;
+  hash?: string;
+}
+
+const router = useRouter();
+let unlistenTray: UnlistenFn | null = null;
+let disposed = false;
+
+onMounted(async () => {
   void initLanguage();
+  try {
+    const stop = await listen<TrayNavigatePayload>('tray:navigate', (event) => {
+      if (event.payload.route === '/approve') {
+        void router.push(
+          event.payload.hash
+            ? { name: 'approve', query: { hash: event.payload.hash } }
+            : { name: 'approve' },
+        );
+      }
+    });
+    if (disposed) {
+      stop();
+    } else {
+      unlistenTray = stop;
+    }
+  } catch {
+    // Ignore when running outside the Tauri runtime (e.g. plain browser dev/tests).
+  }
+});
+
+onUnmounted(() => {
+  disposed = true;
+  unlistenTray?.();
+  unlistenTray = null;
 });
 </script>
 

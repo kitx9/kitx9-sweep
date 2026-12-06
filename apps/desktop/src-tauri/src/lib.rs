@@ -3,6 +3,9 @@
 
 mod commands;
 mod lang;
+mod tray;
+
+use tauri::Manager;
 
 pub fn run() {
     tracing_subscriber::fmt()
@@ -19,7 +22,22 @@ pub fn run() {
     tracing::info!(lang = %resolved_lang, source = %source.code(), "starting desktop app");
 
     tauri::Builder::default()
-        .manage(commands::AppState::new(engine, resolved_lang))
+        .plugin(tauri_plugin_notification::init())
+        .setup(move |app| {
+            let tray_refresher = tray::setup(app.handle(), engine.clone(), resolved_lang)?;
+            app.manage(commands::AppState::new(
+                engine,
+                resolved_lang,
+                tray_refresher,
+            ));
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::get_language,
             commands::scan,
