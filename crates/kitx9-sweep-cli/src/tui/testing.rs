@@ -8,12 +8,12 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use kitx9_sweep_core::{
-    ApplyReport, Approval, Bytes, Category, HeldBy, Item, ItemId, Lang, PlanHash, Risk, RuleId,
-    RunId, ScanRecord,
+    ApplyReport, Approval, Bytes, Category, HeldBy, Item, ItemId, Lang, Plan, PlanHash, Risk,
+    RuleId, RunId, ScanRecord, Timestamp,
 };
 use kitx9_sweep_engine::ports::{Approver, Clock, StateStore};
 use kitx9_sweep_engine::testing::FakeWorld;
-use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome};
+use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanSummary};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::undo::UndoReport;
@@ -37,6 +37,8 @@ pub enum Call {
     RunDetail(RunId),
     Undo(RunId),
     Purge(PurgeRequest),
+    ListPlans,
+    LoadPlan(PlanHash),
 }
 
 /// A backend over `FakeWorld`: scan returns canned items (and stores them as
@@ -127,6 +129,24 @@ impl TuiBackend for FakeBackend {
 
     fn plan_views(&self) -> BackendResult<Vec<PlanView>> {
         plan_views_of(&self.world.engine)
+    }
+
+    fn list_plans(&self) -> BackendResult<Vec<PlanSummary>> {
+        self.record(Call::ListPlans);
+        Ok(self.world.engine.list_plans()?)
+    }
+
+    fn load_plan(&self, hash: &PlanHash) -> BackendResult<Plan> {
+        self.record(Call::LoadPlan(hash.clone()));
+        Ok(self.world.engine.load_plan(hash)?)
+    }
+
+    fn now(&self) -> Timestamp {
+        self.world.clock.now()
+    }
+
+    fn tz_offset_secs(&self, _ts: Timestamp) -> i64 {
+        0
     }
 }
 

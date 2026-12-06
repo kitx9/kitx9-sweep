@@ -15,7 +15,7 @@ compile_error!("kitx9-sweep supports macOS, Windows and Linux only");
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kitx9_sweep_core::Os;
+use kitx9_sweep_core::{Os, Timestamp};
 use kitx9_sweep_engine::ports::{Approver, PortResult};
 use kitx9_sweep_engine::{Engine, Ports};
 use kitx9_sweep_rules::{PathVars, RuleSet, RulesError};
@@ -135,6 +135,18 @@ pub fn check_local_snapshots() -> Option<LocalSnapshotsStatus> {
     native::doctor::check_local_snapshots()
 }
 
+/// Local timezone offset from UTC in seconds at `ts` (positive east of UTC).
+pub fn local_utc_offset_secs(ts: Timestamp) -> i64 {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    {
+        unix::local_utc_offset_secs(ts)
+    }
+    #[cfg(target_os = "windows")]
+    {
+        windows::local_utc_offset_secs(ts)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,6 +159,8 @@ mod tests {
         assert!(state_dir().ends_with(APP_DIR));
         assert!(config_dir().ends_with(APP_DIR));
         assert!(SystemClock.now().unix_ms() > 1_700_000_000_000);
+        let offset = local_utc_offset_secs(SystemClock.now());
+        assert!((-12 * 3600..=14 * 3600).contains(&offset), "{offset}");
         assert!(engine.ports().state.state_dir().ends_with(APP_DIR));
     }
 }

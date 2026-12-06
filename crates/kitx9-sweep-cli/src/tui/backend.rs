@@ -11,7 +11,7 @@ use kitx9_sweep_core::{
     ApplyReport, Approval, Item, Plan, PlanHash, Risk, RunId, RunStatus, Timestamp,
 };
 use kitx9_sweep_engine::ports::Approver;
-use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanRequest};
+use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanRequest, PlanSummary};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
@@ -57,6 +57,14 @@ pub trait TuiBackend: Send + Sync + fmt::Debug {
     fn plan_view(&self, hash: &PlanHash) -> BackendResult<PlanView>;
     /// Every stored plan with its approval state, newest first.
     fn plan_views(&self) -> BackendResult<Vec<PlanView>>;
+    /// Lists saved plans in the state store, newest first.
+    fn list_plans(&self) -> BackendResult<Vec<PlanSummary>>;
+    /// Loads a saved plan by hash.
+    fn load_plan(&self, hash: &PlanHash) -> BackendResult<Plan>;
+    /// Current wall-clock timestamp from the engine's clock.
+    fn now(&self) -> Timestamp;
+    /// Local timezone offset from UTC in seconds at `ts`.
+    fn tz_offset_secs(&self, ts: Timestamp) -> i64;
 }
 
 /// Where a stored plan stands.
@@ -196,5 +204,21 @@ impl TuiBackend for EngineBackend {
 
     fn plan_views(&self) -> BackendResult<Vec<PlanView>> {
         plan_views_of(&self.engine)
+    }
+
+    fn list_plans(&self) -> BackendResult<Vec<PlanSummary>> {
+        Ok(self.engine.list_plans()?)
+    }
+
+    fn load_plan(&self, hash: &PlanHash) -> BackendResult<Plan> {
+        Ok(self.engine.load_plan(hash)?)
+    }
+
+    fn now(&self) -> Timestamp {
+        self.engine.ports().clock.now()
+    }
+
+    fn tz_offset_secs(&self, ts: Timestamp) -> i64 {
+        kitx9_sweep_platform::local_utc_offset_secs(ts)
     }
 }
