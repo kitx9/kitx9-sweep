@@ -1,6 +1,6 @@
 # Desktop app
 
-Status: in progress (Scan, Plan, Approve and Runs views done; tray in progress) · Priority: P3
+Status: in progress (Scan, Plan, Approve and Runs views and the tray done) · Priority: P3
 
 A desktop app for people who do not use a terminal, in `apps/desktop/`, built with Tauri v2 so one code base
 serves macOS, Windows and Linux.
