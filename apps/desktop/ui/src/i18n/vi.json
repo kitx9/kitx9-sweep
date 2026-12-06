@@ -279,7 +279,7 @@
     "lockedTitle": "Kế hoạch này đã bị khóa",
     "lockedNext": "Hãy khởi động lại ứng dụng để thử lại, hoặc tạo kế hoạch mới. Không có gì trên ổ đĩa của bạn bị thay đổi.",
     "applyWhat": "Áp dụng sẽ chuyển từng mục vào thùng rác, nên bạn có thể hoàn tác trong Lịch sử. Các mục đánh dấu không thể hoàn tác sẽ bị xóa vĩnh viễn.",
-    "policyGapsTitle": "Tự động duyệt đang bật, nhưng kế hoạch này vẫn cần mã của bạn"
+    "policyGapsTitle": "Vì sao tự động duyệt không chạy kế hoạch này"
   },
   "runs": {
     "title": "Lịch sử",

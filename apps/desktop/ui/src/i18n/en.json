@@ -279,7 +279,7 @@
     "lockedTitle": "This plan is locked",
     "lockedNext": "Restart the app to try again, or create a new plan. Nothing was changed on your disk.",
     "applyWhat": "Apply moves each item to the trash, so you can undo it from Runs. Items marked as not undoable are removed for good.",
-    "policyGapsTitle": "Auto-approve is on, but this plan still needs your code"
+    "policyGapsTitle": "Why auto-approve did not run this plan"
   },
   "runs": {
     "title": "Runs",

@@ -207,7 +207,7 @@ const scenes = [
     act: async (page) => {
       await page.click('[data-testid="policy-switch"]');
       await page.waitForSelector('[data-testid="policy-code-panel"]');
-      for (const [i, ch] of [...'7K2'].entries()) {
+      for (const [i, ch] of [...'7C2'].entries()) {
         await page.fill(`[data-testid="code-input-${i}"]`, ch);
       }
     },

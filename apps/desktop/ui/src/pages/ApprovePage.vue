@@ -60,7 +60,9 @@ const irreversibleCount = computed(() => sortedItems.value.filter((i) => !i.undo
 // The reasons from the engine, or from the `pending@1` an apply returned.
 const shownGaps = computed(() => {
   const fromApply = waiting.value?.policy_gaps ?? [];
-  return fromApply.length > 0 ? fromApply : gaps.value;
+  const all = fromApply.length > 0 ? fromApply : gaps.value;
+  // With auto-approve off there is nothing to explain: every plan asks.
+  return all.filter((g) => g.code !== 'policy_off');
 });
 
 // Why this plan cannot be approved, if it cannot.
