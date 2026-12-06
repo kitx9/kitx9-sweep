@@ -141,7 +141,7 @@ function goScan(): void {
 </script>
 
 <template>
-  <div class="flex flex-col gap-5" data-page="home">
+  <div class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-page" data-page="home">
     <PageHeader :title="t('home.title')" :subtitle="t('home.subtitle')">
       <template #actions>
         <Button variant="secondary" data-action="scan" @click="goScan">
@@ -165,7 +165,7 @@ function goScan(): void {
         <div class="flex flex-col gap-4" data-part="disk">
           <template v-if="scan">
             <div class="flex flex-col gap-1">
-              <p class="text-3xl font-semibold tabular-nums" data-part="headline">
+              <p class="text-figure font-semibold text-text" data-part="headline">
                 {{ reclaimableText }}
               </p>
               <p class="text-muted" data-part="headline-sub">
@@ -179,11 +179,16 @@ function goScan(): void {
           </template>
           <p v-else class="text-muted" data-part="no-scan">
             {{ t('home.disk.noScan') }}
-            <RouterLink to="/scan" class="text-accent underline">{{
+            <RouterLink to="/scan" class="text-body text-accent hover:underline">{{
               t('home.disk.noScanAction')
             }}</RouterLink>
           </p>
-          <SegmentedBar v-if="volume" :segments="segments" :total="volume.total_bytes" />
+          <SegmentedBar
+            v-if="volume"
+            :segments="segments"
+            :total="volume.total_bytes"
+            :label="t('home.disk.title')"
+          />
           <p v-else class="text-muted" data-part="no-volume">{{ t('home.disk.noVolume') }}</p>
         </div>
       </Card>
@@ -197,7 +202,7 @@ function goScan(): void {
           :tone="waiting > 0 ? 'pending' : 'default'"
         >
           <template #action>
-            <RouterLink v-if="waiting > 0" to="/approve" class="text-accent underline">
+            <RouterLink v-if="waiting > 0" to="/approve" class="text-body text-accent hover:underline">
               {{ t('home.tiles.waitingAction') }}
             </RouterLink>
           </template>
@@ -209,7 +214,7 @@ function goScan(): void {
           :hint="t('home.tiles.trashHint')"
         >
           <template #action>
-            <RouterLink to="/runs" class="text-accent underline">{{
+            <RouterLink to="/runs" class="text-body text-accent hover:underline">{{
               t('home.tiles.trashAction')
             }}</RouterLink>
           </template>
@@ -224,7 +229,7 @@ function goScan(): void {
 
       <Card :title="t('home.health.title')">
         <template #actions>
-          <RouterLink to="/doctor" class="text-accent underline">{{
+          <RouterLink to="/doctor" class="text-body text-accent hover:underline">{{
             t('home.health.open')
           }}</RouterLink>
         </template>
@@ -257,7 +262,7 @@ function goScan(): void {
                 <span class="font-medium">{{ checkName(check.code) }}</span>
                 <span class="text-muted"> · {{ check.message }}</span>
               </p>
-              <p v-if="check.remediation && check.status !== 'ok'" data-part="remediation">
+              <p v-if="check.remediation && check.status !== 'ok'" class="mt-0.5 text-caption text-muted" data-part="remediation">
                 {{ check.remediation }}
               </p>
             </div>
@@ -267,7 +272,7 @@ function goScan(): void {
 
       <Card :title="t('home.runs.title')">
         <template #actions>
-          <RouterLink to="/runs" class="text-accent underline">{{
+          <RouterLink to="/runs" class="text-body text-accent hover:underline">{{
             t('home.runs.open')
           }}</RouterLink>
         </template>
@@ -288,8 +293,8 @@ function goScan(): void {
             <span class="text-muted" data-part="run-pending">
               {{ t('home.runs.pending', { size: formatBytes(run.pending_trash) }) }}
             </span>
-            <Badge :tone="run.status === 'failed' ? 'danger' : 'neutral'">{{
-              t(`run_status.${run.status}`)
+            <Badge :tone="run.status === 'failed' ? 'danger' : run.status === 'completed' ? 'ok' : 'neutral'">{{
+              t(`runs.status.${run.status}`)
             }}</Badge>
           </li>
         </ul>
