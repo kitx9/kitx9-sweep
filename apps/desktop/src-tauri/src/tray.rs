@@ -28,8 +28,6 @@ pub const MAX_TRAY_PLANS: usize = 5;
 /// How often the background thread polls the engine for new pending plans.
 pub const REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 
-const SHORT_HASH_LEN: usize = 12;
-
 const ID_PENDING: &str = "tray.pending";
 const ID_PLAN_PREFIX: &str = "tray.plan:";
 const ID_LAST_RUN: &str = "tray.last_run";
@@ -109,26 +107,6 @@ impl PendingTracker {
     }
 }
 
-/// Formats a byte count using binary units, matching the desktop UI.
-pub fn format_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
-    if bytes < 1024 {
-        return format!("{bytes} B");
-    }
-    let mut value = bytes as f64;
-    let mut idx = 0;
-    while value >= 1024.0 && idx < UNITS.len() - 1 {
-        value /= 1024.0;
-        idx += 1;
-    }
-    format!("{value:.1} {}", UNITS[idx])
-}
-
-/// Truncates a plan hash to the short display prefix used across the UI.
-pub fn short_hash(hash: &str) -> String {
-    hash.chars().take(SHORT_HASH_LEN).collect()
-}
-
 /// Builds a localized [`TrayModel`] from plan and run summaries.
 pub fn build_model(plans: &[PlanSummary], runs: &[RunSummary], lang: Lang) -> TrayModel {
     let pending: Vec<&PlanSummary> = plans
@@ -150,8 +128,8 @@ pub fn build_model(plans: &[PlanSummary], runs: &[RunSummary], lang: Lang) -> Tr
         .into_iter()
         .take(MAX_TRAY_PLANS)
         .map(|p| {
-            let short = short_hash(p.plan_hash.as_str());
-            let size = format_bytes(p.bytes_reclaimable);
+            let short = p.plan_hash.short();
+            let size = kitx9_sweep_core::display::size(p.bytes_reclaimable);
             let label = i18n_format(lang, "tray.plan_item", &[("hash", &short), ("size", &size)]);
             TrayPlanEntry {
                 plan_hash: p.plan_hash.as_str().to_owned(),
@@ -164,8 +142,8 @@ pub fn build_model(plans: &[PlanSummary], runs: &[RunSummary], lang: Lang) -> Tr
 
     let last_run_label = match runs.first() {
         Some(run) => {
-            let freed = format_bytes(run.freed);
-            let pending_trash = format_bytes(run.pending_trash);
+            let freed = kitx9_sweep_core::display::size(run.freed);
+            let pending_trash = kitx9_sweep_core::display::size(run.pending_trash);
             i18n_format(
                 lang,
                 "tray.last_run",
@@ -187,8 +165,8 @@ pub fn build_model(plans: &[PlanSummary], runs: &[RunSummary], lang: Lang) -> Tr
 
 /// Formats the localized title and body for a new pending plan notification.
 pub fn format_notification(plan: &PlanSummary, lang: Lang) -> (String, String) {
-    let short = short_hash(plan.plan_hash.as_str());
-    let size = format_bytes(plan.bytes_reclaimable);
+    let short = plan.plan_hash.short();
+    let size = kitx9_sweep_core::display::size(plan.bytes_reclaimable);
     let title = text(lang, "tray.notify_title");
     let body = i18n_format(
         lang,

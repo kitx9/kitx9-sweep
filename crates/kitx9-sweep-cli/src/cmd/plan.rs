@@ -3,6 +3,7 @@
 
 use std::fs;
 
+use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::output::PlanView;
 use kitx9_sweep_core::{ErrorCode, ExitCode, Lang, PlanAction, Risk};
@@ -10,7 +11,7 @@ use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::usecases::plan::{PlanOutcome, PlanRequest};
 
 use crate::cli::PlanArgs;
-use crate::output::{self, human_size};
+use crate::output;
 
 /// Parses a size such as `50GB`, `100MiB`, `2.5G` or a bare byte count.
 /// `KB`/`MB`/`GB`/`TB` are decimal; `KiB`/`MiB`/`GiB`/`TiB` binary; a bare
@@ -81,13 +82,7 @@ pub fn run(engine: &Engine, args: &PlanArgs, lang: Lang, json: bool) -> ExitCode
     };
     let outcome = match engine.plan(&request) {
         Ok(o) => o,
-        Err(e) => {
-            return output::error(
-                lang,
-                e.code(),
-                &[("command", "plan"), ("detail", &e.to_string())],
-            );
-        }
+        Err(e) => return output::engine_error(lang, &e),
     };
     let mut file = None;
     if let Some(path) = &args.output {
@@ -159,7 +154,7 @@ pub fn render(outcome: &PlanOutcome, shown: &Shown<'_>, lang: Lang) -> String {
             out.push_str(&format(
                 lang,
                 "plan.shortfall",
-                &[("size", &human_size(short))],
+                &[("size", &display::size(short))],
             ));
             out.push('\n');
         }
@@ -189,7 +184,7 @@ pub fn render(outcome: &PlanOutcome, shown: &Shown<'_>, lang: Lang) -> String {
             lang,
             "plan.item",
             &[
-                ("size", &human_size(item.bytes.bytes_reclaimable)),
+                ("size", &display::size(item.bytes.bytes_reclaimable)),
                 ("risk", &text(lang, &item.risk.label_key())),
                 ("path", &item.path),
                 ("marks", &marks),
@@ -211,7 +206,7 @@ pub fn render(outcome: &PlanOutcome, shown: &Shown<'_>, lang: Lang) -> String {
     out.push_str(&format(
         lang,
         "plan.total_reclaimable",
-        &[("size", &human_size(plan.totals.bytes.bytes_reclaimable))],
+        &[("size", &display::size(plan.totals.bytes.bytes_reclaimable))],
     ));
     out.push('\n');
     if plan.totals.bytes.estimate {
@@ -222,7 +217,7 @@ pub fn render(outcome: &PlanOutcome, shown: &Shown<'_>, lang: Lang) -> String {
         out.push_str(&format(
             lang,
             "plan.shortfall",
-            &[("size", &human_size(short))],
+            &[("size", &display::size(short))],
         ));
         out.push('\n');
     }
@@ -237,7 +232,7 @@ pub fn render(outcome: &PlanOutcome, shown: &Shown<'_>, lang: Lang) -> String {
         "plan.expires",
         &[(
             "at",
-            &output::format_when(plan.expires_at, shown.now, shown.offset_secs, lang),
+            &display::when(plan.expires_at, shown.now, shown.offset_secs, lang),
         )],
     ));
     out.push('\n');
@@ -382,7 +377,7 @@ mod tests {
         );
         // Created at epoch 0 with a 24 h life, shown at the epoch.
         assert!(
-            with_file.contains("Expires: 1970-01-02 00:00 (in 24 h)"),
+            with_file.contains("Expires: 1970-01-02 00:00 +00:00 (in 24 h)"),
             "{with_file}"
         );
     }

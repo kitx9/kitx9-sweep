@@ -1,8 +1,8 @@
  kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
 ┌ Plans (1) ────────────┐┌ Plan 042e3efeecc9 ──────────────────────────────────┐
-│042e3efe        Pending││Hash:    042e3efeecc9                                │
-│  2 items      ~4.5 GiB││Created: 2026-12-06 00:00                            │
-│                       ││Expires: 2026-12-07 00:00 (in 23 h)                  │
+│042e3efeecc9    Pending││Hash:    042e3efeecc9                                │
+│  2 items      ~4.5 GiB││Created: 2026-12-06 00:00 +00:00                     │
+│                       ││Expires: 2026-12-07 00:00 +00:00 (in 23 h)           │
 │                       ││Status:  Pending approval                            │
 │                       ││Totals:  2 items, ~4.5 GiB reclaimable (~ = estimate)│
 │                       ││─────────────────────────────────────────────────────│

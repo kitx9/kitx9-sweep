@@ -602,8 +602,16 @@ fn same_path(os: Os, a: &str, b: &str) -> bool {
     if Path::new(a) == Path::new(b) {
         return true;
     }
-    if os == Os::Windows {
-        let norm = |s: &str| s.trim_end_matches(['/', '\\']).replace('/', "\\");
+    if os.case_insensitive() {
+        // Windows also accepts `/` for `\\`; macOS paths only use `/`.
+        let norm = |s: &str| {
+            let s = s.trim_end_matches(['/', '\\']);
+            if os == Os::Windows {
+                s.replace('/', "\\")
+            } else {
+                s.to_owned()
+            }
+        };
         return norm(a).eq_ignore_ascii_case(&norm(b));
     }
     false
@@ -963,6 +971,11 @@ mod tests {
             Os::Linux,
             "/home/u/.cache/go-build",
             "/home/u/.cache/Go-Build",
+        ));
+        assert!(same_path(
+            Os::Macos,
+            "/Users/u/Library/Caches/Foo",
+            "/users/u/library/caches/foo/",
         ));
     }
 

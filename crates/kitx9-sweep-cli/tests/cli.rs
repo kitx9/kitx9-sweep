@@ -353,3 +353,33 @@ fn doctor_json_and_human_include_checks() {
     assert!(text_out.contains("state_dir_writable"));
     assert!(text_out.contains("home_volume_space"));
 }
+
+#[cfg(unix)]
+#[test]
+fn apply_refuses_a_plan_file_that_is_a_link() {
+    let dir = std::env::temp_dir().join(format!("kitx9-cli-link-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let real = dir.join("plan.json");
+    std::fs::write(&real, "{}").unwrap();
+    let link = dir.join("link.json");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let link = link.to_str().unwrap();
+    for args in [
+        &["apply", "--plan", link][..],
+        &["agent", "apply", "--plan", link][..],
+    ] {
+        let out = run(args, &[]);
+        assert_eq!(out.status.code(), Some(1), "{args:?}");
+        let v = json(&out);
+        assert_eq!(v["code"], "invalid_plan", "{args:?}");
+        assert!(
+            v["message"]
+                .as_str()
+                .unwrap()
+                .contains("refusing to follow link"),
+            "{v}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

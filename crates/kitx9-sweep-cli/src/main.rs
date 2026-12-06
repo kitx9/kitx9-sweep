@@ -8,6 +8,7 @@ mod commands;
 mod doctor;
 mod lang;
 mod output;
+mod plan_file;
 #[cfg(feature = "tui")]
 mod tui;
 

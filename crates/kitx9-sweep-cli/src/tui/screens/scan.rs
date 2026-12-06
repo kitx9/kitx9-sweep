@@ -568,7 +568,7 @@ impl ScanScreen {
         let mut lines: Vec<Line> = Vec::new();
         match &panel.result {
             Ok(e) => {
-                for l in crate::cmd::explain::render(e, lang).lines() {
+                for l in crate::cmd::explain::view(e, lang).render(lang).lines() {
                     lines.push(Line::raw(l.to_owned()));
                 }
                 if let Some(cost) = e.item.as_ref().and_then(|i| i.cost_key.as_deref()) {

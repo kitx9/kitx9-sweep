@@ -8,12 +8,11 @@ use std::sync::{Arc, Mutex};
 
 use kitx9_sweep_core::i18n::text;
 use kitx9_sweep_core::output::{
-    ErrorView, ExplainView, ItemView, PlanView, PurgeReportView, ReasonView, RunDetailView,
-    RunsView, ScanView, UndoReportView,
+    ErrorView, ExplainView, PlanView, PurgeReportView, RunDetailView, RunsView, ScanView,
+    UndoReportView,
 };
 use kitx9_sweep_core::{
     ApplyReport, Approval, ApprovedBy, ErrorCode, Lang, Plan, PlanHash, Risk, RunId, Timestamp,
-    schema_tag,
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanRequest, PlanStatus};
@@ -121,9 +120,7 @@ struct GuiApprover {
 
 impl Approver for GuiApprover {
     fn request(&self, plan: &Plan, now: Timestamp) -> PortResult<ApprovalDecision> {
-        let entered = self.code.trim().to_ascii_uppercase();
-        let expected = plan.plan_hash.confirmation_code();
-        if entered.len() != 4 || entered != expected {
+        if !plan.plan_hash.matches_code(&self.code) {
             return Ok(ApprovalDecision::Denied);
         }
         Ok(ApprovalDecision::Approved(Approval::new(
@@ -136,9 +133,7 @@ impl Approver for GuiApprover {
 }
 
 fn map_engine_error(lang: Lang, err: &EngineError) -> ErrorView {
-    let args = err.message_args();
-    let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    ErrorView::new(lang, err.code(), &args)
+    err.view(lang)
 }
 
 fn spawn_err(lang: Lang, err: tauri::Error) -> ErrorView {
@@ -146,23 +141,18 @@ fn spawn_err(lang: Lang, err: tauri::Error) -> ErrorView {
 }
 
 fn render_explain(explanation: &Explanation, lang: Lang) -> ExplainView {
-    ExplainView {
-        schema: schema_tag("explain"),
-        path: explanation.path.clone(),
-        item: explanation.item.as_ref().map(|i| ItemView::render(i, lang)),
-        rule: explanation.item.as_ref().map(|i| i.rule.clone()),
-        risk: explanation.item.as_ref().map(|i| i.risk),
-        in_plan: explanation.plan_hash.is_some(),
-        plan_hash: explanation.plan_hash.clone(),
-        reasons: explanation
-            .reasons
-            .iter()
-            .map(|r| ReasonView {
-                code: r.code().to_owned(),
-                message: text(lang, r.message_key()),
-            })
-            .collect(),
-    }
+    let reasons: Vec<(&str, &str)> = explanation
+        .reasons
+        .iter()
+        .map(|r| (r.code(), r.message_key()))
+        .collect();
+    ExplainView::new(
+        &explanation.path,
+        explanation.item.as_ref(),
+        explanation.plan_hash.clone(),
+        &reasons,
+        lang,
+    )
 }
 
 pub(crate) fn scan_inner(engine: &Engine, lang: Lang) -> Result<ScanView, ErrorView> {

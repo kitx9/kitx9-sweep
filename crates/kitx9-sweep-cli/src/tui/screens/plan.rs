@@ -10,6 +10,7 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::{Lang, Plan, PlanAction, PlanHash, PlanItem, Timestamp};
 use kitx9_sweep_engine::usecases::plan::{PlanStatus, PlanSummary};
@@ -22,8 +23,6 @@ use crate::tui::app::{Action, App, Ctx, Screen, ScreenView};
 use crate::tui::theme::Theme;
 use crate::tui::widgets::{self, Hint};
 
-const SHORT_HASH_LIST: usize = 8;
-const SHORT_HASH_DETAIL: usize = 12;
 const LABEL_W: usize = 9;
 const PREFIX_W: usize = 2;
 const RISK_W: usize = 12;
@@ -266,7 +265,7 @@ impl PlanScreen {
             .take(visible_plans)
         {
             let status = plan_status(summary, now);
-            let short = short_hash(&summary.plan_hash, SHORT_HASH_LIST);
+            let short = summary.plan_hash.short();
             let status_label = short_status_label(lang, status);
             let status_style = status_style(theme, status);
             let status_w = status_label.chars().count();
@@ -311,7 +310,7 @@ impl PlanScreen {
         let Some(summary) = self.selected_summary() else {
             return;
         };
-        let short = short_hash(&summary.plan_hash, SHORT_HASH_DETAIL);
+        let short = summary.plan_hash.short();
         let title = format(lang, "tui.plan.detail_title", &[("hash", &short)]);
         let border = if self.focus == Focus::Items {
             theme.accent()
@@ -364,17 +363,17 @@ impl PlanScreen {
 
     fn meta_lines(&self, app: &App, summary: &PlanSummary, now: Timestamp) -> Vec<Line<'static>> {
         let (theme, lang) = (&app.theme, app.lang);
-        let short = short_hash(&summary.plan_hash, SHORT_HASH_DETAIL);
-        let created = format_local_time(
+        let short = summary.plan_hash.short();
+        let created = display::local_time(
             summary.created_at,
             app.backend.tz_offset_secs(summary.created_at),
         );
-        let expires_local = format_local_time(
+        let expires = display::when(
             summary.expires_at,
+            now,
             app.backend.tz_offset_secs(summary.expires_at),
+            lang,
         );
-        let rel = format_relative(now, summary.expires_at, lang);
-        let expires = format!("{expires_local} ({rel})");
 
         let status = plan_status(summary, now);
         let status_text = full_status_label(lang, status);
@@ -723,55 +722,5 @@ fn item_count_label(lang: Lang, count: u64) -> String {
             "tui.plan.item_count",
             &[("count", &count.to_string())],
         )
-    }
-}
-
-fn short_hash(hash: &PlanHash, len: usize) -> String {
-    hash.as_str().chars().take(len).collect()
-}
-
-/// Formats `ts` shifted by `offset_secs` as local `YYYY-MM-DD HH:MM`.
-fn format_local_time(ts: Timestamp, offset_secs: i64) -> String {
-    let secs = ts.unix_ms().div_euclid(1000).saturating_add(offset_secs);
-    let days = secs.div_euclid(86_400);
-    let sec_of_day = secs.rem_euclid(86_400);
-    let hour = sec_of_day / 3600;
-    let minute = (sec_of_day % 3600) / 60;
-
-    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = if month <= 2 { y + 1 } else { y };
-
-    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}")
-}
-
-/// Relative expiry text from `now` until `expires_at`, e.g. `in 23 h`.
-fn format_relative(now: Timestamp, expires_at: Timestamp, lang: Lang) -> String {
-    if expires_at <= now {
-        return text(lang, "tui.plan.rel_expired");
-    }
-    let rem_mins = (expires_at.unix_ms() - now.unix_ms()) / 60_000;
-    if rem_mins >= 60 {
-        format(
-            lang,
-            "tui.plan.rel_hours",
-            &[("hours", &(rem_mins / 60).to_string())],
-        )
-    } else if rem_mins >= 1 {
-        format(
-            lang,
-            "tui.plan.rel_mins",
-            &[("mins", &rem_mins.to_string())],
-        )
-    } else {
-        text(lang, "tui.plan.rel_soon")
     }
 }

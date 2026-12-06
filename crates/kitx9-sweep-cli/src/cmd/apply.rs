@@ -2,12 +2,14 @@
 
 use std::path::Path;
 
+use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
-use kitx9_sweep_core::{ApplyReport, ExitCode, Lang, Plan, PlanHash, RunOutcome, RunStatus};
-use kitx9_sweep_engine::{Engine, EngineError};
+use kitx9_sweep_core::{ApplyReport, ExitCode, Lang, RunOutcome, RunStatus};
+use kitx9_sweep_engine::{Engine, EngineError, PortError};
 
 use crate::cli::ApplyArgs;
 use crate::output;
+use crate::plan_file::{Target, load_plan_target};
 
 /// Runs the command and returns the process exit code: 0 on success, 3 when
 /// items were skipped, 75 while the plan is not approved.
@@ -23,30 +25,26 @@ pub fn run(engine: &Engine, args: &ApplyArgs, lang: Lang, json: bool) -> ExitCod
         }
         // The one body for exit 75: what an agent tells the human.
         Err(EngineError::PendingApproval(hash)) => output::pending_approval(hash),
-        Err(e) => {
-            let detail = e.to_string();
-            output::error(lang, e.code(), &[("command", "apply"), ("detail", &detail)])
-        }
+        Err(e) => output::engine_error(lang, &e),
     }
 }
 
 /// `target` is a plan file, or a plan hash of a stored plan.
 fn execute(engine: &Engine, target: &Path) -> Result<ApplyReport, EngineError> {
-    if target.is_file() {
-        let text = std::fs::read_to_string(target)
-            .map_err(|e| EngineError::InvalidPlan(format!("{}: {e}", target.display())))?;
-        let plan: Plan =
-            serde_json::from_str(&text).map_err(|e| EngineError::InvalidPlan(e.to_string()))?;
-        return engine.apply_plan(&plan);
+    let loaded = match load_plan_target(target) {
+        // `apply` has always reported an unusable target as an invalid plan.
+        Err(EngineError::Port(PortError::NotFound(_))) => {
+            return Err(EngineError::InvalidPlan(format!(
+                "{}: not a plan file or plan hash",
+                target.display()
+            )));
+        }
+        other => other?,
+    };
+    match loaded {
+        Target::Plan(plan) => engine.apply_plan(&plan),
+        Target::Hash(hash) => engine.apply(&hash),
     }
-    let hash = target.to_string_lossy();
-    if hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return engine.apply(&PlanHash(hash.to_ascii_lowercase()));
-    }
-    Err(EngineError::InvalidPlan(format!(
-        "{}: not a plan file or plan hash",
-        target.display()
-    )))
 }
 
 fn exit_code(report: &ApplyReport) -> ExitCode {
@@ -67,12 +65,12 @@ fn render(report: &ApplyReport, lang: Lang) -> String {
     line(format(
         lang,
         "apply.freed_now",
-        &[("size", &output::human_size(report.freed_now))],
+        &[("size", &display::size(report.freed_now))],
     ));
     line(format(
         lang,
         "apply.pending_trash",
-        &[("size", &output::human_size(report.pending_trash))],
+        &[("size", &display::size(report.pending_trash))],
     ));
     if !report.skipped.is_empty() {
         line(format(
@@ -101,7 +99,9 @@ fn render(report: &ApplyReport, lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kitx9_sweep_core::{Approval, ApprovedBy, Bytes, Category, Item, ItemId, Os, PlanAction};
+    use kitx9_sweep_core::{
+        Approval, ApprovedBy, Bytes, Category, Item, ItemId, Os, Plan, PlanAction, PlanHash,
+    };
     use kitx9_sweep_core::{PlanItem, Risk, RuleId, Timestamp};
     use kitx9_sweep_engine::ports::{Clock, FileSystem, StateStore};
     use kitx9_sweep_engine::testing::FakeWorld;
@@ -195,5 +195,27 @@ mod tests {
             plan: "nope".into(),
         };
         assert_eq!(run(&w.engine, &a, Lang::En, true).code(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_a_plan_file_that_is_a_link() {
+        let (w, plan) = world_with_plan(false);
+        approve(&w, &plan);
+        let dir = std::env::temp_dir().join(format!("kitx9-apply-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let real = dir.join("plan.json");
+        std::fs::write(&real, serde_json::to_vec(&plan).unwrap()).unwrap();
+        let link = dir.join("link.json");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+
+        let via_link = ApplyArgs { plan: link };
+        assert_eq!(run(&w.engine, &via_link, Lang::En, true).code(), 1);
+        assert!(w.trash.tickets().is_empty(), "nothing was applied");
+        // The same plan through its real path is applied.
+        let direct = ApplyArgs { plan: real };
+        assert_eq!(run(&w.engine, &direct, Lang::En, true).code(), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

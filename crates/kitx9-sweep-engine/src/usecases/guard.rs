@@ -180,10 +180,7 @@ impl Engine {
         for src in user_rules {
             list.extend_from_user(src, self.vars())?;
         }
-        let ci = matches!(
-            self.os(),
-            kitx9_sweep_core::Os::Macos | kitx9_sweep_core::Os::Windows
-        );
+        let ci = self.os().case_insensitive();
         Ok(Guard::new(list, self.vars().get(Var::Temp).cloned(), ci))
     }
 

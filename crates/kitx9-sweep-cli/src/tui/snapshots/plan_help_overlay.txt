@@ -1,8 +1,8 @@
  kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
 ┌ Plans (1) ────────────┐┌ Plan c9e463df2082 ──────────────────────────────────┐
-│c9e463df        Pending││Hash:    c9e463df2082                                │
-│  1 item        1.5 GiB││Created: 2026-12-06 00:00                            │
-│                       ││Expires: 2026-12-07 00:00 (in 24 h)                  │
+│c9e463df2082    Pending││Hash:    c9e463df2082                                │
+│  1 item        1.5 GiB││Created: 2026-12-06 00:00 +00:00                     │
+│                       ││Expires: 2026-12-07 00:00 +00:00 (in 24 h)           │
 │                       ││Status:  Pending approval                            │
 │       ┌ Keys ────────────────────────────────────────────────────────┐       │
 │       │1-4 / Tab       switch screen                                 │───────│

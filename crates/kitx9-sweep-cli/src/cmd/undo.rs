@@ -5,7 +5,6 @@ use kitx9_sweep_core::{ExitCode, Lang, RunId};
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::usecases::undo::{UndoEntry, UndoOutcome, UndoReport};
 
-use crate::commands::engine_error;
 use crate::output;
 
 pub fn run(engine: &Engine, run_id: &str, lang: Lang, json: bool) -> ExitCode {
@@ -18,7 +17,7 @@ pub fn run(engine: &Engine, run_id: &str, lang: Lang, json: bool) -> ExitCode {
             }
             report.exit_code()
         }
-        Err(e) => engine_error(lang, &e),
+        Err(e) => output::engine_error(lang, &e),
     }
 }
 

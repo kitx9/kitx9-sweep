@@ -9,6 +9,7 @@ pub mod approval;
 pub mod audit;
 pub mod canonical;
 pub mod category;
+pub mod display;
 pub mod error;
 pub mod exit;
 pub mod i18n;

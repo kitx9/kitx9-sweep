@@ -63,7 +63,7 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
     };
     match result {
         Ok(()) => ExitCode::Success,
-        Err(e) => engine_error(lang, &e),
+        Err(e) => output::engine_error(lang, &e),
     }
 }
 
@@ -76,15 +76,6 @@ fn scan_request(args: &ScanArgs) -> ScanRequest {
         },
         roots: args.roots.clone(),
     }
-}
-
-pub(crate) fn engine_error(lang: Lang, e: &EngineError) -> ExitCode {
-    if let EngineError::PendingApproval(hash) = e {
-        return output::pending_approval(hash.clone());
-    }
-    let args = e.message_args();
-    let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    output::error(lang, e.code(), &args)
 }
 
 fn command_name(command: &Command) -> String {

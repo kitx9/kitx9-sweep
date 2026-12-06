@@ -246,7 +246,7 @@ impl Engine {
 /// Windows), empty and `.` parts are dropped, and case is folded on Windows
 /// and macOS. Never a plain string prefix test.
 fn components(os: Os, path: &str) -> Vec<String> {
-    let ci = matches!(os, Os::Macos | Os::Windows);
+    let ci = os.case_insensitive();
     path.split(|c| c == '/' || (os == Os::Windows && c == '\\'))
         .filter(|p| !p.is_empty() && *p != ".")
         .map(|p| if ci { p.to_lowercase() } else { p.to_owned() })
@@ -342,7 +342,7 @@ struct Links {
 
 impl Ctx<'_> {
     fn case_insensitive(&self) -> bool {
-        matches!(self.os, Os::Macos | Os::Windows)
+        self.os.case_insensitive()
     }
 
     /// Expands `*` components of a template path by listing directories.

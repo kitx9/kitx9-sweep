@@ -5,40 +5,28 @@
 //! is deliberately no flag that skips the prompt, and no agent command or MCP
 //! tool reaches this handler.
 
-use std::fs;
-use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
-use std::path::Path;
+use std::io::{self, BufRead, BufReader, IsTerminal, Write};
 use std::sync::Mutex;
 
+use kitx9_sweep_core::display::{duration, size};
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::{
-    Approval, ApprovedBy, ErrorCode, ExitCode, Lang, Plan, PlanAction, PlanHash, Timestamp,
+    Approval, ApprovedBy, ErrorCode, ExitCode, Lang, Plan, PlanAction, Timestamp,
 };
+use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortError, PortResult};
-use kitx9_sweep_engine::{Engine, EngineError};
 
-use crate::output::{self, human_size};
-
-/// Plan files larger than this are refused unread.
-const MAX_PLAN_FILE_BYTES: u64 = 16 * 1024 * 1024;
-
-/// What the user named on the command line.
-#[derive(Debug)]
-pub enum Target {
-    /// A plan already in the state store.
-    Hash(PlanHash),
-    /// A plan read from a file.
-    Plan(Box<Plan>),
-}
+use crate::output;
+use crate::plan_file::{Target, load_plan_target};
 
 pub fn run(engine: &Engine, target: &str, lang: Lang, json: bool) -> ExitCode {
     // Checked first, before any file or state is read.
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         return output::error(lang, ErrorCode::ApprovalNeedsTty, &[]);
     }
-    let target = match resolve(target) {
+    let target = match load_plan_target(target) {
         Ok(t) => t,
-        Err((code, detail)) => return output::error(lang, code, &[("detail", &detail)]),
+        Err(e) => return output::engine_error(lang, &e),
     };
     let approver = TtyApprover::new(lang, BufReader::new(io::stdin()), io::stdout());
     let result = match &target {
@@ -58,80 +46,15 @@ pub fn run(engine: &Engine, target: &str, lang: Lang, json: bool) -> ExitCode {
                         "approve.approved",
                         &[
                             ("hash", approval.plan_hash.as_str()),
-                            (
-                                "duration",
-                                &output::duration(lang, now, approval.expires_at)
-                            ),
+                            ("duration", &duration(lang, now, approval.expires_at)),
                         ],
                     )
                 );
             }
             ExitCode::Success
         }
-        Err(e) => engine_error(lang, &e),
+        Err(e) => output::engine_error(lang, &e),
     }
-}
-
-fn engine_error(lang: Lang, e: &EngineError) -> ExitCode {
-    if let EngineError::PendingApproval(hash) = e {
-        return output::pending_approval(hash.clone());
-    }
-    output::error(lang, e.code(), &[("detail", &e.to_string())])
-}
-
-/// A full plan hash: 64 lowercase hex characters.
-pub fn is_plan_hash(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-/// An existing path is a plan file; otherwise the argument must be a full
-/// plan hash. Links are never followed.
-pub fn resolve(target: &str) -> Result<Target, (ErrorCode, String)> {
-    let path = Path::new(target);
-    match fs::symlink_metadata(path) {
-        Ok(meta) => {
-            if meta.file_type().is_symlink() {
-                return Err((
-                    ErrorCode::InvalidPlan,
-                    format!("refusing to follow link {target}"),
-                ));
-            }
-            if !meta.is_file() {
-                return Err((ErrorCode::InvalidPlan, format!("{target} is not a file")));
-            }
-            read_plan(path).map(|p| Target::Plan(Box::new(p)))
-        }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            if is_plan_hash(target) {
-                Ok(Target::Hash(PlanHash(target.to_owned())))
-            } else {
-                Err((ErrorCode::NotFound, target.to_owned()))
-            }
-        }
-        Err(e) => Err(io_error(target, &e)),
-    }
-}
-
-fn read_plan(path: &Path) -> Result<Plan, (ErrorCode, String)> {
-    let shown = path.display().to_string();
-    let file = fs::File::open(path).map_err(|e| io_error(&shown, &e))?;
-    let mut bytes = Vec::new();
-    file.take(MAX_PLAN_FILE_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| io_error(&shown, &e))?;
-    if bytes.len() as u64 > MAX_PLAN_FILE_BYTES {
-        return Err((ErrorCode::InvalidPlan, format!("{shown} is too large")));
-    }
-    serde_json::from_slice(&bytes).map_err(|e| (ErrorCode::InvalidPlan, e.to_string()))
-}
-
-fn io_error(target: &str, e: &io::Error) -> (ErrorCode, String) {
-    let code = if e.kind() == io::ErrorKind::PermissionDenied {
-        ErrorCode::PermissionDenied
-    } else {
-        ErrorCode::Internal
-    };
-    (code, format!("{target}: {e}"))
 }
 
 /// Approves on an interactive terminal: shows the plan, then asks the human
@@ -184,7 +107,7 @@ impl<R: BufRead + Send, W: Write + Send> Approver for TtyApprover<R, W> {
 
         let mut line = String::new();
         let read = input.read_line(&mut line).map_err(io_err)?;
-        if read == 0 || !line.trim().eq_ignore_ascii_case(&code) {
+        if read == 0 || !plan.plan_hash.matches_code(&line) {
             if read == 0 {
                 writeln!(out).map_err(io_err)?;
             }
@@ -213,7 +136,7 @@ pub fn render_summary(plan: &Plan, now: Timestamp, lang: Lang) -> String {
     out.push_str(&format(
         lang,
         "approve.expires",
-        &[("duration", &output::duration(lang, now, plan.expires_at))],
+        &[("duration", &duration(lang, now, plan.expires_at))],
     ));
     out.push_str("\n\n");
     for p in &plan.items {
@@ -232,7 +155,7 @@ pub fn render_summary(plan: &Plan, now: Timestamp, lang: Lang) -> String {
             lang,
             "approve.item",
             &[
-                ("size", &human_size(p.item.bytes.bytes_reclaimable)),
+                ("size", &size(p.item.bytes.bytes_reclaimable)),
                 ("risk", &text(lang, &p.item.risk.label_key())),
                 ("path", &p.item.path),
                 ("action", &action),
@@ -246,11 +169,8 @@ pub fn render_summary(plan: &Plan, now: Timestamp, lang: Lang) -> String {
         "approve.totals",
         &[
             ("items", &plan.totals.items.to_string()),
-            (
-                "reclaimable",
-                &human_size(plan.totals.bytes.bytes_reclaimable),
-            ),
-            ("logical", &human_size(plan.totals.bytes.bytes_logical)),
+            ("reclaimable", &size(plan.totals.bytes.bytes_reclaimable)),
+            ("logical", &size(plan.totals.bytes.bytes_logical)),
         ],
     ));
     out.push_str("\n\n");
@@ -357,17 +277,5 @@ mod tests {
         assert!(s.contains("pnpm store prune"));
         assert!(s.contains("24 h 0 min"));
         assert!(s.contains("2 items"), "{s}");
-    }
-
-    #[test]
-    fn targets_are_hashes_or_existing_files() {
-        let h = "ab".repeat(32);
-        assert!(matches!(resolve(&h), Ok(Target::Hash(x)) if x.0 == h));
-        assert!(matches!(
-            resolve("/nonexistent/kitx9-sweep/plan.json"),
-            Err((ErrorCode::NotFound, _))
-        ));
-        assert!(!is_plan_hash(&"AB".repeat(32)));
-        assert!(!is_plan_hash("abcd"));
     }
 }

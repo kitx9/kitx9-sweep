@@ -26,17 +26,18 @@ describe('formatPath', () => {
 });
 
 describe('formatTime', () => {
-  it('formats with the app language, not the OS locale', () => {
+  it('shows local time with the UTC offset, whatever the language', () => {
     const ts = Date.UTC(2026, 0, 5, 12, 0);
-    const en = formatTime(ts, 'en');
-    const vi = formatTime(ts, 'vi');
-    expect(en).toBe(
-      new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(ts),
-    );
-    expect(vi).toBe(
-      new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(ts),
-    );
+    const d = new Date(ts);
+    const off = -d.getTimezoneOffset();
+    const sign = off < 0 ? '-' : '+';
+    const hh = String(Math.trunc(Math.abs(off) / 60)).padStart(2, '0');
+    const mm = String(Math.abs(off) % 60).padStart(2, '0');
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const expected = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())} ${sign}${hh}:${mm}`;
+    expect(formatTime(ts)).toBe(expected);
     currentLang.value = 'vi';
-    expect(formatTime(ts)).toBe(vi);
+    expect(formatTime(ts)).toBe(expected);
+    expect(formatTime(ts)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{2}:\d{2}$/);
   });
 });

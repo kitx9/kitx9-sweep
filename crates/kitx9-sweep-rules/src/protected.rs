@@ -244,7 +244,7 @@ impl ProtectedList {
     }
 
     fn case_insensitive(&self) -> bool {
-        matches!(self.os, Os::Macos | Os::Windows)
+        self.os.case_insensitive()
     }
 
     /// Returns why `path` is protected, or `None`.

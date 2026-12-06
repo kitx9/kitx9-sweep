@@ -1,8 +1,8 @@
  kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
 ┌ Plans (1) ────────────┐┌ Plan 0367e2283185 ──────────────────────────────────┐
-│0367e228        Pending││Hash:    0367e2283185                                │
-│  2 items      ~2.3 GiB││Created: 2026-12-06 00:00                            │
-│                       ││Expires: 2026-12-07 00:00 (in 23 h)                  │
+│0367e2283185    Pending││Hash:    0367e2283185                                │
+│  2 items      ~2.3 GiB││Created: 2026-12-06 00:00 +00:00                     │
+│                       ││Expires: 2026-12-07 00:00 +00:00 (in 23 h)           │
 │                       ││Status:  Pending approval                            │
 │                       ││Totals:  2 items, ~2.3 GiB reclaimable (~ = estimate)│
 │                       ││─────────────────────────────────────────────────────│

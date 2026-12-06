@@ -16,7 +16,7 @@ Moved to the trash (1):
 
 
 
-Approved by tui at 2026-12-06 00:00 UTC. The approval expires in 24 h 0 min.
+Approved by tui at 2026-12-06 00:00 +00:00. The approval expires in 24 h 0 min.
 Press a to apply now, or let the agent apply it.
 
 

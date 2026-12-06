@@ -5,19 +5,18 @@ use ratatui::layout::{Alignment, Constraint, Flex, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Wrap};
 
+use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::{Lang, Risk};
 
 use super::theme::Theme;
 
-pub use crate::output::human_size;
-
 /// A size as shown in a column: `~` marks an estimate.
 pub fn size_label(bytes: u64, estimate: bool) -> String {
     if estimate {
-        format!("~{}", human_size(bytes))
+        format!("~{}", display::size(bytes))
     } else {
-        human_size(bytes)
+        display::size(bytes)
     }
 }
 
