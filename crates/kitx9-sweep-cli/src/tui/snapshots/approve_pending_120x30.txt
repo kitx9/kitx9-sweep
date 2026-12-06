@@ -22,7 +22,7 @@ Moved to the trash (1):
 
 
 
-Type the 4-character confirmation code shown when the plan was created, then press Enter.
+Type 25AD to approve this plan, or anything else to cancel:
 Code: [ ____ ]
 
 

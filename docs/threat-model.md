@@ -41,13 +41,11 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    cannot approve. The TUI and desktop app approve by direct interaction.
    `kitx9-sweep agent …` and the MCP server have no approval path, and their
    code never receives an `Approver`.
-   TUI approval differs from TTY approval in one way: the Approve screen
-   never prints the confirmation code. The human reads it where the plan was
-   made (the Scan screen or the agent's pending-approval report) and types it
-   from there, so the check is a retype from another channel instead of a
-   copy of the prompt. The code input starts empty and is never prefilled,
-   three wrong codes lock the plan until the TUI restarts, and the approver
-   exists only inside the Approve screen and records `by: tui`.
+   TUI approval works like TTY approval: the Approve screen shows the code
+   with the same prompt and the human types it. The code input starts empty
+   and is never prefilled, three wrong codes lock the plan until the TUI
+   restarts, and the approver exists only inside the Approve screen and
+   records `by: tui`.
 3. **Exit 75** tells an agent to wait for a human instead of retrying in a
    tight loop or looking for workarounds.
 4. **Re-verification before every action**: identity (device, inode), size

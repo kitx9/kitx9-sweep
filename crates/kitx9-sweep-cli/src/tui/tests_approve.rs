@@ -211,7 +211,7 @@ fn three_wrong_codes_lock_the_plan_even_for_the_right_code() {
 }
 
 #[test]
-fn the_code_input_starts_empty_and_the_code_is_not_offered() {
+fn the_code_is_shown_but_the_input_starts_empty() {
     let mut h = Harness::new(sample_items());
     let hash = make_plan(&h);
     let code = hash.confirmation_code();
@@ -219,6 +219,10 @@ fn the_code_input_starts_empty_and_the_code_is_not_offered() {
     assert_eq!(h.app.screens.approve.typed_for_test(), "");
     let screen = h.screen(80, 24);
     assert!(screen.contains("[ ____ ]"), "{screen}");
+    assert!(
+        screen.contains(&format!("Type {code} to approve")),
+        "{screen}"
+    );
     assert!(!screen.contains(&format!("[ {code} ]")));
     // Enter on an empty input approves nothing.
     h.press(KeyCode::Enter);
