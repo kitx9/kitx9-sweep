@@ -13,7 +13,7 @@ use kitx9_sweep_core::{
 use kitx9_sweep_engine::ports::Approver;
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanRequest};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
-use kitx9_sweep_engine::usecases::runs::RunSummary;
+use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
 use kitx9_sweep_engine::usecases::undo::UndoReport;
 use kitx9_sweep_engine::{Engine, EngineError};
@@ -50,6 +50,7 @@ pub trait TuiBackend: Send + Sync + fmt::Debug {
     fn approve(&self, hash: &PlanHash, approver: &dyn Approver) -> BackendResult<Approval>;
     fn apply(&self, hash: &PlanHash) -> BackendResult<ApplyReport>;
     fn runs(&self) -> BackendResult<Vec<RunSummary>>;
+    fn run_detail(&self, run_id: &RunId) -> BackendResult<RunDetail>;
     fn undo(&self, run_id: &RunId) -> BackendResult<UndoReport>;
     fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport>;
     /// One stored plan with its approval state, as of now.
@@ -175,6 +176,10 @@ impl TuiBackend for EngineBackend {
 
     fn runs(&self) -> BackendResult<Vec<RunSummary>> {
         Ok(self.engine.list_runs()?)
+    }
+
+    fn run_detail(&self, run_id: &RunId) -> BackendResult<RunDetail> {
+        Ok(self.engine.show_run(run_id)?)
     }
 
     fn undo(&self, run_id: &RunId) -> BackendResult<UndoReport> {

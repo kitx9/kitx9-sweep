@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+Run            Time             Plan     By     Items     Freed   Pending Undone
+run-003        2026-12-06 05:00 a1b2c3d4 tui        2       0 B   2.5 MiB no
+run-002        2026-12-06 02:00 bbbbbbbb policy     0       0 B       0 B yes
+run-001        2026-12-06 00:00 f6fb3fcf tty        3   4.0 MiB   1.5 MiB no
+
+
+
+
+
+
+┌ Run run-001 ─────────────────────────────────────────────────────────────────┐
+│Time: 2026-12-06 00:00  Plan: f6fb3fcf  By: tty  Status: partial              │
+│Items: 3  Freed: 4.0 MiB  Pending trash: 1.5 MiB                              │
+│Path                                         Outcome                      Size│
+│~/.npm/_cacache                              trashed                   1.5 MiB│
+│~/go/pkg/mod                                 native (exit 0)                 -│
+│~/.cache/mozilla/firefox                     skipped (in use by a …          -│
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+j/k scroll  Esc back  u undo  P purge  r reload  ? help  q quit

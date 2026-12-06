@@ -53,13 +53,6 @@ fn snapshot_help_overlay() {
 }
 
 #[test]
-fn snapshot_placeholder_screen() {
-    let mut h = Harness::new(sample_items());
-    h.type_str("4");
-    assert_snapshot("runs_placeholder", &h.screen(80, 24));
-}
-
-#[test]
 fn no_color_renders_without_any_color() {
     let mut h = Harness::with_theme(sample_items(), Theme::plain());
     for check in [false, true] {
@@ -339,7 +332,6 @@ fn number_keys_and_tab_switch_screens() {
     assert_eq!(h.app.active, Screen::Scan);
     h.press(KeyCode::BackTab);
     assert_eq!(h.app.active, Screen::Runs);
-    assert!(h.screen(80, 24).contains("coming soon"));
 }
 
 #[test]

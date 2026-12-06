@@ -24,6 +24,8 @@ mod testing;
 mod tests;
 #[cfg(test)]
 mod tests_approve;
+#[cfg(test)]
+mod tests_runs;
 
 use std::io::{self, IsTerminal};
 use std::sync::Arc;

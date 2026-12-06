@@ -15,7 +15,7 @@ use kitx9_sweep_engine::ports::{Approver, Clock, StateStore};
 use kitx9_sweep_engine::testing::FakeWorld;
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
-use kitx9_sweep_engine::usecases::runs::RunSummary;
+use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::undo::UndoReport;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -33,6 +33,10 @@ pub enum Call {
     Scan,
     Plan(Vec<Item>),
     Explain(String),
+    Runs,
+    RunDetail(RunId),
+    Undo(RunId),
+    Purge(PurgeRequest),
 }
 
 /// A backend over `FakeWorld`: scan returns canned items (and stores them as
@@ -98,14 +102,22 @@ impl TuiBackend for FakeBackend {
     }
 
     fn runs(&self) -> BackendResult<Vec<RunSummary>> {
+        self.record(Call::Runs);
         Ok(self.world.engine.list_runs()?)
     }
 
+    fn run_detail(&self, run_id: &RunId) -> BackendResult<RunDetail> {
+        self.record(Call::RunDetail(run_id.clone()));
+        Ok(self.world.engine.show_run(run_id)?)
+    }
+
     fn undo(&self, run_id: &RunId) -> BackendResult<UndoReport> {
+        self.record(Call::Undo(run_id.clone()));
         Ok(self.world.engine.undo(run_id)?)
     }
 
     fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport> {
+        self.record(Call::Purge(request.clone()));
         Ok(self.world.engine.purge(request)?)
     }
 
