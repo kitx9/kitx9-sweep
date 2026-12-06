@@ -1,9 +1,9 @@
 use std::ffi::CString;
-use std::fs;
+use std::fs::{self, File, OpenOptions};
 use std::io::ErrorKind;
 use std::mem::MaybeUninit;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
 use kitx9_sweep_core::{FileIdentity, Timestamp};
@@ -130,6 +130,40 @@ pub(crate) fn volume_space(path: &Path) -> PortResult<VolumeSpace> {
     Ok(VolumeSpace {
         total_bytes,
         free_bytes,
+    })
+}
+
+/// Creates `dir` and missing parents for private state: mode `0700` on new
+/// directories. An existing `dir` that is a symlink is refused, never followed.
+pub fn create_private_dir(dir: &Path) -> PortResult<()> {
+    match fs::symlink_metadata(dir) {
+        Ok(m) if m.file_type().is_symlink() => {
+            return Err(PortError::IsLink(dir.display().to_string()));
+        }
+        Ok(m) if m.is_dir() => return Ok(()),
+        Ok(_) => return Err(PortError::Io(format!("not a directory: {}", dir.display()))),
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(map_err(dir, e)),
+    }
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    builder.mode(0o700);
+    builder.create(dir).map_err(|e| map_err(dir, e))
+}
+
+/// Opens `path` for appending, creating it with mode `0600` if missing.
+/// `O_NOFOLLOW` makes a symlink at `path` an error (`ELOOP`), so it is
+/// refused rather than written through.
+pub fn open_private_append(path: &Path) -> PortResult<File> {
+    let mut opts = OpenOptions::new();
+    opts.append(true).create(true);
+    opts.custom_flags(libc::O_NOFOLLOW).mode(0o600);
+    opts.open(path).map_err(|e| {
+        if e.raw_os_error() == Some(libc::ELOOP) {
+            PortError::IsLink(path.display().to_string())
+        } else {
+            map_err(path, e)
+        }
     })
 }
 

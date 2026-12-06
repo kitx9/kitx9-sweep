@@ -4,10 +4,6 @@
 # Placeholders are written {name}. Every key here must also exist in vi.toml
 # (enforced by a test in kitx9-sweep-core).
 
-[lang]
-en = "English"
-vi = "Vietnamese"
-
 [cli]
 about = "Agent-first disk cleaner: scan, plan, approve, apply, undo."
 
@@ -129,7 +125,6 @@ expires = "Expires: {at}"
 hash = "Plan hash: {hash}"
 confirm = "Approve with: {command}, then type the code {code}"
 file = "Plan file: {path}"
-free_met = "Target of {size} is met."
 
 [time]
 now = "now"
@@ -161,7 +156,6 @@ unknown_path = "No scan item matches this id or path."
 
 [explain.reason]
 held = "In use by a running process, so it is never planned."
-protected = "On the protected list, so it is never planned."
 min_age = "Modified more recently than the rule's minimum age."
 risk_filter = "Its risk level is not among the selected risks; pass --risk to include it."
 protected_risk = "Protected risk: never part of a plan."
