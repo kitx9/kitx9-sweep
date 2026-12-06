@@ -130,7 +130,7 @@ function installMock(d) {
       policy: { ...a.settings, schema: 'kitx9-sweep/policy@1', created_at: Date.now(), approved_by: 'gui' },
       current: null,
       widens: true,
-      code: '7K2F',
+      code: '7C2F',
     }),
     policy_gaps: () => [],
     run_detail: () => d.run,
