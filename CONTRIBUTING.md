@@ -2,7 +2,7 @@
 
 ## Setup
 
-* Rust stable (edition 2024, MSRV 1.85) and `just`.
+* Rust stable (edition 2024, MSRV 1.88) and `just`.
 * Node.js 24 (`apps/desktop/.nvmrc`), `pnpm`, and Tauri v2 OS prerequisites if working on `apps/desktop/`.
 * Optional, to cross-check other OSes from your machine:
   `rustup target add x86_64-pc-windows-msvc x86_64-unknown-linux-gnu aarch64-apple-darwin`.

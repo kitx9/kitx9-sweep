@@ -105,10 +105,10 @@ impl FsStateStore {
                 continue;
             }
             let name = entry.file_name();
-            if let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".json")) {
-                if check_id(id).is_ok() {
-                    ids.push(id.to_owned());
-                }
+            if let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".json"))
+                && check_id(id).is_ok()
+            {
+                ids.push(id.to_owned());
             }
         }
         ids.sort();

@@ -34,12 +34,10 @@ pub fn shorten_path(path: &str, home: Option<&str>, max: usize) -> String {
     if let Some(home) = home
         .map(|h| h.trim_end_matches(['/', '\\']))
         .filter(|h| !h.is_empty())
+        && let Some(rest) = path.strip_prefix(home)
+        && (rest.is_empty() || rest.starts_with(['/', '\\']))
     {
-        if let Some(rest) = path.strip_prefix(home) {
-            if rest.is_empty() || rest.starts_with(['/', '\\']) {
-                shown = format!("~{rest}");
-            }
-        }
+        shown = format!("~{rest}");
     }
     let len = shown.chars().count();
     if len <= max {

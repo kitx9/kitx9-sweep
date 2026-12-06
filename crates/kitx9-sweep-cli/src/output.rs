@@ -133,10 +133,11 @@ pub fn render_scan(items: &[Item], lang: Lang) -> String {
                 ],
             ));
             out.push('\n');
-            if !item.selected && item.held_by.is_empty() {
-                if let Some(cost) = item.cost_key.as_deref().filter(|k| k.starts_with("scan.")) {
-                    out.push_str(&format!("      {}\n", text(lang, cost)));
-                }
+            if !item.selected
+                && item.held_by.is_empty()
+                && let Some(cost) = item.cost_key.as_deref().filter(|k| k.starts_with("scan."))
+            {
+                out.push_str(&format!("      {}\n", text(lang, cost)));
             }
         }
     }

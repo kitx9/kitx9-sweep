@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-* Rust stable, edition 2024, MSRV 1.85.
+* Rust stable, edition 2024, MSRV 1.88.
 * [`just`](https://just.systems) for the task shortcuts (optional; each target is a plain cargo command).
 * Nightly Rust and `cargo-fuzz`, only for fuzzing.
 * Node.js 24 (see `apps/desktop/.nvmrc`), `pnpm`, and Tauri v2 OS prerequisites, only for the desktop app (`apps/desktop/`).
