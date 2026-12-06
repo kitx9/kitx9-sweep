@@ -21,4 +21,4 @@
 │                       ││                                                     │
 │                       ││                                                     │
 └───────────────────────┘└─────────────────────────────────────────────────────┘
-Tab pane  Enter approve  r reload  d hide expired  ? help  q quit
+Left/Right pane  Enter approve  r reload  d hide expired  ? help  q quit

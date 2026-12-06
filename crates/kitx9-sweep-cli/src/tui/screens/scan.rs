@@ -582,8 +582,11 @@ impl ScanScreen {
         }
         lines.push(Line::default());
         lines.push(Line::styled(text(lang, "tui.explain.close"), theme.dim()));
-        let height = (lines.len() as u16 + 2).min(area.height);
-        let rect = widgets::centered(area, area.width.min(76), height);
+        let box_w = area.width.min(76);
+        let inner_w = box_w.saturating_sub(2);
+        let wrapped_h = widgets::wrapped_height(&lines, inner_w);
+        let height = wrapped_h.saturating_add(2).min(area.height);
+        let rect = widgets::centered(area, box_w, height);
         let inner = widgets::popup(frame, rect, theme, &text(lang, "tui.explain.title"));
         frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
     }

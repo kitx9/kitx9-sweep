@@ -346,19 +346,25 @@ impl App {
         let keys: Vec<(&str, &str)> = if screen_keys.is_empty() {
             DEFAULT_KEYS.to_vec()
         } else {
-            let mut out = vec![("1-4", "tui.help.screens")];
+            let mut out = vec![("1-4 / Tab", "tui.help.screens")];
             out.extend(screen_keys);
             out.push(("?", "tui.help.help"));
             out.push(("q / Esc", "tui.help.quit"));
             out
         };
+        let key_w = keys
+            .iter()
+            .map(|(k, _)| k.chars().count() + 2)
+            .max()
+            .unwrap_or(14)
+            .max(14);
         let rect = widgets::centered(area, 64, keys.len() as u16 + 4);
         let inner = widgets::popup(frame, rect, &self.theme, &text(self.lang, "tui.help.title"));
         let mut lines: Vec<Line> = keys
             .iter()
             .map(|(k, d)| {
                 Line::from(vec![
-                    Span::styled(widgets::fit(k, 14), self.theme.accent()),
+                    Span::styled(widgets::fit(k, key_w), self.theme.accent()),
                     Span::raw(text(self.lang, d)),
                 ])
             })

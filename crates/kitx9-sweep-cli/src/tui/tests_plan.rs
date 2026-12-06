@@ -275,7 +275,7 @@ fn up_down_select_plans_and_load_detail() {
 }
 
 #[test]
-fn tab_and_shift_tab_switch_between_list_and_items() {
+fn left_right_and_hl_switch_between_list_and_items() {
     let mut h = Harness::new(vec![]);
     let t0 = h.backend.world.clock.now();
     let p1 = save_plan(
@@ -312,8 +312,8 @@ fn tab_and_shift_tab_switch_between_list_and_items() {
     open_plan_screen(&mut h);
     assert!(h.screen(80, 24).contains(&p2.plan_hash.as_str()[..12]));
 
-    // Tab switches focus to the items pane: Down moves within items, not plans.
-    h.press(KeyCode::Tab);
+    // Right / l switches focus to the items pane: Down moves within items, not plans.
+    h.press(KeyCode::Right);
     assert_eq!(h.app.active, Screen::Plan);
     h.press(KeyCode::Down);
     assert!(
@@ -321,11 +321,45 @@ fn tab_and_shift_tab_switch_between_list_and_items() {
         "selected plan stays the same while scrolling items"
     );
 
-    // Shift-Tab switches focus back to the plan list: Down now selects p1.
-    h.press(KeyCode::BackTab);
+    // Left / h switches focus back to the plan list: Down now selects p1.
+    h.press(KeyCode::Left);
     assert_eq!(h.app.active, Screen::Plan);
     h.press(KeyCode::Down);
     assert!(h.screen(80, 24).contains(&p1.plan_hash.as_str()[..12]));
+
+    // `l` and `h` work identically to Right and Left.
+    h.press(KeyCode::Char('l'));
+    assert_eq!(h.app.active, Screen::Plan);
+    h.press(KeyCode::Down);
+    assert!(h.screen(80, 24).contains(&p1.plan_hash.as_str()[..12]));
+
+    h.press(KeyCode::Char('h'));
+    h.press(KeyCode::Up);
+    assert!(h.screen(80, 24).contains(&p2.plan_hash.as_str()[..12]));
+}
+
+#[test]
+fn tab_and_shift_tab_switch_screens_even_with_plans() {
+    let mut h = Harness::new(vec![]);
+    let t0 = h.backend.world.clock.now();
+    save_plan(
+        &h,
+        t0,
+        vec![plan_item_trash(
+            "/home/u/.npm/_cacache",
+            Category::Node,
+            "node.npm-cache",
+            Risk::Regenerable,
+            512,
+        )],
+    );
+    open_plan_screen(&mut h);
+    h.press(KeyCode::Tab);
+    assert_eq!(h.app.active, Screen::Approve);
+    h.press(KeyCode::BackTab);
+    assert_eq!(h.app.active, Screen::Plan);
+    h.press(KeyCode::BackTab);
+    assert_eq!(h.app.active, Screen::Scan);
 }
 
 #[test]
@@ -461,6 +495,31 @@ fn d_hides_expired_plan_view_only_and_refuses_active() {
     assert!(
         h.backend.world.state.load_plan(&expired.plan_hash).is_ok(),
         "hiding never deletes the plan file"
+    );
+}
+
+#[test]
+fn plan_meta_wraps_long_totals_without_clipping() {
+    let mut h = Harness::new(vec![]);
+    let t0 = h.backend.world.clock.now();
+    let mut items = Vec::new();
+    for i in 0..10 {
+        items.push(plan_item_native(
+            &format!("/home/u/.cache/item-{i}"),
+            Category::Node,
+            "node.pnpm-store",
+            Risk::Redownload,
+            1024,
+            "pnpm",
+            &["store", "prune"],
+        ));
+    }
+    save_plan(&h, t0, items);
+    open_plan_screen(&mut h);
+    let screen = h.screen(80, 24);
+    assert!(
+        screen.contains("estimate)"),
+        "estimate legend must not be clipped at 80 cols:\n{screen}"
     );
 }
 

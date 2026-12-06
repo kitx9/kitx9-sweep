@@ -16,7 +16,7 @@ Moved to the trash (1):
 
 
 
-Type 25AD to approve this plan, or anything else to cancel:
+Type 25AD and press Enter to approve this plan. Esc cancels.
 Code: [ ____ ]
 
 
