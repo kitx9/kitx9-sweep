@@ -111,6 +111,38 @@ describe('ScanPage', () => {
     expect((checkboxes[1]?.element as HTMLInputElement).checked).toBe(true);
   });
 
+  it('does not let the user tick an item with protected content', async () => {
+    const archives = {
+      ...sampleScan.items[1]!,
+      id: 'arch-1',
+      path: '/Users/u/Library/Developer/Xcode/Archives',
+      bytes_reclaimable: 90_000,
+      contains_protected: true,
+      selected: false,
+    };
+    vi.mocked(scan).mockResolvedValue({
+      ...sampleScan,
+      items: [archives, sampleScan.items[0]!],
+    });
+    const router = makeRouter();
+    await router.push('/');
+    await router.isReady();
+
+    const wrapper = mount(ScanPage, { global: { plugins: [router] } });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Has protected files, never planned');
+    // Archives is the largest item, so it sorts first.
+    const box = wrapper.findAll('input[type="checkbox"]')[0]!;
+    expect((box.element as HTMLInputElement).disabled).toBe(true);
+    await box.trigger('change');
+    const createBtn = wrapper.findAll('button').find((b) => b.text().startsWith('Create plan'));
+    vi.mocked(createPlan).mockRejectedValue(new Error('stop'));
+    await createBtn?.trigger('click');
+    await flushPromises();
+    expect(createPlan).toHaveBeenCalledWith(['go-1']);
+  });
+
   it('opens the explain panel when Explain is clicked', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const explainResult: ExplainView = {

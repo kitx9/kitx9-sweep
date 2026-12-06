@@ -166,6 +166,7 @@ not_selected = "Not selected by the scan: part of it is protected or its age cou
 too_small = "Smaller than the minimum size."
 too_new = "Modified more recently than the age limit."
 not_in_plan = "It qualifies, but no saved plan contains it. Run plan."
+contains_protected = "Part of it is protected (for example a credentials file), so it is never planned."
 contains_others = "It contains scanned items that are not in this plan, so trashing it would take them too."
 
 [runs]
@@ -557,6 +558,7 @@ plan_empty = "None of the ticked items can be planned."
 plan_created = "Plan {code} created."
 plan_failed = "Could not create the plan: {detail}"
 held_by = "In use by {name} (pid {pid})"
+contains_protected = "Has protected files, never planned"
 
 [tui.scan.col]
 item = "Item"

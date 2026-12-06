@@ -166,6 +166,11 @@
         "category": {
           "$ref": "#/$defs/Category"
         },
+        "contains_protected": {
+          "description": "Part of the item is protected: it can never be planned.",
+          "type": "boolean",
+          "default": false
+        },
         "cost": {
           "type": [
             "string",

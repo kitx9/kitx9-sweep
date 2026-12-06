@@ -60,6 +60,17 @@ impl FakeWorld {
         Self::with(vars, RuleSet::embedded().expect("embedded rules are valid"))
     }
 
+    /// A macOS-flavored world with home `/Users/u` and the embedded rules.
+    pub fn macos() -> Self {
+        let vars = PathVars::new(Os::Macos)
+            .with(Var::Home, "/Users/u")
+            .with(Var::Cache, "/Users/u/Library/Caches")
+            .with(Var::Config, "/Users/u/Library/Preferences")
+            .with(Var::Data, "/Users/u/Library/Application Support")
+            .with(Var::Temp, "/tmp");
+        Self::with(vars, RuleSet::embedded().expect("embedded rules are valid"))
+    }
+
     pub fn with(vars: PathVars, rules: RuleSet) -> Self {
         let fs = Arc::new(FakeFileSystem::new());
         let trash = Arc::new(FakeTrash::new(fs.clone()));

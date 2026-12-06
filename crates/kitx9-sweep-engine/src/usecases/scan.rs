@@ -441,7 +441,7 @@ impl Ctx<'_> {
 
         let estimate_os = self.os == Os::Macos;
         let mut newest = meta.identity.mtime.unix_ms();
-        let (bytes, selected_ok) = if held.is_empty() {
+        let (bytes, contains_protected) = if held.is_empty() {
             let w = self.walk(path, meta.kind, meta.allocated, meta.identity.size);
             newest = newest.max(w.newest);
             (
@@ -450,7 +450,7 @@ impl Ctx<'_> {
                     bytes_reclaimable: w.reclaimable,
                     estimate: estimate_os || w.partial,
                 },
-                !w.skipped_protected,
+                w.skipped_protected,
             )
         } else {
             // Held: never descend; sizes unknown.
@@ -489,8 +489,12 @@ impl Ctx<'_> {
             bytes,
             reason_key: rule.reason_key.clone(),
             cost_key,
-            selected: held.is_empty() && selected_ok && !too_young && rule.risk.auto_selectable(),
+            selected: held.is_empty()
+                && !contains_protected
+                && !too_young
+                && rule.risk.auto_selectable(),
             held_by: held,
+            contains_protected,
             identity: Some(meta.identity),
         })
     }
@@ -894,6 +898,7 @@ linux = ["/c/Google/Chrome/Cache"]
             reason_key: "r".into(),
             cost_key: None,
             held_by: vec![],
+            contains_protected: false,
             identity: None,
             selected: true,
         }

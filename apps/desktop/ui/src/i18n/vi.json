@@ -35,6 +35,7 @@
       "reason": "Lý do & chi phí"
     },
     "heldBy": "Đang được giữ bởi {processes}",
+    "containsProtected": "Có tệp được bảo vệ, không được lập kế hoạch",
     "explainButton": "Giải thích",
     "userDataNote": "Dữ liệu người dùng không bao giờ được chọn sẵn."
   },

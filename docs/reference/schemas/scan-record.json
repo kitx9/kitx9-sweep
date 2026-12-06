@@ -117,6 +117,10 @@
         "category": {
           "$ref": "#/$defs/Category"
         },
+        "contains_protected": {
+          "description": "Set by the scan when the protected list matches something inside the\nitem. Such an item is never planned or applied, whatever its risk or\nhow it was selected.",
+          "type": "boolean"
+        },
         "cost_key": {
           "type": [
             "string",

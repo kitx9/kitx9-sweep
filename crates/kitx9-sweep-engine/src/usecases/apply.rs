@@ -9,13 +9,16 @@ use std::path::Path;
 use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
-    ApplyReport, FileIdentity, Plan, PlanAction, PlanHash, PlanItem, Run, RunEntry, RunId,
-    RunOutcome, RunStatus,
+    ApplyReport, Item, Plan, PlanAction, PlanHash, PlanItem, Run, RunEntry, RunId, RunOutcome,
+    RunStatus,
 };
 
 use crate::ports::{EntryKind, PortError, ToolInvocation};
 use crate::usecases::guard::Guard;
 use crate::{Engine, EngineError};
+
+/// Most entries the apply-time protected check looks at per item.
+const TREE_WALK_BUDGET: u64 = 5_000_000;
 
 /// Time limit for one native cleanup command.
 const NATIVE_TIMEOUT_MS: u64 = 10 * 60 * 1000;
@@ -129,7 +132,7 @@ impl Engine {
             Ok(entry)
         };
 
-        if let Some(outcome) = self.reverify(guard, path, item.identity.as_ref()) {
+        if let Some(outcome) = self.reverify(guard, path, item) {
             return finish(entry(outcome));
         }
 
@@ -193,14 +196,36 @@ impl Engine {
         finish(entry(outcome))
     }
 
+    /// Whether anything below `root` is protected by name or location.
+    /// Links are never followed; running out of budget fails closed.
+    fn tree_has_protected(&self, guard: &Guard, root: &Path) -> bool {
+        let mut stack = vec![root.to_owned()];
+        let mut visited = 0u64;
+        while let Some(dir) = stack.pop() {
+            let entries = match self.ports().fs.read_dir(&dir) {
+                Ok(entries) => entries,
+                // Gone since the scan: nothing below it can be protected.
+                Err(PortError::NotFound(_)) => continue,
+                // Unreadable: it might hide something protected, so fail closed.
+                Err(_) => return true,
+            };
+            for e in entries {
+                visited += 1;
+                if visited > TREE_WALK_BUDGET || guard.protects_entry(&e.path) {
+                    return true;
+                }
+                if e.meta.kind == EntryKind::Dir {
+                    stack.push(e.path);
+                }
+            }
+        }
+        false
+    }
+
     /// Why the item must be skipped now, if it must. Fails closed: a path
     /// that cannot be inspected is never touched.
-    fn reverify(
-        &self,
-        guard: &Guard,
-        path: &Path,
-        planned: Option<&FileIdentity>,
-    ) -> Option<RunOutcome> {
+    fn reverify(&self, guard: &Guard, path: &Path, item: &Item) -> Option<RunOutcome> {
+        let planned = item.identity.as_ref();
         let skip = |reason| Some(RunOutcome::Skipped { reason });
         let meta = match self.ports().fs.symlink_metadata(path) {
             Ok(m) => m,
@@ -220,6 +245,13 @@ impl Engine {
             {
                 return skip(SkipReason::Changed);
             }
+        }
+        // The plan file is untrusted, so the flag is only a hint: look inside
+        // directories again. A walk that cannot finish counts as protected.
+        if item.contains_protected
+            || (meta.kind == EntryKind::Dir && self.tree_has_protected(guard, path))
+        {
+            return skip(SkipReason::Protected);
         }
         match guard.check(path, self.ports().process.as_ref()) {
             Ok(None) => None,
@@ -268,6 +300,7 @@ mod tests {
             reason_key: "rule.go.build-cache.reason".into(),
             cost_key: None,
             held_by: vec![],
+            contains_protected: false,
             identity: Some(identity),
             selected: true,
         }
@@ -494,5 +527,46 @@ mod tests {
             w.engine.apply_plan(&plan),
             Err(EngineError::PlanHashMismatch)
         ));
+    }
+
+    /// A hand-built plan holding a user-data folder with a protected `.env`
+    /// inside is refused, whether or not the plan carries the flag.
+    #[test]
+    fn user_data_item_with_protected_content_is_refused() {
+        use crate::usecases::scan::ScanRequest;
+        let archives = "/Users/u/Library/Developer/Xcode/Archives";
+        for flagged in [true, false] {
+            let w = FakeWorld::macos();
+            w.fs.add_file(format!("{archives}/x/app.xcarchive"), 5000);
+            w.fs.add_file(format!("{archives}/x/.env"), 10);
+            let mut found = w
+                .engine
+                .scan(&ScanRequest::default())
+                .unwrap()
+                .into_iter()
+                .find(|i| i.path == archives)
+                .unwrap();
+            assert_eq!(found.risk, Risk::UserData);
+            assert!(found.contains_protected);
+            found.contains_protected = flagged;
+            let plan = Plan::new(
+                Os::Macos,
+                w.clock.now(),
+                vec![PlanItem {
+                    item: found,
+                    action: PlanAction::Trash,
+                }],
+            );
+            approve(&w, &plan);
+            let report = w.engine.apply_plan(&plan).unwrap();
+            assert_eq!(
+                report.skipped[0].outcome,
+                RunOutcome::Skipped {
+                    reason: SkipReason::Protected
+                },
+                "flagged={flagged}"
+            );
+            assert!(w.trash.tickets().is_empty());
+        }
     }
 }

@@ -106,6 +106,11 @@ pub struct Item {
     pub held_by: Vec<HeldBy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identity: Option<FileIdentity>,
+    /// Set by the scan when the protected list matches something inside the
+    /// item. Such an item is never planned or applied, whatever its risk or
+    /// how it was selected.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub contains_protected: bool,
     /// Whether the item is selected by default for a plan.
     pub selected: bool,
 }

@@ -126,6 +126,8 @@ pub enum Exclusion {
     /// It contains scanned items that are not in the plan, so trashing it
     /// would take them too.
     ContainsOthers,
+    /// Something inside the item is on the protected list.
+    ContainsProtected,
 }
 
 impl Exclusion {
@@ -142,6 +144,7 @@ impl Exclusion {
             Exclusion::TooNew => "too_new",
             Exclusion::NotInPlan => "not_in_plan",
             Exclusion::ContainsOthers => "contains_others",
+            Exclusion::ContainsProtected => "contains_protected",
         }
     }
 
@@ -158,6 +161,7 @@ impl Exclusion {
             Exclusion::TooNew => "explain.reason.too_new",
             Exclusion::NotInPlan => "explain.reason.not_in_plan",
             Exclusion::ContainsOthers => "explain.reason.contains_others",
+            Exclusion::ContainsProtected => "explain.reason.contains_protected",
         }
     }
 }
@@ -220,6 +224,9 @@ impl Engine {
             // Held, or the holders cannot be read: fail closed.
             Ok(Some(_)) | Err(_) => out.push(Exclusion::Held),
         }
+        if item.contains_protected {
+            out.push(Exclusion::ContainsProtected);
+        }
         if item.cost_key.as_deref() == Some(MIN_AGE_KEY) {
             out.push(Exclusion::MinAge);
         }
@@ -227,6 +234,7 @@ impl Engine {
             out.push(Exclusion::RiskFilter);
         } else if item.risk.auto_selectable()
             && !item.selected
+            && !item.contains_protected
             && item.held_by.is_empty()
             && item.cost_key.as_deref() != Some(MIN_AGE_KEY)
         {
@@ -550,6 +558,7 @@ mod tests {
             reason_key: "rule.go.build-cache.reason".into(),
             cost_key: None,
             held_by: vec![],
+            contains_protected: false,
             identity: Some(FileIdentity {
                 device: 1,
                 inode: 1,
@@ -1029,5 +1038,76 @@ mod tests {
             w.engine.load_plan(&p4.plan_hash),
             Err(EngineError::PlanHashMismatch)
         ));
+    }
+
+    const ARCHIVES: &str = "/Users/u/Library/Developer/Xcode/Archives";
+
+    /// A macOS world whose Archives folder holds a protected `.env`.
+    fn archives_world() -> FakeWorld {
+        let w = FakeWorld::macos();
+        w.fs.add_file(format!("{ARCHIVES}/x/app.xcarchive"), 5000);
+        w.fs.add_file(format!("{ARCHIVES}/x/.env"), 10);
+        w
+    }
+
+    #[test]
+    fn scan_flags_an_item_with_protected_content() {
+        let w = archives_world();
+        let items = w.engine.scan(&ScanRequest::default()).unwrap();
+        let archives = items.iter().find(|i| i.path == ARCHIVES).unwrap();
+        assert!(archives.contains_protected);
+        assert!(!archives.selected);
+        assert_eq!(archives.risk, Risk::UserData);
+    }
+
+    #[test]
+    fn contains_protected_is_never_planned_for_any_risk_filter() {
+        let w = archives_world();
+        let items = w.engine.scan(&ScanRequest::default()).unwrap();
+        let all = [
+            Risk::Regenerable,
+            Risk::Redownload,
+            Risk::UserData,
+            Risk::Protected,
+        ];
+        let mut filters: Vec<Vec<Risk>> = vec![vec![], all.to_vec()];
+        filters.extend(all.iter().map(|r| vec![*r]));
+        for risks in filters {
+            let req = PlanRequest {
+                risks: risks.clone(),
+                ..Default::default()
+            };
+            let out = w.engine.plan_from(&items, &req).unwrap();
+            assert!(
+                !paths(&out.plan).contains(&ARCHIVES),
+                "planned with risks {risks:?}"
+            );
+        }
+        // Even a user-selected copy (the TUI and desktop tick user-data
+        // items) stays out.
+        let mut ticked = items.clone();
+        for i in &mut ticked {
+            i.selected = true;
+        }
+        let req = PlanRequest {
+            risks: all.to_vec(),
+            ..Default::default()
+        };
+        let out = w.engine.plan_from(&ticked, &req).unwrap();
+        assert!(!paths(&out.plan).contains(&ARCHIVES));
+    }
+
+    #[test]
+    fn explain_names_the_protected_content() {
+        let w = archives_world();
+        w.engine.scan_and_save(&ScanRequest::default()).unwrap();
+        let e = w.engine.explain(ARCHIVES).unwrap();
+        assert!(e.reasons.contains(&Exclusion::ContainsProtected));
+        assert!(!e.reasons.contains(&Exclusion::NotSelected));
+        assert_eq!(
+            Exclusion::ContainsProtected.message_key(),
+            "explain.reason.contains_protected"
+        );
+        assert_eq!(Exclusion::ContainsProtected.code(), "contains_protected");
     }
 }

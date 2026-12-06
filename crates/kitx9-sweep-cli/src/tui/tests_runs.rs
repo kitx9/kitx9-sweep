@@ -42,6 +42,7 @@ fn seed_sample_runs(backend: &FakeBackend) {
         cost_key: Some("rule.go.mod-cache.cost".into()),
         rule: RuleId::new("go.mod-cache").unwrap(),
         held_by: vec![],
+        contains_protected: false,
         selected: true,
         identity: None,
     };
