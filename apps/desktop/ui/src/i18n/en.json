@@ -94,7 +94,6 @@
   "error": {
     "unknown": "An unexpected error occurred."
   },
-<<<<<<< HEAD
   "approve": {
     "title": "Approve",
     "subtitle": "Review the plan, then type the code shown below to approve it.",
@@ -134,7 +133,7 @@
     "skipped": "Skipped items",
     "runId": "Run",
     "viewRuns": "View runs"
-=======
+  },
   "runs": {
     "title": "Runs",
     "subtitle": "History of applied cleanup plans, undoable trash restores, and trash purge.",
@@ -232,6 +231,5 @@
       "resultSkippedYoung": "Skipped {count} item(s) still within the 72-hour retention window.",
       "dismiss": "Dismiss"
     }
->>>>>>> b4af370 (desktop: implement Runs page with detail panel, undo, and purge)
   }
 }

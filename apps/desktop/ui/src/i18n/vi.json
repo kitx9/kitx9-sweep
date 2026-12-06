@@ -94,7 +94,6 @@
   "error": {
     "unknown": "Đã xảy ra lỗi không mong muốn."
   },
-<<<<<<< HEAD
   "approve": {
     "title": "Phê duyệt",
     "subtitle": "Xem lại kế hoạch, sau đó nhập mã hiển thị bên dưới để phê duyệt.",
@@ -134,7 +133,7 @@
     "skipped": "Mục bị bỏ qua",
     "runId": "Lượt chạy",
     "viewRuns": "Xem các lượt chạy"
-=======
+  },
   "runs": {
     "title": "Lịch sử",
     "subtitle": "Lịch sử các kế hoạch dọn dẹp đã áp dụng, khôi phục từ thùng rác và xóa vĩnh viễn.",
@@ -232,6 +231,5 @@
       "resultSkippedYoung": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
       "dismiss": "Đóng"
     }
->>>>>>> b4af370 (desktop: implement Runs page with detail panel, undo, and purge)
   }
 }

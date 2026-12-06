@@ -134,7 +134,7 @@ describe('ApprovePage', () => {
 
   it('cannot approve an already applied plan', async () => {
     vi.mocked(listRuns).mockResolvedValue([
-      { schema: 's', id: 'run-1', plan_hash: HASH, started_at: 1, status: 'completed', entries: [] },
+      { id: 'run-1', plan_hash: HASH, started_at: 1, items: 1, freed: 0, pending_trash: 0, status: 'completed', undone: false },
     ]);
     const w = await mountPage();
     expect(w.get('[data-testid="blocked"]').text()).toMatch(/already been applied/i);

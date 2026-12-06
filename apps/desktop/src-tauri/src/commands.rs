@@ -751,11 +751,18 @@ paths.windows = ["{home}/Downloads/archive"]
         let plan = create_plan_inner(&engine, Lang::En, &ids).unwrap();
         let attempts = ApprovalAttempts::default();
 
-        let empty_code = approve_inner(&engine, Lang::En, &attempts, plan.plan_hash.as_str(), "").unwrap_err();
+        let empty_code =
+            approve_inner(&engine, Lang::En, &attempts, plan.plan_hash.as_str(), "").unwrap_err();
         assert_eq!(empty_code.code, ErrorCode::ApprovalDenied);
 
-        let wrong_code =
-            approve_inner(&engine, Lang::En, &attempts, plan.plan_hash.as_str(), "ZZZZ").unwrap_err();
+        let wrong_code = approve_inner(
+            &engine,
+            Lang::En,
+            &attempts,
+            plan.plan_hash.as_str(),
+            "ZZZZ",
+        )
+        .unwrap_err();
         assert_eq!(wrong_code.code, ErrorCode::ApprovalDenied);
 
         let approval = approve_inner(
@@ -788,8 +795,14 @@ paths.windows = ["{home}/Downloads/archive"]
         let (_world, engine) = test_world();
         let plan = fresh_plan(&engine);
         let attempts = ApprovalAttempts::default();
-        let err = approve_inner(&engine, Lang::En, &attempts, plan.plan_hash.as_str(), "ZZZZ")
-            .unwrap_err();
+        let err = approve_inner(
+            &engine,
+            Lang::En,
+            &attempts,
+            plan.plan_hash.as_str(),
+            "ZZZZ",
+        )
+        .unwrap_err();
         assert_eq!(err.code, ErrorCode::ApprovalDenied);
         assert!(
             engine
@@ -814,8 +827,8 @@ paths.windows = ["{home}/Downloads/archive"]
             approve_inner(&engine, Lang::En, &attempts, hash, "ZZZZ").unwrap_err();
         }
         assert!(attempts.status(hash).locked);
-        let err = approve_inner(&engine, Lang::En, &attempts, hash, &plan.confirmation_code)
-            .unwrap_err();
+        let err =
+            approve_inner(&engine, Lang::En, &attempts, hash, &plan.confirmation_code).unwrap_err();
         assert_eq!(err.message, text(Lang::En, "approve.gui_locked"));
         assert!(
             engine
@@ -842,7 +855,11 @@ paths.windows = ["{home}/Downloads/archive"]
                 .map(|i| {
                     let (engine, attempts, hash) = (&engine, &attempts, &hash);
                     // Vary case so a differently formatted hash shares the counter.
-                    let h = if i % 2 == 0 { hash.to_uppercase() } else { hash.clone() };
+                    let h = if i % 2 == 0 {
+                        hash.to_uppercase()
+                    } else {
+                        hash.clone()
+                    };
                     scope.spawn(move || approve_inner(engine, Lang::En, attempts, &h, "ZZZZ"))
                 })
                 .collect();
@@ -854,7 +871,15 @@ paths.windows = ["{home}/Downloads/archive"]
         });
         assert!(reached_engine <= usize::from(MAX_APPROVAL_ATTEMPTS));
         assert!(attempts.status(&hash).locked);
-        assert!(engine.ports().state.load_approval(&plan.plan_hash).ok().flatten().is_none());
+        assert!(
+            engine
+                .ports()
+                .state
+                .load_approval(&plan.plan_hash)
+                .ok()
+                .flatten()
+                .is_none()
+        );
     }
 
     #[test]
@@ -863,7 +888,10 @@ paths.windows = ["{home}/Downloads/archive"]
         let attempts = ApprovalAttempts::default();
         let unknown = "0".repeat(64);
         approve_inner(&engine, Lang::En, &attempts, &unknown, "ZZZZ").unwrap_err();
-        assert_eq!(attempts.status(&unknown).attempts_left, MAX_APPROVAL_ATTEMPTS);
+        assert_eq!(
+            attempts.status(&unknown).attempts_left,
+            MAX_APPROVAL_ATTEMPTS
+        );
     }
 
     #[test]
@@ -898,6 +926,7 @@ paths.windows = ["{home}/Downloads/archive"]
         approve_inner(
             &engine,
             Lang::En,
+            &ApprovalAttempts::default(),
             plan.plan_hash.as_str(),
             &plan.confirmation_code,
         )
@@ -945,6 +974,7 @@ paths.windows = ["{home}/Downloads/archive"]
         approve_inner(
             &engine,
             Lang::En,
+            &ApprovalAttempts::default(),
             plan.plan_hash.as_str(),
             &plan.confirmation_code,
         )
