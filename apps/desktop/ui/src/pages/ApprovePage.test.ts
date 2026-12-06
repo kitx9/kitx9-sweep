@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import type { ApplyReport, PlanView } from '../api/types.gen';
+import type { ApplyReport } from '../api/types.gen';
 
 vi.mock('../api/plans', () => ({
   getPlan: vi.fn(),
@@ -13,13 +13,13 @@ vi.mock('../api/approval', () => ({ approvalStatus: vi.fn() }));
 vi.mock('../api/runs', () => ({ listRuns: vi.fn() }));
 
 import { approvalStatus } from '../api/approval';
-import { applyPlan, approvePlan, getPlan, listPlans } from '../api/plans';
+import { applyPlan, approvePlan, getPlan, listPlans, type DesktopPlanView } from '../api/plans';
 import { listRuns } from '../api/runs';
 import ApprovePage from './ApprovePage.vue';
 
 const HASH = 'abcd1234ef567890'.repeat(4);
 
-function plan(overrides: Partial<PlanView> = {}): PlanView {
+function plan(overrides: Partial<DesktopPlanView> = {}): DesktopPlanView {
   const item = {
     schema: 's',
     category: 'go' as const,
@@ -38,6 +38,7 @@ function plan(overrides: Partial<PlanView> = {}): PlanView {
     confirmation_code: 'ABCD',
     created_at: Date.now(),
     expires_at: Date.now() + 3_600_000,
+    status: 'pending',
     totals: { items: 2, bytes_logical: 200, bytes_reclaimable: 200, estimate: false },
     items: [
       { ...item, id: 'a', path: '/safe', risk: 'regenerable', undoable: true },

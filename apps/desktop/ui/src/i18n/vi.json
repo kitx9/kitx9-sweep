@@ -231,5 +231,56 @@
       "resultSkippedYoung": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
       "dismiss": "Đóng"
     }
+  },
+  "plan": {
+    "title": "Kế hoạch",
+    "subtitle": "Các kế hoạch dọn dẹp đã lưu từ ứng dụng này và các tác tử. Kế hoạch hết hạn sau 24 giờ.",
+    "refresh": "Làm mới",
+    "refreshing": "Đang làm mới...",
+    "savedPlans": "Kế hoạch đã lưu",
+    "loadingList": "Đang tải danh sách kế hoạch...",
+    "loadingDetail": "Đang tải chi tiết kế hoạch...",
+    "emptyList": "Chưa có kế hoạch nào được lưu. Hãy tạo từ mục Quét hoặc để tác tử chuẩn bị.",
+    "selectPrompt": "Chọn một kế hoạch đã lưu để xem các mục.",
+    "errorListTitle": "Không thể tải danh sách kế hoạch",
+    "errorDetailTitle": "Không thể tải kế hoạch",
+    "retry": "Thử lại",
+    "itemCount": "{count} mục",
+    "itemCountOne": "1 mục",
+    "created": "Đã tạo",
+    "expires": "Hết hạn",
+    "planHash": "Mã băm kế hoạch",
+    "reviewAndApprove": "Xem xét và phê duyệt",
+    "totals": {
+      "items": "Số mục",
+      "reclaimable": "Có thể thu hồi",
+      "logical": "Dung lượng logic"
+    },
+    "estimateNote": "Dung lượng có dấu ~ là ước tính (bản sao, snapshot hoặc khối dùng chung có thể làm thay đổi con số thực tế).",
+    "notUndoableBadge": "Không thể hoàn tác",
+    "notUndoableNotice": "{count} mục chạy lệnh gốc và không thể hoàn tác. Các mục này được liệt kê đầu tiên.",
+    "nativeCommand": "Lệnh: {cmd}",
+    "columns": {
+      "path": "Đường dẫn",
+      "category": "Danh mục",
+      "risk": "Rủi ro",
+      "size": "Thu hồi",
+      "reason": "Lý do & chi phí"
+    },
+    "status": {
+      "pending": "Chờ phê duyệt",
+      "approved": "Đã phê duyệt",
+      "expired": "Đã hết hạn",
+      "applied": "Đã áp dụng"
+    },
+    "relative": {
+      "inHours": "còn {n} giờ",
+      "inMinutes": "còn {n} phút",
+      "inLessThanMinute": "còn <1 phút",
+      "expiredHoursAgo": "hết hạn {n} giờ trước",
+      "expiredMinutesAgo": "hết hạn {n} phút trước",
+      "expiredDaysAgo": "hết hạn {n} ngày trước",
+      "expiredJustNow": "vừa hết hạn"
+    }
   }
 }

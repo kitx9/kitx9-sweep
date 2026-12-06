@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::{Lang, Plan, PlanAction, PlanHash, PlanItem, Timestamp};
-use kitx9_sweep_engine::usecases::plan::PlanSummary;
+use kitx9_sweep_engine::usecases::plan::{PlanStatus, PlanSummary};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
@@ -42,13 +42,6 @@ enum Load {
     Idle,
     Ready,
     Failed(String),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PlanStatus {
-    Pending,
-    Approved,
-    Expired,
 }
 
 #[derive(Debug, Default)]
@@ -200,6 +193,10 @@ impl PlanScreen {
             }
             PlanStatus::Expired => {
                 ctx.error(text(ctx.lang, "tui.plan.is_expired"));
+                Action::None
+            }
+            PlanStatus::Applied => {
+                ctx.info(text(ctx.lang, "tui.plan.already_applied"));
                 Action::None
             }
         }
@@ -682,12 +679,10 @@ fn meta_line(
 }
 
 fn plan_status(summary: &PlanSummary, now: Timestamp) -> PlanStatus {
-    if now >= summary.expires_at {
-        PlanStatus::Expired
-    } else if summary.approved {
-        PlanStatus::Approved
-    } else {
-        PlanStatus::Pending
+    match summary.status {
+        PlanStatus::Applied => PlanStatus::Applied,
+        _ if now >= summary.expires_at => PlanStatus::Expired,
+        other => other,
     }
 }
 
@@ -696,6 +691,7 @@ fn status_style(theme: &Theme, status: PlanStatus) -> ratatui::style::Style {
         PlanStatus::Pending => theme.warn(),
         PlanStatus::Approved => theme.ok(),
         PlanStatus::Expired => theme.danger(),
+        PlanStatus::Applied => theme.ok(),
     }
 }
 
@@ -704,6 +700,7 @@ fn full_status_label(lang: Lang, status: PlanStatus) -> String {
         PlanStatus::Pending => "tui.plan.status_pending",
         PlanStatus::Approved => "tui.plan.status_approved",
         PlanStatus::Expired => "tui.plan.status_expired",
+        PlanStatus::Applied => "tui.plan.status_applied",
     };
     text(lang, key)
 }
@@ -713,6 +710,7 @@ fn short_status_label(lang: Lang, status: PlanStatus) -> String {
         PlanStatus::Pending => "tui.plan.status_short_pending",
         PlanStatus::Approved => "tui.plan.status_short_approved",
         PlanStatus::Expired => "tui.plan.status_short_expired",
+        PlanStatus::Applied => "tui.plan.status_short_applied",
     };
     text(lang, key)
 }
