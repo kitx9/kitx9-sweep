@@ -50,7 +50,7 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Command::Approve { target } => {
             return crate::cmd::approve::run(&engine, target, lang, cli.json);
         }
-        Command::Doctor => return doctor(cli, lang, source),
+        Command::Doctor => return crate::doctor::run(&engine, cli, lang, source),
         Command::Mcp => {
             let server = kitx9_sweep_mcp::McpServer::new(engine);
             return match server.serve_stdio() {
@@ -129,8 +129,4 @@ fn command_name(command: &Command) -> String {
             }
         ),
     }
-}
-
-fn doctor(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
-    crate::doctor::run(cli, lang, source)
 }

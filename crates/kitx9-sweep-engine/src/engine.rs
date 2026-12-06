@@ -5,7 +5,7 @@ use kitx9_sweep_core::{Os, PlanHash, ScanRecord, Timestamp};
 use kitx9_sweep_rules::{PathVars, RuleSet};
 
 use crate::ports::{
-    AuditLog, Clock, FileSystem, ProcessProbe, Scheduler, StateStore, ToolRunner, Trash,
+    AuditLog, Clock, FileSystem, HostProbe, ProcessProbe, Scheduler, StateStore, ToolRunner, Trash,
 };
 
 /// The adapters an engine runs on. The [`crate::ports::Approver`] is not
@@ -21,6 +21,7 @@ pub struct Ports {
     pub clock: Arc<dyn Clock>,
     pub tools: Arc<dyn ToolRunner>,
     pub scheduler: Arc<dyn Scheduler>,
+    pub host: Arc<dyn HostProbe>,
 }
 
 impl std::fmt::Debug for Ports {

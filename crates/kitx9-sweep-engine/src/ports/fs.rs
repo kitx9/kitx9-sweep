@@ -54,4 +54,7 @@ pub trait FileSystem: Send + Sync {
 
     /// Free bytes on the volume containing `path`.
     fn volume_free_bytes(&self, path: &Path) -> PortResult<u64>;
+
+    /// Total bytes of the volume containing `path`.
+    fn volume_total_bytes(&self, path: &Path) -> PortResult<u64>;
 }

@@ -249,6 +249,13 @@ export type Risk = "regenerable" | "redownload" | "user_data" | "protected";
  */
 export type RuleId = string;
 /**
+ * Whether the app can read what it needs, summarized from `doctor`.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PermissionSummary".
+ */
+export type PermissionSummary = "ok" | "missing" | "unknown";
+/**
  * What applying a plan item does.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -357,6 +364,7 @@ export interface Kitx9SweepSchemas {
   ErrorView: ErrorView;
   ExplainView: ExplainView;
   ItemView: ItemView;
+  OverviewView: OverviewView;
   PendingApproval: PendingApproval;
   PlanView: PlanView;
   Plan: Plan;
@@ -583,6 +591,91 @@ export interface HeldBy {
   pid: number;
 }
 /**
+ * `kitx9-sweep/overview@1`: the numbers behind the desktop Home page. Every
+ * value comes from the engine; a value it cannot know is absent.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "OverviewView".
+ */
+export interface OverviewView {
+  /**
+   * `None` when the OS could not report the volume.
+   */
+  home_volume?: VolumeUsageView | null;
+  /**
+   * `None` when no scan was stored yet.
+   */
+  latest_scan?: LatestScanView | null;
+  /**
+   * Bytes still in the trash across all runs.
+   */
+  pending_trash_bytes: number;
+  permission: PermissionSummary;
+  /**
+   * Plans neither approved, applied nor expired.
+   */
+  plans_waiting_for_approval: number;
+  /**
+   * The three most recent runs, newest first.
+   */
+  recent_runs: RunSummaryView[];
+  /**
+   * Run files that could not be read; their trash bytes are not counted.
+   */
+  runs_skipped: number;
+  schema: string;
+}
+/**
+ * Total and free bytes of the home volume, as the OS reports them.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "VolumeUsageView".
+ */
+export interface VolumeUsageView {
+  free_bytes: number;
+  total_bytes: number;
+}
+/**
+ * The latest stored scan, summarized.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "LatestScanView".
+ */
+export interface LatestScanView {
+  created_at: Timestamp;
+  totals: Totals;
+}
+/**
+ * Totals over every item of the scan. Sizes keep their `estimate` flag.
+ */
+export interface Totals {
+  bytes_logical: number;
+  bytes_reclaimable: number;
+  estimate: boolean;
+  items: number;
+}
+/**
+ * One run in `runs` and `runs show`.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "RunSummaryView".
+ */
+export interface RunSummaryView {
+  approved_by?: ApprovedBy | null;
+  finished_at?: Timestamp | null;
+  freed: number;
+  id: RunId;
+  items: number;
+  /**
+   * Bytes still in the trash, in entries not yet restored or purged.
+   */
+  pending_trash: number;
+  plan_hash: PlanHash;
+  started_at: Timestamp;
+  status: RunStatus;
+  undone: boolean;
+}
+/**
  * `kitx9-sweep/pending@1`: why a command exits 75. The plan has no valid
  * human approval yet; an agent tells the human to run `how` and retries
  * later. Every surface (CLI, MCP, TUI, desktop) uses this one document.
@@ -633,7 +726,7 @@ export interface PlanView {
    * Lifecycle of a saved plan; set by surfaces that list stored plans.
    */
   status?: PlanStatusCode | null;
-  totals: Totals;
+  totals: Totals1;
 }
 /**
  * One item of a plan as shown to agents and humans.
@@ -686,7 +779,7 @@ export interface PlanItemView {
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "Totals".
  */
-export interface Totals {
+export interface Totals1 {
   bytes_logical: number;
   bytes_reclaimable: number;
   estimate: boolean;
@@ -710,7 +803,7 @@ export interface Plan {
   os: Os;
   plan_hash: PlanHash;
   schema: string;
-  totals: Totals;
+  totals: Totals1;
 }
 /**
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -850,27 +943,6 @@ export interface RunsView {
   skipped: SkippedRunView[];
 }
 /**
- * One run in `runs` and `runs show`.
- *
- * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
- * via the `definition` "RunSummaryView".
- */
-export interface RunSummaryView {
-  approved_by?: ApprovedBy | null;
-  finished_at?: Timestamp | null;
-  freed: number;
-  id: RunId;
-  items: number;
-  /**
-   * Bytes still in the trash, in entries not yet restored or purged.
-   */
-  pending_trash: number;
-  plan_hash: PlanHash;
-  started_at: Timestamp;
-  status: RunStatus;
-  undone: boolean;
-}
-/**
  * The latest scan, stored so `plan` and `explain` can reuse it.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -890,7 +962,7 @@ export interface ScanRecord {
 export interface ScanView {
   items: ItemView[];
   schema: string;
-  totals: Totals;
+  totals: Totals1;
 }
 /**
  * One plan's state: the body of `agent status` for a single plan.

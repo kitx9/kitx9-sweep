@@ -79,6 +79,7 @@ pub fn ports() -> Ports {
         clock: Arc::new(SystemClock),
         tools: Arc::new(common::tool::ProcessToolRunner),
         scheduler: Arc::new(native::scheduler::NativeScheduler),
+        host: Arc::new(common::host::NativeHostProbe),
     }
 }
 
@@ -100,21 +101,7 @@ pub struct VolumeSpace {
     pub free_bytes: u64,
 }
 
-/// Result of probing macOS Full Disk Access.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FullDiskAccessStatus {
-    Granted,
-    Denied,
-    Unknown,
-}
-
-/// Result of checking for macOS local APFS snapshots on `/`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LocalSnapshotsStatus {
-    None,
-    Present(usize),
-    Unavailable(String),
-}
+pub use kitx9_sweep_engine::ports::{FullDiskAccessStatus, LocalSnapshotsStatus};
 
 /// Queries total and available bytes on the volume containing `path` without
 /// following symlinks, junctions or reparse points.

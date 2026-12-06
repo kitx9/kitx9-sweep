@@ -16,4 +16,6 @@ pub const COMMANDS: &[&str] = &[
     "undo",
     "purge",
     "run_detail",
+    "doctor",
+    "overview",
 ];

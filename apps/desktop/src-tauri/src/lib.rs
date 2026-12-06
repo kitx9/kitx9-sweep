@@ -27,11 +27,10 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
             let tray_refresher = tray::setup(app.handle(), engine.clone(), resolved_lang)?;
-            app.manage(commands::AppState::new(
-                engine,
-                resolved_lang,
-                tray_refresher,
-            ));
+            app.manage(
+                commands::AppState::new(engine, resolved_lang, tray_refresher)
+                    .with_lang_source(source),
+            );
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -55,6 +54,8 @@ pub fn run() {
             commands::undo,
             commands::purge,
             commands::run_detail,
+            commands::doctor,
+            commands::overview,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
