@@ -21,7 +21,7 @@ function makeRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', name: 'scan', component: ScanPage },
+      { path: '/scan', name: 'scan', component: ScanPage },
       { path: '/plan', name: 'plan', component: PlanPage },
     ],
   });
@@ -98,7 +98,7 @@ describe('ScanPage', () => {
   it('hides protected items and never preselects user_data', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const router = makeRouter();
-    await router.push('/');
+    await router.push('/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -108,7 +108,7 @@ describe('ScanPage', () => {
     expect(wrapper.text()).toContain('old.zip');
     expect(wrapper.text()).not.toContain('.ssh');
 
-    const checkboxes = wrapper.findAll('input[type="checkbox"]');
+    const checkboxes = wrapper.findAll('li input[type="checkbox"]');
     expect(checkboxes).toHaveLength(2);
     // Default sort is size desc: old.zip (8192) first, go-build (4096) second.
     expect((checkboxes[0]?.element as HTMLInputElement).checked).toBe(false);
@@ -131,7 +131,7 @@ describe('ScanPage', () => {
       items: [archives, sampleScan.items[0]!],
     });
     const router = makeRouter();
-    await router.push('/');
+    await router.push('/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -139,7 +139,7 @@ describe('ScanPage', () => {
 
     expect(wrapper.text()).toContain('Has protected files, never planned');
     // Archives is the largest item, so it sorts first.
-    const box = wrapper.findAll('input[type="checkbox"]')[0]!;
+    const box = wrapper.findAll('li input[type="checkbox"]')[0]!;
     expect((box.element as HTMLInputElement).disabled).toBe(true);
     await box.trigger('change');
     const createBtn = wrapper.findAll('button').find((b) => b.text().startsWith('Create plan'));
@@ -165,7 +165,7 @@ describe('ScanPage', () => {
       items: [young, sampleScan.items[0]!],
     });
     const router = makeRouter();
-    await router.push('/');
+    await router.push('/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -173,7 +173,7 @@ describe('ScanPage', () => {
 
     expect(wrapper.find('[data-testid="scan-exclusion"]').text()).toContain('minimum age');
     // The locked item sorts first (largest) and is neither ticked nor tickable.
-    const box = wrapper.findAll('input[type="checkbox"]')[0]!;
+    const box = wrapper.findAll('li input[type="checkbox"]')[0]!;
     expect((box.element as HTMLInputElement).disabled).toBe(true);
     expect((box.element as HTMLInputElement).checked).toBe(false);
     await box.trigger('change');
@@ -199,7 +199,7 @@ describe('ScanPage', () => {
     vi.mocked(explain).mockResolvedValue(explainResult);
 
     const router = makeRouter();
-    await router.push('/');
+    await router.push('/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -230,7 +230,7 @@ describe('ScanPage', () => {
     vi.mocked(createPlan).mockResolvedValue(planResult);
 
     const router = makeRouter();
-    await router.push('/');
+    await router.push('/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -247,6 +247,105 @@ describe('ScanPage', () => {
     expect(router.currentRoute.value.query.hash).toBe('a'.repeat(64));
   });
 
+  it('groups items per tool, largest group first, with a size summary', async () => {
+    vi.mocked(scan).mockResolvedValue(sampleScan);
+    const router = makeRouter();
+    await router.push('/scan');
+    await router.isReady();
+    const wrapper = mount(ScanPage, { global: { plugins: [router] } });
+    await flushPromises();
+
+    const sections = wrapper.findAll('section[data-group]');
+    expect(sections.map((s) => s.attributes('data-group'))).toEqual(['downloads', 'go']);
+    expect(wrapper.find('[data-testid="scan-summary"]').text()).toContain('~');
+  });
+
+  it('group checkbox selects and clears only plannable items', async () => {
+    const locked = {
+      ...sampleScan.items[0]!,
+      id: 'go-locked',
+      path: '/home/u/.cache/go-locked',
+      selected: false,
+      plannable: false,
+      exclusion: { code: 'min_age', message: 'Too young.' },
+    };
+    const free = {
+      ...sampleScan.items[0]!,
+      id: 'go-2',
+      path: '/home/u/.cache/go-2',
+      selected: false,
+    };
+    vi.mocked(scan).mockResolvedValue({
+      ...sampleScan,
+      items: [sampleScan.items[0]!, free, locked],
+    });
+    vi.mocked(createPlan).mockRejectedValue(new Error('stop'));
+    const router = makeRouter();
+    await router.push('/scan');
+    await router.isReady();
+    const wrapper = mount(ScanPage, { global: { plugins: [router] } });
+    await flushPromises();
+
+    const group = wrapper.find('[data-testid="group-checkbox"]');
+    // go-1 starts selected, go-2 is not: partial. Ticking selects the rest.
+    await group.trigger('change');
+    const createBtn = () => wrapper.findAll('button').find((b) => b.text().startsWith('Create plan'))!;
+    await createBtn().trigger('click');
+    await flushPromises();
+    expect(vi.mocked(createPlan).mock.calls[0]?.[0]?.slice().sort()).toEqual(['go-1', 'go-2']);
+
+    // Ticking again clears the plannable items; the locked one was never in.
+    await group.trigger('change');
+    expect(createBtn().attributes('disabled')).toBeDefined();
+  });
+
+  it('collapses and expands a group with aria-expanded', async () => {
+    vi.mocked(scan).mockResolvedValue(sampleScan);
+    const router = makeRouter();
+    await router.push('/scan');
+    await router.isReady();
+    const wrapper = mount(ScanPage, { global: { plugins: [router] } });
+    await flushPromises();
+
+    const toggle = wrapper.find('[data-group="go"] [data-testid="group-toggle"]');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(wrapper.find('[data-group="go"] ul').isVisible()).toBe(true);
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('[data-group="go"] ul').attributes('style')).toContain('display: none');
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+  });
+
+  it('dims a locked row with a lock icon and its reason, and Space toggles an open row', async () => {
+    const locked = {
+      ...sampleScan.items[0]!,
+      id: 'go-locked',
+      path: '/home/u/.cache/go-locked',
+      selected: false,
+      plannable: false,
+      exclusion: { code: 'min_age', message: 'Too young.' },
+    };
+    vi.mocked(scan).mockResolvedValue({ ...sampleScan, items: [sampleScan.items[0]!, locked] });
+    const router = makeRouter();
+    await router.push('/scan');
+    await router.isReady();
+    const wrapper = mount(ScanPage, { global: { plugins: [router] } });
+    await flushPromises();
+
+    const rows = wrapper.findAll('li');
+    const lockedRow = rows.find((r) => r.attributes('data-locked') === 'true')!;
+    expect(lockedRow.classes()).toContain('opacity-60');
+    expect(lockedRow.find('[data-testid="scan-lock"]').exists()).toBe(true);
+    expect(lockedRow.text()).toContain('Too young.');
+    await lockedRow.trigger('keydown', { key: ' ' });
+    expect(wrapper.find('[data-testid="scan-summary"]').text()).toContain('1 selected');
+
+    const openRow = rows.find((r) => r.attributes('data-locked') !== 'true')!;
+    await openRow.trigger('keydown', { key: ' ' });
+    expect(wrapper.find('[data-testid="scan-summary"]').text()).toContain('0 selected');
+  });
+
   it('renders empty and error states', async () => {
     vi.mocked(scan).mockResolvedValue({
       schema: 'kitx9-sweep/scan@3',
@@ -254,7 +353,7 @@ describe('ScanPage', () => {
       totals: { items: 0, bytes_logical: 0, bytes_reclaimable: 0, estimate: false },
     });
     const router = makeRouter();
-    await router.push('/');
+    await router.push('/scan');
     await router.isReady();
 
     const emptyWrapper = mount(ScanPage, { global: { plugins: [router] } });

@@ -91,7 +91,7 @@ const scenes = [
   {
     name: 'scan',
     url: `${base}#/scan`,
-    wait: 'table tbody tr',
+    wait: 'section[data-group] li',
   },
   { name: 'plan', url: planUrl, wait: 'text=' + data.plan.confirmation_code },
   {
