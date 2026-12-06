@@ -40,4 +40,20 @@ reference-check:
 fuzz target secs="60":
     cargo +nightly fuzz run {{target}} -- -max_total_time={{secs}}
 
-ci: fmt-check clippy test reference-check check-all-targets
+ci: fmt-check clippy test reference-check check-text check-all-targets
+
+# Build the release binary and install it (see scripts/install.sh -h).
+install *args:
+    scripts/install.sh {{args}}
+
+# Create a demo home with sample caches and print its path.
+demo-home *args:
+    scripts/demo-home.sh {{args}}
+
+# Re-render the README screenshots in .github/assets from a demo home.
+screenshots:
+    scripts/screenshots.sh
+
+# English-only check: no Vietnamese outside the vi catalogs.
+check-text:
+    scripts/check-text.sh
