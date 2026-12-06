@@ -7,7 +7,7 @@ import AppSidebar from './components/shell/AppSidebar.vue';
 import { useHealth } from './composables/useHealth';
 import { usePendingApprovals } from './composables/usePendingApprovals';
 import { initHomeDir } from './format';
-import { initLanguage, t } from './i18n';
+import { initLanguage, languageEpoch, t } from './i18n';
 
 interface TrayNavigatePayload {
   route: string;
@@ -28,6 +28,7 @@ watch(
   () => route.fullPath,
   () => void refreshPending(),
 );
+watch(languageEpoch, () => void refreshHealth());
 function onFocus(): void {
   void refreshPending();
 }
@@ -75,7 +76,8 @@ onUnmounted(() => {
     <div class="flex min-w-0 flex-1 flex-col">
       <AppHeader :title="title" :group="group" />
       <main class="min-h-0 min-w-0 flex-1 overflow-hidden">
-        <RouterView />
+        <!-- A language switch remounts the page, so it reads its data again in the new language. -->
+        <RouterView :key="languageEpoch" />
       </main>
     </div>
   </div>

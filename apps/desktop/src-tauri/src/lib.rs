@@ -20,15 +20,17 @@ pub fn run() {
     std::panic::set_hook(Box::new(|info| tracing::error!("panic: {info}")));
 
     let engine = kitx9_sweep_platform::engine().expect("failed to initialize sweep engine");
-    let (resolved_lang, source) = lang::resolve(&kitx9_sweep_platform::load_config());
+    let settings = lang::DesktopSettings::load(&engine.state_dir());
+    let (resolved_lang, source) = lang::resolve(&kitx9_sweep_platform::load_config(), &settings);
+    let shared_lang = lang::SharedLang::new(resolved_lang);
     tracing::info!(lang = %resolved_lang, source = %source.code(), "starting desktop app");
 
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
-            let tray_refresher = tray::setup(app.handle(), engine.clone(), resolved_lang)?;
+            let tray_refresher = tray::setup(app.handle(), engine.clone(), shared_lang.clone())?;
             app.manage(
-                commands::AppState::new(engine, resolved_lang, tray_refresher)
+                commands::AppState::new(engine, shared_lang, tray_refresher)
                     .with_lang_source(source),
             );
             Ok(())
@@ -41,6 +43,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_language,
+            commands::set_language,
             commands::get_home_dir,
             commands::scan,
             commands::explain,

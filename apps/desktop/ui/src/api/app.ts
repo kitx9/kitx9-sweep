@@ -8,3 +8,7 @@ export function getLanguage(): Promise<Lang> {
 export function getHomeDir(): Promise<string | null> {
   return invoke<string | null>('get_home_dir');
 }
+
+export function setLanguage(lang: Lang): Promise<Lang> {
+  return invoke<Lang>('set_language', { lang });
+}

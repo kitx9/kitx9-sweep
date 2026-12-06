@@ -175,6 +175,21 @@ pub fn format(lang: Lang, key: &str, args: &[(&str, &str)]) -> String {
     s
 }
 
+/// The plural form for `count` in `lang`: `"one"` or `"other"`. Vietnamese has
+/// no grammatical plural, so its catalog repeats the same text under both.
+pub fn plural_form(lang: Lang, count: u64) -> &'static str {
+    match (lang, count) {
+        (Lang::En, 1) => "one",
+        _ => "other",
+    }
+}
+
+/// Like [`format`], for a message that depends on `count`: the catalog holds
+/// `<key>_one` and `<key>_other`. `args` must carry the count placeholder.
+pub fn format_plural(lang: Lang, key: &str, count: u64, args: &[(&str, &str)]) -> String {
+    format(lang, &format!("{key}_{}", plural_form(lang, count)), args)
+}
+
 /// Placeholder names used in a message, sorted.
 pub fn placeholders(message: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -210,6 +225,31 @@ mod tests {
             extra.is_empty(),
             "keys in vi.toml but not en.toml: {extra:?}"
         );
+    }
+
+    #[test]
+    fn plural_messages_pick_one_or_other() {
+        assert_eq!(plural_form(Lang::En, 0), "other");
+        assert_eq!(plural_form(Lang::En, 1), "one");
+        assert_eq!(plural_form(Lang::En, 2), "other");
+        assert_eq!(plural_form(Lang::Vi, 1), "other");
+        let one = format_plural(Lang::En, "purge.gone", 1, &[("count", "1")]);
+        let many = format_plural(Lang::En, "purge.gone", 3, &[("count", "3")]);
+        assert_eq!(one, "1 item was no longer in the trash.");
+        assert_eq!(many, "3 items were no longer in the trash.");
+    }
+
+    #[test]
+    fn plural_keys_come_in_pairs_and_no_message_hides_a_plural_in_parentheses() {
+        for lang in [Lang::En, Lang::Vi] {
+            let cat = catalog(lang);
+            for (k, v) in cat {
+                assert!(!v.contains("(s)") && !v.contains("(es)"), "`{k}` in {lang}");
+                if let Some(base) = k.strip_suffix("_other") {
+                    assert!(cat.contains_key(&format!("{base}_one")), "`{k}` in {lang}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -349,7 +389,20 @@ mod tests {
         let sources = code_sources();
         let unused: Vec<_> = catalog(Lang::En)
             .keys()
-            .filter(|k| !used.contains(k) && !sources.contains(&format!("\"{k}\"")))
+            .filter(|k| {
+                // A plural pair is used through its base key.
+                let base = k
+                    .strip_suffix("_one")
+                    .or_else(|| k.strip_suffix("_other"))
+                    .filter(|b| {
+                        catalog(Lang::En).contains_key(&format!("{b}_one"))
+                            && catalog(Lang::En).contains_key(&format!("{b}_other"))
+                    })
+                    .unwrap_or(k);
+                !used.iter().any(|u| u == *k || u == base)
+                    && !sources.contains(&format!("\"{base}\""))
+                    && !sources.contains(&format!("\"{k}\""))
+            })
             .collect();
         assert!(
             unused.is_empty(),

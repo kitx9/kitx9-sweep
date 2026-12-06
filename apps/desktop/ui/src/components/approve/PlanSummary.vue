@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { DesktopPlanView, PlanStatus } from '../../api/plans';
 import { formatPath, formatRelativeExpiry, formatTime, shortHash } from '../../format';
-import { formatBytes, t } from '../../i18n';
+import { formatBytes, t, tp } from '../../i18n';
 import PlanStatusChip from '../PlanStatusChip.vue';
 import RiskBadge from '../RiskBadge.vue';
 import Card from '../ui/Card.vue';
@@ -59,7 +59,7 @@ const groups = computed(() => {
       data-testid="irreversible-warning"
       class="mt-4 rounded-control border border-pending bg-pending-soft px-4 py-3 text-body text-text"
     >
-      <div class="font-semibold">{{ t('approve.irreversibleTitle', { count: irreversibleCount }) }}</div>
+      <div class="font-semibold">{{ tp('approve.irreversibleTitle', irreversibleCount) }}</div>
       <p class="mt-1 text-muted">{{ t('approve.irreversibleBody') }}</p>
     </div>
 

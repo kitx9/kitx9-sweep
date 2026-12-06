@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { RunSummary } from '../../api/runs';
-import { formatBytes, t } from '../../i18n';
+import { formatBytes, t, tp } from '../../i18n';
 import StatTile from '../ui/StatTile.vue';
 
 const props = defineProps<{ runs: RunSummary[] }>();
@@ -24,7 +24,7 @@ const undoable = computed(
     <StatTile
       :label="t('runs.summary.undoable')"
       :value="String(undoable)"
-      :hint="t('runs.summary.undoableHint', { total: runs.length })"
+      :hint="tp('runs.summary.undoableHint', runs.length, { total: runs.length })"
     />
   </div>
 </template>

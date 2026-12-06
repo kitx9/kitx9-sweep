@@ -16,6 +16,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 
 vi.mock('./api/app', () => ({
   getLanguage: vi.fn(async () => 'en'),
+  setLanguage: vi.fn(async (lang: string) => lang),
   getHomeDir: vi.fn(async () => null),
 }));
 
@@ -27,7 +28,10 @@ import { listen } from '@tauri-apps/api/event';
 import { routes } from './router';
 import { listPlans, type DesktopPlanView } from './api/plans';
 import App from './App.vue';
-import { currentLang, LANG_STORAGE_KEY } from './i18n';
+import { setLanguage as setBackendLanguage } from './api/app';
+import { currentLang } from './i18n';
+
+let pageMounts = 0;
 
 function makeRouter() {
   return createRouter({
@@ -36,7 +40,12 @@ function makeRouter() {
       path: r.path,
       name: r.name,
       meta: r.meta,
-      component: { template: `<div>${String(r.name)}</div>` },
+      component: {
+        template: `<div>${String(r.name)}</div>`,
+        mounted: () => {
+          pageMounts += 1;
+        },
+      },
     })),
   });
 }
@@ -115,7 +124,7 @@ describe('App shell', () => {
     const { wrapper } = await mountAt('/');
     const badge = wrapper.find('[data-testid="approve-badge"]');
     expect(badge.text()).toBe('2');
-    expect(badge.attributes('aria-label')).toBe('2 plan(s) waiting for approval');
+    expect(badge.attributes('aria-label')).toBe('2 plans waiting for approval');
     wrapper.unmount();
   });
 
@@ -137,11 +146,14 @@ describe('App shell', () => {
     wrapper.unmount();
   });
 
-  it('switches the language from the sidebar footer and remembers it', async () => {
+  it('switches the language from the sidebar footer, tells the backend and reads the page again', async () => {
     const { wrapper } = await mountAt('/scan');
+    const before = pageMounts;
     await wrapper.find('[role="radio"][data-value="vi"]').trigger('click');
+    await flushPromises();
     expect(currentLang.value).toBe('vi');
-    expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('vi');
+    expect(setBackendLanguage).toHaveBeenCalledWith('vi');
+    expect(pageMounts).toBe(before + 1);
     expect(wrapper.find('[data-testid="page-title"]').text()).toContain('Quét');
     wrapper.unmount();
   });

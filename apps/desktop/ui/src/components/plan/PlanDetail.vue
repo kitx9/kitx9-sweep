@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { DesktopPlanView } from '../../api/plans';
 import { formatTime, shortHash, sortPlanItems } from '../../format';
-import { formatBytes, t } from '../../i18n';
+import { formatBytes, t, tp } from '../../i18n';
 import PlanStatusChip from '../PlanStatusChip.vue';
 import Button from '../ui/Button.vue';
 import PageHeader from '../ui/PageHeader.vue';
@@ -80,7 +80,7 @@ const expired = computed(() => props.plan.status === 'expired');
       v-if="notUndoableCount > 0"
       class="rounded-control border border-pending-line bg-pending-soft px-4 py-3 text-xs text-text"
     >
-      {{ t('plan.notUndoableNotice', { count: notUndoableCount }) }}
+      {{ tp('plan.notUndoableNotice', notUndoableCount) }}
     </div>
 
     <div class="flex flex-col gap-3">

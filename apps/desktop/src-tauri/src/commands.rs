@@ -4,9 +4,11 @@
 //! results to JSON output types from `kitx9_sweep_core`.
 
 use kitx9_sweep_core::i18n::{LangSource, text};
+
+use crate::lang::{DesktopSettings, SharedLang};
 use kitx9_sweep_core::output::{
-    DoctorView, Excluded, ErrorView, ExplainView, OverviewView, PlanView, PurgeReportView, RunDetailView, RunsView,
-    ScanView, UndoReportView,
+    DoctorView, ErrorView, Excluded, ExplainView, OverviewView, PlanView, PurgeReportView,
+    RunDetailView, RunsView, ScanView, UndoReportView,
 };
 use kitx9_sweep_core::{
     ApplyReport, Approval, ApprovedBy, ErrorCode, ItemId, Lang, PendingApproval, Plan, PlanHash,
@@ -31,8 +33,8 @@ fn render_desktop_plan(engine: &Engine, plan: &Plan, status: &PlanStatus, lang: 
 #[derive(Debug, Clone)]
 pub struct AppState {
     pub engine: Engine,
-    pub lang: Lang,
-    /// Where `lang` came from, for the doctor report.
+    pub lang: SharedLang,
+    /// Where the startup `lang` came from, for the doctor report.
     pub lang_source: LangSource,
     /// The engine's wrong-code count. It lives in the backend so a UI reload
     /// cannot reset it; restarting the app clears every lock.
@@ -41,7 +43,7 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(engine: Engine, lang: Lang, tray: crate::tray::TrayRefresher) -> Self {
+    pub fn new(engine: Engine, lang: SharedLang, tray: crate::tray::TrayRefresher) -> Self {
         Self {
             engine,
             lang,
@@ -177,7 +179,12 @@ pub(crate) fn get_plan_inner(
     let stored = engine
         .stored_plan(&PlanHash(hash.to_owned()))
         .map_err(|e| map_engine_error(lang, &e))?;
-    Ok(render_desktop_plan(engine, &stored.plan, &stored.status, lang))
+    Ok(render_desktop_plan(
+        engine,
+        &stored.plan,
+        &stored.status,
+        lang,
+    ))
 }
 
 pub(crate) fn approve_inner(
@@ -225,9 +232,7 @@ pub(crate) fn doctor_inner(engine: &Engine, lang: Lang, source: LangSource) -> D
 }
 
 pub(crate) fn overview_inner(engine: &Engine, lang: Lang) -> Result<OverviewView, ErrorView> {
-    engine
-        .overview()
-        .map_err(|e| map_engine_error(lang, &e))
+    engine.overview().map_err(|e| map_engine_error(lang, &e))
 }
 
 pub(crate) fn run_detail_inner(
@@ -267,7 +272,41 @@ pub(crate) fn purge_inner(
 
 #[tauri::command]
 pub fn get_language(state: State<'_, AppState>) -> Lang {
-    state.lang
+    state.lang.get()
+}
+
+/// Switches the language for every later call and the tray, and remembers it
+/// in the desktop's own settings file.
+pub(crate) fn set_language_inner(
+    shared: &SharedLang,
+    state_dir: &std::path::Path,
+    code: &str,
+) -> Result<Lang, ErrorView> {
+    let lang: Lang = code.parse().map_err(|_| {
+        ErrorView::new(
+            shared.get(),
+            ErrorCode::Internal,
+            &[("detail", &format!("unknown language: {code}"))],
+        )
+    })?;
+    shared.set(lang);
+    let settings = DesktopSettings {
+        lang: Some(lang.code().to_owned()),
+    };
+    if let Err(err) = settings.save(state_dir) {
+        tracing::warn!(error = %err, "could not remember the language choice");
+    }
+    Ok(lang)
+}
+
+#[tauri::command]
+pub fn set_language(state: State<'_, AppState>, lang: String) -> Result<Lang, ErrorView> {
+    let dir = state.engine.state_dir();
+    let result = set_language_inner(&state.lang, &dir, &lang);
+    if result.is_ok() {
+        state.tray.refresh();
+    }
+    result
 }
 
 /// The user's home directory, for `~` path display. `None` when unknown.
@@ -287,7 +326,7 @@ pub fn get_home_dir(state: State<'_, AppState>) -> Option<String> {
 #[tauri::command]
 pub async fn scan(state: State<'_, AppState>) -> Result<ScanView, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     tauri::async_runtime::spawn_blocking(move || scan_inner(&engine, lang))
         .await
         .map_err(|e| spawn_err(lang, e))?
@@ -296,7 +335,7 @@ pub async fn scan(state: State<'_, AppState>) -> Result<ScanView, ErrorView> {
 #[tauri::command]
 pub async fn explain(state: State<'_, AppState>, target: String) -> Result<ExplainView, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     tauri::async_runtime::spawn_blocking(move || explain_inner(&engine, lang, &target))
         .await
         .map_err(|e| spawn_err(lang, e))?
@@ -308,7 +347,7 @@ pub async fn create_plan(
     item_ids: Vec<String>,
 ) -> Result<PlanView, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     let tray = state.tray.clone();
     let result =
         tauri::async_runtime::spawn_blocking(move || create_plan_inner(&engine, lang, &item_ids))
@@ -324,7 +363,7 @@ pub async fn create_plan(
 #[tauri::command]
 pub async fn list_plans(state: State<'_, AppState>) -> Result<Vec<PlanView>, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     tauri::async_runtime::spawn_blocking(move || list_plans_inner(&engine, lang))
         .await
         .map_err(|e| spawn_err(lang, e))?
@@ -333,7 +372,7 @@ pub async fn list_plans(state: State<'_, AppState>) -> Result<Vec<PlanView>, Err
 #[tauri::command]
 pub async fn get_plan(state: State<'_, AppState>, hash: String) -> Result<PlanView, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     tauri::async_runtime::spawn_blocking(move || get_plan_inner(&engine, lang, &hash))
         .await
         .map_err(|e| spawn_err(lang, e))?
@@ -346,7 +385,7 @@ pub async fn approve(
     code: String,
 ) -> Result<Approval, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     let attempts = state.attempts.clone();
     let tray = state.tray.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
@@ -368,7 +407,7 @@ pub fn approval_status(state: State<'_, AppState>, hash: String) -> ApprovalStat
 #[tauri::command]
 pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyResult, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     let tray = state.tray.clone();
     let result = tauri::async_runtime::spawn_blocking(move || apply_inner(&engine, lang, &hash))
         .await
@@ -382,7 +421,7 @@ pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyResu
 #[tauri::command]
 pub async fn runs(state: State<'_, AppState>) -> Result<RunsView, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     tauri::async_runtime::spawn_blocking(move || runs_inner(&engine, lang))
         .await
         .map_err(|e| spawn_err(lang, e))?
@@ -391,7 +430,7 @@ pub async fn runs(state: State<'_, AppState>) -> Result<RunsView, ErrorView> {
 #[tauri::command]
 pub async fn doctor(state: State<'_, AppState>) -> Result<DoctorView, ErrorView> {
     let engine = state.engine.clone();
-    let (lang, source) = (state.lang, state.lang_source);
+    let (lang, source) = (state.lang.get(), state.lang_source);
     tauri::async_runtime::spawn_blocking(move || doctor_inner(&engine, lang, source))
         .await
         .map_err(|e| spawn_err(lang, e))
@@ -400,7 +439,7 @@ pub async fn doctor(state: State<'_, AppState>) -> Result<DoctorView, ErrorView>
 #[tauri::command]
 pub async fn overview(state: State<'_, AppState>) -> Result<OverviewView, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     tauri::async_runtime::spawn_blocking(move || overview_inner(&engine, lang))
         .await
         .map_err(|e| spawn_err(lang, e))?
@@ -412,7 +451,7 @@ pub async fn run_detail(
     run_id: String,
 ) -> Result<RunDetailView, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     tauri::async_runtime::spawn_blocking(move || run_detail_inner(&engine, lang, &run_id))
         .await
         .map_err(|e| spawn_err(lang, e))?
@@ -421,7 +460,7 @@ pub async fn run_detail(
 #[tauri::command]
 pub async fn undo(state: State<'_, AppState>, run_id: String) -> Result<UndoReportView, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     let tray = state.tray.clone();
     let result = tauri::async_runtime::spawn_blocking(move || undo_inner(&engine, lang, &run_id))
         .await
@@ -435,7 +474,7 @@ pub async fn undo(state: State<'_, AppState>, run_id: String) -> Result<UndoRepo
 #[tauri::command]
 pub async fn purge(state: State<'_, AppState>) -> Result<PurgeReportView, ErrorView> {
     let engine = state.engine.clone();
-    let lang = state.lang;
+    let lang = state.lang.get();
     let tray = state.tray.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         // Read on every purge, so an edit to config.toml applies without a
@@ -592,15 +631,17 @@ paths.windows = ["{home}/Downloads/archive"]
         let stale_err =
             create_plan_inner(&engine, Lang::Vi, &["stale-item-id".into()]).unwrap_err();
         assert_eq!(stale_err.code, ErrorCode::EmptySelection);
-        assert!(stale_err.message.contains("stale-item-id"), "{}", stale_err.message);
         assert!(
-            stale_err.message.contains(
-                &kitx9_sweep_core::i18n::format(
-                    Lang::Vi,
-                    "plan.selection_unknown",
-                    &[("ids", "stale-item-id")]
-                )
-            ),
+            stale_err.message.contains("stale-item-id"),
+            "{}",
+            stale_err.message
+        );
+        assert!(
+            stale_err.message.contains(&kitx9_sweep_core::i18n::format(
+                Lang::Vi,
+                "plan.selection_unknown",
+                &[("ids", "stale-item-id")]
+            )),
             "{}",
             stale_err.message
         );
@@ -691,7 +732,12 @@ paths.windows = ["{home}/Downloads/archive"]
         assert_eq!(doctor.schema, "kitx9-sweep/doctor@1");
         assert!(!doctor.checks.is_empty());
 
-        assert!(overview_inner(&engine, Lang::En).unwrap().latest_scan.is_none());
+        assert!(
+            overview_inner(&engine, Lang::En)
+                .unwrap()
+                .latest_scan
+                .is_none()
+        );
         let scanned = scan_inner(&engine, Lang::En).unwrap();
         let overview = overview_inner(&engine, Lang::En).unwrap();
         assert_eq!(overview.schema, "kitx9-sweep/overview@1");
@@ -734,7 +780,8 @@ paths.windows = ["{home}/Downloads/archive"]
         assert_eq!(approval.by, ApprovedBy::Gui);
         assert_eq!(approval.plan_hash, plan.plan_hash);
 
-        let report = applied(apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).expect("apply"));
+        let report =
+            applied(apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).expect("apply"));
         assert!(!report.run_id.0.is_empty());
 
         let all_runs = runs_inner(&engine, Lang::En).expect("runs").runs;
@@ -763,7 +810,9 @@ paths.windows = ["{home}/Downloads/archive"]
         .unwrap_err();
         assert_eq!(err.code, ErrorCode::ApprovalDenied);
         assert!(
-            world.state.load_approval(&plan.plan_hash)
+            world
+                .state
+                .load_approval(&plan.plan_hash)
                 .ok()
                 .flatten()
                 .is_none()
@@ -786,7 +835,9 @@ paths.windows = ["{home}/Downloads/archive"]
             approve_inner(&engine, Lang::En, &attempts, hash, &plan.confirmation_code).unwrap_err();
         assert_eq!(err.message, text(Lang::En, "approve.gui_locked"));
         assert!(
-            world.state.load_approval(&plan.plan_hash)
+            world
+                .state
+                .load_approval(&plan.plan_hash)
                 .ok()
                 .flatten()
                 .is_none()
@@ -824,7 +875,9 @@ paths.windows = ["{home}/Downloads/archive"]
         assert!(reached_engine <= usize::from(MAX_WRONG_CODES));
         assert!(attempts.status(&hash).locked);
         assert!(
-            world.state.load_approval(&plan.plan_hash)
+            world
+                .state
+                .load_approval(&plan.plan_hash)
                 .ok()
                 .flatten()
                 .is_none()
@@ -837,10 +890,7 @@ paths.windows = ["{home}/Downloads/archive"]
         let attempts = ApprovalAttempts::default();
         let unknown = "0".repeat(64);
         approve_inner(&engine, Lang::En, &attempts, &unknown, "ZZZZ").unwrap_err();
-        assert_eq!(
-            attempts.status(&unknown).attempts_left,
-            MAX_WRONG_CODES
-        );
+        assert_eq!(attempts.status(&unknown).attempts_left, MAX_WRONG_CODES);
     }
 
     #[test]
@@ -857,7 +907,9 @@ paths.windows = ["{home}/Downloads/archive"]
         )
         .unwrap();
         assert_eq!(approval.by, ApprovedBy::Gui);
-        let stored = world.state.load_approval(&plan.plan_hash)
+        let stored = world
+            .state
+            .load_approval(&plan.plan_hash)
             .unwrap()
             .expect("stored approval");
         assert_eq!(stored.by, ApprovedBy::Gui);
@@ -1048,9 +1100,7 @@ paths.windows = ["{home}/Downloads/archive"]
     #[test]
     fn scan_locks_items_the_engine_would_not_plan_and_create_plan_names_them() {
         let (world, engine) = test_world();
-        world
-            .process
-            .hold("/home/u/.cache/go-build/a.obj", 7, "go");
+        world.process.hold("/home/u/.cache/go-build/a.obj", 7, "go");
         let scanned = scan_inner(&engine, Lang::En).unwrap();
         let go = scanned
             .items
@@ -1194,7 +1244,8 @@ paths.windows = ["{home}/Downloads/archive"]
 
         let attempts = ApprovalAttempts::default();
         let status_json =
-            serde_json::to_value(approval_status_of(&attempts, plan_view.plan_hash.as_str())).unwrap();
+            serde_json::to_value(approval_status_of(&attempts, plan_view.plan_hash.as_str()))
+                .unwrap();
         assert_eq!(
             json_keys(&status_json),
             BTreeSet::from(["attempts_left".into(), "locked".into()])
@@ -1220,7 +1271,8 @@ paths.windows = ["{home}/Downloads/archive"]
             ])
         );
 
-        let apply_report = applied(apply_inner(&engine, Lang::En, plan_view.plan_hash.as_str()).unwrap());
+        let apply_report =
+            applied(apply_inner(&engine, Lang::En, plan_view.plan_hash.as_str()).unwrap());
         let apply_json = serde_json::to_value(&apply_report).unwrap();
         assert_eq!(
             json_keys(&apply_json),
@@ -1319,5 +1371,24 @@ paths.windows = ["{home}/Downloads/archive"]
                 "message".into(),
             ])
         );
+    }
+
+    #[test]
+    fn set_language_switches_later_calls_and_is_remembered() {
+        let dir = std::env::temp_dir().join(format!("kitx9-setlang-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let shared = SharedLang::new(Lang::En);
+
+        let lang = set_language_inner(&shared, &dir, "vi").expect("vi is known");
+        assert_eq!((lang, shared.get()), (Lang::Vi, Lang::Vi));
+        assert_eq!(DesktopSettings::load(&dir).lang.as_deref(), Some("vi"));
+
+        assert_eq!(text(shared.get(), "tray.open"), text(Lang::Vi, "tray.open"));
+        assert_ne!(text(shared.get(), "tray.open"), text(Lang::En, "tray.open"));
+
+        let err = set_language_inner(&shared, &dir, "xx").expect_err("unknown code");
+        assert_eq!(err.code, ErrorCode::Internal);
+        assert_eq!(shared.get(), Lang::Vi, "a rejected code changes nothing");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

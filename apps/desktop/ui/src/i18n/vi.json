@@ -16,7 +16,8 @@
       "history": "Lịch sử",
       "system": "Hệ thống"
     },
-    "approveBadge": "{count} kế hoạch đang chờ phê duyệt"
+    "approveBadge_one": "{count} kế hoạch đang chờ phê duyệt",
+    "approveBadge_other": "{count} kế hoạch đang chờ phê duyệt"
   },
   "theme": {
     "label": "Giao diện",
@@ -68,7 +69,8 @@
       "lastScan": "Lần quét gần nhất",
       "never": "Chưa bao giờ",
       "neverHint": "Chưa có lần quét nào được lưu.",
-      "lastScanHint": "{time} · {items} mục"
+      "lastScanHint_one": "{time} · {items} mục",
+      "lastScanHint_other": "{time} · {items} mục"
     },
     "relative": {
       "justNow": "vừa xong",
@@ -92,7 +94,8 @@
       "open": "Tất cả lần chạy",
       "emptyTitle": "Chưa có lần chạy nào",
       "emptyBody": "Các kế hoạch đã áp dụng sẽ hiện ở đây.",
-      "items": "{n} mục",
+      "items_one": "{n} mục",
+      "items_other": "{n} mục",
       "pending": "{size} chờ trong thùng rác"
     }
   },
@@ -142,7 +145,8 @@
     },
     "summary": {
       "allOk": "Mọi kiểm tra đều đạt",
-      "attention": "{count} kiểm tra cần chú ý"
+      "attention_one": "{count} kiểm tra cần chú ý",
+      "attention_other": "{count} kiểm tra cần chú ý"
     }
   },
   "ui": {
@@ -160,8 +164,8 @@
     "createPlan": "Tạo kế hoạch ({count})",
     "creatingPlan": "Đang tạo kế hoạch...",
     "totalReclaimable": "Tổng có thể thu hồi",
-    "itemCount": "{count} mục",
-    "itemCountOne": "1 mục",
+    "itemCount_one": "{count} mục",
+    "itemCount_other": "{count} mục",
     "selectedSummary": "Đã chọn {count} · {size}",
     "estimateNote": "Dung lượng có dấu ~ là ước tính (bản sao, snapshot hoặc thư mục chưa đọc có thể làm thay đổi con số thực tế).",
     "searchPlaceholder": "Lọc theo đường dẫn, quy tắc hoặc lý do...",
@@ -221,13 +225,15 @@
     "loadFailed": "Không thể tải kế hoạch.",
     "retry": "Thử lại",
     "empty": "Không có kế hoạch nào đang chờ phê duyệt.",
-    "itemCount": "{count} mục",
+    "itemCount_one": "{count} mục",
+    "itemCount_other": "{count} mục",
     "expiresAt": "hết hạn {when}",
     "hash": "Kế hoạch",
     "items": "Số mục",
     "total": "Tổng",
     "expires": "Hết hạn",
-    "irreversibleTitle": "{count} mục không thể hoàn tác",
+    "irreversibleTitle_one": "{count} mục không thể hoàn tác",
+    "irreversibleTitle_other": "{count} mục không thể hoàn tác",
     "irreversibleBody": "Các mục này không được chuyển vào thùng rác. Sau khi áp dụng sẽ không thể khôi phục. Hãy kiểm tra kỹ.",
     "notUndoable": "Không thể hoàn tác",
     "blockedExpired": "Kế hoạch này đã hết hạn và không thể phê duyệt. Hãy tạo kế hoạch mới.",
@@ -237,7 +243,8 @@
     "codeLabel": "Nhập mã",
     "approve": "Phê duyệt",
     "approving": "Đang phê duyệt…",
-    "wrongCode": "Sai mã. Còn {left} lần thử.",
+    "wrongCode_one": "Sai mã. Còn {left} lần thử.",
+    "wrongCode_other": "Sai mã. Còn {left} lần thử.",
     "locked": "Nhập sai mã quá nhiều lần. Kế hoạch này bị khóa cho đến khi khởi động lại ứng dụng.",
     "failed": "Phê duyệt thất bại.",
     "approvedTitle": "Đã phê duyệt kế hoạch",
@@ -256,7 +263,8 @@
     "waitingTitle": "Đang chờ duyệt",
     "waitingBody": "Kế hoạch này chưa được phê duyệt nên chưa có gì được thực hiện. Hãy nhập {code} bên dưới, hoặc chạy {how}.",
     "codeChar": "Ký tự {n} trên {total}",
-    "attemptsLeft": "Còn {left} lần thử",
+    "attemptsLeft_one": "Còn {left} lần thử",
+    "attemptsLeft_other": "Còn {left} lần thử",
     "lockedTitle": "Kế hoạch này đã bị khóa",
     "lockedNext": "Hãy khởi động lại ứng dụng để thử lại, hoặc tạo kế hoạch mới. Không có gì trên ổ đĩa của bạn bị thay đổi.",
     "applyWhat": "Áp dụng sẽ chuyển từng mục vào thùng rác, nên bạn có thể hoàn tác trong Lịch sử. Các mục đánh dấu không thể hoàn tác sẽ bị xóa vĩnh viễn."
@@ -353,17 +361,21 @@
       "confirm": "Xóa vĩnh viễn",
       "confirming": "Đang xóa vĩnh viễn...",
       "resultTitle": "Xóa vĩnh viễn hoàn tất",
-      "resultPurged": "Đã xóa vĩnh viễn {items} mục và giải phóng {bytes}.",
+      "resultPurged_one": "Đã xóa vĩnh viễn {items} mục và giải phóng {bytes}.",
+      "resultPurged_other": "Đã xóa vĩnh viễn {items} mục và giải phóng {bytes}.",
       "resultNothing": "Không có mục nào trong thùng rác đủ điều kiện để xóa vĩnh viễn.",
-      "resultSkippedYoung": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
-      "resultSkippedIdentity": "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào.",
+      "resultSkippedYoung_one": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
+      "resultSkippedYoung_other": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
+      "resultSkippedIdentity_one": "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào.",
+      "resultSkippedIdentity_other": "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào.",
       "dismiss": "Đóng"
     },
     "summary": {
       "pending": "Đang trong thùng rác",
       "pendingHint": "Vẫn khôi phục được cho đến khi xóa hẳn",
       "undoable": "Lượt chạy còn hoàn tác được",
-      "undoableHint": "trên {total} lượt chạy"
+      "undoableHint_one": "trên {total} lượt chạy",
+      "undoableHint_other": "trên {total} lượt chạy"
     }
   },
   "plan": {
@@ -379,8 +391,8 @@
     "errorListTitle": "Không thể tải danh sách kế hoạch",
     "errorDetailTitle": "Không thể tải kế hoạch",
     "retry": "Thử lại",
-    "itemCount": "{count} mục",
-    "itemCountOne": "1 mục",
+    "itemCount_one": "{count} mục",
+    "itemCount_other": "{count} mục",
     "created": "Đã tạo",
     "expires": "Hết hạn",
     "planHash": "Mã băm kế hoạch",
@@ -392,7 +404,8 @@
     },
     "estimateNote": "Dung lượng có dấu ~ là ước tính (bản sao, snapshot hoặc khối dùng chung có thể làm thay đổi con số thực tế).",
     "notUndoableBadge": "Không thể hoàn tác",
-    "notUndoableNotice": "{count} mục chạy lệnh gốc và không thể hoàn tác. Các mục này được liệt kê đầu tiên.",
+    "notUndoableNotice_one": "{count} mục chạy lệnh gốc và không thể hoàn tác. Các mục này được liệt kê đầu tiên.",
+    "notUndoableNotice_other": "{count} mục chạy lệnh gốc và không thể hoàn tác. Các mục này được liệt kê đầu tiên.",
     "nativeCommand": "Lệnh: {cmd}",
     "columns": {
       "path": "Đường dẫn",

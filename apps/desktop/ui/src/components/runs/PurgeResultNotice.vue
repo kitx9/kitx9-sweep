@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PurgeReport } from '../../api/runs';
-import { formatBytes, t } from '../../i18n';
+import { formatBytes, t, tp } from '../../i18n';
 import Button from '../ui/Button.vue';
 import Card from '../ui/Card.vue';
 
@@ -17,15 +17,15 @@ const emit = defineEmits<{ dismiss: [] }>();
       <p>
         {{
           report.purged_items > 0
-            ? t('runs.purge.resultPurged', { items: report.purged_items, bytes: formatBytes(report.freed_bytes) })
+            ? tp('runs.purge.resultPurged', report.purged_items, { items: report.purged_items, bytes: formatBytes(report.freed_bytes) })
             : t('runs.purge.resultNothing')
         }}
       </p>
       <p v-if="report.skipped_young > 0" class="text-xs text-muted">
-        {{ t('runs.purge.resultSkippedYoung', { count: report.skipped_young }) }}
+        {{ tp('runs.purge.resultSkippedYoung', report.skipped_young) }}
       </p>
       <p v-if="report.skipped_identity > 0" class="text-xs text-pending">
-        {{ t('runs.purge.resultSkippedIdentity', { count: report.skipped_identity }) }}
+        {{ tp('runs.purge.resultSkippedIdentity', report.skipped_identity) }}
       </p>
     </div>
   </Card>

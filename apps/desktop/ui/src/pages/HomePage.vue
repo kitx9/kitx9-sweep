@@ -14,7 +14,7 @@ import PageHeader from '../components/ui/PageHeader.vue';
 import SegmentedBar from '../components/ui/SegmentedBar.vue';
 import StatTile from '../components/ui/StatTile.vue';
 import { formatTime } from '../format';
-import { formatBytes, t } from '../i18n';
+import { formatBytes, t, tp } from '../i18n';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -116,7 +116,7 @@ const lastScanText = computed(() =>
 );
 const lastScanHint = computed(() =>
   scan.value
-    ? t('home.tiles.lastScanHint', {
+    ? tp('home.tiles.lastScanHint', scan.value.totals.items, {
         time: formatTime(scan.value.created_at),
         items: scan.value.totals.items,
       })
@@ -289,7 +289,7 @@ function goScan(): void {
             data-part="run"
           >
             <span>{{ formatTime(run.started_at) }}</span>
-            <span class="text-muted">{{ t('home.runs.items', { n: run.items }) }}</span>
+            <span class="text-muted">{{ tp('home.runs.items', run.items, { n: run.items }) }}</span>
             <span class="text-muted" data-part="run-pending">
               {{ t('home.runs.pending', { size: formatBytes(run.pending_trash) }) }}
             </span>

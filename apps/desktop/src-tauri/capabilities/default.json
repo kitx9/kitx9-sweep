@@ -7,6 +7,7 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-get-language",
+    "allow-set-language",
     "allow-get-home-dir",
     "allow-scan",
     "allow-explain",

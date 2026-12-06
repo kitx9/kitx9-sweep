@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router';
 import type { PermissionHealth } from '../../composables/useHealth';
-import { t } from '../../i18n';
+import { t, tp } from '../../i18n';
 import LanguageSwitch from './LanguageSwitch.vue';
 import { NAV_GROUPS } from './nav';
 import PermissionDot from './PermissionDot.vue';
@@ -51,8 +51,8 @@ defineProps<{
                   v-if="item.pendingBadge && pendingCount !== null && pendingCount > 0"
                   data-testid="approve-badge"
                   class="min-w-5 rounded-full bg-pending-soft px-1.5 text-center text-caption font-semibold text-pending tabular-nums"
-                  :aria-label="t('app.approveBadge', { count: pendingCount })"
-                  :title="t('app.approveBadge', { count: pendingCount })"
+                  :aria-label="tp('app.approveBadge', pendingCount)"
+                  :title="tp('app.approveBadge', pendingCount)"
                 >
                   {{ pendingCount }}
                 </span>

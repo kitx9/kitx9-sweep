@@ -9,7 +9,7 @@ import Button from '../components/ui/Button.vue';
 import Card from '../components/ui/Card.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
 import { useHealth } from '../composables/useHealth';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
 
 const { loadDoctor } = useHealth();
 
@@ -63,7 +63,7 @@ onMounted(() => {
         :class="attention === 0 ? 'text-ok' : 'text-pending'"
         data-testid="doctor-summary"
       >
-        {{ attention === 0 ? t('doctor.summary.allOk') : t('doctor.summary.attention', { count: attention }) }}
+        {{ attention === 0 ? t('doctor.summary.allOk') : tp('doctor.summary.attention', attention) }}
       </p>
 
       <div class="grid gap-3">

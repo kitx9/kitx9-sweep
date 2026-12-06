@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DesktopPlanView } from '../../api/plans';
 import { formatRelativeExpiry, formatTime, shortHash } from '../../format';
-import { formatBytes, t } from '../../i18n';
+import { formatBytes, t, tp } from '../../i18n';
 import PlanStatusChip from '../PlanStatusChip.vue';
 
 defineProps<{
@@ -13,7 +13,7 @@ defineProps<{
 const emit = defineEmits<{ select: [hash: string] }>();
 
 function itemCount(count: number): string {
-  return count === 1 ? t('plan.itemCountOne') : t('plan.itemCount', { count });
+  return tp('plan.itemCount', count);
 }
 
 function relativeCreated(createdAt: number): string {
