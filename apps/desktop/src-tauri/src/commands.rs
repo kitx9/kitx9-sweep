@@ -3,9 +3,9 @@
 //! No business logic lives here: each command delegates to the engine and maps
 //! results to JSON output types from `kitx9_sweep_core`.
 
-use kitx9_sweep_core::i18n::text;
+use kitx9_sweep_core::i18n::{LangSource, text};
 use kitx9_sweep_core::output::{
-    Excluded, ErrorView, ExplainView, PlanView, PurgeReportView, RunDetailView, RunsView,
+    DoctorView, Excluded, ErrorView, ExplainView, OverviewView, PlanView, PurgeReportView, RunDetailView, RunsView,
     ScanView, UndoReportView,
 };
 use kitx9_sweep_core::{
@@ -32,6 +32,8 @@ fn render_desktop_plan(engine: &Engine, plan: &Plan, status: &PlanStatus, lang: 
 pub struct AppState {
     pub engine: Engine,
     pub lang: Lang,
+    /// Where `lang` came from, for the doctor report.
+    pub lang_source: LangSource,
     /// The engine's wrong-code count. It lives in the backend so a UI reload
     /// cannot reset it; restarting the app clears every lock.
     pub attempts: ApprovalAttempts,
@@ -43,9 +45,15 @@ impl AppState {
         Self {
             engine,
             lang,
+            lang_source: LangSource::Default,
             attempts: ApprovalAttempts::default(),
             tray,
         }
+    }
+
+    pub fn with_lang_source(mut self, source: LangSource) -> Self {
+        self.lang_source = source;
+        self
     }
 }
 
@@ -212,6 +220,16 @@ pub(crate) fn runs_inner(engine: &Engine, lang: Lang) -> Result<RunsView, ErrorV
     Ok(RunsView::new(listing.runs, listing.skipped))
 }
 
+pub(crate) fn doctor_inner(engine: &Engine, lang: Lang, source: LangSource) -> DoctorView {
+    engine.doctor(lang, source)
+}
+
+pub(crate) fn overview_inner(engine: &Engine, lang: Lang) -> Result<OverviewView, ErrorView> {
+    engine
+        .overview()
+        .map_err(|e| map_engine_error(lang, &e))
+}
+
 pub(crate) fn run_detail_inner(
     engine: &Engine,
     lang: Lang,
@@ -366,6 +384,24 @@ pub async fn runs(state: State<'_, AppState>) -> Result<RunsView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
     tauri::async_runtime::spawn_blocking(move || runs_inner(&engine, lang))
+        .await
+        .map_err(|e| spawn_err(lang, e))?
+}
+
+#[tauri::command]
+pub async fn doctor(state: State<'_, AppState>) -> Result<DoctorView, ErrorView> {
+    let engine = state.engine.clone();
+    let (lang, source) = (state.lang, state.lang_source);
+    tauri::async_runtime::spawn_blocking(move || doctor_inner(&engine, lang, source))
+        .await
+        .map_err(|e| spawn_err(lang, e))
+}
+
+#[tauri::command]
+pub async fn overview(state: State<'_, AppState>) -> Result<OverviewView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang;
+    tauri::async_runtime::spawn_blocking(move || overview_inner(&engine, lang))
         .await
         .map_err(|e| spawn_err(lang, e))?
 }
@@ -646,6 +682,23 @@ paths.windows = ["{home}/Downloads/archive"]
         assert_eq!(listed[0].status, Some(PlanStatusCode::Expired));
         assert_eq!(listed[1].plan_hash, p1.plan_hash);
         assert_eq!(listed[1].status, Some(PlanStatusCode::Applied));
+    }
+
+    #[test]
+    fn doctor_and_overview_read_the_engine_and_change_nothing() {
+        let (_world, engine) = test_world();
+        let doctor = doctor_inner(&engine, Lang::En, LangSource::Default);
+        assert_eq!(doctor.schema, "kitx9-sweep/doctor@1");
+        assert!(!doctor.checks.is_empty());
+
+        assert!(overview_inner(&engine, Lang::En).unwrap().latest_scan.is_none());
+        let scanned = scan_inner(&engine, Lang::En).unwrap();
+        let overview = overview_inner(&engine, Lang::En).unwrap();
+        assert_eq!(overview.schema, "kitx9-sweep/overview@1");
+        let scan = overview.latest_scan.unwrap();
+        assert_eq!(scan.totals.items, scanned.items.len() as u64);
+        assert_eq!(scan.totals.bytes, scanned.totals.bytes);
+        assert_eq!(overview.plans_waiting_for_approval, 0);
     }
 
     #[test]

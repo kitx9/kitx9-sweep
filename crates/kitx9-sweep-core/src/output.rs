@@ -667,3 +667,75 @@ pub struct DoctorView {
     pub schema_version: u32,
     pub checks: Vec<DoctorCheckView>,
 }
+
+impl DoctorView {
+    /// The exit code `doctor` ends with: 77 when Full Disk Access is
+    /// missing, 1 when any other check failed, else 0. Warnings do not fail.
+    pub fn exit_code(&self) -> crate::ExitCode {
+        let failed = |code| {
+            self.checks
+                .iter()
+                .any(|c| c.code == code && c.status == DoctorCheckStatus::Fail)
+        };
+        if failed(DoctorCheckCode::FullDiskAccess) {
+            crate::ExitCode::NoPermission
+        } else if self
+            .checks
+            .iter()
+            .any(|c| c.status == DoctorCheckStatus::Fail)
+        {
+            crate::ExitCode::Error
+        } else {
+            crate::ExitCode::Success
+        }
+    }
+}
+
+/// Whether the app can read what it needs, summarized from `doctor`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionSummary {
+    /// Nothing is missing (including OSes that need no extra permission).
+    Ok,
+    /// Full Disk Access is missing or the state directory is not writable.
+    Missing,
+    /// The permission could not be determined.
+    Unknown,
+}
+
+/// Total and free bytes of the home volume, as the OS reports them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct VolumeUsageView {
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+}
+
+/// The latest stored scan, summarized.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LatestScanView {
+    pub created_at: Timestamp,
+    /// Totals over every item of the scan. Sizes keep their `estimate` flag.
+    pub totals: Totals,
+}
+
+/// `kitx9-sweep/overview@1`: the numbers behind the desktop Home page. Every
+/// value comes from the engine; a value it cannot know is absent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OverviewView {
+    pub schema: String,
+    /// `None` when the OS could not report the volume.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home_volume: Option<VolumeUsageView>,
+    /// `None` when no scan was stored yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latest_scan: Option<LatestScanView>,
+    /// Plans neither approved, applied nor expired.
+    pub plans_waiting_for_approval: u64,
+    /// Bytes still in the trash across all runs.
+    pub pending_trash_bytes: u64,
+    /// Run files that could not be read; their trash bytes are not counted.
+    pub runs_skipped: u64,
+    /// The three most recent runs, newest first.
+    pub recent_runs: Vec<RunSummaryView>,
+    pub permission: PermissionSummary,
+}

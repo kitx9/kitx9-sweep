@@ -84,6 +84,10 @@ impl FileSystem for NativeFileSystem {
     fn volume_free_bytes(&self, path: &Path) -> PortResult<u64> {
         volume_space(path).map(|space| space.free_bytes)
     }
+
+    fn volume_total_bytes(&self, path: &Path) -> PortResult<u64> {
+        volume_space(path).map(|space| space.total_bytes)
+    }
 }
 
 /// Queries total and available bytes on the volume containing `path` using `libc::statvfs`.

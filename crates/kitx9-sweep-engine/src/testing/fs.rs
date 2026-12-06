@@ -18,6 +18,7 @@ struct Inner {
     nodes: BTreeMap<PathBuf, FsMeta>,
     next_inode: u64,
     free_bytes: u64,
+    total_bytes: u64,
     denied: Vec<PathBuf>,
 }
 
@@ -29,6 +30,7 @@ impl FakeFileSystem {
             inner: Mutex::new(Inner {
                 next_inode: 1,
                 free_bytes: 10 * 1024 * 1024 * 1024,
+                total_bytes: 100 * 1024 * 1024 * 1024,
                 ..Inner::default()
             }),
         }
@@ -122,6 +124,10 @@ impl FakeFileSystem {
 
     pub fn set_free_bytes(&self, bytes: u64) {
         self.inner.lock().unwrap().free_bytes = bytes;
+    }
+
+    pub fn set_total_bytes(&self, bytes: u64) {
+        self.inner.lock().unwrap().total_bytes = bytes;
     }
 
     /// Removes `path` and everything under it; returns the removed entries.
@@ -221,5 +227,9 @@ impl FileSystem for FakeFileSystem {
 
     fn volume_free_bytes(&self, _path: &Path) -> PortResult<u64> {
         Ok(self.inner.lock().unwrap().free_bytes)
+    }
+
+    fn volume_total_bytes(&self, _path: &Path) -> PortResult<u64> {
+        Ok(self.inner.lock().unwrap().total_bytes)
     }
 }

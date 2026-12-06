@@ -19,6 +19,8 @@
     "allow-runs",
     "allow-undo",
     "allow-purge",
-    "allow-run-detail"
+    "allow-run-detail",
+    "allow-doctor",
+    "allow-overview"
   ]
 }

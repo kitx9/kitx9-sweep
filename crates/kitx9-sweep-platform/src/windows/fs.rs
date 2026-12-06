@@ -503,6 +503,10 @@ impl FileSystem for NativeFileSystem {
         }
         Ok(free_bytes_available)
     }
+
+    fn volume_total_bytes(&self, path: &Path) -> PortResult<u64> {
+        crate::windows::doctor::volume_space(path).map(|space| space.total_bytes)
+    }
 }
 
 #[cfg(test)]
