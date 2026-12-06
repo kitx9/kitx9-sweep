@@ -172,10 +172,10 @@ function onInput(e: Event) {
 <template>
   <div class="flex h-full min-h-0 flex-col gap-5 overflow-y-auto p-6">
     <header>
-      <h1 class="text-xl font-semibold text-slate-900 dark:text-slate-100">
+      <h1 class="text-xl font-semibold text-text">
         {{ t('approve.title') }}
       </h1>
-      <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">{{ t('approve.subtitle') }}</p>
+      <p class="mt-1 text-sm text-muted">{{ t('approve.subtitle') }}</p>
     </header>
 
     <StateBlock v-if="loading" kind="loading" :message="t('approve.loading')" />
@@ -196,11 +196,11 @@ function onInput(e: Event) {
         <li v-for="p in pending" :key="p.plan_hash">
           <button
             type="button"
-            class="flex w-full items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
+            class="flex w-full items-center justify-between gap-4 rounded-lg border border-line bg-surface px-4 py-3 text-left text-sm hover:bg-surface-2"
             @click="pick(p)"
           >
-            <span class="font-mono text-slate-900 dark:text-slate-100">{{ shortHash(p.plan_hash) }}</span>
-            <span class="text-xs text-slate-600 tabular-nums dark:text-slate-400">
+            <span class="font-mono text-text">{{ shortHash(p.plan_hash) }}</span>
+            <span class="text-xs text-muted tabular-nums">
               {{ t('approve.itemCount', { count: p.totals.items }) }} ·
               {{ formatBytes(p.totals.bytes_reclaimable) }} ·
               {{ t('approve.expiresAt', { when: formatTime(p.expires_at) }) }}
@@ -213,32 +213,32 @@ function onInput(e: Event) {
     <!-- Plan -->
     <template v-else-if="plan">
       <section
-        class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+        class="rounded-lg border border-line bg-surface p-4"
       >
         <dl class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
           <div>
-            <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.hash') }}</dt>
-            <dd class="font-mono text-slate-900 dark:text-slate-100" data-testid="short-hash">
+            <dt class="text-xs text-subtle">{{ t('approve.hash') }}</dt>
+            <dd class="font-mono text-text" data-testid="short-hash">
               {{ shortHash(plan.plan_hash) }}
             </dd>
           </div>
           <div>
-            <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.items') }}</dt>
-            <dd class="tabular-nums text-slate-900 dark:text-slate-100">{{ plan.totals.items }}</dd>
+            <dt class="text-xs text-subtle">{{ t('approve.items') }}</dt>
+            <dd class="tabular-nums text-text">{{ plan.totals.items }}</dd>
           </div>
           <div>
-            <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.total') }}</dt>
-            <dd class="tabular-nums text-slate-900 dark:text-slate-100">
+            <dt class="text-xs text-subtle">{{ t('approve.total') }}</dt>
+            <dd class="tabular-nums text-text">
               {{ plan.totals.estimate ? '~' : '' }}{{ formatBytes(plan.totals.bytes_reclaimable) }}
             </dd>
           </div>
           <div>
-            <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.status') }}</dt>
+            <dt class="text-xs text-subtle">{{ t('approve.status') }}</dt>
             <dd><PlanStatusChip :status="status" /></dd>
           </div>
           <div>
-            <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.expires') }}</dt>
-            <dd class="text-slate-900 dark:text-slate-100">{{ formatTime(plan.expires_at) }}</dd>
+            <dt class="text-xs text-subtle">{{ t('approve.expires') }}</dt>
+            <dd class="text-text">{{ formatTime(plan.expires_at) }}</dd>
           </div>
         </dl>
       </section>
@@ -247,14 +247,14 @@ function onInput(e: Event) {
         v-if="irreversibleCount > 0"
         role="alert"
         data-testid="irreversible-warning"
-        class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+        class="rounded-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger"
       >
         <div class="font-semibold">{{ t('approve.irreversibleTitle', { count: irreversibleCount }) }}</div>
         <p class="mt-1">{{ t('approve.irreversibleBody') }}</p>
       </div>
 
       <ul
-        class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+        class="divide-y divide-line rounded-lg border border-line bg-surface text-sm"
       >
         <li
           v-for="item in sortedItems"
@@ -263,16 +263,16 @@ function onInput(e: Event) {
           :data-undoable="item.undoable"
         >
           <div class="min-w-0">
-            <div class="truncate font-mono text-xs text-slate-900 dark:text-slate-100" :title="item.path">
+            <div class="truncate font-mono text-xs text-text" :title="item.path">
               {{ formatPath(item.path, plan.home_dir) }}
             </div>
-            <div v-if="!item.undoable" class="text-xs font-medium text-amber-700 dark:text-amber-300">
+            <div v-if="!item.undoable" class="text-xs font-medium text-danger">
               {{ t('approve.notUndoable') }}
             </div>
           </div>
           <div class="flex shrink-0 items-center gap-3">
             <RiskBadge :risk="item.risk" />
-            <span class="w-20 text-right text-xs tabular-nums text-slate-600 dark:text-slate-400">
+            <span class="w-20 text-right text-xs tabular-nums text-muted">
               {{ formatBytes(item.bytes_reclaimable) }}
             </span>
           </div>
@@ -284,7 +284,7 @@ function onInput(e: Event) {
         v-if="blockedReason && !showApproved"
         role="alert"
         data-testid="blocked"
-        class="rounded-md border border-slate-300 bg-slate-100 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        class="rounded-md border border-line-strong bg-surface-2 px-4 py-3 text-sm text-text"
       >
         {{ blockedReason }}
       </div>
@@ -293,39 +293,39 @@ function onInput(e: Event) {
       <section
         v-else-if="showApproved"
         data-testid="approved"
-        class="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/40"
+        class="flex flex-col gap-3 rounded-lg border border-ok-line bg-ok-soft p-4 text-sm"
       >
-        <div class="font-semibold text-emerald-900 dark:text-emerald-100">
+        <div class="font-semibold text-ok">
           {{ t('approve.approvedTitle') }}
         </div>
-        <p v-if="approval" class="text-emerald-800 dark:text-emerald-200">
+        <p v-if="approval" class="text-ok">
           {{ t('approve.approvedBy', { by: approval.by, when: formatTime(approval.at) }) }}
         </p>
-        <p class="text-emerald-800 dark:text-emerald-200">{{ t('approve.agentCanApply') }}</p>
+        <p class="text-ok">{{ t('approve.agentCanApply') }}</p>
 
-        <div v-if="report" data-testid="report" class="rounded-md bg-white/70 p-3 dark:bg-slate-900/60">
-          <div class="font-semibold text-slate-900 dark:text-slate-100">{{ t('approve.reportTitle') }}</div>
-          <dl class="mt-2 grid grid-cols-2 gap-2 text-slate-800 dark:text-slate-200 sm:grid-cols-4">
+        <div v-if="report" data-testid="report" class="rounded-md bg-surface p-3">
+          <div class="font-semibold text-text">{{ t('approve.reportTitle') }}</div>
+          <dl class="mt-2 grid grid-cols-2 gap-2 text-text sm:grid-cols-4">
             <div>
-              <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.freedNow') }}</dt>
+              <dt class="text-xs text-subtle">{{ t('approve.freedNow') }}</dt>
               <dd class="tabular-nums">{{ formatBytes(report.freed_now) }}</dd>
             </div>
             <div>
-              <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.pendingTrash') }}</dt>
+              <dt class="text-xs text-subtle">{{ t('approve.pendingTrash') }}</dt>
               <dd class="tabular-nums">{{ formatBytes(report.pending_trash) }}</dd>
             </div>
             <div>
-              <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.skipped') }}</dt>
+              <dt class="text-xs text-subtle">{{ t('approve.skipped') }}</dt>
               <dd class="tabular-nums">{{ report.skipped.length }}</dd>
             </div>
             <div>
-              <dt class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.runId') }}</dt>
+              <dt class="text-xs text-subtle">{{ t('approve.runId') }}</dt>
               <dd class="font-mono">{{ report.run_id }}</dd>
             </div>
           </dl>
           <router-link
             to="/runs"
-            class="mt-3 inline-block text-blue-700 underline dark:text-blue-300"
+            class="mt-3 inline-block text-accent underline"
           >
             {{ t('approve.viewRuns') }}
           </router-link>
@@ -334,14 +334,14 @@ function onInput(e: Event) {
           <div
             v-if="applyError"
             role="alert"
-            class="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
+            class="rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-danger"
           >
             {{ applyError }}
           </div>
           <div>
             <button
               type="button"
-              class="rounded-md bg-blue-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
+              class="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
               :disabled="applying"
               @click="apply"
             >
@@ -354,14 +354,14 @@ function onInput(e: Event) {
       <!-- Confirm -->
       <form
         v-else
-        class="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+        class="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4"
         @submit.prevent="submit"
       >
         <div
           v-if="waiting"
           role="status"
           data-testid="waiting"
-          class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+          class="rounded-md border border-pending-line bg-pending-soft px-4 py-3 text-sm text-pending"
         >
           <div class="font-semibold">{{ t('approve.waitingTitle') }}</div>
           <p class="mt-1">
@@ -369,19 +369,19 @@ function onInput(e: Event) {
           </p>
         </div>
         <div
-          class="inline-flex w-fit flex-col gap-1 rounded-md border border-slate-300 bg-slate-50 px-4 py-2 dark:border-slate-700 dark:bg-slate-800"
+          class="inline-flex w-fit flex-col gap-1 rounded-md border border-line-strong bg-surface-2 px-4 py-2"
         >
-          <span class="text-xs text-slate-500 dark:text-slate-400">{{ t('approve.codeShown') }}</span>
+          <span class="text-xs text-subtle">{{ t('approve.codeShown') }}</span>
           <span
             data-testid="shown-code"
-            class="select-none font-mono text-2xl font-semibold tracking-[0.3em] text-slate-900 dark:text-slate-100"
+            class="select-none font-mono text-2xl font-semibold tracking-[0.3em] text-text"
           >
             {{ plan.confirmation_code }}
           </span>
         </div>
-        <p class="text-sm text-slate-600 dark:text-slate-400">{{ t('approve.codeHelp') }}</p>
+        <p class="text-sm text-muted">{{ t('approve.codeHelp') }}</p>
         <div class="flex flex-wrap items-center gap-3">
-          <label class="text-sm font-medium text-slate-800 dark:text-slate-200" for="approve-code">
+          <label class="text-sm font-medium text-text" for="approve-code">
             {{ t('approve.codeLabel') }}
           </label>
           <input
@@ -396,7 +396,7 @@ function onInput(e: Event) {
             autocapitalize="characters"
             spellcheck="false"
             :disabled="!canType"
-            class="w-28 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-center font-mono text-lg uppercase tracking-[0.3em] text-slate-900 focus:border-blue-500 focus:outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            class="w-28 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-center font-mono text-lg uppercase tracking-[0.3em] text-text focus:border-accent focus:outline-none disabled:opacity-50"
             @input="onInput"
             @paste.prevent
             @drop.prevent
@@ -404,7 +404,7 @@ function onInput(e: Event) {
           />
           <button
             type="submit"
-            class="rounded-md bg-blue-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
+            class="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="!canType || code.length !== 4"
           >
             {{ submitting ? t('approve.approving') : t('approve.approve') }}
@@ -414,7 +414,7 @@ function onInput(e: Event) {
           v-if="codeError"
           role="alert"
           data-testid="code-error"
-          class="text-sm text-rose-700 dark:text-rose-300"
+          class="text-sm text-danger"
         >
           {{ codeError }}
         </p>
@@ -422,7 +422,7 @@ function onInput(e: Event) {
           v-if="locked && !codeError"
           role="alert"
           data-testid="locked"
-          class="text-sm text-rose-700 dark:text-rose-300"
+          class="text-sm text-danger"
         >
           {{ t('approve.locked') }}
         </p>

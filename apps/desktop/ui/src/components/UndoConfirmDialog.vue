@@ -15,18 +15,18 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
     role="dialog"
     aria-modal="true"
     :aria-label="t('runs.undo.dialogTitle')"
   >
     <div
-      class="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+      class="w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-xl"
     >
-      <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
+      <h2 class="text-base font-semibold text-text">
         {{ t('runs.undo.dialogTitle') }}
       </h2>
-      <p class="mt-2 text-sm text-slate-700 dark:text-slate-300">
+      <p class="mt-2 text-sm text-muted">
         {{
           t('runs.undo.dialogBody', {
             runId: run.id,
@@ -36,7 +36,7 @@ const emit = defineEmits<{
         }}
       </p>
       <p
-        class="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+        class="mt-3 rounded-md border border-line bg-surface-2 px-3 py-2 text-xs text-muted"
       >
         {{ t('runs.undo.dialogWarning') }}
       </p>
@@ -44,7 +44,7 @@ const emit = defineEmits<{
       <div class="mt-5 flex justify-end gap-2">
         <button
           type="button"
-          class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          class="rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-muted hover:bg-surface-2 disabled:opacity-50"
           :disabled="submitting"
           @click="emit('cancel')"
         >
@@ -52,7 +52,7 @@ const emit = defineEmits<{
         </button>
         <button
           type="button"
-          class="rounded-md bg-blue-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
+          class="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="submitting"
           @click="emit('confirm')"
         >

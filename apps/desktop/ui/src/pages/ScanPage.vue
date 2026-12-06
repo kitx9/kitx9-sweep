@@ -208,17 +208,17 @@ onMounted(() => {
     <div class="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
       <header class="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 class="text-xl font-semibold text-slate-900 dark:text-slate-100">
+          <h1 class="text-xl font-semibold text-text">
             {{ t('scan.title') }}
           </h1>
-          <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p class="mt-1 text-sm text-muted">
             {{ t('scan.subtitle') }}
           </p>
         </div>
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            class="rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-muted hover:bg-surface-2 disabled:opacity-50"
             :disabled="loading"
             @click="runScan"
           >
@@ -226,7 +226,7 @@ onMounted(() => {
           </button>
           <button
             type="button"
-            class="rounded-md bg-blue-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
+            class="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="loading || creatingPlan || selectedIds.size === 0"
             @click="handleCreatePlan"
           >
@@ -242,7 +242,7 @@ onMounted(() => {
       <div
         v-if="planError"
         role="alert"
-        class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
+        class="rounded-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger"
       >
         {{ planError }}
       </div>
@@ -273,12 +273,12 @@ onMounted(() => {
               v-model="searchQuery"
               type="search"
               :placeholder="t('scan.searchPlaceholder')"
-              class="w-64 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              class="w-64 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm text-text placeholder:text-subtle focus:border-accent focus:outline-none"
             />
             <select
               v-model="categoryFilter"
               :aria-label="t('scan.filterByCategory')"
-              class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              class="rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-sm text-text"
             >
               <option value="all">{{ t('scan.allCategories') }}</option>
               <option v-for="cat in availableCategories" :key="cat" :value="cat">
@@ -288,7 +288,7 @@ onMounted(() => {
             <select
               v-model="riskFilter"
               :aria-label="t('scan.filterByRisk')"
-              class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              class="rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-sm text-text"
             >
               <option value="all">{{ t('scan.allRisks') }}</option>
               <option value="regenerable">{{ t('risk.regenerable') }}</option>
@@ -296,7 +296,7 @@ onMounted(() => {
               <option value="user_data">{{ t('risk.user_data') }}</option>
             </select>
           </div>
-          <div class="text-xs text-slate-600 tabular-nums dark:text-slate-400">
+          <div class="text-xs text-muted tabular-nums">
             {{
               t('scan.selectedSummary', {
                 count: selectedIds.size,
@@ -308,17 +308,17 @@ onMounted(() => {
 
         <div
           v-if="filteredItems.length === 0"
-          class="rounded-lg border border-dashed border-slate-300 py-12 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
+          class="rounded-lg border border-dashed border-line-strong py-12 text-center text-sm text-subtle"
         >
           {{ t('scan.emptyFiltered') }}
         </div>
 
         <div
           v-else
-          class="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+          class="overflow-x-auto rounded-lg border border-line bg-surface"
         >
           <table class="w-full border-collapse text-left text-sm">
-            <thead class="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+            <thead class="border-b border-line bg-surface-2 text-xs font-medium text-muted">
               <tr>
                 <th class="w-10 px-3 py-2.5">{{ t('scan.columns.select') }}</th>
                 <th class="px-3 py-2.5">
@@ -345,13 +345,13 @@ onMounted(() => {
                 <th class="w-20 px-3 py-2.5" />
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody class="divide-y divide-line">
               <tr
                 v-for="item in filteredItems"
                 :key="item.id"
-                class="transition hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                class="transition hover:bg-surface-2"
                 :class="
-                  activeExplainId === item.id ? 'bg-blue-50/70 dark:bg-blue-950/30' : ''
+                  activeExplainId === item.id ? 'bg-accent-soft' : ''
                 "
               >
                 <td class="px-3 py-2.5 align-top">
@@ -360,26 +360,26 @@ onMounted(() => {
                     :checked="selectedIds.has(item.id)"
                     :disabled="!isSelectable(item)"
                     :aria-label="t('scan.selectItem', { path: item.path })"
-                    class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 disabled:opacity-40"
+                    class="mt-1 h-4 w-4 rounded border-line-strong text-accent disabled:opacity-40"
                     @change="toggleSelect(item)"
                   />
                 </td>
                 <td class="max-w-xs px-3 py-2.5 align-top">
-                  <div class="truncate font-medium text-slate-900 dark:text-slate-100">
+                  <div class="truncate font-medium text-text">
                     {{ itemName(item.path) }}
                   </div>
-                  <div class="truncate font-mono text-xs text-slate-500 dark:text-slate-400" :title="item.path">
+                  <div class="truncate font-mono text-xs text-subtle" :title="item.path">
                     {{ formatPath(item.path) }}
                   </div>
                   <div
                     v-if="item.contains_protected"
-                    class="mt-1 text-xs text-amber-700 dark:text-amber-300"
+                    class="mt-1 text-xs text-muted"
                   >
                     {{ t('scan.containsProtected') }}
                   </div>
                   <div
                     v-if="item.held_by.length > 0"
-                    class="mt-1 text-xs text-amber-700 dark:text-amber-300"
+                    class="mt-1 text-xs text-muted"
                   >
                     {{
                       t('scan.heldBy', {
@@ -389,31 +389,31 @@ onMounted(() => {
                   </div>
                   <div
                     v-else-if="item.exclusion && !item.contains_protected"
-                    class="mt-1 text-xs text-amber-700 dark:text-amber-300"
+                    class="mt-1 text-xs text-muted"
                     data-testid="scan-exclusion"
                   >
                     {{ item.exclusion.message }}
                   </div>
                 </td>
-                <td class="whitespace-nowrap px-3 py-2.5 align-top text-xs text-slate-700 dark:text-slate-300">
+                <td class="whitespace-nowrap px-3 py-2.5 align-top text-xs text-muted">
                   {{ t(`category.${item.category}`) }}
                 </td>
                 <td class="whitespace-nowrap px-3 py-2.5 align-top">
                   <RiskBadge :risk="item.risk" />
                 </td>
-                <td class="whitespace-nowrap px-3 py-2.5 text-right align-top font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-slate-100">
+                <td class="whitespace-nowrap px-3 py-2.5 text-right align-top font-mono text-xs font-medium tabular-nums text-text">
                   {{ item.estimate ? '~' : '' }}{{ formatBytes(item.bytes_reclaimable) }}
                 </td>
                 <td class="max-w-sm px-3 py-2.5 align-top text-xs">
-                  <div class="text-slate-800 dark:text-slate-200">{{ item.reason }}</div>
-                  <div v-if="item.cost" class="mt-0.5 text-slate-500 dark:text-slate-400">
+                  <div class="text-text">{{ item.reason }}</div>
+                  <div v-if="item.cost" class="mt-0.5 text-subtle">
                     {{ item.cost }}
                   </div>
                 </td>
                 <td class="px-3 py-2.5 text-right align-top">
                   <button
                     type="button"
-                    class="rounded border border-slate-200 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    class="rounded border border-line px-2 py-1 text-xs whitespace-nowrap text-muted hover:bg-surface-2"
                     @click="inspectItem(item)"
                   >
                     {{ t('scan.explainButton') }}
@@ -424,7 +424,7 @@ onMounted(() => {
           </table>
         </div>
 
-        <footer class="flex flex-col gap-1 text-xs text-slate-500 dark:text-slate-400">
+        <footer class="flex flex-col gap-1 text-xs text-subtle">
           <p v-if="hasEstimate">{{ t('scan.estimateNote') }}</p>
           <p>{{ t('scan.userDataNote') }}</p>
         </footer>

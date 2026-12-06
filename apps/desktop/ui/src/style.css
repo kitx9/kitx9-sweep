@@ -1,1 +1,268 @@
 @import 'tailwindcss';
+
+/* Scan the shared components explicitly, even where a local ignore rule hides them. */
+@source './components/ui/*.vue';
+
+/*
+ * Design tokens. Every colour, radius, shadow and named space the UI uses is
+ * defined here, once for light and once for dark, and exposed to Tailwind
+ * through `@theme inline` below. Pages use the token utilities
+ * (`bg-surface`, `text-muted`, `border-line`, `bg-accent`, ...), never raw
+ * colours. See docs/design/desktop.md for what each token means.
+ */
+
+/* The theme is chosen by `data-theme` on <html> (set by useTheme), not by the
+   media query, so the header control can override the system setting. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  color-scheme: light;
+
+  /* Neutrals: greys with a slight cool tint. `surface-2` is the subtle fill
+     (table headers, hover), `surface-3` a stronger one (active nav, chips,
+     bar tracks). `subtle` is the quietest text that still passes AA. */
+  --kx-bg: #f5f7f8;
+  --kx-surface: #ffffff;
+  --kx-surface-2: #f0f3f5;
+  --kx-surface-3: #e3e8ec;
+  --kx-line: #dfe4e8;
+  --kx-line-strong: #c9d1d7;
+  --kx-text: #151b20;
+  --kx-muted: #46525c;
+  --kx-subtle: #5f6b75;
+
+  /* Accent: deep teal. The same value works as text, border, focus ring and
+     primary button fill (with `accent-fg` text on it) in each theme. */
+  --kx-accent: #0d7068;
+  --kx-accent-hover: #0a5c55;
+  --kx-accent-fg: #ffffff;
+  --kx-accent-soft: #e5f3f1;
+  --kx-accent-strong: #0a4f49;
+  --kx-accent-line: #a8d5cf;
+
+  /* Pending (amber): only "pending in trash" and "waiting for approval". */
+  --kx-pending: #8a5a00;
+  --kx-pending-solid: #c98a12;
+  --kx-pending-soft: #fbf3e2;
+  --kx-pending-line: #ecd5a3;
+
+  /* Danger (red): only destructive actions (purge, not undoable) and errors. */
+  --kx-danger: #b42330;
+  --kx-danger-solid: #b42330;
+  --kx-danger-hover: #96202b;
+  --kx-danger-fg: #ffffff;
+  --kx-danger-soft: #fcecee;
+  --kx-danger-line: #f0c3c8;
+
+  /* Ok (green): finished well (applied, approved by a human, permission ok). */
+  --kx-ok: #2f6b3e;
+  --kx-ok-solid: #3f8a52;
+  --kx-ok-soft: #e9f4ec;
+  --kx-ok-line: #bfdcc6;
+
+  /* Risk: distinct, muted, never amber or red. */
+  --kx-risk-regenerable: #2f6b4f;
+  --kx-risk-regenerable-soft: #e7f2ec;
+  --kx-risk-redownload: #345f86;
+  --kx-risk-redownload-soft: #e8eff6;
+  --kx-risk-user-data: #7a3f6e;
+  --kx-risk-user-data-soft: #f4eaf2;
+  --kx-risk-protected: #525c66;
+  --kx-risk-protected-soft: #eceff2;
+
+  /* Chart series for SegmentedBar, in order, then `rest` for "other". */
+  --kx-chart-1: #2a8a80;
+  --kx-chart-2: #5b7fa6;
+  --kx-chart-3: #8a7bb0;
+  --kx-chart-4: #6f9a6a;
+  --kx-chart-5: #7d8b96;
+  --kx-chart-rest: #c3cbd2;
+  --kx-fill-muted: #9aa6af;
+  --kx-fill-free: #e3e8ec;
+
+  --kx-scrim: rgb(8 12 16 / 0.45);
+  --kx-shadow-card: 0 1px 2px rgb(15 23 30 / 0.04), 0 1px 3px rgb(15 23 30 / 0.03);
+  --kx-shadow-overlay: 0 8px 24px rgb(15 23 30 / 0.12), 0 2px 6px rgb(15 23 30 / 0.06);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --kx-bg: #0e1214;
+  --kx-surface: #151a1d;
+  --kx-surface-2: #1a2024;
+  --kx-surface-3: #262e33;
+  --kx-line: #283035;
+  --kx-line-strong: #36414a;
+  --kx-text: #e6ebee;
+  --kx-muted: #b3bdc4;
+  --kx-subtle: #8c979f;
+
+  --kx-accent: #3fbfae;
+  --kx-accent-hover: #5fd0c0;
+  --kx-accent-fg: #062320;
+  --kx-accent-soft: #14302d;
+  --kx-accent-strong: #9fe3d8;
+  --kx-accent-line: #22524c;
+
+  --kx-pending: #e3b45a;
+  --kx-pending-solid: #d39b2f;
+  --kx-pending-soft: #2d2412;
+  --kx-pending-line: #5a4519;
+
+  --kx-danger: #f0848c;
+  --kx-danger-solid: #c43d47;
+  --kx-danger-hover: #b3343e;
+  --kx-danger-fg: #ffffff;
+  --kx-danger-soft: #331a1d;
+  --kx-danger-line: #5e2a30;
+
+  --kx-ok: #7fc596;
+  --kx-ok-solid: #5aa872;
+  --kx-ok-soft: #16271c;
+  --kx-ok-line: #2b4a34;
+
+  --kx-risk-regenerable: #8cc9a6;
+  --kx-risk-regenerable-soft: #18291f;
+  --kx-risk-redownload: #94b8dc;
+  --kx-risk-redownload-soft: #172433;
+  --kx-risk-user-data: #d3a2c8;
+  --kx-risk-user-data-soft: #2c1c29;
+  --kx-risk-protected: #a9b3bb;
+  --kx-risk-protected-soft: #22292e;
+
+  --kx-chart-1: #3fbfae;
+  --kx-chart-2: #7d9fc6;
+  --kx-chart-3: #a698cc;
+  --kx-chart-4: #8fb98a;
+  --kx-chart-5: #8d9aa4;
+  --kx-chart-rest: #3a444b;
+  --kx-fill-muted: #56636c;
+  --kx-fill-free: #262e33;
+
+  --kx-scrim: rgb(0 0 0 / 0.6);
+  --kx-shadow-card: 0 1px 2px rgb(0 0 0 / 0.28);
+  --kx-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.3);
+}
+
+@theme {
+  /* Only token colours exist: the default palette is switched off so a raw
+     `bg-slate-100` or hex value cannot sneak back in. */
+  --color-*: initial;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Type scale: calm sizes, 14 px body. */
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-section: 15px;
+  --text-section--line-height: 22px;
+  --text-title: 20px;
+  --text-title--line-height: 28px;
+  --text-figure: 24px;
+  --text-figure--line-height: 32px;
+
+  /* Radii. */
+  --radius-control: 6px;
+  --radius-card: 10px;
+
+  /* Named spaces (the 4 px Tailwind scale stays for everything else). */
+  --spacing-page: 24px;
+  --spacing-card: 20px;
+  --spacing-sidebar: 220px;
+  --spacing-header: 48px;
+}
+
+@theme inline {
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-bg: var(--kx-bg);
+  --color-surface: var(--kx-surface);
+  --color-surface-2: var(--kx-surface-2);
+  --color-surface-3: var(--kx-surface-3);
+  --color-line: var(--kx-line);
+  --color-line-strong: var(--kx-line-strong);
+  --color-text: var(--kx-text);
+  --color-muted: var(--kx-muted);
+  --color-subtle: var(--kx-subtle);
+
+  --color-accent: var(--kx-accent);
+  --color-accent-hover: var(--kx-accent-hover);
+  --color-accent-fg: var(--kx-accent-fg);
+  --color-accent-soft: var(--kx-accent-soft);
+  --color-accent-strong: var(--kx-accent-strong);
+  --color-accent-line: var(--kx-accent-line);
+
+  --color-pending: var(--kx-pending);
+  --color-pending-solid: var(--kx-pending-solid);
+  --color-pending-soft: var(--kx-pending-soft);
+  --color-pending-line: var(--kx-pending-line);
+
+  --color-danger: var(--kx-danger);
+  --color-danger-solid: var(--kx-danger-solid);
+  --color-danger-hover: var(--kx-danger-hover);
+  --color-danger-fg: var(--kx-danger-fg);
+  --color-danger-soft: var(--kx-danger-soft);
+  --color-danger-line: var(--kx-danger-line);
+
+  --color-ok: var(--kx-ok);
+  --color-ok-solid: var(--kx-ok-solid);
+  --color-ok-soft: var(--kx-ok-soft);
+  --color-ok-line: var(--kx-ok-line);
+
+  --color-risk-regenerable: var(--kx-risk-regenerable);
+  --color-risk-regenerable-soft: var(--kx-risk-regenerable-soft);
+  --color-risk-redownload: var(--kx-risk-redownload);
+  --color-risk-redownload-soft: var(--kx-risk-redownload-soft);
+  --color-risk-user-data: var(--kx-risk-user-data);
+  --color-risk-user-data-soft: var(--kx-risk-user-data-soft);
+  --color-risk-protected: var(--kx-risk-protected);
+  --color-risk-protected-soft: var(--kx-risk-protected-soft);
+
+  --color-chart-1: var(--kx-chart-1);
+  --color-chart-2: var(--kx-chart-2);
+  --color-chart-3: var(--kx-chart-3);
+  --color-chart-4: var(--kx-chart-4);
+  --color-chart-5: var(--kx-chart-5);
+  --color-chart-rest: var(--kx-chart-rest);
+  --color-fill-muted: var(--kx-fill-muted);
+  --color-fill-free: var(--kx-fill-free);
+
+  --color-scrim: var(--kx-scrim);
+
+  --shadow-card: var(--kx-shadow-card);
+  --shadow-overlay: var(--kx-shadow-overlay);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--kx-bg);
+    color: var(--kx-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    /* Every number lines up: sizes, counts, times. */
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--kx-accent);
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--kx-accent);
+  }
+
+  ::selection {
+    background-color: var(--kx-accent-soft);
+    color: var(--kx-text);
+  }
+}

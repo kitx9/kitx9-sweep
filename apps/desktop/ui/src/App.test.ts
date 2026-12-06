@@ -19,22 +19,37 @@ vi.mock('./api/app', () => ({
   getHomeDir: vi.fn(async () => null),
 }));
 
+vi.mock('./api/plans', () => ({
+  listPlans: vi.fn(async () => []),
+}));
+
 import { listen } from '@tauri-apps/api/event';
+import { routes } from './router';
+import { listPlans, type DesktopPlanView } from './api/plans';
 import App from './App.vue';
+import { currentLang, LANG_STORAGE_KEY } from './i18n';
 
 function makeRouter() {
   return createRouter({
     history: createMemoryHistory(),
-    routes: [
-      { path: '/', name: 'scan', component: { template: '<div>scan</div>' } },
-      { path: '/plan', name: 'plan', component: { template: '<div>plan</div>' } },
-      { path: '/approve', name: 'approve', component: { template: '<div>approve</div>' } },
-      { path: '/runs', name: 'runs', component: { template: '<div>runs</div>' } },
-    ],
+    routes: routes.map((r) => ({
+      path: r.path,
+      name: r.name,
+      meta: r.meta,
+      component: { template: `<div>${String(r.name)}</div>` },
+    })),
   });
 }
 
+function plan(status: DesktopPlanView['status'], n: number): DesktopPlanView {
+  return { plan_hash: `${n}`.repeat(64).slice(0, 64), status } as DesktopPlanView;
+}
+
 beforeEach(() => {
+  window.localStorage.clear();
+  currentLang.value = 'en';
+  vi.mocked(listPlans).mockReset();
+  vi.mocked(listPlans).mockResolvedValue([]);
   capturedCallback = null;
   unlisten.mockReset();
   vi.mocked(listen).mockClear();
@@ -67,5 +82,67 @@ describe('App tray navigation', () => {
 
     wrapper.unmount();
     expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('App shell', () => {
+  async function mountAt(path: string) {
+    const router = makeRouter();
+    await router.push(path);
+    await router.isReady();
+    const wrapper = mount(App, { global: { plugins: [router] } });
+    await flushPromises();
+    return { wrapper, router };
+  }
+
+  it('groups the sidebar and marks the current page', async () => {
+    const { wrapper } = await mountAt('/runs');
+    const links = wrapper.findAll('nav a').map((a) => a.attributes('data-nav'));
+    expect(links).toEqual(['home', 'scan', 'plan', 'approve', 'runs', 'doctor']);
+    expect(wrapper.find('[data-nav="runs"]').attributes('aria-current')).toBe('page');
+    expect(wrapper.find('[data-nav="home"]').attributes('aria-current')).toBeUndefined();
+    expect(wrapper.find('[data-testid="page-title"]').text()).toContain('Runs');
+    wrapper.unmount();
+  });
+
+  it('shows how many plans wait for approval, from list_plans', async () => {
+    vi.mocked(listPlans).mockResolvedValue([
+      plan('pending', 1),
+      plan('pending', 2),
+      plan('approved', 3),
+      plan('expired', 4),
+    ]);
+    const { wrapper } = await mountAt('/');
+    const badge = wrapper.find('[data-testid="approve-badge"]');
+    expect(badge.text()).toBe('2');
+    expect(badge.attributes('aria-label')).toBe('2 plan(s) waiting for approval');
+    wrapper.unmount();
+  });
+
+  it('shows no badge when nothing waits or the plans cannot be read', async () => {
+    vi.mocked(listPlans).mockResolvedValue([plan('applied', 1)]);
+    const first = await mountAt('/');
+    expect(first.wrapper.find('[data-testid="approve-badge"]').exists()).toBe(false);
+    first.wrapper.unmount();
+
+    vi.mocked(listPlans).mockRejectedValue({ code: 'io', message: 'boom' });
+    const second = await mountAt('/');
+    expect(second.wrapper.find('[data-testid="approve-badge"]').exists()).toBe(false);
+    second.wrapper.unmount();
+  });
+
+  it('shows the permission as not checked until the doctor reports', async () => {
+    const { wrapper } = await mountAt('/');
+    expect(wrapper.find('[data-status]').attributes('data-status')).toBe('unknown');
+    wrapper.unmount();
+  });
+
+  it('switches the language from the sidebar footer and remembers it', async () => {
+    const { wrapper } = await mountAt('/scan');
+    await wrapper.find('[role="radio"][data-value="vi"]').trigger('click');
+    expect(currentLang.value).toBe('vi');
+    expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('vi');
+    expect(wrapper.find('[data-testid="page-title"]').text()).toContain('Quét');
+    wrapper.unmount();
   });
 });

@@ -177,17 +177,17 @@ onMounted(() => {
     <div class="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
       <header class="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 class="text-xl font-semibold text-slate-900 dark:text-slate-100">
+          <h1 class="text-xl font-semibold text-text">
             {{ t('runs.title') }}
           </h1>
-          <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <p class="mt-1 text-sm text-muted">
             {{ t('runs.subtitle') }}
           </p>
         </div>
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            class="rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-muted hover:bg-surface-2 disabled:opacity-50"
             :disabled="loading"
             @click="fetchRuns"
           >
@@ -195,7 +195,7 @@ onMounted(() => {
           </button>
           <button
             type="button"
-            class="rounded-md bg-rose-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-rose-500 dark:hover:bg-rose-400"
+            class="rounded-md bg-danger-solid px-3.5 py-1.5 text-sm font-medium text-danger-fg hover:bg-danger-hover disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="purging"
             @click="openPurgeDialog"
           >
@@ -207,7 +207,7 @@ onMounted(() => {
       <div
         v-if="actionError"
         role="alert"
-        class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
+        class="rounded-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger"
       >
         {{ actionError }}
       </div>
@@ -215,34 +215,34 @@ onMounted(() => {
       <section
         v-if="undoResult"
         aria-live="polite"
-        class="rounded-lg border border-blue-200 bg-blue-50/70 p-4 text-sm dark:border-blue-900 dark:bg-blue-950/40"
+        class="rounded-lg border border-accent-line bg-accent-soft p-4 text-sm"
       >
         <div class="flex items-center justify-between gap-2">
-          <h2 class="font-semibold text-blue-950 dark:text-blue-100">
+          <h2 class="font-semibold text-accent-strong">
             {{ t('runs.undo.resultTitle', { runId: undoResult.run_id }) }}
           </h2>
           <button
             type="button"
-            class="rounded px-2 py-0.5 text-xs text-blue-800 hover:bg-blue-100 dark:text-blue-200 dark:hover:bg-blue-900/60"
+            class="rounded px-2 py-0.5 text-xs text-accent-strong hover:bg-accent-soft"
             @click="undoResult = null"
           >
             {{ t('runs.undo.dismiss') }}
           </button>
         </div>
         <div class="mt-2 flex flex-wrap gap-3 text-xs font-medium tabular-nums">
-          <span class="text-emerald-800 dark:text-emerald-300">
+          <span class="text-ok">
             {{ t('runs.undo.restored', { count: undoResult.restored_count }) }}
           </span>
-          <span class="text-amber-800 dark:text-amber-300">
+          <span class="text-muted">
             {{ t('runs.undo.gone', { count: undoResult.gone_count }) }}
           </span>
-          <span class="text-slate-700 dark:text-slate-300">
+          <span class="text-muted">
             {{ t('runs.undo.notUndoable', { count: undoResult.not_undoable_count }) }}
           </span>
-          <span v-if="undoResult.skipped_count > 0" class="text-amber-800 dark:text-amber-300">
+          <span v-if="undoResult.skipped_count > 0" class="text-pending">
             {{ t('runs.undo.leftInTrash', { count: undoResult.skipped_count }) }}
           </span>
-          <span class="text-rose-800 dark:text-rose-300">
+          <span class="text-danger">
             {{ t('runs.undo.failed', { count: undoResult.failed_count }) }}
           </span>
         </div>
@@ -250,12 +250,12 @@ onMounted(() => {
           <li
             v-for="entry in undoResult.entries"
             :key="`${entry.item_id}-${entry.path}`"
-            class="flex items-center justify-between gap-3 rounded bg-white/80 px-2.5 py-1.5 dark:bg-slate-900/70"
+            class="flex items-center justify-between gap-3 rounded bg-surface px-2.5 py-1.5"
           >
-            <span class="truncate font-mono text-slate-800 dark:text-slate-200" :title="entry.path">
+            <span class="truncate font-mono text-text" :title="entry.path">
               {{ formatPath(entry.path) }}
             </span>
-            <span class="shrink-0 font-medium text-slate-600 dark:text-slate-300">
+            <span class="shrink-0 font-medium text-muted">
               {{ undoEntryLabel(entry) }}
             </span>
           </li>
@@ -265,21 +265,21 @@ onMounted(() => {
       <section
         v-if="purgeResult"
         aria-live="polite"
-        class="rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/40"
+        class="rounded-lg border border-ok-line bg-ok-soft p-4 text-sm"
       >
         <div class="flex items-center justify-between gap-2">
-          <h2 class="font-semibold text-emerald-950 dark:text-emerald-100">
+          <h2 class="font-semibold text-ok">
             {{ t('runs.purge.resultTitle') }}
           </h2>
           <button
             type="button"
-            class="rounded px-2 py-0.5 text-xs text-emerald-800 hover:bg-emerald-100 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
+            class="rounded px-2 py-0.5 text-xs text-ok hover:bg-ok-soft"
             @click="purgeResult = null"
           >
             {{ t('runs.purge.dismiss') }}
           </button>
         </div>
-        <p class="mt-1.5 text-xs text-emerald-900 dark:text-emerald-200">
+        <p class="mt-1.5 text-xs text-ok">
           {{
             purgeResult.purged_items > 0
               ? t('runs.purge.resultPurged', {
@@ -291,13 +291,13 @@ onMounted(() => {
         </p>
         <p
           v-if="purgeResult.skipped_young > 0"
-          class="mt-1 text-xs text-emerald-800 dark:text-emerald-300"
+          class="mt-1 text-xs text-pending"
         >
           {{ t('runs.purge.resultSkippedYoung', { count: purgeResult.skipped_young }) }}
         </p>
         <p
           v-if="purgeResult.skipped_identity > 0"
-          class="mt-1 text-xs text-amber-800 dark:text-amber-300"
+          class="mt-1 text-xs text-pending"
         >
           {{ t('runs.purge.resultSkippedIdentity', { count: purgeResult.skipped_identity }) }}
         </p>
@@ -318,11 +318,11 @@ onMounted(() => {
 
       <div
         v-else
-        class="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+        class="overflow-x-auto rounded-lg border border-line bg-surface"
       >
         <table class="w-full border-collapse text-left text-sm">
           <thead
-            class="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300"
+            class="border-b border-line bg-surface-2 text-xs font-medium text-muted"
           >
             <tr>
               <th class="px-2 py-2.5">{{ t('runs.columns.id') }}</th>
@@ -336,37 +336,37 @@ onMounted(() => {
               <th class="px-2 py-2.5 text-right">{{ t('runs.columns.actions') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+          <tbody class="divide-y divide-line">
             <tr
               v-for="run in runs"
               :key="run.id"
-              class="cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/40"
-              :class="activeRunId === run.id ? 'bg-blue-50/70 dark:bg-blue-950/30' : ''"
+              class="cursor-pointer transition hover:bg-surface-2"
+              :class="activeRunId === run.id ? 'bg-accent-soft' : ''"
               @click="selectRun(run)"
             >
-              <td class="whitespace-nowrap px-2 py-2.5 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
+              <td class="whitespace-nowrap px-2 py-2.5 font-mono text-xs font-medium text-text">
                 {{ run.id }}
               </td>
-              <td class="px-2 py-2.5 text-xs tabular-nums text-slate-700 dark:text-slate-300" data-testid="run-date-cell">
+              <td class="px-2 py-2.5 text-xs tabular-nums text-muted" data-testid="run-date-cell">
                 {{ formatTime(run.started_at) }}
               </td>
               <td
-                class="whitespace-nowrap px-2 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-400"
+                class="whitespace-nowrap px-2 py-2.5 font-mono text-xs text-muted"
                 :class="{ hidden: compact }"
                 :title="run.plan_hash"
               >
                 {{ run.plan_hash.slice(0, 12) }}
               </td>
-              <td class="whitespace-nowrap px-2 py-2.5 font-mono text-xs text-slate-700 dark:text-slate-300" :class="{ hidden: compact }">
+              <td class="whitespace-nowrap px-2 py-2.5 font-mono text-xs text-muted" :class="{ hidden: compact }">
                 {{ run.approved_by ?? t('runs.approvedUnknown') }}
               </td>
-              <td class="whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
+              <td class="whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs tabular-nums text-text">
                 {{ run.items }}
               </td>
-              <td class="whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
+              <td class="whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs tabular-nums text-text">
                 {{ formatBytes(run.freed) }}
               </td>
-              <td class="whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
+              <td class="whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs tabular-nums text-text">
                 {{ formatBytes(run.pending_trash) }}
               </td>
               <td class="whitespace-nowrap px-2 py-2.5 text-xs">
@@ -374,8 +374,8 @@ onMounted(() => {
                   class="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium"
                   :class="
                     run.undone
-                      ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      ? 'bg-accent-soft text-accent-strong'
+                      : 'bg-surface-3 text-muted'
                   "
                 >
                   {{ run.undone ? t('runs.undoneYes') : t('runs.undoneNo') }}
@@ -385,14 +385,14 @@ onMounted(() => {
                 <div class="inline-flex items-center gap-1.5">
                   <button
                     type="button"
-                    class="rounded border border-slate-200 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    class="rounded border border-line px-2 py-1 text-xs text-muted hover:bg-surface-2"
                     @click="selectRun(run)"
                   >
                     {{ t('runs.detailsButton') }}
                   </button>
                   <button
                     type="button"
-                    class="rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    class="rounded border border-line px-2 py-1 text-xs font-medium text-muted hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="run.undone"
                     :title="run.undone ? t('runs.undoneDisabledTitle') : undefined"
                     @click="openUndoDialog(run)"
