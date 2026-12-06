@@ -8,7 +8,7 @@ version = "0.0.1"
 edition = "2024"
 license = "MIT"
 rust-version = "1.85"
-repository = "https://github.com/dongnguyenvie/kit9-sweep"
+repository = "https://github.com/kitx9/kitx9-sweep"
 publish = false
 
 [workspace.dependencies]
