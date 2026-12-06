@@ -14,7 +14,9 @@ desktop-{home,scan,plan,approve,runs,doctor,settings}.png and their -dark twins 
 (default: .github/assets). The doctor and overview shown are fixed demo values
 (494 GiB volume, 61 GiB free, no snapshots, permission granted), so the images
 do not depend on the machine that renders them. The window is 1600x1000 at
-scale 1.125 (1800 px wide), in English. The real home is never touched; the demo home is deleted at the end,
+scale 1.125 (1800 px wide), in English, with the macOS layout (data-os=macos)
+and the sidebar's solid fallback colour, since a headless page cannot show the
+window material. The real home is never touched; the demo home is deleted at the end,
 and its path is shown as ~. Needs: node, pnpm, expect. Downloads Chromium for
 Playwright on first use. Not part of `just ci`.
 USAGE

@@ -13,7 +13,7 @@ describe('Button', () => {
 
   it.each([
     ['primary', 'bg-accent'],
-    ['secondary', 'bg-surface'],
+    ['secondary', 'bg-control'],
     ['danger', 'bg-danger-solid'],
     ['ghost', 'bg-transparent'],
   ] as const)('styles the %s variant from tokens', (variant, cls) => {

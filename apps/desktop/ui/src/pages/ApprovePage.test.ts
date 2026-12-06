@@ -88,6 +88,12 @@ beforeEach(() => {
 });
 
 describe('ApprovePage', () => {
+  it('shows no gaps box when auto-approve is simply off', async () => {
+    vi.mocked(policyGaps).mockResolvedValue([{ code: 'policy_off', message: 'Auto-approve is off.' }]);
+    const w = await mountPage();
+    expect(w.find('[data-testid="policy-gaps"]').exists()).toBe(false);
+  });
+
   it('says why auto-approve did not run a waiting plan', async () => {
     vi.mocked(policyGaps).mockResolvedValue([
       { code: 'user_data_item', message: 'The plan has user data items.' },
@@ -96,7 +102,7 @@ describe('ApprovePage', () => {
     const w = await mountPage();
     expect(policyGaps).toHaveBeenCalledWith(HASH);
     const box = w.get('[data-testid="policy-gaps"]');
-    expect(box.text()).toContain('still needs your code');
+    expect(box.text()).toContain('did not run this plan');
     expect(box.findAll('li').map((li) => li.attributes('data-gap'))).toEqual([
       'user_data_item',
       'over_max_bytes',

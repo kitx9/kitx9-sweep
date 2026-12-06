@@ -52,7 +52,6 @@ const name = computed(() => t(`category.${props.group.category}`));
         :disabled="plannable.length === 0"
         :aria-label="t('scan.selectGroup', { name })"
         data-testid="group-checkbox"
-        class="size-4 accent-accent disabled:cursor-not-allowed"
         @change="emit('toggle-group')"
       />
       <button
@@ -64,7 +63,7 @@ const name = computed(() => t(`category.${props.group.category}`));
         @click="emit('toggle-expanded')"
       >
         <ChevronRight
-          class="size-4 shrink-0 text-muted transition-transform"
+          class="size-4 shrink-0 text-muted transition-transform duration-200 ease-native"
           :class="expanded ? 'rotate-90' : ''"
           :stroke-width="1.75"
           aria-hidden="true"
@@ -85,16 +84,18 @@ const name = computed(() => t(`category.${props.group.category}`));
     >
       <div class="h-full rounded-full bg-accent" :style="{ width: `${share}%` }" />
     </div>
-    <ul v-show="expanded" :id="bodyId" class="list-none">
-      <ScanRow
-        v-for="item in group.items"
-        :key="item.id"
-        :item="item"
-        :selected="selectedIds.has(item.id)"
-        :active="activeId === item.id"
-        @toggle="emit('toggle-item', item.id)"
-        @explain="emit('explain', item.id)"
-      />
-    </ul>
+    <Transition name="kx-collapse">
+      <ul v-show="expanded" :id="bodyId" class="list-none">
+        <ScanRow
+          v-for="item in group.items"
+          :key="item.id"
+          :item="item"
+          :selected="selectedIds.has(item.id)"
+          :active="activeId === item.id"
+          @toggle="emit('toggle-item', item.id)"
+          @explain="emit('explain', item.id)"
+        />
+      </ul>
+    </Transition>
   </section>
 </template>

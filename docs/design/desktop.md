@@ -1,7 +1,8 @@
 # Desktop design system
 
-The desktop app (`apps/desktop/ui`) should feel like a calm, precise tool that a careful developer trusts. These
-rules apply to every page and component. When a page needs something this document does not cover, add it here in
+The desktop app (`apps/desktop/ui`) should feel like a calm, precise tool that a careful developer trusts, and like a
+native app on the system it runs on: quiet chrome, the system font, the system accent where the OS gives one, short
+eased motion. These rules apply to every page and component. When a page needs something this document does not cover, add it here in
 the same change.
 
 ## Principles
@@ -13,11 +14,41 @@ the same change.
   checked") rather than guessing.
 * **Colour carries meaning, never alone.** Every coloured state also has text (a badge label, a legend entry, an
   `aria-label`).
+* **Native per OS, never forced.** The look adapts to each system (see "Per-OS rules"); macOS chrome is never drawn
+  on Windows or Linux.
+
+## Per-OS rules
+
+The backend reports the window through the `window_look` command (`apps/desktop/src-tauri/src/chrome.rs`):
+`{ os: "macos" | "windows" | "linux", translucent: bool }`. `composables/useWindowLook.ts` writes it to
+`<html data-os="..." data-translucent>` (a first guess from the user agent is painted before the app mounts, opaque).
+CSS reads only these attributes; the `mac:` Tailwind variant matches `data-os="macos"`.
+
+| | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Window config | `tauri.macos.conf.json`: `titleBarStyle: "Overlay"`, `hiddenTitle`, `trafficLightPosition` (18, 28), `transparent`, window effect `sidebar` following the window's active state | `tauri.windows.conf.json`: `transparent`; Mica applied in `chrome.rs` | `tauri.conf.json`: plain opaque window |
+| Title bar | None: the traffic lights sit in the sidebar's top-left, in line with the toolbar title | Standard system title bar and buttons | Standard system title bar |
+| Sidebar | Translucent (`data-translucent`): the system sidebar material shows through | Mica on Windows 11 (`translucent: true`); solid `sidebar` colour on Windows 10, where Mica fails | Solid `sidebar` colour |
+| Accent | The System Settings accent (`-apple-system-control-accent`, tints mixed with `color-mix`) | Teal | Teal |
+| Sheets | Hang from the bottom of the toolbar and slide down; the toolbar is not dimmed | Centred dialog | Centred dialog |
+
+* The content column (toolbar, page, inspector) is always opaque `bg`. Only `<html>` (`window`) and the sidebar turn
+  transparent, and only with `data-translucent`.
+* `tauri.conf.json` sets `macOSPrivateApi: true` (with the `macos-private-api` feature of `tauri`): a transparent
+  webview on macOS needs it. The app is not meant for the Mac App Store.
+* Window effects code lives only in `chrome.rs`, behind `cfg(target_os)`, and compiles for all three targets.
+* The toolbar and the sidebar's top strip carry `data-tauri-drag-region` (permission
+  `core:window:allow-start-dragging`; double-click zooms through `core:window:allow-internal-toggle-maximize`).
+* The theme control also tells the window (`core:window:allow-set-theme`, `null` for System), so the traffic lights,
+  title bar and the sidebar material match a forced light or dark choice.
+* The headless screenshot page cannot show a window material: `scripts/desktop-shots.mjs` reports
+  `{ os: "macos", translucent: false }`, so the images show the macOS layout with the solid sidebar colour.
 
 ## Tokens
 
 All tokens live in `apps/desktop/ui/src/style.css`. Each is a CSS variable (`--kx-*`) defined once for light
-(`:root`) and once for dark (`:root[data-theme='dark']`), and exposed to Tailwind 4 through `@theme`. The default
+(`:root`) and once for dark (`:root[data-theme='dark']`), and exposed to Tailwind 4 through `@theme`. A few are
+overridden per OS (`data-os`, `data-translucent`, see above). The default
 Tailwind palette is switched off (`--color-*: initial`), so `bg-slate-100`, `text-white` or a hex value produce no
 CSS. Pages use the token utilities only.
 
@@ -25,8 +56,8 @@ CSS. Pages use the token utilities only.
 
 | Token (utility suffix) | Use |
 | --- | --- |
-| `bg` | App background behind cards (`bg-bg`). |
-| `surface` | Cards, sidebar, header, dialogs, inputs. |
+| `bg` | Content area and toolbar, behind grouped boxes (`bg-bg`). Plain system greys, no tint. |
+| `surface` | Grouped boxes (cards), tiles, the inspector, sheets. |
 | `surface-2` | Subtle fill: table headers, row hover, inset panels, the track of a bar. |
 | `surface-3` | Stronger fill: active nav item, neutral badges. |
 | `line` | Borders and dividers. |
@@ -34,7 +65,14 @@ CSS. Pages use the token utilities only.
 | `text` | Primary text (`text-text`). |
 | `muted` | Secondary text: subtitles, labels, table headers. |
 | `subtle` | Quietest text that still passes AA: hints, footnotes, group labels. |
-| `accent` | Deep teal. Links, focus ring, selected state, the primary button fill. |
+| `window`, `sidebar` | What `<html>` and the source list paint; both `transparent` with `data-translucent`, else a solid fallback. |
+| `sidebar-hover`, `sidebar-active` | Source-list row hover, and the selection pill in the accent tint (translucent, so it works over a material). |
+| `toolbar` | The unified toolbar row. |
+| `control`, `control-hover`, `control-line` | Push buttons, the segmented thumb, unchecked checkboxes. |
+| `field`, `field-line` | Text fields (inset look). |
+| `knob` | The switch knob. |
+| `focus` | The focus ring: the accent at about half opacity, 3 px. |
+| `accent` | The system accent on macOS, else deep teal. Links, focus ring, selected state, the primary button fill. |
 | `accent-fg` | Text on an `accent` fill. |
 | `accent-soft` | Accent tint: selected rows and chips. |
 | `accent-strong` | Text on `accent-soft`. |
@@ -52,57 +90,77 @@ Every text token passes WCAG AA (4.5:1) on `bg`, `surface` and `surface-2`, and 
 tint, in both themes. Check new pairs before adding them.
 
 The accent is the same value for text and for the primary fill within a theme (`#0d7068` light, `#3fbfae` dark).
-Dark mode inverts the primary button: light teal fill with dark `accent-fg` text.
+Dark mode inverts the primary button: light teal fill with dark `accent-fg` text. With the macOS system accent,
+`accent-fg` is white in both themes and `accent-soft`, `accent-strong`, `accent-line`, `focus` and `sidebar-active`
+are mixed from it; their contrast then follows the colour the user picked, as in every native app.
 
 ### Type
 
-The font is the system UI stack (`font-sans`); `font-mono` is only for paths, hashes, run ids and the confirmation
-code. Every number uses tabular figures: the body sets `font-variant-numeric: tabular-nums`, so sizes, counts and
+The font is the system UI stack (`font-sans`: SF Pro through `-apple-system` on macOS, Segoe UI on Windows, the
+desktop's font on Linux); `font-mono` (SF Mono, Cascadia Mono or the platform mono) is only for paths, hashes, run ids
+and the confirmation code. Every number uses tabular figures: the body sets `font-variant-numeric: tabular-nums`, so sizes, counts and
 times line up without extra classes.
 
 | Utility | Size / line | Use |
 | --- | --- | --- |
-| `text-title` | 20 / 28 px | Page title (one `h1` per page, through `PageHeader`). |
-| `text-figure` | 24 / 32 px | The value in a `StatTile`. |
-| `text-section` | 15 / 22 px | Card titles, empty-state titles. |
-| `text-body` | 14 / 20 px | Body text, buttons, nav (the default). |
-| `text-caption` | 12 / 16 px | Labels, legends, badges, table meta. |
+| `text-title` | 20 / 26 px | Page title when a page is shown without the shell. |
+| `text-figure` | 22 / 28 px | The value in a `StatTile`. |
+| `text-section` | 15 / 20 px | The toolbar title (the page's `h1`), sheet titles, empty-state titles. |
+| `text-body` | 13 / 18 px | Body text, buttons, sidebar rows, grouped-box headings (the default). |
+| `text-caption` | 11 / 14 px | Labels, legends, badges, table headers, sidebar section headers. |
 
-Weights: 600 for titles and figures, 500 for labels and buttons, 400 otherwise.
+The stock `text-xs`, `text-sm` and `text-base` map onto the same scale (11, 13, 15 px). Weights: 600 for titles and
+figures, 500 for labels and buttons, 400 otherwise.
 
 ### Radius, shadow, spacing
 
-* `rounded-card` (10 px) for cards, tiles, panels and dialogs; `rounded-control` (6 px) for buttons, inputs and
-  segmented controls; `rounded-full` for badges, dots and bars.
-* `shadow-card` is a very soft shadow for cards; `shadow-overlay` for dialogs and popovers only.
-* Spacing uses the 4 px Tailwind scale plus named spaces: `p-page` (24 px around a page), `p-card` / `px-card`
-  (20 px inside a card), `w-sidebar` (220 px), `h-header` (48 px). Prefer `gap-6` between page sections and
-  `gap-3`/`gap-4` inside a card.
+* `rounded-card` (10 px) for grouped boxes, tiles, panels and sheets; `rounded-control` (6 px) for buttons, inputs and
+  sidebar rows; `rounded-full` for badges, dots, bars and the switch.
+* Grouped boxes have no shadow (`shadow-card` is `none`), only a hairline `line` border. `shadow-control` is the
+  barely-there shadow under push buttons and the segmented thumb; `shadow-overlay` is for sheets only.
+* Spacing uses the 4 px Tailwind scale plus named spaces: `p-page` (20 px around a page), `p-card` / `px-card`
+  (16 px inside a box), `w-sidebar` (220 px), `h-toolbar` (52 px, the macOS unified toolbar), `w-inspector`
+  (320 px). Prefer `gap-6` between page sections and `gap-3`/`gap-4` inside a box.
+
+## Motion
+
+Short and eased (`ease-native`, `ease-native-out`), 150 to 220 ms: a new page fades in and rises 4 px (180 ms; the old
+one leaves at once), sheets open in 200 to 220 ms, the inspector slides in from the right (200 ms), collapsing groups
+fade (160 ms), hover and selection colours change in 150 ms. `prefers-reduced-motion: reduce` turns every transition
+and animation into an instant change.
 
 ## Theme
 
-`composables/useTheme.ts` owns the theme. The header's segmented control offers System, Light and Dark. The choice is
+`composables/useTheme.ts` owns the theme; dark mode follows the system by default. The toolbar's compact,
+icon-only segmented control offers System, Light and Dark (each icon has its name as tooltip and accessible name). The choice is
 stored in `localStorage` under `kitx9-sweep.theme` (every access is wrapped in `try/catch`; without storage the
 choice lasts for the session). System follows `prefers-color-scheme` live. The resolved theme is written to
-`<html data-theme="light|dark">` and `color-scheme` before the app mounts, so there is no flash. Tailwind's `dark:`
+`<html data-theme="light|dark">` and `color-scheme` before the app mounts, so there is no flash, and the choice is
+passed to the native window (`setTheme`). Tailwind's `dark:`
 variant follows `data-theme`, but with tokens a page should almost never need it.
 
 ## Shell
 
-* **Sidebar** (`components/shell/AppSidebar.vue`, 220 px): the app name, then grouped navigation defined in
-  `components/shell/nav.ts`: Overview (Home), Clean (Scan, Plan, Approve), History (Runs), System (Doctor). Each item
-  has a lucide icon. Approve shows a small amber count of plans with status `pending`, read from `list_plans` by
+* **Sidebar** (`components/shell/AppSidebar.vue`, 220 px): a source list. A toolbar-high strip on top (the traffic
+  lights on macOS; the app name elsewhere), then grouped navigation defined in `components/shell/nav.ts`: Overview
+  (Home), Clean (Scan, Plan, Approve), History (Runs), System (Doctor, Settings). Section headers are 11 px, semibold, `subtle`;
+  rows are 28 px high with 13 px text and a 16 px line icon in the accent; the current row has a rounded
+  `sidebar-active` pill, hover a `sidebar-hover` fill. Approve shows a small amber count of plans with status `pending`, read from `list_plans` by
   `usePendingApprovals`; when the count is zero or unknown there is no badge. The footer holds the permission dot
   (`useHealth`: ok, missing or not checked; it says "not checked" until the doctor reports) and the EN/VI switch.
-* **Header** (`components/shell/AppHeader.vue`, 48 px): the sidebar group and page name on the left, the theme
-  control on the right. Route `meta.titleKey` and `meta.groupKey` name them.
+* **Toolbar** (`components/shell/AppHeader.vue`, 52 px): the unified toolbar, in line with the traffic lights. The
+  page title (`h1`, from route `meta.titleKey`) on the left, then the page's actions, then the theme control. Empty
+  parts drag the window. `PageHeader` teleports its `actions` slot into the toolbar (`composables/useToolbar.ts`)
+  and keeps only its subtitle in the page; a page mounted without the shell (tests) shows its own title and actions.
+* **Inspector**: detail panes (the run detail) sit beside the list as a 320 px pane with a hairline edge, not over
+  it, and close with Escape or their close button.
 * **Language**: the footer switch changes the UI language at once and remembers it under `kitx9-sweep.lang`.
   Text the backend renders (reasons, errors, tray) still follows the configured language.
 
 ## Icons
 
-`lucide-vue-next`, pinned to an exact version. Line icons only, `currentColor`, `stroke-width` 1.5 to 1.75, sized
-`size-4` in nav and buttons, `size-5`/`size-6` in empty states. Always `aria-hidden="true"` next to text. No filled
+`lucide-vue-next`, pinned to an exact version. Line icons only (the closest to SF Symbols' line style),
+`currentColor`, `stroke-width` 1.5 to 1.75, sized `size-4` (16 px) in the sidebar and buttons, `size-5`/`size-6` in empty states. Always `aria-hidden="true"` next to text. No filled
 or coloured icon backgrounds.
 
 ## Components
@@ -112,14 +170,20 @@ Their prop types are in `components/ui/types.ts`.
 
 | Component | Props and slots | Rules |
 | --- | --- | --- |
-| `PageHeader` | `title`, `subtitle?`; slot `actions` | Top of every page. At most one primary button in `actions`. |
-| `Card` | `title?`, `subtitle?`, `flush?`; slots default, `actions` | Flat: 1 px `line` border, `shadow-card`, `rounded-card`. `flush` for edge-to-edge tables. |
+| `PageHeader` | `title`, `subtitle?`; slot `actions` | Top of every page. In the shell the actions move into the toolbar. At most one primary button in `actions`. |
+| `Card` | `title?`, `subtitle?`, `flush?`; slots default, `actions` | An inset grouped box: the heading (13 px semibold) and actions sit above a `rounded-card` box with a hairline border. `flush` for lists and tables that run edge to edge: rows then carry `px-card` and are split by `divide-line` hairlines (Home health and runs, Doctor checks and environment, the Settings options: label on the left, switch or pop-up menu on the right). |
 | `StatTile` | `label`, `value`, `hint?`, `tone?` (`default`, `accent`, `pending`, `danger`); slot `action` | `value` arrives formatted, with its `~` when estimated. Tone colours the value only. |
 | `SegmentedBar` | `segments` (`key`, `label`, `bytes`, `tone`, `estimate?`), `total`, `label?`, `showTotal?` | Widths are each segment's share of `total` (or of the sum, if larger). Space no segment covers stays an unlabelled track. The bar is `role="img"` with every value in its `aria-label`; the legend repeats them visually. Tones: `muted`, `accent`, `pending`, `free` (plus `danger`, `ok`, `chart-1..5`). |
-| `Button` | `variant?` (`primary`, `secondary`, `danger`, `ghost`), `size?` (`sm`, `md`), `loading?`, `disabled?`, `type?`; emits `click` | One `primary` per screen. `danger` only for destructive actions. `loading` shows a spinner and blocks clicks. |
+| `Button` | `variant?` (`primary`, `secondary`, `danger`, `ghost`), `size?` (`sm` 24 px, `md` 28 px), `loading?`, `disabled?`, `type?`; emits `click` | A native push button: flat fill (no gradient), hairline edge, `shadow-control`, slightly darker while pressed. One `primary` per screen. `danger` only for destructive actions. `loading` shows a spinner and blocks clicks. |
 | `Badge` | `tone` (`neutral`, `accent`, `pending`, `danger`, `ok`, `risk-*`); slot default | Short status words only. `RiskBadge` and `PlanStatusChip` are built on it. |
-| `EmptyState` | `title`, `body?`, `icon?`; slot `action` | Dashed border, centred. Say what will appear and how to get there. |
-| `SegmentedControl` | `options`, `modelValue`, `label` | A radio group: arrow keys move the selection. Used by the theme and language controls. |
+| `EmptyState` | `title`, `body?`, `icon?`; slot `action` | Centred quiet text, no box. Say what will appear and how to get there. |
+| `SegmentedControl` | `options`, `modelValue`, `label`, `iconOnly?` | A radio group: arrow keys move the selection. A `surface-3` track with a raised `control` thumb. `iconOnly` hides the labels and uses them as tooltip and accessible name (the theme control). |
+| `Switch` | `modelValue`, `label?`, `disabled?`; emits `update:modelValue` | An on/off toggle (`role="switch"`): accent track when on, a sliding knob. Name it with `label` or a `<label for>`. |
+| `Sheet` | `title`, `dismissible?`; slots default, `actions`; emits `close` | Every confirmation. A modal dialog named by its title; focus moves in (a text field first) and back to the opener on close; Tab stays inside; Escape and a click outside close it unless `dismissible` is false (while the action runs). Escape never reaches what is behind it. |
+
+Form controls without a component: checkboxes are styled globally (14 px, accent fill and a check mark when checked
+or indeterminate); text fields use the `kx-field` class (inset look, accent focus ring) and pop-up menus (`select`)
+the `kx-select` class.
 
 `StateBlock` (loading, error, empty) stays for page states that need a retry; its error variant uses the `danger`
 tokens.

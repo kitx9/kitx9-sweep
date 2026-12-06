@@ -22,18 +22,18 @@ onUnmounted(() => timer && clearTimeout(timer));
 </script>
 
 <template>
-  <div class="flex items-center justify-between gap-3 py-2.5">
+  <div class="flex items-center justify-between gap-3 px-card py-2.5">
     <div class="min-w-0">
-      <div class="text-xs text-muted">{{ label }}</div>
-      <div class="mt-0.5 break-all font-mono text-xs text-text">{{ value }}</div>
+      <div class="text-body text-text">{{ label }}</div>
+      <div class="mt-0.5 break-all font-mono text-caption text-muted select-text">{{ value }}</div>
     </div>
     <button
       type="button"
-      class="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-line px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-text"
+      class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-control-line bg-control px-2 text-caption font-medium text-text shadow-control transition-colors duration-150 ease-native hover:bg-control-hover active:brightness-95"
       :aria-label="`${t('doctor.copy')}: ${label}`"
       @click="copy"
     >
-      <component :is="copied ? Check : Copy" class="h-3.5 w-3.5" aria-hidden="true" />
+      <component :is="copied ? Check : Copy" class="size-3.5" aria-hidden="true" />
       {{ copied ? t('doctor.copied') : t('doctor.copy') }}
     </button>
   </div>

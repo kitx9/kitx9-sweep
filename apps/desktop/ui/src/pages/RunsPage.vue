@@ -13,7 +13,7 @@ import {
 } from '../api/runs';
 import PurgeConfirmDialog from '../components/runs/PurgeConfirmDialog.vue';
 import PurgeResultNotice from '../components/runs/PurgeResultNotice.vue';
-import RunDrawer from '../components/runs/RunDrawer.vue';
+import RunInspector from '../components/runs/RunInspector.vue';
 import RunsSummaryStrip from '../components/runs/RunsSummaryStrip.vue';
 import RunsTable from '../components/runs/RunsTable.vue';
 import UndoConfirmDialog from '../components/runs/UndoConfirmDialog.vue';
@@ -155,52 +155,57 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-page">
-    <PageHeader :title="t('runs.title')" :subtitle="t('runs.subtitle')">
-      <template #actions>
-        <Button variant="secondary" :disabled="loading" @click="fetchRuns">
-          {{ loading ? t('runs.refreshing') : t('runs.refresh') }}
-        </Button>
-        <Button variant="danger" :disabled="purging" @click="openPurgeDialog">
-          {{ t('runs.purgeButton') }}
-        </Button>
-      </template>
-    </PageHeader>
+  <div class="flex h-full min-h-0">
+    <div class="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto p-page">
+      <PageHeader :title="t('runs.title')" :subtitle="t('runs.subtitle')">
+        <template #actions>
+          <Button variant="secondary" :disabled="loading" @click="fetchRuns">
+            {{ loading ? t('runs.refreshing') : t('runs.refresh') }}
+          </Button>
+          <Button variant="danger" :disabled="purging" @click="openPurgeDialog">
+            {{ t('runs.purgeButton') }}
+          </Button>
+        </template>
+      </PageHeader>
 
-    <div
-      v-if="actionError"
-      role="alert"
-      class="rounded-control border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger"
-    >
-      {{ actionError }}
+      <div
+        v-if="actionError"
+        role="alert"
+        class="rounded-control border border-danger-line bg-danger-soft px-4 py-3 text-body text-danger"
+      >
+        {{ actionError }}
+      </div>
+
+      <UndoResultNotice v-if="undoResult" :report="undoResult" @dismiss="undoResult = null" />
+      <PurgeResultNotice v-if="purgeResult" :report="purgeResult" @dismiss="purgeResult = null" />
+
+      <StateBlock v-if="loading && runs.length === 0" kind="loading" :message="t('runs.loading')" />
+      <StateBlock
+        v-else-if="loadError"
+        kind="error"
+        :title="t('runs.errorTitle')"
+        :message="loadError"
+        :retry-label="t('runs.retry')"
+        @retry="fetchRuns"
+      />
+      <EmptyState v-else-if="runs.length === 0" :title="t('runs.empty')" />
+      <template v-else>
+        <RunsSummaryStrip :runs="runs" />
+        <RunsTable :runs="runs" :active-id="activeRunId" @details="selectRun" @undo="openUndoDialog" />
+      </template>
     </div>
 
-    <UndoResultNotice v-if="undoResult" :report="undoResult" @dismiss="undoResult = null" />
-    <PurgeResultNotice v-if="purgeResult" :report="purgeResult" @dismiss="purgeResult = null" />
+    <Transition name="kx-inspector">
+      <RunInspector
+        v-if="detailOpen"
+        :loading="detailLoading"
+        :error="detailError"
+        :detail="activeDetail"
+        @close="closeDetail"
+        @undo="openUndoDialog"
+      />
+    </Transition>
 
-    <StateBlock v-if="loading && runs.length === 0" kind="loading" :message="t('runs.loading')" />
-    <StateBlock
-      v-else-if="loadError"
-      kind="error"
-      :title="t('runs.errorTitle')"
-      :message="loadError"
-      :retry-label="t('runs.retry')"
-      @retry="fetchRuns"
-    />
-    <EmptyState v-else-if="runs.length === 0" :title="t('runs.empty')" />
-    <template v-else>
-      <RunsSummaryStrip :runs="runs" />
-      <RunsTable :runs="runs" :active-id="activeRunId" @details="selectRun" @undo="openUndoDialog" />
-    </template>
-
-    <RunDrawer
-      v-if="detailOpen"
-      :loading="detailLoading"
-      :error="detailError"
-      :detail="activeDetail"
-      @close="closeDetail"
-      @undo="openUndoDialog"
-    />
     <UndoConfirmDialog v-if="undoTarget" :run="undoTarget" :submitting="undoing" @cancel="cancelUndo" @confirm="confirmUndo" />
     <PurgeConfirmDialog v-if="purgeDialogOpen" :submitting="purging" @cancel="cancelPurge" @confirm="confirmPurge" />
   </div>

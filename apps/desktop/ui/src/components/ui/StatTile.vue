@@ -26,7 +26,7 @@ const valueClass = computed(() => VALUE[props.tone]);
 <template>
   <div
     :data-tone="tone"
-    class="flex min-w-0 flex-col gap-1 rounded-card border border-line bg-surface p-4 shadow-card"
+    class="flex min-w-0 flex-col gap-1 rounded-card border border-line bg-surface p-card shadow-card"
   >
     <p class="truncate text-caption text-muted" data-part="label">{{ label }}</p>
     <p class="text-figure font-semibold tabular-nums" :class="valueClass" data-part="value">

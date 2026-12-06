@@ -136,6 +136,10 @@ function installMock(d) {
     run_detail: () => d.run,
     undo: () => d.undo,
     purge: () => ({ schema: 'kitx9-sweep/purge@1', purged: [], freed: 0, skipped: [] }),
+    // The macOS layout (traffic-light inset, sheets from the toolbar). A
+    // headless page cannot show the sidebar material, so the window is
+    // reported opaque and the sidebar gets its solid fallback colour.
+    window_look: () => ({ os: 'macos', translucent: false }),
   };
   let callbacks = 0;
   window.__TAURI_INTERNALS__ = {
@@ -203,7 +207,7 @@ const scenes = [
     act: async (page) => {
       await page.click('[data-testid="policy-switch"]');
       await page.waitForSelector('[data-testid="policy-code-panel"]');
-      for (const [i, ch] of [...'7K2'].entries()) {
+      for (const [i, ch] of [...'7C2'].entries()) {
         await page.fill(`[data-testid="code-input-${i}"]`, ch);
       }
     },

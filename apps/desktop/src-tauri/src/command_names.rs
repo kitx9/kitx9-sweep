@@ -24,4 +24,5 @@ pub const COMMANDS: &[&str] = &[
     "set_policy",
     "policy_gaps",
     "turn_off_policy",
+    "window_look",
 ];

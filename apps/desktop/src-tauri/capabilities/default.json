@@ -1,11 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: tray navigation event permissions plus one allow-<command> entry per app command.",
-  "windows": ["main"],
+  "description": "Main window: tray navigation events, dragging the window by its toolbar (and double-click to zoom), following the theme chosen in the app, plus one allow-<command> entry per app command.",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-set-theme",
     "allow-get-language",
     "allow-set-language",
     "allow-get-home-dir",
@@ -27,6 +32,7 @@
     "allow-propose-policy",
     "allow-set-policy",
     "allow-policy-gaps",
-    "allow-turn-off-policy"
+    "allow-turn-off-policy",
+    "allow-window-look"
   ]
 }

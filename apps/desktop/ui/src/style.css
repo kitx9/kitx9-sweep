@@ -8,37 +8,68 @@
  * defined here, once for light and once for dark, and exposed to Tailwind
  * through `@theme inline` below. Pages use the token utilities
  * (`bg-surface`, `text-muted`, `border-line`, `bg-accent`, ...), never raw
- * colours. See docs/design/desktop.md for what each token means.
+ * colours. See docs/design/desktop.md for what each token means and for the
+ * per-OS rules (`data-os`, `data-translucent`).
  */
 
 /* The theme is chosen by `data-theme` on <html> (set by useTheme), not by the
-   media query, so the header control can override the system setting. */
+   media query, so the toolbar control can override the system setting. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* macOS-only layout (traffic lights, sheets from the toolbar). `data-os` is
+   set on <html> by useWindowLook. */
+@custom-variant mac (&:where([data-os='macos'], [data-os='macos'] *));
 
 :root {
   color-scheme: light;
 
-  /* Neutrals: greys with a slight cool tint. `surface-2` is the subtle fill
-     (table headers, hover), `surface-3` a stronger one (active nav, chips,
-     bar tracks). `subtle` is the quietest text that still passes AA. */
-  --kx-bg: #f5f7f8;
+  /* Neutrals: plain system greys. `bg` is the content area behind grouped
+     boxes, `surface` the boxes themselves, `surface-2` the subtle fill
+     (hover, insets), `surface-3` a stronger one (tracks, chips). `subtle` is
+     the quietest text that still passes AA. */
+  --kx-bg: #f5f5f7;
   --kx-surface: #ffffff;
-  --kx-surface-2: #f0f3f5;
-  --kx-surface-3: #e3e8ec;
-  --kx-line: #dfe4e8;
-  --kx-line-strong: #c9d1d7;
-  --kx-text: #151b20;
-  --kx-muted: #46525c;
-  --kx-subtle: #5f6b75;
+  --kx-surface-2: #f2f2f5;
+  --kx-surface-3: #e6e6eb;
+  --kx-line: #e1e1e6;
+  --kx-line-strong: #c7c7cd;
+  --kx-text: #1d1d1f;
+  --kx-muted: #4f4f55;
+  --kx-subtle: #66666c;
 
-  /* Accent: deep teal. The same value works as text, border, focus ring and
-     primary button fill (with `accent-fg` text on it) in each theme. */
+  /* Window chrome. `window` is what <html> paints; `sidebar` is the source
+     list. Both turn transparent when the OS draws a material behind them
+     (see `data-translucent` below); these are the solid fallbacks. */
+  --kx-window: var(--kx-bg);
+  --kx-sidebar: #ebebef;
+  --kx-sidebar-hover: rgb(0 0 0 / 0.05);
+  --kx-toolbar: var(--kx-bg);
+
+  /* Controls: push buttons, segmented thumbs, text fields, switch knobs. */
+  --kx-control: #ffffff;
+  --kx-control-hover: #f7f7f9;
+  --kx-control-line: #cfcfd5;
+  --kx-field: #ffffff;
+  --kx-field-line: #d2d2d8;
+  --kx-knob: #ffffff;
+  --kx-shadow-control: 0 0.5px 1px rgb(0 0 0 / 0.1);
+  --kx-shadow-field: inset 0 0.5px 1px rgb(0 0 0 / 0.08);
+  --kx-shadow-knob: 0 1px 2px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.06);
+
+  /* Accent: deep teal, used when the OS does not give its own accent colour
+     (see the macOS block below). The same value works as text, border, focus
+     ring and primary button fill (with `accent-fg` text on it) in each theme. */
   --kx-accent: #0d7068;
   --kx-accent-hover: #0a5c55;
   --kx-accent-fg: #ffffff;
-  --kx-accent-soft: #e5f3f1;
+  --kx-accent-soft: #e2f1ef;
   --kx-accent-strong: #0a4f49;
   --kx-accent-line: #a8d5cf;
+  --kx-focus: rgb(13 112 104 / 0.45);
+  --kx-sidebar-active: rgb(13 112 104 / 0.16);
+  /* The check mark drawn on an accent-filled checkbox, in `accent-fg`. */
+  --kx-check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 4.9 8.5 9.4 3.6' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --kx-check-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  --kx-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3.5 4.5 2.5-2.5 2.5 2.5M3.5 7.5 6 10l2.5-2.5' fill='none' stroke='%234f4f55' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   /* Pending (amber): only "pending in trash" and "waiting for approval". */
   --kx-pending: #8a5a00;
@@ -48,8 +79,8 @@
 
   /* Danger (red): only destructive actions (purge, not undoable) and errors. */
   --kx-danger: #b42330;
-  --kx-danger-solid: #b42330;
-  --kx-danger-hover: #96202b;
+  --kx-danger-solid: #c4283a;
+  --kx-danger-hover: #a8202f;
   --kx-danger-fg: #ffffff;
   --kx-danger-soft: #fcecee;
   --kx-danger-line: #f0c3c8;
@@ -76,73 +107,131 @@
   --kx-chart-3: #8a7bb0;
   --kx-chart-4: #6f9a6a;
   --kx-chart-5: #7d8b96;
-  --kx-chart-rest: #c3cbd2;
-  --kx-fill-muted: #9aa6af;
-  --kx-fill-free: #e3e8ec;
+  --kx-chart-rest: #c3c3ca;
+  --kx-fill-muted: #9d9da5;
+  --kx-fill-free: #e6e6eb;
 
-  --kx-scrim: rgb(8 12 16 / 0.45);
-  --kx-shadow-card: 0 1px 2px rgb(15 23 30 / 0.04), 0 1px 3px rgb(15 23 30 / 0.03);
-  --kx-shadow-overlay: 0 8px 24px rgb(15 23 30 / 0.12), 0 2px 6px rgb(15 23 30 / 0.06);
+  --kx-scrim: rgb(0 0 0 / 0.32);
+  --kx-shadow-card: none;
+  --kx-shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.16), 0 0 0 0.5px rgb(0 0 0 / 0.12);
+
+  /* Motion: short and eased, like the system. */
+  --kx-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --kx-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --kx-bg: #0e1214;
-  --kx-surface: #151a1d;
-  --kx-surface-2: #1a2024;
-  --kx-surface-3: #262e33;
-  --kx-line: #283035;
-  --kx-line-strong: #36414a;
-  --kx-text: #e6ebee;
-  --kx-muted: #b3bdc4;
-  --kx-subtle: #8c979f;
+  --kx-bg: #1c1c1e;
+  --kx-surface: #262628;
+  --kx-surface-2: #2c2c2f;
+  --kx-surface-3: #38383b;
+  --kx-line: #38383c;
+  --kx-line-strong: #4b4b50;
+  --kx-text: #f2f2f4;
+  --kx-muted: #bcbcc2;
+  --kx-subtle: #9d9da4;
+
+  --kx-sidebar: #2a2a2d;
+  --kx-sidebar-hover: rgb(255 255 255 / 0.06);
+
+  --kx-control: #48484c;
+  --kx-control-hover: #525257;
+  --kx-control-line: #56565b;
+  --kx-field: #1f1f21;
+  --kx-field-line: #48484d;
+  --kx-knob: #f2f2f4;
+  --kx-shadow-control: 0 0.5px 1px rgb(0 0 0 / 0.4);
+  --kx-shadow-field: inset 0 0.5px 1px rgb(0 0 0 / 0.3);
+  --kx-shadow-knob: 0 1px 2px rgb(0 0 0 / 0.45);
 
   --kx-accent: #3fbfae;
   --kx-accent-hover: #5fd0c0;
   --kx-accent-fg: #062320;
-  --kx-accent-soft: #14302d;
+  --kx-accent-soft: #163330;
   --kx-accent-strong: #9fe3d8;
   --kx-accent-line: #22524c;
+  --kx-focus: rgb(63 191 174 / 0.5);
+  --kx-sidebar-active: rgb(63 191 174 / 0.2);
+  --kx-check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 4.9 8.5 9.4 3.6' fill='none' stroke='%23062320' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --kx-check-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23062320' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  --kx-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3.5 4.5 2.5-2.5 2.5 2.5M3.5 7.5 6 10l2.5-2.5' fill='none' stroke='%23bcbcc2' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   --kx-pending: #e3b45a;
   --kx-pending-solid: #d39b2f;
-  --kx-pending-soft: #2d2412;
+  --kx-pending-soft: #2e2615;
   --kx-pending-line: #5a4519;
 
   --kx-danger: #f0848c;
   --kx-danger-solid: #c43d47;
   --kx-danger-hover: #b3343e;
   --kx-danger-fg: #ffffff;
-  --kx-danger-soft: #331a1d;
+  --kx-danger-soft: #351d20;
   --kx-danger-line: #5e2a30;
 
   --kx-ok: #7fc596;
   --kx-ok-solid: #5aa872;
-  --kx-ok-soft: #16271c;
+  --kx-ok-soft: #1a2a1f;
   --kx-ok-line: #2b4a34;
 
   --kx-risk-regenerable: #8cc9a6;
-  --kx-risk-regenerable-soft: #18291f;
+  --kx-risk-regenerable-soft: #1b2c22;
   --kx-risk-redownload: #94b8dc;
-  --kx-risk-redownload-soft: #172433;
+  --kx-risk-redownload-soft: #1b2735;
   --kx-risk-user-data: #d3a2c8;
-  --kx-risk-user-data-soft: #2c1c29;
-  --kx-risk-protected: #a9b3bb;
-  --kx-risk-protected-soft: #22292e;
+  --kx-risk-user-data-soft: #2f1f2c;
+  --kx-risk-protected: #b0b0b8;
+  --kx-risk-protected-soft: #303034;
 
   --kx-chart-1: #3fbfae;
   --kx-chart-2: #7d9fc6;
   --kx-chart-3: #a698cc;
   --kx-chart-4: #8fb98a;
   --kx-chart-5: #8d9aa4;
-  --kx-chart-rest: #3a444b;
-  --kx-fill-muted: #56636c;
-  --kx-fill-free: #262e33;
+  --kx-chart-rest: #48484d;
+  --kx-fill-muted: #5f5f66;
+  --kx-fill-free: #38383b;
 
-  --kx-scrim: rgb(0 0 0 / 0.6);
-  --kx-shadow-card: 0 1px 2px rgb(0 0 0 / 0.28);
-  --kx-shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.3);
+  --kx-scrim: rgb(0 0 0 / 0.5);
+  --kx-shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.5), 0 0 0 0.5px rgb(255 255 255 / 0.1);
+}
+
+/* The OS draws a material (macOS sidebar vibrancy, Windows 11 Mica) behind
+   the window: leave the window and the sidebar transparent so it shows. The
+   content area keeps its opaque `bg`. */
+:root[data-translucent] {
+  --kx-window: transparent;
+  --kx-sidebar: transparent;
+}
+
+/* macOS: sheets barely dim the window. */
+:root[data-os='macos'] {
+  --kx-scrim: rgb(0 0 0 / 0.16);
+}
+:root[data-os='macos'][data-theme='dark'] {
+  --kx-scrim: rgb(0 0 0 / 0.36);
+}
+
+/* macOS: follow the accent colour chosen in System Settings. Only WebKit on
+   macOS knows this colour; everywhere else the teal above stays. Derived
+   tints are mixed from it so they follow too. */
+@supports (color: color-mix(in srgb, -apple-system-control-accent 50%, transparent)) {
+  :root[data-os='macos'] {
+    --kx-accent: -apple-system-control-accent;
+    --kx-accent-hover: color-mix(in srgb, var(--kx-accent) 85%, black);
+    --kx-accent-fg: #ffffff;
+    --kx-accent-soft: color-mix(in srgb, var(--kx-accent) 14%, var(--kx-surface));
+    --kx-accent-strong: color-mix(in srgb, var(--kx-accent) 70%, var(--kx-text));
+    --kx-accent-line: color-mix(in srgb, var(--kx-accent) 40%, var(--kx-surface));
+    --kx-focus: color-mix(in srgb, var(--kx-accent) 50%, transparent);
+    --kx-sidebar-active: color-mix(in srgb, var(--kx-accent) 20%, transparent);
+    --kx-check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 4.9 8.5 9.4 3.6' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --kx-check-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  :root[data-os='macos'][data-theme='dark'] {
+    --kx-accent-hover: color-mix(in srgb, var(--kx-accent) 85%, white);
+  }
 }
 
 @theme {
@@ -150,30 +239,42 @@
      `bg-slate-100` or hex value cannot sneak back in. */
   --color-*: initial;
 
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  /* The system font: SF Pro on macOS, Segoe UI on Windows, the desktop's UI
+     font on Linux. Mono is SF Mono, Cascadia or the platform mono. */
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI Variable Text', 'Segoe UI', Ubuntu, Cantarell, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, 'Cascadia Mono', Consolas, 'Liberation Mono', Menlo, monospace;
 
-  /* Type scale: calm sizes, 14 px body. */
-  --text-caption: 12px;
-  --text-caption--line-height: 16px;
-  --text-body: 14px;
-  --text-body--line-height: 20px;
+  /* Type scale: 13 px body like native apps. */
+  --text-caption: 11px;
+  --text-caption--line-height: 14px;
+  --text-body: 13px;
+  --text-body--line-height: 18px;
   --text-section: 15px;
-  --text-section--line-height: 22px;
+  --text-section--line-height: 20px;
   --text-title: 20px;
-  --text-title--line-height: 28px;
-  --text-figure: 24px;
-  --text-figure--line-height: 32px;
+  --text-title--line-height: 26px;
+  --text-figure: 22px;
+  --text-figure--line-height: 28px;
+  /* The stock size names map onto the same native scale. */
+  --text-xs: 11px;
+  --text-xs--line-height: 14px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 15px;
+  --text-base--line-height: 20px;
 
   /* Radii. */
   --radius-control: 6px;
   --radius-card: 10px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
 
   /* Named spaces (the 4 px Tailwind scale stays for everything else). */
-  --spacing-page: 24px;
-  --spacing-card: 20px;
+  --spacing-page: 20px;
+  --spacing-card: 16px;
   --spacing-sidebar: 220px;
-  --spacing-header: 48px;
+  --spacing-toolbar: 52px;
+  --spacing-inspector: 320px;
 }
 
 @theme inline {
@@ -190,12 +291,25 @@
   --color-muted: var(--kx-muted);
   --color-subtle: var(--kx-subtle);
 
+  --color-window: var(--kx-window);
+  --color-sidebar: var(--kx-sidebar);
+  --color-sidebar-hover: var(--kx-sidebar-hover);
+  --color-sidebar-active: var(--kx-sidebar-active);
+  --color-toolbar: var(--kx-toolbar);
+  --color-control: var(--kx-control);
+  --color-control-hover: var(--kx-control-hover);
+  --color-control-line: var(--kx-control-line);
+  --color-field: var(--kx-field);
+  --color-field-line: var(--kx-field-line);
+  --color-knob: var(--kx-knob);
+
   --color-accent: var(--kx-accent);
   --color-accent-hover: var(--kx-accent-hover);
   --color-accent-fg: var(--kx-accent-fg);
   --color-accent-soft: var(--kx-accent-soft);
   --color-accent-strong: var(--kx-accent-strong);
   --color-accent-line: var(--kx-accent-line);
+  --color-focus: var(--kx-focus);
 
   --color-pending: var(--kx-pending);
   --color-pending-solid: var(--kx-pending-solid);
@@ -235,13 +349,20 @@
   --color-scrim: var(--kx-scrim);
 
   --shadow-card: var(--kx-shadow-card);
+  --shadow-sm: var(--kx-shadow-card);
+  --shadow-control: var(--kx-shadow-control);
+  --shadow-knob: var(--kx-shadow-knob);
   --shadow-overlay: var(--kx-shadow-overlay);
+  --shadow-lg: var(--kx-shadow-overlay);
+
+  --ease-native: var(--kx-ease);
+  --ease-native-out: var(--kx-ease-out);
 }
 
 @layer base {
   html,
   body {
-    background-color: var(--kx-bg);
+    background-color: var(--kx-window);
     color: var(--kx-text);
     font-family: var(--font-sans);
     font-size: var(--text-body);
@@ -249,20 +370,172 @@
     /* Every number lines up: sizes, counts, times. */
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
+    /* Native windows show the arrow over text and controls; fields and links
+       set their own cursor. */
+    cursor: default;
   }
 
   :focus-visible {
-    outline: 2px solid var(--kx-accent);
-    outline-offset: 2px;
-  }
-
-  input[type='checkbox'],
-  input[type='radio'] {
-    accent-color: var(--kx-accent);
+    outline: 3px solid var(--kx-focus);
+    outline-offset: 0;
   }
 
   ::selection {
     background-color: var(--kx-accent-soft);
     color: var(--kx-text);
+  }
+
+  input[type='radio'] {
+    accent-color: var(--kx-accent);
+  }
+
+  /* Checkboxes: 14 px, small radius, filled with the accent when checked. */
+  input[type='checkbox'] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    border: 1px solid var(--kx-control-line);
+    border-radius: 4px;
+    background-color: var(--kx-control);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 12px 12px;
+    box-shadow: var(--kx-shadow-control);
+    transition:
+      background-color 150ms var(--kx-ease),
+      border-color 150ms var(--kx-ease);
+  }
+  input[type='checkbox']:checked {
+    border-color: var(--kx-accent);
+    background-color: var(--kx-accent);
+    background-image: var(--kx-check-mark);
+  }
+  input[type='checkbox']:indeterminate {
+    border-color: var(--kx-accent);
+    background-color: var(--kx-accent);
+    background-image: var(--kx-check-dash);
+  }
+  input[type='checkbox']:disabled {
+    opacity: 0.5;
+  }
+}
+
+@layer components {
+  /* Text fields with the inset look. */
+  .kx-field {
+    height: 28px;
+    border: 1px solid var(--kx-field-line);
+    border-radius: var(--radius-control);
+    background-color: var(--kx-field);
+    box-shadow: var(--kx-shadow-field);
+    padding: 0 8px;
+    color: var(--kx-text);
+    font-size: var(--text-body);
+    cursor: text;
+    transition:
+      border-color 150ms var(--kx-ease),
+      box-shadow 150ms var(--kx-ease);
+  }
+  .kx-field::placeholder {
+    color: var(--kx-subtle);
+  }
+  .kx-field:focus {
+    outline: none;
+    border-color: var(--kx-accent);
+    box-shadow: 0 0 0 3px var(--kx-focus);
+  }
+  .kx-field:disabled {
+    opacity: 0.5;
+  }
+
+  /* Pop-up buttons (select) look like push buttons with a double chevron. */
+  .kx-select {
+    appearance: none;
+    height: 28px;
+    border: 1px solid var(--kx-control-line);
+    border-radius: var(--radius-control);
+    background-color: var(--kx-control);
+    background-image: var(--kx-chevron);
+    background-position: right 6px center;
+    background-repeat: no-repeat;
+    background-size: 12px 12px;
+    box-shadow: var(--kx-shadow-control);
+    padding: 0 26px 0 10px;
+    color: var(--kx-text);
+    font-size: var(--text-body);
+  }
+}
+
+/* Motion: page change, sheets, the inspector and collapsing groups. Every
+   duration is 150 to 220 ms. */
+.kx-page-enter-active {
+  transition:
+    opacity 180ms var(--kx-ease-out),
+    transform 180ms var(--kx-ease-out);
+}
+.kx-page-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.kx-sheet-enter-active,
+.kx-sheet-leave-active {
+  transition: opacity 200ms var(--kx-ease);
+}
+.kx-sheet-enter-active .kx-sheet-panel,
+.kx-sheet-leave-active .kx-sheet-panel {
+  transition:
+    transform 220ms var(--kx-ease-out),
+    opacity 200ms var(--kx-ease);
+}
+.kx-sheet-enter-from,
+.kx-sheet-leave-to {
+  opacity: 0;
+}
+.kx-sheet-enter-from .kx-sheet-panel,
+.kx-sheet-leave-to .kx-sheet-panel {
+  opacity: 0;
+  transform: scale(0.97);
+}
+/* On macOS a sheet slides down from under the toolbar. */
+[data-os='macos'] .kx-sheet-enter-from .kx-sheet-panel,
+[data-os='macos'] .kx-sheet-leave-to .kx-sheet-panel {
+  opacity: 1;
+  transform: translateY(-100%);
+}
+
+.kx-inspector-enter-active,
+.kx-inspector-leave-active {
+  transition:
+    transform 200ms var(--kx-ease-out),
+    opacity 160ms var(--kx-ease);
+}
+.kx-inspector-enter-from,
+.kx-inspector-leave-to {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+.kx-collapse-enter-active,
+.kx-collapse-leave-active {
+  transition:
+    opacity 160ms var(--kx-ease),
+    transform 160ms var(--kx-ease);
+}
+.kx-collapse-enter-from,
+.kx-collapse-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

@@ -14,36 +14,41 @@ defineProps<{
 </script>
 
 <template>
-  <aside class="flex w-sidebar shrink-0 flex-col border-r border-line bg-surface">
-    <div class="flex h-header shrink-0 items-center px-5 text-body font-semibold text-text">
-      {{ t('app.title') }}
+  <!-- A source list: translucent where the OS draws a material behind it
+       (`bg-sidebar` is then transparent), solid otherwise. -->
+  <aside class="flex w-sidebar shrink-0 flex-col border-r border-line bg-sidebar select-none">
+    <!-- Toolbar height: the traffic lights sit here on macOS, so the name only
+         shows on the other systems. The strip drags the window. -->
+    <div data-tauri-drag-region class="flex h-toolbar shrink-0 items-center px-5">
+      <span data-tauri-drag-region class="text-body font-semibold text-text mac:hidden">
+        {{ t('app.title') }}
+      </span>
     </div>
 
-    <nav :aria-label="t('app.navLabel')" class="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-3">
-      <div v-for="group in NAV_GROUPS" :key="group.key" class="flex flex-col gap-0.5">
-        <h2 :id="`nav-${group.key}`" class="px-2 pb-1 text-caption font-medium text-subtle">
+    <nav :aria-label="t('app.navLabel')" class="flex flex-1 flex-col gap-4 overflow-y-auto px-2.5 pb-3">
+      <div v-for="group in NAV_GROUPS" :key="group.key" class="flex flex-col gap-px">
+        <h2 :id="`nav-${group.key}`" class="px-2.5 pb-1 text-caption font-semibold text-subtle">
           {{ t(group.labelKey) }}
         </h2>
-        <ul :aria-labelledby="`nav-${group.key}`" class="flex flex-col gap-0.5">
+        <ul :aria-labelledby="`nav-${group.key}`" class="flex flex-col gap-px">
           <li v-for="item in group.items" :key="item.name">
             <RouterLink v-slot="{ href, navigate, isActive, isExactActive }" :to="item.to" custom>
               <a
                 :href="href"
                 :data-nav="item.name"
                 :aria-current="(item.exact ? isExactActive : isActive) ? 'page' : undefined"
-                class="flex h-8 items-center gap-2.5 rounded-control px-2 text-body transition-colors"
+                class="flex h-7 cursor-default items-center gap-2 rounded-control px-2.5 text-body text-text transition-colors duration-150 ease-native"
                 :class="
                   (item.exact ? isExactActive : isActive)
-                    ? 'bg-surface-3 font-medium text-text'
-                    : 'text-muted hover:bg-surface-2 hover:text-text'
+                    ? 'bg-sidebar-active'
+                    : 'hover:bg-sidebar-hover'
                 "
                 @click="navigate"
               >
                 <component
                   :is="item.icon"
-                  class="size-4 shrink-0"
-                  :class="(item.exact ? isExactActive : isActive) ? 'text-accent' : ''"
-                  :stroke-width="1.75"
+                  class="size-4 shrink-0 text-accent"
+                  :stroke-width="1.5"
                   aria-hidden="true"
                 />
                 <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
@@ -63,7 +68,7 @@ defineProps<{
       </div>
     </nav>
 
-    <footer class="flex shrink-0 flex-col gap-3 border-t border-line px-5 py-4">
+    <footer class="flex shrink-0 flex-col gap-3 px-5 py-4">
       <PermissionDot :status="permission" />
       <LanguageSwitch class="self-start" />
     </footer>

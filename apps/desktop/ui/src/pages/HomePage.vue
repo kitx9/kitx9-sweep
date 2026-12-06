@@ -248,7 +248,7 @@ function goScan(): void {
         />
       </div>
 
-      <Card :title="t('home.health.title')">
+      <Card :title="t('home.health.title')" :flush="!doctorFailed">
         <template #actions>
           <RouterLink to="/doctor" class="text-body text-accent hover:underline">{{
             t('home.health.open')
@@ -261,7 +261,7 @@ function goScan(): void {
           <li
             v-for="check in doctor.checks"
             :key="check.code"
-            class="flex items-start gap-3 py-2"
+            class="flex items-start gap-3 px-card py-2.5"
             :data-check="check.code"
             :data-status="check.status"
           >
@@ -291,7 +291,7 @@ function goScan(): void {
         </ul>
       </Card>
 
-      <Card :title="t('home.runs.title')">
+      <Card :title="t('home.runs.title')" :flush="runs.length > 0">
         <template #actions>
           <RouterLink to="/runs" class="text-body text-accent hover:underline">{{
             t('home.runs.open')
@@ -306,7 +306,7 @@ function goScan(): void {
           <li
             v-for="run in runs"
             :key="run.id"
-            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 tabular-nums"
+            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-card py-2.5 tabular-nums"
             data-part="run"
           >
             <span>{{ formatTime(run.started_at) }}</span>

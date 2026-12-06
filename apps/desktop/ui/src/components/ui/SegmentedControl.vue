@@ -2,12 +2,17 @@
 import { nextTick, ref } from 'vue';
 import type { SegmentedOption } from './types';
 
-const props = defineProps<{
-  options: SegmentedOption<T>[];
-  modelValue: T;
-  /** Name of the whole group, read out by screen readers. */
-  label: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    options: SegmentedOption<T>[];
+    modelValue: T;
+    /** Name of the whole group, read out by screen readers. */
+    label: string;
+    /** Show only each option's icon; its label becomes the tooltip and the accessible name. */
+    iconOnly?: boolean;
+  }>(),
+  { iconOnly: false },
+);
 
 const emit = defineEmits<{ 'update:modelValue': [value: T] }>();
 
@@ -17,6 +22,10 @@ function select(value: T): void {
   if (value !== props.modelValue) {
     emit('update:modelValue', value);
   }
+}
+
+function nameOf(option: SegmentedOption<T>): string | undefined {
+  return option.ariaLabel ?? (props.iconOnly ? option.label : undefined);
 }
 
 // Arrow keys move the selection, as in a native radio group.
@@ -37,7 +46,7 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
   <div
     role="radiogroup"
     :aria-label="label"
-    class="inline-flex items-center gap-0.5 rounded-control border border-line bg-surface-2 p-0.5"
+    class="inline-flex items-center gap-px rounded-[7px] bg-surface-3 p-0.5 select-none"
   >
     <button
       v-for="(option, index) in options"
@@ -46,16 +55,17 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
       type="button"
       role="radio"
       :aria-checked="option.value === modelValue"
-      :aria-label="option.ariaLabel"
-      :title="option.ariaLabel"
+      :aria-label="nameOf(option)"
+      :title="nameOf(option)"
       :tabindex="option.value === modelValue ? 0 : -1"
       :data-value="option.value"
-      class="inline-flex h-6 items-center gap-1.5 rounded-[4px] px-2 text-caption font-medium transition-colors"
-      :class="
+      class="inline-flex h-[22px] items-center justify-center gap-1.5 rounded-[5px] text-caption font-medium transition-[background-color,color,box-shadow] duration-150 ease-native"
+      :class="[
+        iconOnly ? 'w-7' : 'px-2.5',
         option.value === modelValue
-          ? 'bg-surface text-text shadow-card'
-          : 'text-muted hover:text-text'
-      "
+          ? 'bg-control text-text shadow-control'
+          : 'text-muted hover:text-text',
+      ]"
       @click="select(option.value)"
       @keydown="onKeydown($event, index)"
     >
@@ -66,7 +76,7 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
         :stroke-width="1.75"
         aria-hidden="true"
       />
-      <span>{{ option.label }}</span>
+      <span v-if="!iconOnly">{{ option.label }}</span>
     </button>
   </div>
 </template>

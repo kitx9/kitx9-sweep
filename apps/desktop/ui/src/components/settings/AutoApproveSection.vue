@@ -229,28 +229,31 @@ const codeTexts = computed(() => ({
 }));
 
 const stateTone = computed(() => (isOn.value ? 'ok' : status.value?.state === 'off' ? 'neutral' : 'pending'));
-const SELECT =
-  'h-8 rounded-control border border-line bg-surface px-2 text-body text-text focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft disabled:opacity-50';
 </script>
 
 <template>
+  <!-- System Settings style: the switch, options and pop-up menus are rows of
+       one grouped box, label on the left and control on the right. -->
   <Card
     :title="t('settings.autoApprove.title')"
     :subtitle="t('settings.autoApprove.subtitle')"
+    flush
     data-section="auto-approve"
   >
-    <StateBlock v-if="loading && !status" kind="loading" :message="t('settings.loading')" />
-    <StateBlock
-      v-else-if="loadError"
-      kind="error"
-      :title="t('settings.errorTitle')"
-      :message="loadError"
-      :retry-label="t('settings.retry')"
-      @retry="load"
-    />
+    <div v-if="(loading && !status) || loadError" class="p-card">
+      <StateBlock v-if="loading && !status" kind="loading" :message="t('settings.loading')" />
+      <StateBlock
+        v-else
+        kind="error"
+        :title="t('settings.errorTitle')"
+        :message="loadError ?? ''"
+        :retry-label="t('settings.retry')"
+        @retry="load"
+      />
+    </div>
 
-    <div v-else-if="status" class="flex flex-col gap-6">
-      <div class="flex items-start justify-between gap-4">
+    <div v-else-if="status" class="flex flex-col divide-y divide-line">
+      <div class="flex items-center justify-between gap-4 px-card py-3">
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <span class="text-body font-medium text-text">{{ t('settings.autoApprove.switchLabel') }}</span>
@@ -258,7 +261,7 @@ const SELECT =
               t(`settings.autoApprove.state.${status.state}`)
             }}</Badge>
           </div>
-          <p class="mt-1 text-caption text-muted" data-testid="policy-message">{{ status.message }}</p>
+          <p class="mt-0.5 text-caption text-muted" data-testid="policy-message">{{ status.message }}</p>
         </div>
         <Switch
           :model-value="isOn"
@@ -269,81 +272,80 @@ const SELECT =
         />
       </div>
 
-      <p
-        v-if="actionError"
-        role="alert"
-        data-testid="policy-error"
-        class="rounded-control border border-danger bg-danger-soft px-4 py-3 text-body text-danger"
-      >
-        {{ actionError }}
-      </p>
+      <div v-if="actionError" class="px-card py-3">
+        <p
+          role="alert"
+          data-testid="policy-error"
+          class="rounded-control border border-danger-line bg-danger-soft px-3 py-2 text-body text-danger"
+        >
+          {{ actionError }}
+        </p>
+      </div>
 
       <!-- Options -->
-      <div class="flex flex-col gap-4" data-part="options">
-        <label class="flex items-start gap-3">
+      <div class="flex flex-col divide-y divide-line" data-part="options">
+        <label class="flex items-start gap-3 px-card py-3">
           <input
             v-model="allowUserData"
             type="checkbox"
             data-testid="opt-user-data"
-            class="mt-1 size-4 accent-accent"
+            class="mt-0.5"
             :disabled="optionsDisabled"
             @change="onOptionChange"
           />
           <span>
-            <span class="block text-body font-medium text-text">{{ t('settings.autoApprove.userData.label') }}</span>
+            <span class="block text-body text-text">{{ t('settings.autoApprove.userData.label') }}</span>
             <span class="block text-caption text-muted">{{ t('settings.autoApprove.userData.hint') }}</span>
           </span>
         </label>
-        <label class="flex items-start gap-3">
+        <label class="flex items-start gap-3 px-card py-3">
           <input
             v-model="allowNative"
             type="checkbox"
             data-testid="opt-native"
-            class="mt-1 size-4 accent-accent"
+            class="mt-0.5"
             :disabled="optionsDisabled"
             @change="onOptionChange"
           />
           <span>
-            <span class="block text-body font-medium text-text">{{ t('settings.autoApprove.native.label') }}</span>
+            <span class="block text-body text-text">{{ t('settings.autoApprove.native.label') }}</span>
             <span class="block text-caption text-muted">{{ t('settings.autoApprove.native.hint') }}</span>
           </span>
         </label>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <label class="flex flex-col gap-1">
-            <span class="text-body font-medium text-text">{{ t('settings.autoApprove.size.label') }}</span>
-            <select
-              v-model="maxChoice"
-              data-testid="opt-max"
-              :class="SELECT"
-              :disabled="optionsDisabled"
-              @change="onOptionChange"
-            >
-              <option v-for="o in sizeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-            </select>
-            <span class="text-caption text-muted">{{ t('settings.autoApprove.size.hint') }}</span>
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-body font-medium text-text">{{ t('settings.autoApprove.expiry.label') }}</span>
-            <select
-              v-model="expiryChoice"
-              data-testid="opt-expiry"
-              :class="SELECT"
-              :disabled="optionsDisabled"
-              @change="onOptionChange"
-            >
-              <option v-for="o in expiryOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-            </select>
-            <span class="text-caption text-muted">{{ t('settings.autoApprove.expiry.hint') }}</span>
-          </label>
-        </div>
+        <label class="flex items-center justify-between gap-4 px-card py-3">
+          <span class="min-w-0">
+            <span class="block text-body text-text">{{ t('settings.autoApprove.size.label') }}</span>
+            <span class="block text-caption text-muted">{{ t('settings.autoApprove.size.hint') }}</span>
+          </span>
+          <select
+            v-model="maxChoice"
+            data-testid="opt-max"
+            class="kx-select shrink-0 disabled:opacity-50"
+            :disabled="optionsDisabled"
+            @change="onOptionChange"
+          >
+            <option v-for="o in sizeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
+        </label>
+        <label class="flex items-center justify-between gap-4 px-card py-3">
+          <span class="min-w-0">
+            <span class="block text-body text-text">{{ t('settings.autoApprove.expiry.label') }}</span>
+            <span class="block text-caption text-muted">{{ t('settings.autoApprove.expiry.hint') }}</span>
+          </span>
+          <select
+            v-model="expiryChoice"
+            data-testid="opt-expiry"
+            class="kx-select shrink-0 disabled:opacity-50"
+            :disabled="optionsDisabled"
+            @change="onOptionChange"
+          >
+            <option v-for="o in expiryOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
+        </label>
       </div>
 
       <!-- Code entry: turning on or widening -->
-      <div
-        v-if="pending"
-        class="rounded-card border border-line bg-surface-2 p-card"
-        data-testid="policy-code-panel"
-      >
+      <div v-if="pending" class="bg-surface-2 p-card" data-testid="policy-code-panel">
         <CodeEntry
           v-model="code"
           :shown-code="pending.proposal.code"
@@ -363,7 +365,7 @@ const SELECT =
       </div>
 
       <!-- What it does -->
-      <div class="grid gap-4 border-t border-line pt-5 sm:grid-cols-2" data-part="explain">
+      <div class="grid gap-4 px-card py-4 sm:grid-cols-2" data-part="explain">
         <div>
           <h3 class="text-body font-semibold text-text">{{ t('settings.autoApprove.explain.doesTitle') }}</h3>
           <p class="mt-1 text-body text-muted">{{ t('settings.autoApprove.explain.does') }}</p>

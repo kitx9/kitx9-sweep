@@ -44,7 +44,7 @@ function onSpace(event: KeyboardEvent) {
       :checked="selected"
       :disabled="locked"
       :aria-label="t('scan.selectItem', { path: item.path })"
-      class="mt-1 size-4 accent-accent disabled:cursor-not-allowed"
+      class="mt-0.5"
       @change="emit('toggle')"
     />
     <div class="min-w-0">
