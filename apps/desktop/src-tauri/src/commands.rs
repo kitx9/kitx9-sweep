@@ -9,12 +9,15 @@ use std::sync::{Arc, Mutex};
 use kitx9_sweep_core::i18n::text;
 use kitx9_sweep_core::output::{ErrorView, ExplainView, ItemView, PlanView, ReasonView, ScanView};
 use kitx9_sweep_core::{
-    ApplyReport, Approval, ApprovedBy, ErrorCode, Lang, Plan, PlanHash, Risk, Run, Timestamp,
-    schema_tag,
+    ApplyReport, Approval, ApprovedBy, ErrorCode, ItemId, Lang, Plan, PlanHash, Risk, RunEntry,
+    RunId, RunStatus, Timestamp, schema_tag,
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanRequest};
+use kitx9_sweep_engine::usecases::purge::{DEFAULT_RETENTION_HOURS, PurgeReport, PurgeRequest};
+use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
+use kitx9_sweep_engine::usecases::undo::{UndoOutcome, UndoReport};
 use kitx9_sweep_engine::{Engine, EngineError, PortError};
 use serde::Serialize;
 use tauri::State;
@@ -327,43 +330,178 @@ pub(crate) fn apply_inner(
         .map_err(|e| map_engine_error(lang, &e))
 }
 
-pub(crate) fn runs_inner(engine: &Engine, lang: Lang) -> Result<Vec<Run>, ErrorView> {
-    let ids = engine
-        .ports()
-        .state
-        .list_runs()
-        .map_err(|e| map_engine_error(lang, &EngineError::Port(e)))?;
-    let mut runs = Vec::with_capacity(ids.len());
-    for id in ids {
-        let run = engine
-            .ports()
-            .state
-            .load_run(&id)
-            .map_err(|e| map_engine_error(lang, &EngineError::Port(e)))?;
-        runs.push(run);
+#[derive(Debug, Clone, Serialize)]
+pub struct RunSummaryView {
+    pub id: RunId,
+    pub started_at: Timestamp,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<Timestamp>,
+    pub plan_hash: PlanHash,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approved_by: Option<ApprovedBy>,
+    pub items: u64,
+    pub freed: u64,
+    pub pending_trash: u64,
+    pub status: RunStatus,
+    pub undone: bool,
+}
+
+impl From<RunSummary> for RunSummaryView {
+    fn from(s: RunSummary) -> Self {
+        Self {
+            id: s.id,
+            started_at: s.started_at,
+            finished_at: s.finished_at,
+            plan_hash: s.plan_hash,
+            approved_by: s.approved_by,
+            items: s.items,
+            freed: s.freed,
+            pending_trash: s.pending_trash,
+            status: s.status,
+            undone: s.undone,
+        }
     }
-    runs.sort_by(|a, b| {
-        b.started_at
-            .cmp(&a.started_at)
-            .then_with(|| b.id.cmp(&a.id))
-    });
-    Ok(runs)
 }
 
-pub(crate) fn undo_inner(lang: Lang, _run_id: &str) -> Result<(), ErrorView> {
-    Err(ErrorView::new(
-        lang,
-        ErrorCode::NotImplemented,
-        &[("command", "undo")],
-    ))
+#[derive(Debug, Clone, Serialize)]
+pub struct RunDetailView {
+    pub schema: String,
+    #[serde(flatten)]
+    pub summary: RunSummaryView,
+    pub entries: Vec<RunEntry>,
 }
 
-pub(crate) fn purge_inner(lang: Lang) -> Result<(), ErrorView> {
-    Err(ErrorView::new(
-        lang,
-        ErrorCode::NotImplemented,
-        &[("command", "purge")],
-    ))
+impl From<RunDetail> for RunDetailView {
+    fn from(d: RunDetail) -> Self {
+        Self {
+            schema: schema_tag("run-detail"),
+            summary: RunSummaryView::from(d.summary),
+            entries: d.entries,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "outcome", rename_all = "kebab-case")]
+pub enum UndoOutcomeView {
+    Restored,
+    Gone,
+    NotUndoable,
+    NothingToUndo,
+    Failed { detail: String },
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UndoEntryView {
+    pub item_id: ItemId,
+    pub path: String,
+    #[serde(flatten)]
+    pub outcome: UndoOutcomeView,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UndoReportView {
+    pub schema: String,
+    pub run_id: RunId,
+    pub status: RunStatus,
+    pub restored_count: u64,
+    pub gone_count: u64,
+    pub not_undoable_count: u64,
+    pub failed_count: u64,
+    pub entries: Vec<UndoEntryView>,
+}
+
+impl From<UndoReport> for UndoReportView {
+    fn from(report: UndoReport) -> Self {
+        let entries = report
+            .entries
+            .into_iter()
+            .map(|e| UndoEntryView {
+                item_id: e.item_id,
+                path: e.path,
+                outcome: match e.outcome {
+                    UndoOutcome::Restored => UndoOutcomeView::Restored,
+                    UndoOutcome::Gone => UndoOutcomeView::Gone,
+                    UndoOutcome::NotUndoable => UndoOutcomeView::NotUndoable,
+                    UndoOutcome::NothingToUndo => UndoOutcomeView::NothingToUndo,
+                    UndoOutcome::Failed { detail } => UndoOutcomeView::Failed { detail },
+                },
+            })
+            .collect();
+        Self {
+            schema: schema_tag("undo"),
+            run_id: report.run_id,
+            status: report.status,
+            restored_count: report.restored_count,
+            gone_count: report.gone_count,
+            not_undoable_count: report.not_undoable_count,
+            failed_count: report.failed_count,
+            entries,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PurgeReportView {
+    pub schema: String,
+    pub purged_items: u64,
+    pub freed_bytes: u64,
+    pub skipped_young: u64,
+}
+
+impl From<PurgeReport> for PurgeReportView {
+    fn from(r: PurgeReport) -> Self {
+        Self {
+            schema: schema_tag("purge"),
+            purged_items: r.purged_items,
+            freed_bytes: r.freed_bytes,
+            skipped_young: r.skipped_young,
+        }
+    }
+}
+
+pub(crate) fn runs_inner(engine: &Engine, lang: Lang) -> Result<Vec<RunSummaryView>, ErrorView> {
+    let summaries = engine.list_runs().map_err(|e| map_engine_error(lang, &e))?;
+    Ok(summaries.into_iter().map(RunSummaryView::from).collect())
+}
+
+pub(crate) fn run_detail_inner(
+    engine: &Engine,
+    lang: Lang,
+    run_id: &str,
+) -> Result<RunDetailView, ErrorView> {
+    let detail = engine
+        .show_run(&RunId(run_id.to_owned()))
+        .map_err(|e| map_engine_error(lang, &e))?;
+    Ok(RunDetailView::from(detail))
+}
+
+pub(crate) fn undo_inner(
+    engine: &Engine,
+    lang: Lang,
+    run_id: &str,
+) -> Result<UndoReportView, ErrorView> {
+    let report = engine
+        .undo(&RunId(run_id.to_owned()))
+        .map_err(|e| map_engine_error(lang, &e))?;
+    Ok(UndoReportView::from(report))
+}
+
+pub(crate) fn purge_inner(
+    engine: &Engine,
+    lang: Lang,
+    now: bool,
+    retention_hours: Option<i64>,
+) -> Result<PurgeReportView, ErrorView> {
+    let request = PurgeRequest {
+        retention_hours: retention_hours.unwrap_or(DEFAULT_RETENTION_HOURS),
+        now,
+        is_tty: now,
+    };
+    let report = engine
+        .purge(&request)
+        .map_err(|e| map_engine_error(lang, &e))?;
+    Ok(PurgeReportView::from(report))
 }
 
 #[tauri::command]
@@ -450,7 +588,7 @@ pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyRepo
 }
 
 #[tauri::command]
-pub async fn runs(state: State<'_, AppState>) -> Result<Vec<Run>, ErrorView> {
+pub async fn runs(state: State<'_, AppState>) -> Result<Vec<RunSummaryView>, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
     tauri::async_runtime::spawn_blocking(move || runs_inner(&engine, lang))
@@ -459,13 +597,40 @@ pub async fn runs(state: State<'_, AppState>) -> Result<Vec<Run>, ErrorView> {
 }
 
 #[tauri::command]
-pub async fn undo(state: State<'_, AppState>, run_id: String) -> Result<(), ErrorView> {
-    undo_inner(state.lang, &run_id)
+pub async fn run_detail(
+    state: State<'_, AppState>,
+    run_id: String,
+) -> Result<RunDetailView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang;
+    tauri::async_runtime::spawn_blocking(move || run_detail_inner(&engine, lang, &run_id))
+        .await
+        .map_err(|e| spawn_err(lang, e))?
 }
 
 #[tauri::command]
-pub async fn purge(state: State<'_, AppState>) -> Result<(), ErrorView> {
-    purge_inner(state.lang)
+pub async fn undo(state: State<'_, AppState>, run_id: String) -> Result<UndoReportView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang;
+    tauri::async_runtime::spawn_blocking(move || undo_inner(&engine, lang, &run_id))
+        .await
+        .map_err(|e| spawn_err(lang, e))?
+}
+
+#[tauri::command]
+pub async fn purge(
+    state: State<'_, AppState>,
+    now: Option<bool>,
+    retention_hours: Option<i64>,
+) -> Result<PurgeReportView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang;
+    let purge_now = now.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || {
+        purge_inner(&engine, lang, purge_now, retention_hours)
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?
 }
 
 #[cfg(test)]
@@ -742,11 +907,96 @@ paths.windows = ["{home}/Downloads/archive"]
     }
 
     #[test]
-    fn unimplemented_commands_return_typed_error() {
-        let undo_err = undo_inner(Lang::En, "run-1").unwrap_err();
-        assert_eq!(undo_err.code, ErrorCode::NotImplemented);
-        let purge_err = purge_inner(Lang::En).unwrap_err();
-        assert_eq!(purge_err.code, ErrorCode::NotImplemented);
+    fn run_detail_and_undo_round_trip() {
+        let (_world, engine) = test_world();
+        let scanned = scan_inner(&engine, Lang::En).unwrap();
+        let ids = vec![scanned.items[0].id.0.clone()];
+        let plan = create_plan_inner(&engine, Lang::En, &ids).unwrap();
+        approve_inner(
+            &engine,
+            Lang::En,
+            plan.plan_hash.as_str(),
+            &plan.confirmation_code,
+        )
+        .unwrap();
+        let report = apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).unwrap();
+
+        let runs = runs_inner(&engine, Lang::En).expect("runs");
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].id, report.run_id);
+        assert_eq!(runs[0].approved_by, Some(ApprovedBy::Gui));
+        assert_eq!(runs[0].items, 1);
+        assert_eq!(runs[0].pending_trash, 4096);
+        assert!(!runs[0].undone);
+
+        let detail = run_detail_inner(&engine, Lang::En, &report.run_id.0).expect("run detail");
+        assert_eq!(detail.summary.id, report.run_id);
+        assert_eq!(detail.entries.len(), 1);
+
+        let missing_detail = run_detail_inner(&engine, Lang::En, "missing").unwrap_err();
+        assert_eq!(missing_detail.code, ErrorCode::NotFound);
+
+        let undo_report = undo_inner(&engine, Lang::En, &report.run_id.0).expect("undo");
+        assert_eq!(undo_report.run_id, report.run_id);
+        assert_eq!(undo_report.status, RunStatus::Undone);
+        assert_eq!(undo_report.restored_count, 1);
+        assert_eq!(undo_report.gone_count, 0);
+        assert_eq!(undo_report.not_undoable_count, 0);
+        assert_eq!(undo_report.failed_count, 0);
+        assert_eq!(undo_report.entries.len(), 1);
+
+        let runs_after = runs_inner(&engine, Lang::En).expect("runs after undo");
+        assert!(runs_after[0].undone);
+        assert_eq!(runs_after[0].pending_trash, 0);
+
+        let missing_undo = undo_inner(&engine, Lang::En, "missing").unwrap_err();
+        assert_eq!(missing_undo.code, ErrorCode::NotFound);
+    }
+
+    #[test]
+    fn purge_respects_retention_and_supports_purge_now() {
+        let (world, engine) = test_world();
+        let scanned = scan_inner(&engine, Lang::En).unwrap();
+        let ids = vec![scanned.items[0].id.0.clone()];
+        let plan = create_plan_inner(&engine, Lang::En, &ids).unwrap();
+        approve_inner(
+            &engine,
+            Lang::En,
+            plan.plan_hash.as_str(),
+            &plan.confirmation_code,
+        )
+        .unwrap();
+        apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).unwrap();
+
+        // Young item is skipped under default 72h retention.
+        let young = purge_inner(&engine, Lang::En, false, None).expect("purge young");
+        assert_eq!(young.purged_items, 0);
+        assert_eq!(young.freed_bytes, 0);
+        assert_eq!(young.skipped_young, 1);
+
+        // Advancing past retention makes it eligible.
+        world.clock.advance_hours(73);
+        let aged = purge_inner(&engine, Lang::En, false, None).expect("purge aged");
+        assert_eq!(aged.purged_items, 1);
+        assert_eq!(aged.freed_bytes, 4096);
+        assert_eq!(aged.skipped_young, 0);
+
+        // A second item can be purged immediately with now = true.
+        let second_ids = vec![scanned.items[1].id.0.clone()];
+        let plan2 = create_plan_inner(&engine, Lang::En, &second_ids).unwrap();
+        approve_inner(
+            &engine,
+            Lang::En,
+            plan2.plan_hash.as_str(),
+            &plan2.confirmation_code,
+        )
+        .unwrap();
+        apply_inner(&engine, Lang::En, plan2.plan_hash.as_str()).unwrap();
+
+        let immediate = purge_inner(&engine, Lang::En, true, None).expect("purge now");
+        assert_eq!(immediate.purged_items, 1);
+        assert_eq!(immediate.freed_bytes, 8192);
+        assert_eq!(immediate.skipped_young, 0);
     }
 
     #[test]
@@ -856,14 +1106,69 @@ paths.windows = ["{home}/Downloads/archive"]
         assert_eq!(
             json_keys(&run_json),
             BTreeSet::from([
-                "schema".into(),
                 "id".into(),
-                "plan_hash".into(),
                 "started_at".into(),
                 "finished_at".into(),
+                "plan_hash".into(),
+                "approved_by".into(),
+                "items".into(),
+                "freed".into(),
+                "pending_trash".into(),
                 "status".into(),
+                "undone".into(),
+            ])
+        );
+
+        let detail_view = run_detail_inner(&engine, Lang::En, &run_list[0].id.0).unwrap();
+        let detail_json = serde_json::to_value(&detail_view).unwrap();
+        assert_eq!(
+            json_keys(&detail_json),
+            BTreeSet::from([
+                "schema".into(),
+                "id".into(),
+                "started_at".into(),
+                "finished_at".into(),
+                "plan_hash".into(),
+                "approved_by".into(),
+                "items".into(),
+                "freed".into(),
+                "pending_trash".into(),
+                "status".into(),
+                "undone".into(),
                 "entries".into(),
             ])
+        );
+
+        let purge_view = purge_inner(&engine, Lang::En, false, None).unwrap();
+        let purge_json = serde_json::to_value(&purge_view).unwrap();
+        assert_eq!(
+            json_keys(&purge_json),
+            BTreeSet::from([
+                "schema".into(),
+                "purged_items".into(),
+                "freed_bytes".into(),
+                "skipped_young".into(),
+            ])
+        );
+
+        let undo_view = undo_inner(&engine, Lang::En, &run_list[0].id.0).unwrap();
+        let undo_json = serde_json::to_value(&undo_view).unwrap();
+        assert_eq!(
+            json_keys(&undo_json),
+            BTreeSet::from([
+                "schema".into(),
+                "run_id".into(),
+                "status".into(),
+                "restored_count".into(),
+                "gone_count".into(),
+                "not_undoable_count".into(),
+                "failed_count".into(),
+                "entries".into(),
+            ])
+        );
+        assert_eq!(
+            json_keys(&undo_json["entries"][0]),
+            BTreeSet::from(["item_id".into(), "path".into(), "outcome".into()])
         );
 
         let err_view = ErrorView::new(Lang::En, ErrorCode::NotImplemented, &[("command", "undo")]);

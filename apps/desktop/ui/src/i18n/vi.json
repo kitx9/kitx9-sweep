@@ -94,6 +94,7 @@
   "error": {
     "unknown": "Đã xảy ra lỗi không mong muốn."
   },
+<<<<<<< HEAD
   "approve": {
     "title": "Phê duyệt",
     "subtitle": "Xem lại kế hoạch, sau đó nhập mã hiển thị bên dưới để phê duyệt.",
@@ -133,5 +134,106 @@
     "skipped": "Mục bị bỏ qua",
     "runId": "Lượt chạy",
     "viewRuns": "Xem các lượt chạy"
+=======
+  "runs": {
+    "title": "Lịch sử",
+    "subtitle": "Lịch sử các kế hoạch dọn dẹp đã áp dụng, khôi phục từ thùng rác và xóa vĩnh viễn.",
+    "refresh": "Làm mới",
+    "refreshing": "Đang làm mới...",
+    "purgeButton": "Xóa vĩnh viễn thùng rác",
+    "loading": "Đang tải lịch sử chạy...",
+    "empty": "Chưa có lượt dọn dẹp nào được ghi nhận.",
+    "errorTitle": "Không thể tải lịch sử",
+    "retry": "Thử lại",
+    "columns": {
+      "id": "Mã lượt chạy",
+      "date": "Ngày & giờ",
+      "plan": "Kế hoạch",
+      "approvedBy": "Phê duyệt bởi",
+      "items": "Số mục",
+      "freed": "Đã giải phóng",
+      "pendingTrash": "Đang trong thùng rác",
+      "undone": "Đã hoàn tác",
+      "actions": "Thao tác"
+    },
+    "undoneYes": "Có",
+    "undoneNo": "Không",
+    "approvedUnknown": "Không rõ",
+    "status": {
+      "completed": "Hoàn tất",
+      "partial": "Một phần",
+      "failed": "Thất bại",
+      "undone": "Đã hoàn tác"
+    },
+    "detailsButton": "Chi tiết",
+    "undoButton": "Hoàn tác",
+    "undoneDisabledTitle": "Lượt chạy này đã được hoàn tác.",
+    "detail": {
+      "title": "Chi tiết lượt chạy",
+      "close": "Đóng",
+      "loading": "Đang tải chi tiết lượt chạy...",
+      "empty": "Chọn một lượt chạy để xem kết quả từng mục.",
+      "id": "Mã lượt chạy",
+      "startedAt": "Bắt đầu",
+      "finishedAt": "Kết thúc",
+      "planHash": "Mã băm kế hoạch",
+      "approvedBy": "Phê duyệt bởi",
+      "status": "Trạng thái",
+      "items": "Số mục",
+      "freed": "Đã giải phóng",
+      "pendingTrash": "Đang trong thùng rác",
+      "undone": "Đã hoàn tác",
+      "entriesTitle": "Kết quả từng mục",
+      "noEntries": "Không có mục nào được ghi nhận cho lượt chạy này.",
+      "outcomeTrashed": "Đã chuyển vào thùng rác ({size})",
+      "outcomeNative": "Lệnh gốc (mã thoát {code})",
+      "outcomeSkipped": "Đã bỏ qua ({reason})",
+      "outcomeFailed": "Thất bại ({code})",
+      "skipReason": {
+        "missing": "không còn tồn tại",
+        "changed": "đã thay đổi",
+        "held": "đang bị tiến trình giữ",
+        "protected": "được bảo vệ",
+        "link": "liên kết tượng trưng hoặc junction"
+      }
+    },
+    "undo": {
+      "dialogTitle": "Hoàn tác lượt chạy",
+      "dialogBody": "Khôi phục các mục đã chuyển vào thùng rác từ lượt chạy {runId} (kế hoạch {plan}) về đường dẫn ban đầu? Đang trong thùng rác: {pending}.",
+      "dialogWarning": "Các lệnh dọn dẹp gốc không thể hoàn tác. Các mục đã bị xóa vĩnh viễn hoặc lấy khỏi thùng rác sẽ được báo là không còn.",
+      "cancel": "Hủy",
+      "confirm": "Hoàn tác lượt chạy",
+      "confirming": "Đang hoàn tác...",
+      "resultTitle": "Kết quả hoàn tác cho {runId}",
+      "dismiss": "Đóng",
+      "restored": "Đã khôi phục: {count}",
+      "gone": "Không còn: {count}",
+      "notUndoable": "Không thể hoàn tác: {count}",
+      "failed": "Thất bại: {count}",
+      "entryRestored": "Đã khôi phục",
+      "entryGone": "Không còn trong thùng rác",
+      "entryNotUndoable": "Không thể hoàn tác",
+      "entryNothing": "Không có gì để hoàn tác",
+      "entryFailed": "Thất bại: {detail}"
+    },
+    "purge": {
+      "dialogTitle": "Xóa vĩnh viễn các mục trong thùng rác",
+      "retentionRule": "Quy tắc lưu giữ: các mục do kitx9-sweep chuyển vào thùng rác được giữ trong 72 giờ trước khi xóa vĩnh viễn.",
+      "trashScopeNote": "Chỉ các mục được ghi nhận trong các lượt chạy kitx9-sweep chưa hoàn tác mới bị xóa. Các tệp khác trong thùng rác hệ thống không bao giờ bị ảnh hưởng.",
+      "irreversibleWarning": "Các mục đã xóa vĩnh viễn không thể hoàn tác được nữa.",
+      "purgeNowLabel": "Bỏ qua thời gian lưu giữ 72 giờ và xóa vĩnh viễn ngay tất cả mục đã ghi nhận",
+      "purgeNowHint": "Xóa cả những mục mới chuyển vào thùng rác gần đây từ các lượt chạy trước.",
+      "confirmPrompt": "Nhập purge để xác nhận xóa vĩnh viễn:",
+      "confirmPlaceholder": "purge",
+      "cancel": "Hủy",
+      "confirm": "Xóa vĩnh viễn",
+      "confirming": "Đang xóa vĩnh viễn...",
+      "resultTitle": "Xóa vĩnh viễn hoàn tất",
+      "resultPurged": "Đã xóa vĩnh viễn {items} mục và giải phóng {bytes}.",
+      "resultNothing": "Không có mục nào trong thùng rác đủ điều kiện để xóa vĩnh viễn.",
+      "resultSkippedYoung": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
+      "dismiss": "Đóng"
+    }
+>>>>>>> b4af370 (desktop: implement Runs page with detail panel, undo, and purge)
   }
 }

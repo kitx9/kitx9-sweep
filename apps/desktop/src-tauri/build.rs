@@ -13,6 +13,7 @@ const COMMANDS: &[&str] = &[
     "runs",
     "undo",
     "purge",
+    "run_detail",
 ];
 
 fn main() {

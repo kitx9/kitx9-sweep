@@ -94,6 +94,7 @@
   "error": {
     "unknown": "An unexpected error occurred."
   },
+<<<<<<< HEAD
   "approve": {
     "title": "Approve",
     "subtitle": "Review the plan, then type the code shown below to approve it.",
@@ -133,5 +134,106 @@
     "skipped": "Skipped items",
     "runId": "Run",
     "viewRuns": "View runs"
+=======
+  "runs": {
+    "title": "Runs",
+    "subtitle": "History of applied cleanup plans, undoable trash restores, and trash purge.",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing...",
+    "purgeButton": "Purge trash",
+    "loading": "Loading run history...",
+    "empty": "No cleanup runs recorded yet.",
+    "errorTitle": "Failed to load runs",
+    "retry": "Try again",
+    "columns": {
+      "id": "Run ID",
+      "date": "Date & time",
+      "plan": "Plan",
+      "approvedBy": "Approved by",
+      "items": "Items",
+      "freed": "Freed now",
+      "pendingTrash": "Pending in trash",
+      "undone": "Undone",
+      "actions": "Actions"
+    },
+    "undoneYes": "Yes",
+    "undoneNo": "No",
+    "approvedUnknown": "Unknown",
+    "status": {
+      "completed": "Completed",
+      "partial": "Partial",
+      "failed": "Failed",
+      "undone": "Undone"
+    },
+    "detailsButton": "Details",
+    "undoButton": "Undo",
+    "undoneDisabledTitle": "This run has already been undone.",
+    "detail": {
+      "title": "Run details",
+      "close": "Close",
+      "loading": "Loading run details...",
+      "empty": "Select a run to inspect per-item results.",
+      "id": "Run ID",
+      "startedAt": "Started",
+      "finishedAt": "Finished",
+      "planHash": "Plan hash",
+      "approvedBy": "Approved by",
+      "status": "Status",
+      "items": "Items",
+      "freed": "Freed now",
+      "pendingTrash": "Pending in trash",
+      "undone": "Undone",
+      "entriesTitle": "Item results",
+      "noEntries": "No item entries recorded for this run.",
+      "outcomeTrashed": "Trashed ({size})",
+      "outcomeNative": "Native command (exit {code})",
+      "outcomeSkipped": "Skipped ({reason})",
+      "outcomeFailed": "Failed ({code})",
+      "skipReason": {
+        "missing": "missing",
+        "changed": "changed",
+        "held": "held by process",
+        "protected": "protected",
+        "link": "symlink or junction"
+      }
+    },
+    "undo": {
+      "dialogTitle": "Undo run",
+      "dialogBody": "Restore trashed items from run {runId} (plan {plan}) back to their original paths? Pending in trash: {pending}.",
+      "dialogWarning": "Native cleanup commands cannot be undone. Items already purged or removed from the trash will be reported as gone.",
+      "cancel": "Cancel",
+      "confirm": "Undo run",
+      "confirming": "Undoing...",
+      "resultTitle": "Undo result for {runId}",
+      "dismiss": "Dismiss",
+      "restored": "Restored: {count}",
+      "gone": "Gone: {count}",
+      "notUndoable": "Not undoable: {count}",
+      "failed": "Failed: {count}",
+      "entryRestored": "Restored",
+      "entryGone": "Gone from trash",
+      "entryNotUndoable": "Not undoable",
+      "entryNothing": "Nothing to undo",
+      "entryFailed": "Failed: {detail}"
+    },
+    "purge": {
+      "dialogTitle": "Purge trashed items",
+      "retentionRule": "Retention rule: items moved to the trash by kitx9-sweep are kept for 72 hours before purge permanently deletes them.",
+      "trashScopeNote": "Only items recorded in non-undone kitx9-sweep runs are touched. Other files in your system trash are never deleted.",
+      "irreversibleWarning": "Purged items are permanently deleted and can no longer be undone.",
+      "purgeNowLabel": "Ignore 72-hour retention and purge all tracked trash items now",
+      "purgeNowHint": "Deletes even recently trashed items from previous runs.",
+      "confirmPrompt": "Type purge to confirm permanent deletion:",
+      "confirmPlaceholder": "purge",
+      "cancel": "Cancel",
+      "confirm": "Purge",
+      "confirming": "Purging...",
+      "resultTitle": "Purge complete",
+      "resultPurged": "Purged {items} item(s) and freed {bytes}.",
+      "resultNothing": "No trashed items were eligible to purge.",
+      "resultSkippedYoung": "Skipped {count} item(s) still within the 72-hour retention window.",
+      "dismiss": "Dismiss"
+    }
+>>>>>>> b4af370 (desktop: implement Runs page with detail panel, undo, and purge)
   }
 }
