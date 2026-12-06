@@ -14,7 +14,7 @@ use kitx9_sweep_core::{
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanRequest};
-use kitx9_sweep_engine::usecases::purge::{DEFAULT_RETENTION_HOURS, PurgeReport, PurgeRequest};
+use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
 use kitx9_sweep_engine::usecases::undo::{UndoOutcome, UndoReport};
@@ -487,19 +487,9 @@ pub(crate) fn undo_inner(
     Ok(UndoReportView::from(report))
 }
 
-pub(crate) fn purge_inner(
-    engine: &Engine,
-    lang: Lang,
-    now: bool,
-    retention_hours: Option<i64>,
-) -> Result<PurgeReportView, ErrorView> {
-    let request = PurgeRequest {
-        retention_hours: retention_hours.unwrap_or(DEFAULT_RETENTION_HOURS),
-        now,
-        is_tty: now,
-    };
+pub(crate) fn purge_inner(engine: &Engine, lang: Lang) -> Result<PurgeReportView, ErrorView> {
     let report = engine
-        .purge(&request)
+        .purge(&PurgeRequest::default())
         .map_err(|e| map_engine_error(lang, &e))?;
     Ok(PurgeReportView::from(report))
 }
@@ -618,19 +608,12 @@ pub async fn undo(state: State<'_, AppState>, run_id: String) -> Result<UndoRepo
 }
 
 #[tauri::command]
-pub async fn purge(
-    state: State<'_, AppState>,
-    now: Option<bool>,
-    retention_hours: Option<i64>,
-) -> Result<PurgeReportView, ErrorView> {
+pub async fn purge(state: State<'_, AppState>) -> Result<PurgeReportView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
-    let purge_now = now.unwrap_or(false);
-    tauri::async_runtime::spawn_blocking(move || {
-        purge_inner(&engine, lang, purge_now, retention_hours)
-    })
-    .await
-    .map_err(|e| spawn_err(lang, e))?
+    tauri::async_runtime::spawn_blocking(move || purge_inner(&engine, lang))
+        .await
+        .map_err(|e| spawn_err(lang, e))?
 }
 
 #[cfg(test)]
@@ -954,7 +937,7 @@ paths.windows = ["{home}/Downloads/archive"]
     }
 
     #[test]
-    fn purge_respects_retention_and_supports_purge_now() {
+    fn purge_never_deletes_items_younger_than_retention() {
         let (world, engine) = test_world();
         let scanned = scan_inner(&engine, Lang::En).unwrap();
         let ids = vec![scanned.items[0].id.0.clone()];
@@ -968,35 +951,29 @@ paths.windows = ["{home}/Downloads/archive"]
         .unwrap();
         apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).unwrap();
 
-        // Young item is skipped under default 72h retention.
-        let young = purge_inner(&engine, Lang::En, false, None).expect("purge young");
+        // Young item is never deleted under default 72h retention.
+        let young = purge_inner(&engine, Lang::En).expect("purge young");
         assert_eq!(young.purged_items, 0);
         assert_eq!(young.freed_bytes, 0);
         assert_eq!(young.skipped_young, 1);
+        assert_eq!(world.trash.tickets().len(), 1);
+        assert!(world.trash.purged().is_empty());
 
-        // Advancing past retention makes it eligible.
-        world.clock.advance_hours(73);
-        let aged = purge_inner(&engine, Lang::En, false, None).expect("purge aged");
+        // Still skipped just before the 72h mark.
+        world.clock.advance_hours(71);
+        let still_young = purge_inner(&engine, Lang::En).expect("purge at 71h");
+        assert_eq!(still_young.purged_items, 0);
+        assert_eq!(still_young.freed_bytes, 0);
+        assert_eq!(still_young.skipped_young, 1);
+        assert_eq!(world.trash.tickets().len(), 1);
+
+        // Advancing past 72h retention makes it eligible.
+        world.clock.advance_hours(2);
+        let aged = purge_inner(&engine, Lang::En).expect("purge aged");
         assert_eq!(aged.purged_items, 1);
         assert_eq!(aged.freed_bytes, 4096);
         assert_eq!(aged.skipped_young, 0);
-
-        // A second item can be purged immediately with now = true.
-        let second_ids = vec![scanned.items[1].id.0.clone()];
-        let plan2 = create_plan_inner(&engine, Lang::En, &second_ids).unwrap();
-        approve_inner(
-            &engine,
-            Lang::En,
-            plan2.plan_hash.as_str(),
-            &plan2.confirmation_code,
-        )
-        .unwrap();
-        apply_inner(&engine, Lang::En, plan2.plan_hash.as_str()).unwrap();
-
-        let immediate = purge_inner(&engine, Lang::En, true, None).expect("purge now");
-        assert_eq!(immediate.purged_items, 1);
-        assert_eq!(immediate.freed_bytes, 8192);
-        assert_eq!(immediate.skipped_young, 0);
+        assert!(world.trash.tickets().is_empty());
     }
 
     #[test]
@@ -1139,7 +1116,7 @@ paths.windows = ["{home}/Downloads/archive"]
             ])
         );
 
-        let purge_view = purge_inner(&engine, Lang::En, false, None).unwrap();
+        let purge_view = purge_inner(&engine, Lang::En).unwrap();
         let purge_json = serde_json::to_value(&purge_view).unwrap();
         assert_eq!(
             json_keys(&purge_json),

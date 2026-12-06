@@ -50,11 +50,6 @@ export interface UndoReport {
   entries: UndoEntry[];
 }
 
-export interface PurgeOptions {
-  now?: boolean;
-  retentionHours?: number;
-}
-
 export interface PurgeReport {
   schema: string;
   purged_items: number;
@@ -74,13 +69,6 @@ export function undoRun(runId: string): Promise<UndoReport> {
   return invoke<UndoReport>('undo', { runId });
 }
 
-export function purgeTrash(options: PurgeOptions = {}): Promise<PurgeReport> {
-  const args: Record<string, unknown> = {};
-  if (options.now !== undefined) {
-    args.now = options.now;
-  }
-  if (options.retentionHours !== undefined) {
-    args.retentionHours = options.retentionHours;
-  }
-  return invoke<PurgeReport>('purge', args);
+export function purgeTrash(): Promise<PurgeReport> {
+  return invoke<PurgeReport>('purge');
 }

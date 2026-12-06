@@ -56,7 +56,7 @@ it('undoRun invokes undo with runId', async () => {
   expect(invoke).toHaveBeenCalledWith('undo', { runId: 'run-1' });
 });
 
-it('purgeTrash invokes purge with optional arguments', async () => {
+it('purgeTrash invokes purge', async () => {
   const report: PurgeReport = {
     schema: 'kitx9-sweep/purge@1',
     purged_items: 2,
@@ -66,8 +66,5 @@ it('purgeTrash invokes purge with optional arguments', async () => {
   vi.mocked(invoke).mockResolvedValue(report);
 
   expect(await purgeTrash()).toEqual(report);
-  expect(invoke).toHaveBeenCalledWith('purge', {});
-
-  expect(await purgeTrash({ now: true, retentionHours: 24 })).toEqual(report);
-  expect(invoke).toHaveBeenCalledWith('purge', { now: true, retentionHours: 24 });
+  expect(invoke).toHaveBeenCalledWith('purge');
 });

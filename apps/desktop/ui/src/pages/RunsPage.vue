@@ -142,14 +142,14 @@ function cancelPurge() {
   purgeDialogOpen.value = false;
 }
 
-async function confirmPurge(payload: { now: boolean }) {
+async function confirmPurge() {
   if (purging.value) {
     return;
   }
   purging.value = true;
   actionError.value = null;
   try {
-    const report = await purgeTrash({ now: payload.now });
+    const report = await purgeTrash();
     purgeResult.value = report;
     purgeDialogOpen.value = false;
     await fetchRuns();

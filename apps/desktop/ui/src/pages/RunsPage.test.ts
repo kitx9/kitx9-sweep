@@ -218,7 +218,7 @@ describe('RunsPage', () => {
     await confirmBtn?.trigger('click');
     await flushPromises();
 
-    expect(purgeTrash).toHaveBeenCalledWith({ now: false });
+    expect(purgeTrash).toHaveBeenCalledWith();
     expect(listRuns).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('Purged 1 item(s) and freed 2.0 KiB.');

@@ -221,8 +221,6 @@
       "retentionRule": "Retention rule: items moved to the trash by kitx9-sweep are kept for 72 hours before purge permanently deletes them.",
       "trashScopeNote": "Only items recorded in non-undone kitx9-sweep runs are touched. Other files in your system trash are never deleted.",
       "irreversibleWarning": "Purged items are permanently deleted and can no longer be undone.",
-      "purgeNowLabel": "Ignore 72-hour retention and purge all tracked trash items now",
-      "purgeNowHint": "Deletes even recently trashed items from previous runs.",
       "confirmPrompt": "Type purge to confirm permanent deletion:",
       "confirmPlaceholder": "purge",
       "cancel": "Cancel",

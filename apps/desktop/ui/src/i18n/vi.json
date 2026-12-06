@@ -221,8 +221,6 @@
       "retentionRule": "Quy tắc lưu giữ: các mục do kitx9-sweep chuyển vào thùng rác được giữ trong 72 giờ trước khi xóa vĩnh viễn.",
       "trashScopeNote": "Chỉ các mục được ghi nhận trong các lượt chạy kitx9-sweep chưa hoàn tác mới bị xóa. Các tệp khác trong thùng rác hệ thống không bao giờ bị ảnh hưởng.",
       "irreversibleWarning": "Các mục đã xóa vĩnh viễn không thể hoàn tác được nữa.",
-      "purgeNowLabel": "Bỏ qua thời gian lưu giữ 72 giờ và xóa vĩnh viễn ngay tất cả mục đã ghi nhận",
-      "purgeNowHint": "Xóa cả những mục mới chuyển vào thùng rác gần đây từ các lượt chạy trước.",
       "confirmPrompt": "Nhập purge để xác nhận xóa vĩnh viễn:",
       "confirmPlaceholder": "purge",
       "cancel": "Hủy",

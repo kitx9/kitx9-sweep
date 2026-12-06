@@ -8,11 +8,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   cancel: [];
-  confirm: [payload: { now: boolean }];
+  confirm: [];
 }>();
 
 const confirmText = ref('');
-const purgeNow = ref(false);
 
 const canConfirm = computed(() => !props.submitting && confirmText.value === 'purge');
 
@@ -20,7 +19,7 @@ function handleConfirm() {
   if (!canConfirm.value) {
     return;
   }
-  emit('confirm', { now: purgeNow.value });
+  emit('confirm');
 }
 </script>
 
@@ -50,23 +49,6 @@ function handleConfirm() {
       >
         {{ t('runs.purge.irreversibleWarning') }}
       </p>
-
-      <label class="mt-4 flex cursor-pointer items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300">
-        <input
-          v-model="purgeNow"
-          type="checkbox"
-          :disabled="submitting"
-          class="mt-0.5 h-4 w-4 rounded border-slate-300 text-rose-600"
-        />
-        <span>
-          <span class="block font-medium text-slate-900 dark:text-slate-100">
-            {{ t('runs.purge.purgeNowLabel') }}
-          </span>
-          <span class="block text-slate-500 dark:text-slate-400">
-            {{ t('runs.purge.purgeNowHint') }}
-          </span>
-        </span>
-      </label>
 
       <div class="mt-4">
         <label
