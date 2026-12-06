@@ -102,18 +102,54 @@ pub fn run(engine: &Engine, args: &PlanArgs, lang: Lang, json: bool) -> ExitCode
         }
         file = Some(path.display().to_string());
     }
+    // The file a human approves: `-o`, else the stored plan.
+    let plan_file = match &args.output {
+        Some(path) => Some(std::path::absolute(path).unwrap_or_else(|_| path.clone())),
+        None => engine.ports().state.plan_path(&outcome.plan.plan_hash),
+    };
     if json {
         let mut view = PlanView::render(&outcome.plan, outcome.shortfall, lang);
         view.file = file;
         output::print_json(&view);
     } else {
-        print!("{}", render(&outcome, file.as_deref(), lang));
+        let now = engine.ports().clock.now();
+        let offset = kitx9_sweep_platform::local_utc_offset_secs(outcome.plan.expires_at);
+        let shown = Shown {
+            file: plan_file.as_deref(),
+            now,
+            offset_secs: offset,
+        };
+        print!("{}", render(&outcome, &shown, lang));
     }
     ExitCode::Success
 }
 
+/// What the human report needs besides the plan: the saved plan file, the
+/// current time and the local UTC offset.
+pub struct Shown<'a> {
+    pub file: Option<&'a std::path::Path>,
+    pub now: kitx9_sweep_core::Timestamp,
+    pub offset_secs: i64,
+}
+
+/// The command a human runs to approve: the plan file path, quoted when it
+/// has spaces, or the plan hash when there is no file.
+fn approve_command(plan: &kitx9_sweep_core::Plan, file: Option<&std::path::Path>) -> String {
+    match file {
+        Some(path) => {
+            let p = path.display().to_string();
+            if p.contains(char::is_whitespace) {
+                format!("kitx9-sweep approve \"{p}\"")
+            } else {
+                format!("kitx9-sweep approve {p}")
+            }
+        }
+        None => format!("kitx9-sweep approve {}", plan.plan_hash),
+    }
+}
+
 /// Renders the human plan report.
-pub fn render(outcome: &PlanOutcome, file: Option<&str>, lang: Lang) -> String {
+pub fn render(outcome: &PlanOutcome, shown: &Shown<'_>, lang: Lang) -> String {
     let plan = &outcome.plan;
     let mut out = String::new();
     if plan.items.is_empty() {
@@ -199,20 +235,28 @@ pub fn render(outcome: &PlanOutcome, file: Option<&str>, lang: Lang) -> String {
     out.push_str(&format(
         lang,
         "plan.expires",
-        &[("at", &plan.expires_at.unix_ms().to_string())],
+        &[(
+            "at",
+            &output::format_when(plan.expires_at, shown.now, shown.offset_secs, lang),
+        )],
     ));
     out.push('\n');
-    match file {
-        Some(path) => {
-            out.push_str(&format(lang, "plan.file", &[("path", path)]));
-            out.push('\n');
-        }
-        None => {
-            out.push_str(&text(lang, "plan.saved"));
-            out.push('\n');
-        }
+    if let Some(path) = shown.file {
+        out.push_str(&format(
+            lang,
+            "plan.file",
+            &[("path", &path.display().to_string())],
+        ));
+        out.push('\n');
     }
-    out.push_str(&format(lang, "plan.confirm", &[("code", &code)]));
+    out.push_str(&format(
+        lang,
+        "plan.confirm",
+        &[
+            ("command", &approve_command(plan, shown.file)),
+            ("code", &code),
+        ],
+    ));
     out.push('\n');
     out
 }
@@ -307,7 +351,12 @@ mod tests {
     #[test]
     fn human_output_lists_items_totals_and_code() {
         let o = outcome(Some(1024));
-        let text = render(&o, None, Lang::En);
+        let none = Shown {
+            file: None,
+            now: Timestamp::from_unix_ms(0),
+            offset_secs: 0,
+        };
+        let text = render(&o, &none, Lang::En);
         let code = o.plan.plan_hash.confirmation_code();
         assert!(text.contains(&format!("Plan {code}")), "{text}");
         assert!(text.contains("[to trash]") && text.contains("[runs go clean -cache]"));
@@ -315,7 +364,25 @@ mod tests {
         assert!(text.contains("Items: 2") && text.contains("Reclaimable: 4.0 KiB"));
         assert!(text.contains("Shortfall: the plan frees 1.0 KiB less"));
         assert!(text.contains(&format!("type the code {code}")));
-        let with_file = render(&o, Some("p.json"), Lang::En);
-        assert!(with_file.contains("Plan file: p.json"));
+        assert!(text.contains(&format!("approve {}", o.plan.plan_hash)));
+        assert!(!text.contains("Plan file:"));
+        let path = std::path::Path::new("/tmp/my plans/p.json");
+        let shown = Shown {
+            file: Some(path),
+            ..none
+        };
+        let with_file = render(&o, &shown, Lang::En);
+        assert!(
+            with_file.contains("Plan file: /tmp/my plans/p.json"),
+            "{with_file}"
+        );
+        assert!(
+            with_file.contains("Approve with: kitx9-sweep approve \"/tmp/my plans/p.json\", then")
+        );
+        // Created at epoch 0 with a 24 h life, shown at the epoch.
+        assert!(
+            with_file.contains("Expires: 1970-01-02 00:00 (in 24 h)"),
+            "{with_file}"
+        );
     }
 }

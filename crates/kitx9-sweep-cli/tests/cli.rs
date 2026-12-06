@@ -81,7 +81,6 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
         (&["policy", "run"], "policy run"),
         (&["emergency"], "emergency"),
         (&["mcp"], "mcp"),
-        (&["agent", "status"], "agent status"),
     ];
     for (args, name) in cases {
         let out = run(args, &[]);

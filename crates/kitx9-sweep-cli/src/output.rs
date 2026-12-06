@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::output::{ErrorView, ScanView};
-use kitx9_sweep_core::{Category, ErrorCode, ExitCode, Item, Lang, Totals};
+use kitx9_sweep_core::{Category, ErrorCode, ExitCode, Item, Lang, Timestamp, Totals};
 use serde::Serialize;
 
 /// Prints a JSON document on stdout.
@@ -40,6 +40,38 @@ pub fn human_size(bytes: u64) -> String {
         unit += 1;
     }
     format!("{value:.1} {}", UNITS[unit])
+}
+
+/// Formats `ts` as local date and time plus its distance from `now`, e.g.
+/// `2026-12-07 09:12 (in 23 h)`. `offset_secs` is the local UTC offset.
+pub fn format_when(ts: Timestamp, now: Timestamp, offset_secs: i64, lang: Lang) -> String {
+    let local = ts.plus_ms(offset_secs.saturating_mul(1000));
+    // `YYYY-MM-DDTHH:MM:SSZ` -> `YYYY-MM-DD HH:MM`.
+    let date = crate::cmd::runs::format_timestamp(local)[..16].replace('T', " ");
+    format(
+        lang,
+        "time.when",
+        &[("date", &date), ("relative", &relative(ts, now, lang))],
+    )
+}
+
+/// `in 23 h`, `5 min ago`, `now`: the distance from `now` to `ts`.
+fn relative(ts: Timestamp, now: Timestamp, lang: Lang) -> String {
+    let delta_secs = (ts.unix_ms().saturating_sub(now.unix_ms())) / 1000;
+    let future = delta_secs >= 0;
+    let secs = delta_secs.unsigned_abs();
+    if secs < 60 {
+        return text(lang, "time.now");
+    }
+    let (unit, n) = if secs < 3600 {
+        ("minutes", secs / 60)
+    } else if secs < 48 * 3600 {
+        ("hours", secs / 3600)
+    } else {
+        ("days", secs / 86_400)
+    };
+    let key = format!("time.{}_{unit}", if future { "in" } else { "ago" });
+    format(lang, &key, &[("n", &n.to_string())])
 }
 
 /// Prints the scan report: one JSON document, or a table grouped by category.
@@ -138,6 +170,36 @@ pub fn render_scan(items: &[Item], lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn when_shows_local_time_and_relative_distance() {
+        let now = Timestamp::from_unix_ms(1_796_515_200_000); // 2026-12-06 00:00 UTC
+        let hours = |h: i64| now.plus_hours(h);
+        // UTC+7: 23 h ahead is 2026-12-06 23:00 UTC = 2026-12-07 06:00 local.
+        assert_eq!(
+            format_when(hours(23), now, 7 * 3600, Lang::En),
+            "2026-12-07 06:00 (in 23 h)"
+        );
+        assert_eq!(
+            format_when(hours(-2), now, -5 * 3600, Lang::En),
+            "2026-12-05 17:00 (2 h ago)"
+        );
+        assert_eq!(
+            format_when(now.plus_ms(90_000), now, 0, Lang::En),
+            "2026-12-06 00:01 (in 1 min)"
+        );
+        assert_eq!(
+            format_when(now.plus_ms(10_000), now, 0, Lang::En),
+            "2026-12-06 00:00 (now)"
+        );
+        assert_eq!(
+            format_when(hours(72), now, 0, Lang::En),
+            "2026-12-09 00:00 (in 3 d)"
+        );
+        let vi = format_when(hours(23), now, 0, Lang::Vi);
+        assert!(vi.starts_with("2026-12-06 23:00 ("), "{vi}");
+        assert_ne!(vi, format_when(hours(23), now, 0, Lang::En));
+    }
 
     #[test]
     fn human_size_uses_binary_units() {

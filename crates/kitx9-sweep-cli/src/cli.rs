@@ -74,6 +74,16 @@ pub struct ApplyArgs {
     pub plan: PathBuf,
 }
 
+#[derive(Debug, Clone, Args)]
+pub struct StatusArgs {
+    /// Plan file to report on.
+    #[arg(long, value_name = "FILE", conflicts_with = "hash")]
+    pub plan: Option<PathBuf>,
+    /// Hash of a stored plan to report on.
+    #[arg(value_name = "PLAN_HASH")]
+    pub hash: Option<String>,
+}
+
 #[derive(Debug, Subcommand)]
 pub enum Command {
     Scan(ScanArgs),
@@ -138,7 +148,7 @@ pub enum AgentCommand {
     Scan(ScanArgs),
     Plan(PlanArgs),
     Apply(ApplyArgs),
-    Status,
+    Status(StatusArgs),
 }
 
 /// Subcommand path -> message key for its summary.

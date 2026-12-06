@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StatusView",
+  "description": "`kitx9-sweep/status@1`: one plan's state, or the recent plans and runs.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/PlanStatusView"
+    },
+    {
+      "$ref": "#/$defs/RecentStatusView"
+    }
+  ],
+  "$defs": {
+    "ApprovedBy": {
+      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
+      "type": "string"
+    },
+    "PlanHash": {
+      "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "PlanState": {
+      "description": "Lifecycle state of a plan, as reported by `agent status`.",
+      "oneOf": [
+        {
+          "description": "Waiting for a human approval (exit 75).",
+          "type": "string",
+          "const": "pending_approval"
+        },
+        {
+          "description": "Approved and not yet applied.",
+          "type": "string",
+          "const": "approved"
+        },
+        {
+          "description": "Past its expiry without being applied.",
+          "type": "string",
+          "const": "expired"
+        },
+        {
+          "description": "Applied; every item ran.",
+          "type": "string",
+          "const": "applied"
+        },
+        {
+          "description": "Applied, but some items were skipped or failed.",
+          "type": "string",
+          "const": "partly_applied"
+        },
+        {
+          "description": "Applied, then undone.",
+          "type": "string",
+          "const": "undone"
+        }
+      ]
+    },
+    "PlanStatusView": {
+      "description": "One plan's state: the body of `agent status` for a single plan.",
+      "type": "object",
+      "properties": {
+        "approved_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approved_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApprovedBy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "next": {
+          "description": "What the agent or the human should do next, in the selected language.",
+          "type": "string"
+        },
+        "plan_hash": {
+          "$ref": "#/$defs/PlanHash"
+        },
+        "run_id": {
+          "description": "The run that applied the plan, when it was applied.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/PlanState"
+        }
+      },
+      "required": [
+        "schema",
+        "plan_hash",
+        "state",
+        "expires_at",
+        "next"
+      ]
+    },
+    "RecentStatusView": {
+      "description": "`agent status` without a plan: the most recent plans and runs.",
+      "type": "object",
+      "properties": {
+        "plans": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlanStatusView"
+          }
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RunStatusView"
+          }
+        },
+        "schema": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "plans",
+        "runs"
+      ]
+    },
+    "RunId": {
+      "description": "Run id: unique per apply, sortable by start time.",
+      "type": "string"
+    },
+    "RunStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "completed",
+            "failed",
+            "undone"
+          ]
+        },
+        {
+          "description": "Some items were skipped or failed (exit code 3).",
+          "type": "string",
+          "const": "partial"
+        }
+      ]
+    },
+    "RunStatusView": {
+      "description": "One run in the recent-runs list of `agent status`.",
+      "type": "object",
+      "properties": {
+        "plan_hash": {
+          "$ref": "#/$defs/PlanHash"
+        },
+        "run_id": {
+          "$ref": "#/$defs/RunId"
+        },
+        "started_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        }
+      },
+      "required": [
+        "run_id",
+        "plan_hash",
+        "started_at",
+        "status"
+      ]
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "format": "int64"
+    }
+  }
+}

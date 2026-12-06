@@ -425,7 +425,32 @@
           },
           {
             "name": "status",
-            "about": "Show pending plans and recent runs (JSON)"
+            "about": "Show a plan's state, or recent plans and runs (JSON; exit 75 while unapproved)",
+            "args": [
+              {
+                "id": "plan",
+                "long": "plan",
+                "value_names": [
+                  "FILE"
+                ],
+                "required": false,
+                "global": false,
+                "positional": false,
+                "takes_value": true,
+                "help": "Plan file to report on"
+              },
+              {
+                "id": "hash",
+                "value_names": [
+                  "PLAN_HASH"
+                ],
+                "required": false,
+                "global": false,
+                "positional": true,
+                "takes_value": true,
+                "help": "Hash of a stored plan to report on"
+              }
+            ]
           }
         ]
       }

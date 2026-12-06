@@ -14,6 +14,11 @@ pub trait StateStore: Send + Sync {
     fn save_plan(&self, plan: &Plan) -> PortResult<()>;
     fn load_plan(&self, hash: &PlanHash) -> PortResult<Plan>;
     fn list_plans(&self) -> PortResult<Vec<PlanHash>>;
+    /// The file a saved plan lives in, for showing to a human. `None` when
+    /// the store has no files (in-memory fakes).
+    fn plan_path(&self, _hash: &PlanHash) -> Option<PathBuf> {
+        None
+    }
 
     fn save_approval(&self, approval: &Approval) -> PortResult<()>;
     fn load_approval(&self, hash: &PlanHash) -> PortResult<Option<Approval>>;
