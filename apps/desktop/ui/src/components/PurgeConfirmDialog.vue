@@ -25,27 +25,27 @@ function handleConfirm() {
 
 <template>
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
     role="dialog"
     aria-modal="true"
     :aria-label="t('runs.purge.dialogTitle')"
   >
     <div
-      class="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+      class="w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-xl"
     >
-      <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">
+      <h2 class="text-base font-semibold text-text">
         {{ t('runs.purge.dialogTitle') }}
       </h2>
 
-      <div class="mt-3 space-y-2 text-sm text-slate-700 dark:text-slate-300">
+      <div class="mt-3 space-y-2 text-sm text-muted">
         <p>{{ t('runs.purge.retentionRule') }}</p>
-        <p class="text-xs text-slate-600 dark:text-slate-400">
+        <p class="text-xs text-muted">
           {{ t('runs.purge.trashScopeNote') }}
         </p>
       </div>
 
       <p
-        class="mt-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
+        class="mt-3 rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-xs text-danger"
       >
         {{ t('runs.purge.irreversibleWarning') }}
       </p>
@@ -53,7 +53,7 @@ function handleConfirm() {
       <div class="mt-4">
         <label
           for="purge-confirm-input"
-          class="block text-xs font-medium text-slate-700 dark:text-slate-300"
+          class="block text-xs font-medium text-muted"
         >
           {{ t('runs.purge.confirmPrompt') }}
         </label>
@@ -64,7 +64,7 @@ function handleConfirm() {
           autocomplete="off"
           :disabled="submitting"
           :placeholder="t('runs.purge.confirmPlaceholder')"
-          class="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          class="mt-1.5 w-full rounded-md border border-line-strong bg-surface px-3 py-1.5 font-mono text-sm text-text placeholder:text-subtle focus:border-danger focus:outline-none"
           @keydown.enter="handleConfirm"
         />
       </div>
@@ -72,7 +72,7 @@ function handleConfirm() {
       <div class="mt-5 flex justify-end gap-2">
         <button
           type="button"
-          class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          class="rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-muted hover:bg-surface-2 disabled:opacity-50"
           :disabled="submitting"
           @click="emit('cancel')"
         >
@@ -80,7 +80,7 @@ function handleConfirm() {
         </button>
         <button
           type="button"
-          class="rounded-md bg-rose-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-rose-500 dark:hover:bg-rose-400"
+          class="rounded-md bg-danger-solid px-3.5 py-1.5 text-sm font-medium text-danger-fg hover:bg-danger-hover disabled:cursor-not-allowed disabled:opacity-40"
           :disabled="!canConfirm"
           @click="handleConfirm"
         >

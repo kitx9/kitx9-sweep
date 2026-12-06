@@ -88,7 +88,7 @@ const approveUrl = `${base}#/approve?hash=${data.plan.plan_hash}`;
 const scenes = [
   {
     name: 'scan',
-    url: `${base}#/`,
+    url: `${base}#/scan`,
     wait: 'table tbody tr',
   },
   { name: 'plan', url: planUrl, wait: 'text=' + data.plan.confirmation_code },

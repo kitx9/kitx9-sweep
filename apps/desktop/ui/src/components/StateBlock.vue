@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { CircleAlert, Inbox, LoaderCircle } from 'lucide-vue-next';
+import Button from './ui/Button.vue';
+
 defineProps<{
   kind: 'loading' | 'error' | 'empty';
   /** Error heading (error only). */
@@ -16,26 +19,32 @@ const emit = defineEmits<{ retry: [] }>();
   <div
     v-if="kind === 'error'"
     role="alert"
-    class="flex flex-col items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-5 dark:border-rose-900 dark:bg-rose-950/50"
+    class="flex items-start gap-3 rounded-card border border-danger-line bg-danger-soft p-5"
   >
-    <div v-if="title" class="text-sm font-semibold text-rose-900 dark:text-rose-100">
-      {{ title }}
+    <CircleAlert class="mt-0.5 size-4 shrink-0 text-danger" :stroke-width="1.75" aria-hidden="true" />
+    <div class="flex min-w-0 flex-col items-start gap-2">
+      <div v-if="title" class="text-body font-semibold text-danger">
+        {{ title }}
+      </div>
+      <p class="text-body text-text">{{ message }}</p>
+      <Button v-if="retryLabel" size="sm" class="mt-1" @click="emit('retry')">
+        {{ retryLabel }}
+      </Button>
     </div>
-    <p class="text-sm text-rose-800 dark:text-rose-200">{{ message }}</p>
-    <button
-      v-if="retryLabel"
-      type="button"
-      class="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-800 dark:bg-rose-600 dark:hover:bg-rose-500"
-      @click="emit('retry')"
-    >
-      {{ retryLabel }}
-    </button>
   </div>
   <div
     v-else
     :data-state="kind"
-    class="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
+    :role="kind === 'loading' ? 'status' : undefined"
+    class="flex flex-1 flex-col items-center justify-center gap-2 rounded-card border border-dashed border-line-strong py-16 text-body text-muted"
   >
+    <LoaderCircle
+      v-if="kind === 'loading'"
+      class="size-5 animate-spin text-subtle motion-reduce:animate-none"
+      :stroke-width="1.5"
+      aria-hidden="true"
+    />
+    <Inbox v-else class="size-5 text-subtle" :stroke-width="1.5" aria-hidden="true" />
     {{ message }}
   </div>
 </template>

@@ -13,14 +13,52 @@ const sharedCatalogs: Record<Lang, Messages> = { en: sharedEn, vi: sharedVi };
 
 export const currentLang = ref<Lang>('en');
 
+/** localStorage key for the language picked in the sidebar footer. */
+export const LANG_STORAGE_KEY = 'kitx9-sweep.lang';
+
+function storedLanguage(): Lang | null {
+  try {
+    const value = window.localStorage.getItem(LANG_STORAGE_KEY);
+    return value === 'en' || value === 'vi' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function applyLanguage(lang: Lang): void {
+  currentLang.value = lang;
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lang;
+  }
+}
+
+/**
+ * The language the user picked in this app wins; otherwise the one the
+ * backend resolved from the config and environment; English if neither.
+ */
 export async function initLanguage(): Promise<Lang> {
+  const stored = storedLanguage();
+  if (stored) {
+    applyLanguage(stored);
+    return stored;
+  }
   try {
     const resolved = await getLanguage();
-    currentLang.value = resolved === 'vi' ? 'vi' : 'en';
+    applyLanguage(resolved === 'vi' ? 'vi' : 'en');
   } catch {
-    currentLang.value = 'en';
+    applyLanguage('en');
   }
   return currentLang.value;
+}
+
+/** Switches the UI language and remembers the choice on this machine. */
+export function setLanguage(lang: Lang): void {
+  applyLanguage(lang);
+  try {
+    window.localStorage.setItem(LANG_STORAGE_KEY, lang);
+  } catch {
+    // Storage can be unavailable; the choice then lasts for this session only.
+  }
 }
 
 function lookup(catalog: Messages, key: string): string | undefined {

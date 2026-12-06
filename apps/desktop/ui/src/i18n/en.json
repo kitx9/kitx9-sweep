@@ -5,7 +5,55 @@
       "scan": "Scan",
       "plan": "Plan",
       "approve": "Approve",
-      "runs": "Runs"
+      "runs": "Runs",
+      "home": "Home",
+      "doctor": "Doctor"
+    },
+    "navLabel": "Main navigation",
+    "navGroups": {
+      "overview": "Overview",
+      "clean": "Clean",
+      "history": "History",
+      "system": "System"
+    },
+    "approveBadge": "{count} plan(s) waiting for approval"
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "vi": "Vietnamese",
+    "code": {
+      "en": "EN",
+      "vi": "VI"
+    }
+  },
+  "health": {
+    "ok": "Disk access granted",
+    "missing": "Disk access missing",
+    "unknown": "Disk access not checked"
+  },
+  "home": {
+    "title": "Home",
+    "placeholderTitle": "An overview will live here",
+    "placeholderBody": "This page will show the disk usage the engine measured, what is pending in trash, plans waiting for approval and the last run. Until then, start from Scan.",
+    "goToScan": "Go to Scan"
+  },
+  "doctor": {
+    "title": "Doctor",
+    "placeholderTitle": "Health checks will live here",
+    "placeholderBody": "This page will check that kitx9-sweep can read your disk, where its state and trash records live, and whether anything needs your attention."
+  },
+  "ui": {
+    "segmentedBar": {
+      "label": "{label}: {size}",
+      "total": "Total {size}",
+      "empty": "Nothing to show"
     }
   },
   "scan": {

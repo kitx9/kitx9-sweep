@@ -39,6 +39,12 @@ pnpm --dir ui install
 ui/node_modules/.bin/tauri build --debug
 ```
 
+## Design
+
+Colours, type, spacing, the shell and the shared components in `ui/src/components/ui/` follow
+[docs/design/desktop.md](../../docs/design/desktop.md). Pages use the design tokens from `ui/src/style.css`, never raw
+colours.
+
 ## Type generation
 
 API types are generated from `docs/reference/schemas/*.json` into `ui/src/api/types.gen.ts`. Never hand-edit `types.gen.ts`.

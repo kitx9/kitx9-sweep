@@ -5,7 +5,55 @@
       "scan": "Quét",
       "plan": "Kế hoạch",
       "approve": "Phê duyệt",
-      "runs": "Lịch sử"
+      "runs": "Lượt chạy",
+      "home": "Trang chủ",
+      "doctor": "Kiểm tra"
+    },
+    "navLabel": "Điều hướng chính",
+    "navGroups": {
+      "overview": "Tổng quan",
+      "clean": "Dọn dẹp",
+      "history": "Lịch sử",
+      "system": "Hệ thống"
+    },
+    "approveBadge": "{count} kế hoạch đang chờ phê duyệt"
+  },
+  "theme": {
+    "label": "Giao diện",
+    "system": "Theo hệ thống",
+    "light": "Sáng",
+    "dark": "Tối"
+  },
+  "language": {
+    "label": "Ngôn ngữ",
+    "en": "Tiếng Anh",
+    "vi": "Tiếng Việt",
+    "code": {
+      "en": "EN",
+      "vi": "VI"
+    }
+  },
+  "health": {
+    "ok": "Đã có quyền đọc ổ đĩa",
+    "missing": "Thiếu quyền đọc ổ đĩa",
+    "unknown": "Chưa kiểm tra quyền đọc ổ đĩa"
+  },
+  "home": {
+    "title": "Trang chủ",
+    "placeholderTitle": "Phần tổng quan sẽ nằm ở đây",
+    "placeholderBody": "Trang này sẽ hiển thị dung lượng ổ đĩa mà engine đo được, những gì đang chờ trong thùng rác, các kế hoạch đang chờ phê duyệt và lần chạy gần nhất. Trong lúc chờ, hãy bắt đầu từ trang Quét.",
+    "goToScan": "Đến trang Quét"
+  },
+  "doctor": {
+    "title": "Kiểm tra",
+    "placeholderTitle": "Các bước kiểm tra sẽ nằm ở đây",
+    "placeholderBody": "Trang này sẽ kiểm tra kitx9-sweep có đọc được ổ đĩa của bạn không, trạng thái và bản ghi thùng rác được lưu ở đâu, và có điều gì cần bạn chú ý không."
+  },
+  "ui": {
+    "segmentedBar": {
+      "label": "{label}: {size}",
+      "total": "Tổng {size}",
+      "empty": "Không có gì để hiển thị"
     }
   },
   "scan": {
