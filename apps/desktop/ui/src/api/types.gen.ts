@@ -197,6 +197,7 @@ export type ErrorCode =
   | "not_implemented"
   | "invalid_arguments"
   | "invalid_plan"
+  | "empty_selection"
   | "plan_expired"
   | "plan_hash_mismatch"
   | "approval_required"

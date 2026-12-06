@@ -10,6 +10,8 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "gen:types": "node scripts/gen-types.mjs",
+    "gen:i18n": "node scripts/gen-i18n.mjs",
+    "check:i18n": "node scripts/gen-i18n.mjs --check",
     "tauri": "tauri"
   },
   "dependencies": {

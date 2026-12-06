@@ -226,8 +226,8 @@ pub(crate) fn create_plan_inner(
     if item_ids.is_empty() {
         return Err(ErrorView::new(
             lang,
-            ErrorCode::InvalidArguments,
-            &[("detail", "item_ids must not be empty")],
+            ErrorCode::EmptySelection,
+            &[("detail", &text(lang, "plan.selection_empty"))],
         ));
     }
     let record = engine
@@ -239,7 +239,7 @@ pub(crate) fn create_plan_inner(
             ErrorView::new(
                 lang,
                 ErrorCode::NotFound,
-                &[("detail", "no stored scan available")],
+                &[("detail", &text(lang, "plan.no_scan"))],
             )
         })?;
     let wanted: HashSet<&str> = item_ids.iter().map(String::as_str).collect();
@@ -251,11 +251,8 @@ pub(crate) fn create_plan_inner(
     if selected.is_empty() {
         return Err(ErrorView::new(
             lang,
-            ErrorCode::InvalidPlan,
-            &[(
-                "detail",
-                "none of the selected items matched the latest scan",
-            )],
+            ErrorCode::EmptySelection,
+            &[("detail", &text(lang, "plan.selection_stale"))],
         ));
     }
     let request = PlanRequest {
@@ -268,7 +265,7 @@ pub(crate) fn create_plan_inner(
     if !outcome.saved {
         return Err(ErrorView::new(
             lang,
-            ErrorCode::InvalidPlan,
+            ErrorCode::EmptySelection,
             &[("detail", &text(lang, "plan.empty"))],
         ));
     }
@@ -798,11 +795,33 @@ paths.windows = ["{home}/Downloads/archive"]
     #[test]
     fn create_plan_from_selected_ids_including_user_data() {
         let (_world, engine) = test_world();
+        let no_scan_err = create_plan_inner(&engine, Lang::En, &["any".into()]).unwrap_err();
+        assert_eq!(no_scan_err.code, ErrorCode::NotFound);
+        assert!(
+            no_scan_err
+                .message
+                .contains(&text(Lang::En, "plan.no_scan"))
+        );
+
         let scanned = scan_inner(&engine, Lang::En).unwrap();
         let ids: Vec<String> = scanned.items.iter().map(|i| i.id.0.clone()).collect();
 
         let empty_err = create_plan_inner(&engine, Lang::En, &[]).unwrap_err();
-        assert_eq!(empty_err.code, ErrorCode::InvalidArguments);
+        assert_eq!(empty_err.code, ErrorCode::EmptySelection);
+        assert!(
+            empty_err
+                .message
+                .contains(&text(Lang::En, "plan.selection_empty"))
+        );
+
+        let stale_err =
+            create_plan_inner(&engine, Lang::Vi, &["stale-item-id".into()]).unwrap_err();
+        assert_eq!(stale_err.code, ErrorCode::EmptySelection);
+        assert!(
+            stale_err
+                .message
+                .contains(&text(Lang::Vi, "plan.selection_stale"))
+        );
 
         let plan = create_plan_inner(&engine, Lang::En, &ids).expect("create plan");
         assert_eq!(plan.items.len(), 2);
@@ -1149,6 +1168,12 @@ paths.windows = ["{home}/Downloads/archive"]
     #[test]
     fn ipc_json_shapes() {
         let (_world, engine) = test_world();
+
+        let lang_en = serde_json::to_value(Lang::En).unwrap();
+        assert_eq!(lang_en, serde_json::json!("en"));
+        let lang_vi = serde_json::to_value(Lang::Vi).unwrap();
+        assert_eq!(lang_vi, serde_json::json!("vi"));
+
         let scan_view = scan_inner(&engine, Lang::En).unwrap();
         let scan_json = serde_json::to_value(&scan_view).unwrap();
         assert_eq!(
@@ -1256,10 +1281,18 @@ paths.windows = ["{home}/Downloads/archive"]
         let listed_plan_json = serde_json::to_value(&listed_plans[0]).unwrap();
         assert_eq!(json_keys(&listed_plan_json), json_keys(&desktop_plan_json));
 
+        let attempts = ApprovalAttempts::default();
+        let status_json =
+            serde_json::to_value(attempts.status(plan_view.plan_hash.as_str())).unwrap();
+        assert_eq!(
+            json_keys(&status_json),
+            BTreeSet::from(["attempts_left".into(), "locked".into()])
+        );
+
         let approval = approve_inner(
             &engine,
             Lang::En,
-            &ApprovalAttempts::default(),
+            &attempts,
             plan_view.plan_hash.as_str(),
             &plan_view.confirmation_code,
         )

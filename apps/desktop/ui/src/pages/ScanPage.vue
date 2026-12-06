@@ -276,7 +276,7 @@ onMounted(() => {
             />
             <select
               v-model="categoryFilter"
-              aria-label="Filter by category"
+              :aria-label="t('scan.filterByCategory')"
               class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
               <option value="all">{{ t('scan.allCategories') }}</option>
@@ -286,7 +286,7 @@ onMounted(() => {
             </select>
             <select
               v-model="riskFilter"
-              aria-label="Filter by risk"
+              :aria-label="t('scan.filterByRisk')"
               class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
               <option value="all">{{ t('scan.allRisks') }}</option>
@@ -358,7 +358,7 @@ onMounted(() => {
                     type="checkbox"
                     :checked="selectedIds.has(item.id)"
                     :disabled="!isSelectable(item)"
-                    :aria-label="`Select ${item.path}`"
+                    :aria-label="t('scan.selectItem', { path: item.path })"
                     class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 disabled:opacity-40"
                     @change="toggleSelect(item)"
                   />

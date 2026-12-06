@@ -92,6 +92,8 @@ jobs:
       # Mirrors `just desktop-check`.
       - name: install UI dependencies
         run: pnpm --dir apps/desktop/ui install --frozen-lockfile
+      - name: check shared i18n catalogs
+        run: pnpm --dir apps/desktop/ui check:i18n
       - name: typecheck
         run: pnpm --dir apps/desktop/ui typecheck
       - name: UI tests

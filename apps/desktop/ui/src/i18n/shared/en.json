@@ -1,0 +1,44 @@
+{
+  "risk": {
+    "regenerable": "Regenerable",
+    "redownload": "Re-download",
+    "user-data": "User data",
+    "protected": "Protected"
+  },
+  "category": {
+    "xcode": "Xcode",
+    "node": "Node.js",
+    "rust": "Rust",
+    "go": "Go",
+    "python": "Python",
+    "java": "Java",
+    "package-manager": "Package managers",
+    "containers": "Containers",
+    "simulators": "Simulators",
+    "browser": "Browsers",
+    "app-cache": "App caches",
+    "system-cache": "System caches",
+    "logs": "Logs",
+    "temp": "Temporary files",
+    "project-build": "Project build output",
+    "downloads": "Downloads",
+    "large-old": "Large and old files",
+    "other": "Other"
+  },
+  "plan": {
+    "status": {
+      "pending": "Pending approval",
+      "approved": "Approved",
+      "expired": "Expired",
+      "applied": "Applied"
+    }
+  },
+  "runs": {
+    "status": {
+      "completed": "Completed",
+      "partial": "Partial",
+      "failed": "Failed",
+      "undone": "Undone"
+    }
+  }
+}
