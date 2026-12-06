@@ -26,7 +26,9 @@
 
 ## Quick start
 
-There are no release builds yet; build from source (Rust 1.88+, see [Build from source](#build-from-source)).
+Download a build from [Releases](https://github.com/kitx9/kitx9-sweep/releases): the command line for macOS, Linux
+and Windows, and the desktop app for macOS, Windows and Linux arm64. The builds are not signed yet; the release notes
+say how to open them. Or build from source (Rust 1.88+, see [Build from source](#build-from-source)).
 
 1. **Check the machine**: `kitx9-sweep doctor` reports permissions (Full Disk Access on macOS), local snapshots,
    the state directory and free space.
