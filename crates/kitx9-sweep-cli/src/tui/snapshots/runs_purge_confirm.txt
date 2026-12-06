@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+Run            Time             Plan     By     Items     Freed   Pending Undone
+run-003        2026-12-06 05:00 a1b2c3d4 tui        2       0 B   2.5 MiB no
+run-002        2026-12-06 02:00 bbbbbbbb policy     0       0 B       0 B yes
+run-001        2026-12-06 00:00 f6fb3fcf tty        3   4.0 MiB   1.5 MiB no
+
+
+    ┌ Purge trashed items ─────────────────────────────────────────────────┐
+    │Permanently delete items moved to the trash by kitx9-sweep older than │
+    │72 hours.                                                             │
+    │Other items in your trash are never touched. This cannot be undone.   │
+┌ Ru│                                                                      │───┐
+│Tim│Type "purge" and press Enter to confirm, or Esc to cancel:            │   │
+│Ite│> _                                                                   │   │
+│Pat│                                                                      │ize│
+│~/.│                                                                      │MiB│
+│~/.└──────────────────────────────────────────────────────────────────────┘KiB│
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+Enter confirm  Esc cancel  ? help  q quit

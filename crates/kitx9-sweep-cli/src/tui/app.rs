@@ -12,6 +12,9 @@ use std::thread;
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use kitx9_sweep_core::i18n::text;
 use kitx9_sweep_core::{ApplyReport, Item, Lang, PlanHash};
+use kitx9_sweep_engine::usecases::purge::PurgeReport;
+use kitx9_sweep_engine::usecases::runs::RunSummary;
+use kitx9_sweep_engine::usecases::undo::UndoReport;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
@@ -74,6 +77,9 @@ pub enum AppEvent {
     ScanDone(BackendResult<Vec<Item>>),
     /// An apply started from the Approve screen finished.
     ApplyDone(PlanHash, BackendResult<ApplyReport>),
+    RunsLoaded(BackendResult<Vec<RunSummary>>),
+    UndoDone(BackendResult<UndoReport>),
+    PurgeDone(BackendResult<PurgeReport>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -325,6 +331,8 @@ impl App {
             ("e", "tui.help.explain"),
             ("r", "tui.help.rescan"),
             ("p", "tui.help.plan"),
+            ("u", "tui.runs.help_undo"),
+            ("P", "tui.runs.help_purge"),
             ("?", "tui.help.help"),
             ("q / Esc", "tui.help.quit"),
         ];

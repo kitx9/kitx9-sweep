@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+
+
+
+
+
+
+
+
+
+
+
+                    No runs recorded yet. Press r to reload.
+
+
+
+
+
+
+
+
+
+
+Enter detail  u undo  P purge  r reload  ? help  q quit
