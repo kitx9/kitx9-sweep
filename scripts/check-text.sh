@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 pattern='[ăâđêôơưĂÂĐÊÔƠƯạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]'
 
 if matches="$(git ls-files -z \
-    | grep -zv -E '(^|/)vi\.(toml|json)$|\.png$|\.ico$|\.icns$' \
+    | grep -zv -E '(^|/)vi\.(toml|json)$|^scripts/check-text\.sh$|\.png$|\.ico$|\.icns$' \
     | xargs -0 grep -n -I -E "$pattern" -- 2>/dev/null)"; then
   echo "Vietnamese text found outside the vi catalogs:" >&2
   echo "$matches" >&2
