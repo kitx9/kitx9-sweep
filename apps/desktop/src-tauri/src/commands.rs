@@ -460,6 +460,12 @@ fn home_dir_of(engine: &Engine) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// The OS and whether the window shows a system material behind the sidebar.
+#[tauri::command]
+pub fn window_look(look: State<'_, crate::chrome::WindowLook>) -> crate::chrome::WindowLook {
+    *look
+}
+
 #[tauri::command]
 pub fn get_home_dir(state: State<'_, AppState>) -> Option<String> {
     home_dir_of(&state.engine)

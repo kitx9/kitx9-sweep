@@ -12,7 +12,7 @@ defineProps<{
 <template>
   <div
     data-state="empty"
-    class="flex flex-col items-center justify-center gap-2 rounded-card border border-dashed border-line-strong px-6 py-14 text-center"
+    class="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center"
   >
     <component
       :is="icon"

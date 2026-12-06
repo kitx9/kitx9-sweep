@@ -22,10 +22,14 @@ kitx9-sweep-platform = { path = "../../../crates/kitx9-sweep-platform" }
 kitx9-sweep-rules = { path = "../../../crates/kitx9-sweep-rules" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 tauri-plugin-notification = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Mica on Windows 11 (see src/chrome.rs); the same version Tauri already uses.
+[target.'cfg(target_os = "windows")'.dependencies]
+window-vibrancy = "0.6"
 
 [dev-dependencies]
 kitx9-sweep-engine = { path = "../../../crates/kitx9-sweep-engine", features = ["testing"] }

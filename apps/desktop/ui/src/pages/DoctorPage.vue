@@ -21,6 +21,19 @@ const attention = computed(
   () => doctor.value?.checks.filter((check) => check.status !== 'ok').length ?? 0,
 );
 
+const envRows = computed(() => {
+  const d = doctor.value;
+  if (!d) {
+    return [];
+  }
+  return [
+    { label: t('doctor.environment.version'), value: d.version },
+    { label: t('doctor.environment.os'), value: t(`doctor.os.${d.os}`) },
+    { label: t('doctor.environment.lang'), value: d.lang },
+    { label: t('doctor.environment.langSource'), value: t(`doctor.langSource.${d.lang_source}`) },
+  ];
+});
+
 async function load() {
   loading.value = true;
   error.value = null;
@@ -59,37 +72,28 @@ onMounted(() => {
     />
     <template v-else-if="doctor">
       <p
-        class="text-sm tabular-nums"
+        class="text-body font-medium tabular-nums"
         :class="attention === 0 ? 'text-ok' : 'text-pending'"
         data-testid="doctor-summary"
       >
         {{ attention === 0 ? t('doctor.summary.allOk') : tp('doctor.summary.attention', attention) }}
       </p>
 
-      <div class="grid gap-3">
-        <CheckCard v-for="check in doctor.checks" :key="check.code" :check="check" />
-      </div>
+      <Card flush>
+        <div class="divide-y divide-line">
+          <CheckCard v-for="check in doctor.checks" :key="check.code" :check="check" />
+        </div>
+      </Card>
 
-      <Card :title="t('doctor.environment.title')">
-        <dl class="grid gap-x-6 gap-y-3 text-sm tabular-nums sm:grid-cols-2" data-testid="doctor-env">
-          <div>
-            <dt class="text-xs text-muted">{{ t('doctor.environment.version') }}</dt>
-            <dd class="mt-0.5 text-text">{{ doctor.version }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-muted">{{ t('doctor.environment.os') }}</dt>
-            <dd class="mt-0.5 text-text">{{ t(`doctor.os.${doctor.os}`) }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-muted">{{ t('doctor.environment.lang') }}</dt>
-            <dd class="mt-0.5 text-text">{{ doctor.lang }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-muted">{{ t('doctor.environment.langSource') }}</dt>
-            <dd class="mt-0.5 text-text">{{ t(`doctor.langSource.${doctor.lang_source}`) }}</dd>
+      <Card :title="t('doctor.environment.title')" flush>
+        <!-- Label on the left, value on the right, one row each. -->
+        <dl class="divide-y divide-line tabular-nums" data-testid="doctor-env">
+          <div v-for="row in envRows" :key="row.label" class="flex items-center justify-between gap-4 px-card py-2.5">
+            <dt class="text-text">{{ row.label }}</dt>
+            <dd class="text-muted">{{ row.value }}</dd>
           </div>
         </dl>
-        <div class="mt-3 divide-y divide-line border-t border-line">
+        <div class="divide-y divide-line border-t border-line">
           <CopyField :label="t('doctor.environment.stateDir')" :value="doctor.state_dir" />
           <CopyField :label="t('doctor.environment.configDir')" :value="doctor.config_dir" />
         </div>

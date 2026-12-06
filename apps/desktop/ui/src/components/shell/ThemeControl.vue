@@ -20,6 +20,7 @@ const options = computed<SegmentedOption<ThemePreference>[]>(() => [
     :options="options"
     :model-value="preference"
     :label="t('theme.label')"
+    icon-only
     @update:model-value="setTheme"
   />
 </template>

@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { h } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 type ListenerCallback = (event: { payload: { route: string; hash?: string } }) => void;
@@ -28,6 +29,7 @@ import { listen } from '@tauri-apps/api/event';
 import { routes } from './router';
 import { listPlans, type DesktopPlanView } from './api/plans';
 import App from './App.vue';
+import PageHeader from './components/ui/PageHeader.vue';
 import { setLanguage as setBackendLanguage } from './api/app';
 import { currentLang } from './i18n';
 
@@ -155,6 +157,44 @@ describe('App shell', () => {
     expect(setBackendLanguage).toHaveBeenCalledWith('vi');
     expect(pageMounts).toBe(before + 1);
     expect(wrapper.find('[data-testid="page-title"]').text()).toContain('Quét');
+    wrapper.unmount();
+  });
+
+  it('names the page in the window toolbar and moves the page actions there', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: '/',
+          name: 'home',
+          meta: { titleKey: 'app.nav.home' },
+          component: {
+            render: () =>
+              h(
+                'div',
+                { 'data-testid': 'page' },
+                h(PageHeader, { title: 'Home', subtitle: 'What is on this disk' }, {
+                  actions: () => h('button', { 'data-testid': 'page-action' }, 'Scan now'),
+                }),
+              ),
+          },
+        },
+      ],
+    });
+    await router.push('/');
+    await router.isReady();
+    const wrapper = mount(App, { global: { plugins: [router] } });
+    await flushPromises();
+
+    const toolbar = wrapper.get('header');
+    expect(toolbar.get('h1').text()).toBe('Home');
+    expect(toolbar.attributes('data-tauri-drag-region')).toBeDefined();
+    expect(toolbar.find('[data-part="toolbar-actions"] [data-testid="page-action"]').exists()).toBe(true);
+    // The page keeps its subtitle but not a second title.
+    const page = wrapper.get('[data-testid="page"]');
+    expect(page.text()).toContain('What is on this disk');
+    expect(page.find('h1').exists()).toBe(false);
+    expect(wrapper.findAll('h1')).toHaveLength(1);
     wrapper.unmount();
   });
 });

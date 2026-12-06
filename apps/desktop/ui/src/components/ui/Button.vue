@@ -18,16 +18,18 @@ const props = withDefaults(
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
 
+// Native push buttons: a flat fill (no gradient), a hairline edge and a
+// barely-there shadow; pressing darkens the fill a little.
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'border-transparent bg-accent text-accent-fg hover:bg-accent-hover',
-  secondary: 'border-line bg-surface text-text hover:bg-surface-2',
-  danger: 'border-transparent bg-danger-solid text-danger-fg hover:bg-danger-hover',
-  ghost: 'border-transparent bg-transparent text-muted hover:bg-surface-2 hover:text-text',
+  primary: 'border-transparent bg-accent text-accent-fg shadow-control hover:bg-accent-hover',
+  secondary: 'border-control-line bg-control text-text shadow-control hover:bg-control-hover',
+  danger: 'border-transparent bg-danger-solid text-danger-fg shadow-control hover:bg-danger-hover',
+  ghost: 'border-transparent bg-transparent text-muted hover:bg-surface-3 hover:text-text',
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-7 gap-1.5 px-2.5 text-caption',
-  md: 'h-8 gap-2 px-3.5 text-body',
+  sm: 'h-6 gap-1 px-2 text-caption',
+  md: 'h-7 gap-1.5 px-3 text-body',
 };
 
 const classes = computed(() => [VARIANTS[props.variant], SIZES[props.size]]);
@@ -46,7 +48,7 @@ function onClick(event: MouseEvent): void {
     :disabled="inactive"
     :aria-busy="loading ? 'true' : undefined"
     :data-variant="variant"
-    class="inline-flex shrink-0 items-center justify-center rounded-control border font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+    class="inline-flex shrink-0 items-center justify-center rounded-control border font-medium whitespace-nowrap transition-[background-color,color,filter] duration-150 ease-native select-none active:brightness-95 disabled:opacity-50 disabled:active:brightness-100"
     :class="classes"
     @click="onClick"
   >

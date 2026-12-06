@@ -86,7 +86,7 @@ describe('RunsPage', () => {
     expect(wrapper.get('aside').text()).toContain('Approved by policy');
   });
 
-  it('opens the details as a drawer over the table without hiding any column', async () => {
+  it('opens the details in an inspector beside the table without hiding any column', async () => {
     vi.mocked(listRuns).mockResolvedValue(sampleRuns);
     vi.mocked(getRunDetail).mockResolvedValue(sampleDetail);
     const wrapper = mount(RunsPage);

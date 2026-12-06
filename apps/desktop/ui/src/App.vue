@@ -20,7 +20,6 @@ const { count: pendingCount, refresh: refreshPending } = usePendingApprovals();
 const { permission, refresh: refreshHealth } = useHealth();
 
 const title = computed(() => (route.meta.titleKey ? t(route.meta.titleKey) : t('app.title')));
-const group = computed(() => (route.meta.groupKey ? t(route.meta.groupKey) : undefined));
 
 // The badge follows the plans: re-read them after every navigation (approving
 // or creating a plan ends with one) and when the window comes back to front.
@@ -71,13 +70,20 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="flex h-screen bg-bg text-text">
+  <!-- The window background stays transparent where the OS draws a material
+       (the sidebar); the content column is always opaque. -->
+  <div class="flex h-screen text-text">
     <AppSidebar :pending-count="pendingCount" :permission="permission" />
-    <div class="flex min-w-0 flex-1 flex-col">
-      <AppHeader :title="title" :group="group" />
+    <div class="flex min-w-0 flex-1 flex-col bg-bg">
+      <AppHeader :title="title" />
       <main class="min-h-0 min-w-0 flex-1 overflow-hidden">
-        <!-- A language switch remounts the page, so it reads its data again in the new language. -->
-        <RouterView :key="languageEpoch" />
+        <!-- A language switch remounts the page, so it reads its data again in
+             the new language. The old page leaves at once and the new one fades in. -->
+        <RouterView v-slot="{ Component, route: current }">
+          <Transition name="kx-page" mode="out-in">
+            <component :is="Component" :key="`${String(current.name)}:${languageEpoch}`" />
+          </Transition>
+        </RouterView>
       </main>
     </div>
   </div>

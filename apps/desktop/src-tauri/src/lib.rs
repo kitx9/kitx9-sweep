@@ -1,6 +1,7 @@
 //! Thin Tauri desktop shell wiring `kitx9_sweep_engine` and `kitx9_sweep_platform`
 //! into the desktop window.
 
+mod chrome;
 #[cfg(test)]
 mod command_names;
 mod commands;
@@ -33,6 +34,7 @@ pub fn run() {
                 commands::AppState::new(engine, shared_lang, tray_refresher)
                     .with_lang_source(source),
             );
+            app.manage(chrome::setup(app));
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -64,6 +66,7 @@ pub fn run() {
             commands::set_policy,
             commands::policy_gaps,
             commands::turn_off_policy,
+            commands::window_look,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,3 +1,4 @@
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { computed, ref } from 'vue';
 
 /** What the user picked in the header. */
@@ -46,6 +47,22 @@ function paint(): void {
   root.style.colorScheme = resolved.value;
 }
 
+/**
+ * Tells the native window the chosen theme (`null` follows the system), so
+ * the title bar, traffic lights and the sidebar material match the page.
+ * Outside the Tauri runtime there is no window to tell.
+ */
+function syncWindow(): void {
+  try {
+    const value = preference.value === 'system' ? null : preference.value;
+    void getCurrentWindow()
+      .setTheme(value)
+      .catch(() => {});
+  } catch {
+    // Not running inside Tauri.
+  }
+}
+
 function watchSystem(): void {
   stopMedia?.();
   stopMedia = null;
@@ -71,6 +88,7 @@ export function initTheme(): void {
   preference.value = readStored();
   watchSystem();
   paint();
+  syncWindow();
 }
 
 /** Stops following the system setting (tests). */
@@ -85,6 +103,7 @@ export function useTheme() {
     preference.value = value;
     writeStored(value);
     paint();
+    syncWindow();
   }
 
   return {
