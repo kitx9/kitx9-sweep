@@ -3,19 +3,19 @@
 //! No business logic lives here: each command delegates to the engine and maps
 //! results to JSON output types from `kitx9_sweep_core`.
 
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex};
-
 use kitx9_sweep_core::i18n::text;
 use kitx9_sweep_core::output::{
-    ErrorView, ExplainView, PlanView, PurgeReportView, RunDetailView, RunsView, ScanView,
-    UndoReportView,
+    Excluded, ErrorView, ExplainView, PlanView, PurgeReportView, RunDetailView, RunsView,
+    ScanView, UndoReportView,
 };
 use kitx9_sweep_core::{
-    ApplyReport, Approval, ApprovedBy, ErrorCode, Lang, Plan, PlanHash, Risk, RunId, Timestamp,
+    ApplyReport, Approval, ApprovedBy, ErrorCode, ItemId, Lang, PendingApproval, Plan, PlanHash,
+    RunId, Timestamp,
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
-use kitx9_sweep_engine::usecases::plan::{Explanation, PlanRequest, PlanStatus};
+use kitx9_sweep_engine::usecases::apply::ApplyOutcome;
+use kitx9_sweep_engine::usecases::attempts::ApprovalAttempts;
+use kitx9_sweep_engine::usecases::plan::PlanStatus;
 use kitx9_sweep_engine::usecases::purge::PurgeRequest;
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
 use kitx9_sweep_engine::{Config, Engine, EngineError, PortError};
@@ -23,8 +23,8 @@ use kitx9_sweep_rules::Var;
 use serde::Serialize;
 use tauri::State;
 
-fn render_desktop_plan(engine: &Engine, plan: &Plan, status: PlanStatus, lang: Lang) -> PlanView {
-    PlanView::render(plan, None, lang).with_status(status, home_dir_of(engine))
+fn render_desktop_plan(engine: &Engine, plan: &Plan, status: &PlanStatus, lang: Lang) -> PlanView {
+    PlanView::render(plan, None, lang).with_status(status.code(), home_dir_of(engine))
 }
 
 /// Shared desktop application state managed by Tauri.
@@ -32,6 +32,8 @@ fn render_desktop_plan(engine: &Engine, plan: &Plan, status: PlanStatus, lang: L
 pub struct AppState {
     pub engine: Engine,
     pub lang: Lang,
+    /// The engine's wrong-code count. It lives in the backend so a UI reload
+    /// cannot reset it; restarting the app clears every lock.
     pub attempts: ApprovalAttempts,
     pub tray: crate::tray::TrayRefresher,
 }
@@ -47,69 +49,29 @@ impl AppState {
     }
 }
 
-/// Wrong confirmation codes allowed per plan before the plan is locked.
-pub const MAX_APPROVAL_ATTEMPTS: u8 = 3;
-
-/// In-memory count of wrong confirmation codes per plan hash.
-///
-/// Lives in the backend so a UI reload cannot reset it; it is deliberately not
-/// persisted, so restarting the app clears every lock.
-#[derive(Debug, Clone, Default)]
-pub struct ApprovalAttempts {
-    wrong: Arc<Mutex<HashMap<String, u8>>>,
-}
-
-impl ApprovalAttempts {
-    /// Plan hashes are lowercase hex; normalize so case or padding cannot
-    /// open a second counter for the same plan.
-    pub fn normalize(hash: &str) -> String {
-        hash.trim().to_ascii_lowercase()
-    }
-
-    /// Atomically refuses when the plan is at the limit, otherwise reserves
-    /// one attempt. Returns false when the plan is locked.
-    fn reserve(&self, key: &str) -> bool {
-        let mut map = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
-        let n = map.entry(key.to_owned()).or_insert(0);
-        if *n >= MAX_APPROVAL_ATTEMPTS {
-            return false;
-        }
-        *n += 1;
-        true
-    }
-
-    /// Gives a reserved attempt back (the failure was not a wrong code).
-    fn release(&self, key: &str) {
-        let mut map = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(n) = map.get_mut(key) {
-            *n = n.saturating_sub(1);
-        }
-    }
-
-    fn clear(&self, key: &str) {
-        let mut map = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
-        map.remove(key);
-    }
-
-    pub fn status(&self, hash: &str) -> ApprovalStatus {
-        let map = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
-        let used = map
-            .get(&Self::normalize(hash))
-            .copied()
-            .unwrap_or(0)
-            .min(MAX_APPROVAL_ATTEMPTS);
-        ApprovalStatus {
-            attempts_left: MAX_APPROVAL_ATTEMPTS - used,
-            locked: used >= MAX_APPROVAL_ATTEMPTS,
-        }
-    }
-}
-
 /// How many wrong codes a plan can still take before it is locked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ApprovalStatus {
     pub attempts_left: u8,
     pub locked: bool,
+}
+
+fn approval_status_of(attempts: &ApprovalAttempts, hash: &str) -> ApprovalStatus {
+    let s = attempts.status(hash);
+    ApprovalStatus {
+        attempts_left: s.attempts_left,
+        locked: s.locked,
+    }
+}
+
+/// What `apply` returns: the run report, or the `pending@1` document while
+/// the plan waits for approval. Waiting is not an error, so the UI shows it
+/// as "waiting for approval".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum ApplyResult {
+    Applied(ApplyReport),
+    Pending(PendingApproval),
 }
 
 /// Human GUI approver: requires the exact 4-character confirmation code for the
@@ -140,26 +102,19 @@ fn spawn_err(lang: Lang, err: tauri::Error) -> ErrorView {
     ErrorView::new(lang, ErrorCode::Internal, &[("detail", &err.to_string())])
 }
 
-fn render_explain(explanation: &Explanation, lang: Lang) -> ExplainView {
-    let reasons: Vec<(&str, &str)> = explanation
-        .reasons
-        .iter()
-        .map(|r| (r.code(), r.message_key()))
-        .collect();
-    ExplainView::new(
-        &explanation.path,
-        explanation.item.as_ref(),
-        explanation.plan_hash.clone(),
-        &reasons,
-        lang,
-    )
-}
-
 pub(crate) fn scan_inner(engine: &Engine, lang: Lang) -> Result<ScanView, ErrorView> {
     let items = engine
         .scan_and_save(&ScanRequest::default())
         .map_err(|e| map_engine_error(lang, &e))?;
-    Ok(ScanView::render(&items, lang))
+    // The engine says which items a selection could not plan; the Scan page
+    // locks them.
+    let excluded: Vec<Option<Excluded>> = engine
+        .selection_exclusions(&items)
+        .map_err(|e| map_engine_error(lang, &e))?
+        .iter()
+        .map(|e| e.as_ref().map(Excluded::from))
+        .collect();
+    Ok(ScanView::render(&items, &excluded, lang))
 }
 
 pub(crate) fn explain_inner(
@@ -168,7 +123,7 @@ pub(crate) fn explain_inner(
     target: &str,
 ) -> Result<ExplainView, ErrorView> {
     match engine.explain(target) {
-        Ok(explanation) => Ok(render_explain(&explanation, lang)),
+        Ok(explanation) => Ok(explanation.view(lang)),
         Err(EngineError::Port(PortError::NotFound(_))) => {
             let detail = format!("{target}: {}", text(lang, "explain.unknown_path"));
             Err(ErrorView::new(
@@ -186,52 +141,10 @@ pub(crate) fn create_plan_inner(
     lang: Lang,
     item_ids: &[String],
 ) -> Result<PlanView, ErrorView> {
-    if item_ids.is_empty() {
-        return Err(ErrorView::new(
-            lang,
-            ErrorCode::EmptySelection,
-            &[("detail", &text(lang, "plan.selection_empty"))],
-        ));
-    }
-    let record = engine
-        .ports()
-        .state
-        .load_latest_scan()
-        .map_err(|e| map_engine_error(lang, &EngineError::Port(e)))?
-        .ok_or_else(|| {
-            ErrorView::new(
-                lang,
-                ErrorCode::NotFound,
-                &[("detail", &text(lang, "plan.no_scan"))],
-            )
-        })?;
-    let wanted: HashSet<&str> = item_ids.iter().map(String::as_str).collect();
-    let selected: Vec<_> = record
-        .items
-        .into_iter()
-        .filter(|item| wanted.contains(item.id.0.as_str()))
-        .collect();
-    if selected.is_empty() {
-        return Err(ErrorView::new(
-            lang,
-            ErrorCode::EmptySelection,
-            &[("detail", &text(lang, "plan.selection_stale"))],
-        ));
-    }
-    let request = PlanRequest {
-        risks: vec![Risk::Regenerable, Risk::Redownload, Risk::UserData],
-        ..PlanRequest::default()
-    };
+    let ids: Vec<ItemId> = item_ids.iter().map(|id| ItemId(id.clone())).collect();
     let outcome = engine
-        .plan_from(&selected, &request)
+        .plan_selected(&ids)
         .map_err(|e| map_engine_error(lang, &e))?;
-    if !outcome.saved {
-        return Err(ErrorView::new(
-            lang,
-            ErrorCode::EmptySelection,
-            &[("detail", &text(lang, "plan.empty"))],
-        ));
-    }
     Ok(PlanView::render(&outcome.plan, outcome.shortfall, lang))
 }
 
@@ -242,7 +155,7 @@ pub(crate) fn list_plans_inner(engine: &Engine, lang: Lang) -> Result<Vec<PlanVi
     let mut views = Vec::with_capacity(summaries.len());
     for summary in summaries {
         if let Ok(plan) = engine.load_plan(&summary.plan_hash) {
-            views.push(render_desktop_plan(engine, &plan, summary.status, lang));
+            views.push(render_desktop_plan(engine, &plan, &summary.status, lang));
         }
     }
     Ok(views)
@@ -253,14 +166,10 @@ pub(crate) fn get_plan_inner(
     lang: Lang,
     hash: &str,
 ) -> Result<PlanView, ErrorView> {
-    let plan_hash = PlanHash(hash.to_owned());
-    let plan = engine
-        .load_plan(&plan_hash)
+    let stored = engine
+        .stored_plan(&PlanHash(hash.to_owned()))
         .map_err(|e| map_engine_error(lang, &e))?;
-    let status = engine
-        .plan_status(&plan)
-        .map_err(|e| map_engine_error(lang, &e))?;
-    Ok(render_desktop_plan(engine, &plan, status, lang))
+    Ok(render_desktop_plan(engine, &stored.plan, &stored.status, lang))
 }
 
 pub(crate) fn approve_inner(
@@ -270,29 +179,17 @@ pub(crate) fn approve_inner(
     hash: &str,
     code: &str,
 ) -> Result<Approval, ErrorView> {
-    let key = ApprovalAttempts::normalize(hash);
-    // Reserve the attempt before asking the engine, so parallel calls cannot
-    // all pass the check and get extra guesses.
-    if !attempts.reserve(&key) {
-        let mut view = ErrorView::new(lang, ErrorCode::ApprovalDenied, &[]);
-        view.message = text(lang, "approve.gui_locked");
-        return Err(view);
-    }
     let approver = GuiApprover {
         code: code.to_owned(),
     };
-    match engine.approve(&PlanHash(key.clone()), &approver) {
-        Ok(approval) => {
-            attempts.clear(&key);
-            Ok(approval)
+    match engine.approve_with_attempts(attempts, hash, &approver) {
+        Ok(approval) => Ok(approval),
+        Err(EngineError::ApprovalLocked) => {
+            let mut view = map_engine_error(lang, &EngineError::ApprovalLocked);
+            view.message = text(lang, "approve.gui_locked");
+            Err(view)
         }
-        Err(err) => {
-            // Only a wrong code keeps the reserved attempt.
-            if !matches!(err, EngineError::ApprovalDenied) {
-                attempts.release(&key);
-            }
-            Err(map_engine_error(lang, &err))
-        }
+        Err(err) => Err(map_engine_error(lang, &err)),
     }
 }
 
@@ -300,10 +197,12 @@ pub(crate) fn apply_inner(
     engine: &Engine,
     lang: Lang,
     hash: &str,
-) -> Result<ApplyReport, ErrorView> {
-    engine
-        .apply(&PlanHash(hash.to_owned()))
-        .map_err(|e| map_engine_error(lang, &e))
+) -> Result<ApplyResult, ErrorView> {
+    match engine.apply_or_pending(&PlanHash(hash.to_owned())) {
+        Ok(ApplyOutcome::Applied(report)) => Ok(ApplyResult::Applied(report)),
+        Ok(ApplyOutcome::PendingApproval(pending)) => Ok(ApplyResult::Pending(pending)),
+        Err(e) => Err(map_engine_error(lang, &e)),
+    }
 }
 
 pub(crate) fn runs_inner(engine: &Engine, lang: Lang) -> Result<RunsView, ErrorView> {
@@ -445,11 +344,11 @@ pub async fn approve(
 
 #[tauri::command]
 pub fn approval_status(state: State<'_, AppState>, hash: String) -> ApprovalStatus {
-    state.attempts.status(&hash)
+    approval_status_of(&state.attempts, &hash)
 }
 
 #[tauri::command]
-pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyReport, ErrorView> {
+pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyResult, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
     let tray = state.tray.clone();
@@ -525,6 +424,9 @@ mod tests {
 
     use super::*;
     use kitx9_sweep_core::RunStatus;
+    use kitx9_sweep_core::output::PlanStatusCode;
+    use kitx9_sweep_engine::ports::StateStore;
+    use kitx9_sweep_engine::usecases::attempts::MAX_WRONG_CODES;
 
     fn test_rules() -> RuleSet {
         let src = r#"
@@ -567,6 +469,13 @@ paths.windows = ["{home}/Downloads/archive"]
         world.fs.add_file("/home/u/Downloads/archive/old.zip", 8192);
         let engine = world.engine.clone();
         (world, engine)
+    }
+
+    fn applied(result: ApplyResult) -> ApplyReport {
+        match result {
+            ApplyResult::Applied(report) => report,
+            ApplyResult::Pending(p) => panic!("still waiting for approval: {p:?}"),
+        }
     }
 
     fn json_keys(value: &serde_json::Value) -> BTreeSet<String> {
@@ -647,10 +556,17 @@ paths.windows = ["{home}/Downloads/archive"]
         let stale_err =
             create_plan_inner(&engine, Lang::Vi, &["stale-item-id".into()]).unwrap_err();
         assert_eq!(stale_err.code, ErrorCode::EmptySelection);
+        assert!(stale_err.message.contains("stale-item-id"), "{}", stale_err.message);
         assert!(
-            stale_err
-                .message
-                .contains(&text(Lang::Vi, "plan.selection_stale"))
+            stale_err.message.contains(
+                &kitx9_sweep_core::i18n::format(
+                    Lang::Vi,
+                    "plan.selection_unknown",
+                    &[("ids", "stale-item-id")]
+                )
+            ),
+            "{}",
+            stale_err.message
         );
 
         let plan = create_plan_inner(&engine, Lang::En, &ids).expect("create plan");
@@ -659,13 +575,13 @@ paths.windows = ["{home}/Downloads/archive"]
 
         let fetched = get_plan_inner(&engine, Lang::En, plan.plan_hash.as_str()).expect("get plan");
         assert_eq!(fetched.plan_hash, plan.plan_hash);
-        assert_eq!(fetched.status, Some(PlanStatus::Pending));
+        assert_eq!(fetched.status, Some(PlanStatusCode::Pending));
         assert_eq!(fetched.home_dir.as_deref(), Some("/home/u"));
 
         let listed = list_plans_inner(&engine, Lang::En).expect("list plans");
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].plan_hash, plan.plan_hash);
-        assert_eq!(listed[0].status, Some(PlanStatus::Pending));
+        assert_eq!(listed[0].status, Some(PlanStatusCode::Pending));
     }
 
     #[test]
@@ -694,7 +610,7 @@ paths.windows = ["{home}/Downloads/archive"]
             get_plan_inner(&engine, Lang::En, p1.plan_hash.as_str())
                 .unwrap()
                 .status,
-            Some(PlanStatus::Pending)
+            Some(PlanStatusCode::Pending)
         );
         let attempts = ApprovalAttempts::default();
         approve_inner(
@@ -709,14 +625,14 @@ paths.windows = ["{home}/Downloads/archive"]
             get_plan_inner(&engine, Lang::En, p1.plan_hash.as_str())
                 .unwrap()
                 .status,
-            Some(PlanStatus::Approved)
+            Some(PlanStatusCode::Approved)
         );
         apply_inner(&engine, Lang::En, p1.plan_hash.as_str()).unwrap();
         assert_eq!(
             get_plan_inner(&engine, Lang::En, p1.plan_hash.as_str())
                 .unwrap()
                 .status,
-            Some(PlanStatus::Applied)
+            Some(PlanStatusCode::Applied)
         );
 
         // Create a second plan and let it expire.
@@ -727,9 +643,9 @@ paths.windows = ["{home}/Downloads/archive"]
         let listed = list_plans_inner(&engine, Lang::En).unwrap();
         assert_eq!(listed.len(), 2);
         assert_eq!(listed[0].plan_hash, p2.plan_hash);
-        assert_eq!(listed[0].status, Some(PlanStatus::Expired));
+        assert_eq!(listed[0].status, Some(PlanStatusCode::Expired));
         assert_eq!(listed[1].plan_hash, p1.plan_hash);
-        assert_eq!(listed[1].status, Some(PlanStatus::Applied));
+        assert_eq!(listed[1].status, Some(PlanStatusCode::Applied));
     }
 
     #[test]
@@ -765,7 +681,7 @@ paths.windows = ["{home}/Downloads/archive"]
         assert_eq!(approval.by, ApprovedBy::Gui);
         assert_eq!(approval.plan_hash, plan.plan_hash);
 
-        let report = apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).expect("apply");
+        let report = applied(apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).expect("apply"));
         assert!(!report.run_id.0.is_empty());
 
         let all_runs = runs_inner(&engine, Lang::En).expect("runs").runs;
@@ -781,7 +697,7 @@ paths.windows = ["{home}/Downloads/archive"]
 
     #[test]
     fn wrong_code_records_nothing() {
-        let (_world, engine) = test_world();
+        let (world, engine) = test_world();
         let plan = fresh_plan(&engine);
         let attempts = ApprovalAttempts::default();
         let err = approve_inner(
@@ -794,10 +710,7 @@ paths.windows = ["{home}/Downloads/archive"]
         .unwrap_err();
         assert_eq!(err.code, ErrorCode::ApprovalDenied);
         assert!(
-            engine
-                .ports()
-                .state
-                .load_approval(&plan.plan_hash)
+            world.state.load_approval(&plan.plan_hash)
                 .ok()
                 .flatten()
                 .is_none()
@@ -807,11 +720,11 @@ paths.windows = ["{home}/Downloads/archive"]
 
     #[test]
     fn locks_after_three_wrong_codes_even_with_right_code() {
-        let (_world, engine) = test_world();
+        let (world, engine) = test_world();
         let plan = fresh_plan(&engine);
         let attempts = ApprovalAttempts::default();
         let hash = plan.plan_hash.as_str();
-        for _ in 0..MAX_APPROVAL_ATTEMPTS {
+        for _ in 0..MAX_WRONG_CODES {
             assert!(!attempts.status(hash).locked);
             approve_inner(&engine, Lang::En, &attempts, hash, "ZZZZ").unwrap_err();
         }
@@ -820,10 +733,7 @@ paths.windows = ["{home}/Downloads/archive"]
             approve_inner(&engine, Lang::En, &attempts, hash, &plan.confirmation_code).unwrap_err();
         assert_eq!(err.message, text(Lang::En, "approve.gui_locked"));
         assert!(
-            engine
-                .ports()
-                .state
-                .load_approval(&plan.plan_hash)
+            world.state.load_approval(&plan.plan_hash)
                 .ok()
                 .flatten()
                 .is_none()
@@ -834,7 +744,7 @@ paths.windows = ["{home}/Downloads/archive"]
 
     #[test]
     fn parallel_wrong_codes_get_at_most_three_attempts() {
-        let (_world, engine) = test_world();
+        let (world, engine) = test_world();
         let plan = fresh_plan(&engine);
         let attempts = ApprovalAttempts::default();
         let hash = plan.plan_hash.as_str().to_owned();
@@ -858,13 +768,10 @@ paths.windows = ["{home}/Downloads/archive"]
                 .filter(|e| e.message != locked_msg)
                 .count()
         });
-        assert!(reached_engine <= usize::from(MAX_APPROVAL_ATTEMPTS));
+        assert!(reached_engine <= usize::from(MAX_WRONG_CODES));
         assert!(attempts.status(&hash).locked);
         assert!(
-            engine
-                .ports()
-                .state
-                .load_approval(&plan.plan_hash)
+            world.state.load_approval(&plan.plan_hash)
                 .ok()
                 .flatten()
                 .is_none()
@@ -879,13 +786,13 @@ paths.windows = ["{home}/Downloads/archive"]
         approve_inner(&engine, Lang::En, &attempts, &unknown, "ZZZZ").unwrap_err();
         assert_eq!(
             attempts.status(&unknown).attempts_left,
-            MAX_APPROVAL_ATTEMPTS
+            MAX_WRONG_CODES
         );
     }
 
     #[test]
     fn correct_code_records_gui_approval() {
-        let (_world, engine) = test_world();
+        let (world, engine) = test_world();
         let plan = fresh_plan(&engine);
         let attempts = ApprovalAttempts::default();
         let approval = approve_inner(
@@ -897,10 +804,7 @@ paths.windows = ["{home}/Downloads/archive"]
         )
         .unwrap();
         assert_eq!(approval.by, ApprovedBy::Gui);
-        let stored = engine
-            .ports()
-            .state
-            .load_approval(&plan.plan_hash)
+        let stored = world.state.load_approval(&plan.plan_hash)
             .unwrap()
             .expect("stored approval");
         assert_eq!(stored.by, ApprovedBy::Gui);
@@ -920,7 +824,7 @@ paths.windows = ["{home}/Downloads/archive"]
             &plan.confirmation_code,
         )
         .unwrap();
-        let report = apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).unwrap();
+        let report = applied(apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).unwrap());
 
         let runs = runs_inner(&engine, Lang::En).expect("runs").runs;
         assert_eq!(runs.len(), 1);
@@ -1046,7 +950,7 @@ paths.windows = ["{home}/Downloads/archive"]
         let attempts = ApprovalAttempts::default();
         let hash = plan.plan_hash.as_str();
         approve_inner(&engine, Lang::En, &attempts, hash, &plan.confirmation_code).unwrap();
-        let report = apply_inner(&engine, Lang::En, hash).unwrap();
+        let report = applied(apply_inner(&engine, Lang::En, hash).unwrap());
         undo_inner(&engine, Lang::En, report.run_id.0.as_str()).unwrap();
         let tickets = world.trash.tickets().len();
 
@@ -1061,6 +965,60 @@ paths.windows = ["{home}/Downloads/archive"]
             approve_inner(&engine, Lang::En, &attempts, hash, &plan.confirmation_code).unwrap_err();
         assert_eq!(err.code, ErrorCode::PlanAlreadyApplied);
         assert_eq!(world.trash.tickets().len(), tickets);
+    }
+
+    #[test]
+    fn apply_while_unapproved_returns_the_pending_document_not_an_error() {
+        let (_world, engine) = test_world();
+        let plan = fresh_plan(&engine);
+        let result = apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).unwrap();
+        let ApplyResult::Pending(pending) = &result else {
+            panic!("expected pending, got {result:?}");
+        };
+        assert_eq!(pending.plan_hash, plan.plan_hash);
+        assert_eq!(pending.confirmation_code, plan.confirmation_code);
+        let json = serde_json::to_value(&result).unwrap();
+        assert_eq!(json["schema"], "kitx9-sweep/pending@1");
+        assert_eq!(json["code"], "pending_approval");
+        assert_eq!(
+            json_keys(&json),
+            BTreeSet::from([
+                "schema".into(),
+                "code".into(),
+                "plan_hash".into(),
+                "confirmation_code".into(),
+                "how".into(),
+            ])
+        );
+    }
+
+    #[test]
+    fn scan_locks_items_the_engine_would_not_plan_and_create_plan_names_them() {
+        let (world, engine) = test_world();
+        world
+            .process
+            .hold("/home/u/.cache/go-build/a.obj", 7, "go");
+        let scanned = scan_inner(&engine, Lang::En).unwrap();
+        let go = scanned
+            .items
+            .iter()
+            .find(|i| i.rule.as_str() == "go.build-cache")
+            .unwrap();
+        assert!(!go.plannable);
+        assert_eq!(go.exclusion.as_ref().unwrap().code, "held");
+        let dl = scanned
+            .items
+            .iter()
+            .find(|i| i.rule.as_str() == "downloads.old")
+            .unwrap();
+        assert!(dl.plannable && dl.exclusion.is_none());
+
+        let err =
+            create_plan_inner(&engine, Lang::En, &[go.id.0.clone(), dl.id.0.clone()]).unwrap_err();
+        assert_eq!(err.code, ErrorCode::EmptySelection);
+        assert!(err.message.contains(&go.id.0), "{}", err.message);
+        assert!(!err.message.contains(&dl.id.0), "{}", err.message);
+        assert!(list_plans_inner(&engine, Lang::En).unwrap().is_empty());
     }
 
     #[test]
@@ -1104,6 +1062,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "held_by".into(),
                 "contains_protected".into(),
                 "selected".into(),
+                "plannable".into(),
             ])
         );
 
@@ -1171,6 +1130,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "held_by".into(),
                 "contains_protected".into(),
                 "selected".into(),
+                "plannable".into(),
                 "action".into(),
                 "undoable".into(),
             ])
@@ -1181,7 +1141,7 @@ paths.windows = ["{home}/Downloads/archive"]
 
         let attempts = ApprovalAttempts::default();
         let status_json =
-            serde_json::to_value(attempts.status(plan_view.plan_hash.as_str())).unwrap();
+            serde_json::to_value(approval_status_of(&attempts, plan_view.plan_hash.as_str())).unwrap();
         assert_eq!(
             json_keys(&status_json),
             BTreeSet::from(["attempts_left".into(), "locked".into()])
@@ -1207,7 +1167,7 @@ paths.windows = ["{home}/Downloads/archive"]
             ])
         );
 
-        let apply_report = apply_inner(&engine, Lang::En, plan_view.plan_hash.as_str()).unwrap();
+        let apply_report = applied(apply_inner(&engine, Lang::En, plan_view.plan_hash.as_str()).unwrap());
         let apply_json = serde_json::to_value(&apply_report).unwrap();
         assert_eq!(
             json_keys(&apply_json),

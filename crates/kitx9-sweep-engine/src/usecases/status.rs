@@ -1,12 +1,15 @@
 //! `agent status`: the lifecycle state of a plan, read-only.
 //!
-//! A plan that has a run is `applied`, `partly_applied` or `undone`, by its
-//! newest run. Without a run it is `expired`, `approved` or
-//! `pending_approval`, as [`Engine::plan_status`] decides. Nothing here
-//! approves, applies or writes.
+//! The state follows [`Engine::plan_status`], the one rule every surface
+//! uses: a plan whose approval a run used up is `applied`, `partly_applied`
+//! or `undone`, by the status of that run; otherwise it is `expired`,
+//! `approved` or `pending_approval`. Nothing here approves, applies or
+//! writes.
+
+use std::collections::HashMap;
 
 use kitx9_sweep_core::output::PlanState;
-use kitx9_sweep_core::{Approval, Plan, PlanHash, RunStatus};
+use kitx9_sweep_core::{Approval, Plan, PlanHash, RunId, RunStatus};
 
 use crate::usecases::plan::PlanStatus;
 use crate::usecases::runs::RunSummary;
@@ -23,7 +26,7 @@ pub struct PlanStateReport {
     pub expires_at: kitx9_sweep_core::Timestamp,
     /// The approval, when the plan is approved or was applied.
     pub approval: Option<Approval>,
-    /// The newest run of the plan, when it has one.
+    /// The run that used the plan's approval up, when one did.
     pub run: Option<RunSummary>,
 }
 
@@ -38,58 +41,58 @@ impl Engine {
     /// The state of `plan`.
     pub fn plan_state(&self, plan: &Plan) -> Result<PlanStateReport, EngineError> {
         let runs = self.list_runs()?;
-        self.plan_state_in(plan, &runs)
+        let applied = self.applied_runs()?;
+        Ok(self.plan_state_in(plan, &runs, &applied))
     }
 
     fn plan_state_in(
         &self,
         plan: &Plan,
         runs: &[RunSummary],
-    ) -> Result<PlanStateReport, EngineError> {
-        // `list_runs` is newest first.
-        let run = runs.iter().find(|r| r.plan_hash == plan.plan_hash).cloned();
-        let state = match &run {
-            Some(r) => match r.status {
-                RunStatus::Completed => PlanState::Applied,
-                RunStatus::Partial | RunStatus::Failed => PlanState::PartlyApplied,
-                RunStatus::Undone => PlanState::Undone,
-            },
-            None => match self.plan_status(plan)? {
-                PlanStatus::Expired => PlanState::Expired,
-                PlanStatus::Approved => PlanState::Approved,
-                // A run appeared between the two reads: report it as applied.
-                PlanStatus::Applied => PlanState::Applied,
-                PlanStatus::Pending => PlanState::PendingApproval,
-            },
+        applied: &HashMap<PlanHash, RunId>,
+    ) -> PlanStateReport {
+        let now = self.ports().clock.now();
+        let (state, approval, run) = match self.plan_status_at(plan, now, applied) {
+            PlanStatus::Pending => (PlanState::PendingApproval, None, None),
+            PlanStatus::Expired => (PlanState::Expired, None, None),
+            PlanStatus::Approved(a) => (PlanState::Approved, Some(a), None),
+            PlanStatus::Applied(run_id) => {
+                let run = runs.iter().find(|r| r.id == run_id).cloned();
+                let state = match run.as_ref().map(|r| r.status) {
+                    Some(RunStatus::Partial | RunStatus::Failed) => PlanState::PartlyApplied,
+                    Some(RunStatus::Undone) => PlanState::Undone,
+                    Some(RunStatus::Completed) | None => PlanState::Applied,
+                };
+                // Approval records are kept for plans that ran: show who
+                // approved.
+                let approval = self
+                    .ports()
+                    .state
+                    .load_approval(&plan.plan_hash)
+                    .ok()
+                    .flatten();
+                (state, approval, run)
+            }
         };
-        // Approval records are kept for plans that ran, so show who approved.
-        let approval = match state {
-            PlanState::PendingApproval | PlanState::Expired => None,
-            _ => self
-                .ports()
-                .state
-                .load_approval(&plan.plan_hash)
-                .ok()
-                .flatten(),
-        };
-        Ok(PlanStateReport {
+        PlanStateReport {
             plan_hash: plan.plan_hash.clone(),
             state,
             expires_at: plan.expires_at,
             approval,
             run,
-        })
+        }
     }
 
     /// The [`RECENT_LIMIT`] newest plans and runs.
     pub fn recent_status(&self) -> Result<RecentStatus, EngineError> {
         let runs = self.list_runs()?;
+        let applied = self.applied_runs()?;
         let mut plans = Vec::new();
         for summary in self.list_plans()?.into_iter().take(RECENT_LIMIT) {
             let Ok(plan) = self.load_plan(&summary.plan_hash) else {
                 continue;
             };
-            plans.push(self.plan_state_in(&plan, &runs)?);
+            plans.push(self.plan_state_in(&plan, &runs, &applied));
         }
         Ok(RecentStatus {
             plans,
@@ -102,7 +105,7 @@ impl Engine {
 mod tests {
     use kitx9_sweep_core::{
         ApprovedBy, Bytes, Category, Item, ItemId, Os, PlanAction, PlanItem, Risk, RuleId, Run,
-        RunId, Timestamp,
+        RunEntry, RunId, RunOutcome, Timestamp,
     };
 
     use super::*;
@@ -153,6 +156,12 @@ mod tests {
     fn run_of(plan: &Plan, id: &str, status: RunStatus, at: Timestamp) -> Run {
         let mut run = Run::new(RunId(id.into()), plan.plan_hash.clone(), at);
         run.status = status;
+        // The run acted on the item, so it used the approval up.
+        run.entries.push(RunEntry {
+            item_id: plan.items[0].item.id.clone(),
+            path: plan.items[0].item.path.clone(),
+            outcome: RunOutcome::NativeCommandRan { exit_status: 0 },
+        });
         run
     }
 
@@ -201,6 +210,24 @@ mod tests {
             assert_eq!(r.run.unwrap().id, RunId("r1".into()));
             assert!(r.approval.is_some());
         }
+    }
+
+    #[test]
+    fn a_failed_run_that_did_nothing_leaves_the_plan_approved_as_plan_status_says() {
+        let w = FakeWorld::new();
+        let plan = plan_at(w.clock.now(), "/a");
+        w.state.save_plan(&plan).unwrap();
+        approve(&w, &plan);
+        let mut run = Run::new(RunId("r1".into()), plan.plan_hash.clone(), w.clock.now());
+        run.status = RunStatus::Failed;
+        w.state.save_run(&run).unwrap();
+        let r = w.engine.plan_state(&plan).unwrap();
+        assert_eq!(r.state, PlanState::Approved);
+        assert!(r.run.is_none());
+        assert!(matches!(
+            w.engine.plan_status(&plan).unwrap(),
+            PlanStatus::Approved(_)
+        ));
     }
 
     #[test]

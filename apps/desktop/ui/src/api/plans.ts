@@ -1,7 +1,20 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { ApplyReport, Approval, PlanStatus, PlanView } from './types.gen';
+import type {
+  ApplyReport,
+  Approval,
+  PendingApproval,
+  PlanStatusCode,
+  PlanView,
+} from './types.gen';
 
-export type { PlanStatus };
+/** A stored plan's lifecycle status, as the engine decided it. */
+export type PlanStatus = PlanStatusCode;
+
+/**
+ * What `apply` returns: the run report, or the `pending@1` document while the
+ * plan waits for approval. Waiting is not an error.
+ */
+export type ApplyResult = ApplyReport | PendingApproval;
 
 /** A stored plan: `plan-view` with the lifecycle status always present. */
 export type DesktopPlanView = PlanView & { status: PlanStatus };
@@ -22,6 +35,6 @@ export function approvePlan(hash: string, code: string): Promise<Approval> {
   return invoke<Approval>('approve', { hash, code });
 }
 
-export function applyPlan(hash: string): Promise<ApplyReport> {
-  return invoke<ApplyReport>('apply', { hash });
+export function applyPlan(hash: string): Promise<ApplyResult> {
+  return invoke<ApplyResult>('apply', { hash });
 }

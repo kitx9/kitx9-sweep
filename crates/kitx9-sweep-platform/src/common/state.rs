@@ -387,19 +387,34 @@ mod tests {
         let a = PlanHash("a".repeat(64));
         let b = PlanHash("b".repeat(64));
 
+        // Other tests in this process spawn children; between fork and exec
+        // a child briefly shares every open lock, so a relock may need to
+        // wait for that child to exec (close-on-exec then drops its copy).
+        let relock = |h: &PlanHash| {
+            for _ in 0..200 {
+                match store.lock_plan(h) {
+                    Err(PortError::Locked(_)) => {
+                        std::thread::sleep(std::time::Duration::from_millis(5))
+                    }
+                    other => return other,
+                }
+            }
+            store.lock_plan(h)
+        };
+
         let held = store.lock_plan(&a).unwrap();
         assert!(matches!(store.lock_plan(&a), Err(PortError::Locked(_))));
         // Another plan is not affected.
         let _other = store.lock_plan(&b).unwrap();
         drop(held);
-        let again = store.lock_plan(&a).unwrap();
+        let again = relock(&a).unwrap();
         drop(again);
 
         // The lock file stays behind, and that alone does not block: a stale
         // file (nobody holds the OS lock) is taken at once.
         let file = t.0.join(format!("state/locks/{a}.lock"));
         assert!(file.is_file());
-        let _relocked = store.lock_plan(&a).unwrap();
+        let _relocked = relock(&a).unwrap();
         assert!(store.lock_plan(&PlanHash("../x".into())).is_err());
     }
 

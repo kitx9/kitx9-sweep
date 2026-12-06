@@ -132,7 +132,7 @@ fn plan_with_nothing_to_clean_is_empty_json_and_agent_plan_is_json() {
         let (out, home) = run_isolated(args);
         assert_eq!(out.status.code(), Some(0), "{args:?}");
         let v = json(&out);
-        assert_eq!(v["schema"], "kitx9-sweep/plan-view@2");
+        assert_eq!(v["schema"], "kitx9-sweep/plan-view@3");
         assert_eq!(v["totals"]["items"], 0);
         assert_eq!(v["items"].as_array().unwrap().len(), 0);
         let _ = std::fs::remove_dir_all(home);
@@ -292,7 +292,7 @@ fn scan_json_prints_the_report() {
         let out = run_scan(args, &home);
         assert_eq!(out.status.code(), Some(0), "{args:?}");
         let v = json(&out);
-        assert_eq!(v["schema"], "kitx9-sweep/scan@2");
+        assert_eq!(v["schema"], "kitx9-sweep/scan@3");
         let item = v["items"]
             .as_array()
             .unwrap()
@@ -302,6 +302,9 @@ fn scan_json_prints_the_report() {
         assert_eq!(item["rule"], "go.build-cache");
         assert_eq!(item["bytes_logical"], 5010);
         assert_eq!(item["selected"], true);
+        assert_eq!(item["schema"], "kitx9-sweep/item@3");
+        assert_eq!(item["plannable"], true);
+        assert!(item.get("exclusion").is_none());
         assert!(v["totals"]["bytes_logical"].as_u64().unwrap() >= 5010);
     }
     let _ = std::fs::remove_dir_all(&home);

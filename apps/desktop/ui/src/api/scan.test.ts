@@ -9,7 +9,7 @@ beforeEach(() => vi.mocked(invoke).mockReset());
 
 it('scan invokes scan', async () => {
   const result = {
-    schema: 'kitx9-sweep/scan@2',
+    schema: 'kitx9-sweep/scan@3',
     items: [],
     totals: { items: 0, bytes_logical: 0, bytes_reclaimable: 0, estimate: false },
   };
@@ -20,7 +20,7 @@ it('scan invokes scan', async () => {
 
 it('explain invokes explain with target', async () => {
   const result = {
-    schema: 'kitx9-sweep/explain@2',
+    schema: 'kitx9-sweep/explain@3',
     path: '/tmp/cache',
     in_plan: false,
     reasons: [],

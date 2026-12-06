@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ItemView",
-  "description": "`kitx9-sweep/item@2`: an item as shown to agents and humans.",
+  "description": "`kitx9-sweep/item@3`: an item as shown to agents and humans.",
   "type": "object",
   "properties": {
     "bytes_logical": {
@@ -31,6 +31,17 @@
     "estimate": {
       "type": "boolean"
     },
+    "exclusion": {
+      "description": "Why the item cannot be planned; present exactly when `plannable` is\nfalse.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReasonView"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "held_by": {
       "type": "array",
       "items": {
@@ -42,6 +53,10 @@
     },
     "path": {
       "type": "string"
+    },
+    "plannable": {
+      "description": "Whether the engine would plan this item if a human selected it.\nSurfaces lock the items where this is false, so a ticked item never\nsilently drops out of the plan.",
+      "type": "boolean"
     },
     "reason": {
       "type": "string"
@@ -71,7 +86,8 @@
     "reason",
     "rule",
     "held_by",
-    "selected"
+    "selected",
+    "plannable"
   ],
   "$defs": {
     "Category": {
@@ -118,6 +134,23 @@
     "ItemId": {
       "description": "Short stable id of an item within a scan, derived from its path.",
       "type": "string"
+    },
+    "ReasonView": {
+      "description": "One reason an item is, or is not, in a plan.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Stable code, e.g. `held`, `protected`, `min_age`, `risk_filter`.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
     },
     "Risk": {
       "oneOf": [

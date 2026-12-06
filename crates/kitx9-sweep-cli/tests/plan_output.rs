@@ -134,5 +134,5 @@ fn output_file_is_the_one_to_approve_and_json_keeps_unix_ms() {
     let json = fx.run(&["plan", "--json"]);
     let v: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
     assert!(v["expires_at"].is_i64() && v["created_at"].is_i64());
-    assert_eq!(v["schema"], "kitx9-sweep/plan-view@2");
+    assert_eq!(v["schema"], "kitx9-sweep/plan-view@3");
 }

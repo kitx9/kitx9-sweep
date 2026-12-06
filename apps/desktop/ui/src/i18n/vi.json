@@ -102,7 +102,9 @@
     "skipped": "Mục bị bỏ qua",
     "runId": "Lượt chạy",
     "viewRuns": "Xem các lượt chạy",
-    "status": "Trạng thái"
+    "status": "Trạng thái",
+    "waitingTitle": "Đang chờ duyệt",
+    "waitingBody": "Kế hoạch này không còn phê duyệt hợp lệ nên chưa có gì được thực hiện. Hãy nhập {code} bên dưới, hoặc chạy {how}."
   },
   "runs": {
     "title": "Lịch sử",

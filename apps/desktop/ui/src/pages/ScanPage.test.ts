@@ -28,7 +28,7 @@ function makeRouter() {
 }
 
 const sampleScan: ScanView = {
-  schema: 'kitx9-sweep/scan@2',
+  schema: 'kitx9-sweep/scan@3',
   totals: {
     items: 3,
     bytes_logical: 15_000,
@@ -37,7 +37,7 @@ const sampleScan: ScanView = {
   },
   items: [
     {
-      schema: 'kitx9-sweep/item@2',
+      schema: 'kitx9-sweep/item@3',
       id: 'go-1',
       path: '/home/u/.cache/go-build',
       category: 'go',
@@ -50,9 +50,10 @@ const sampleScan: ScanView = {
       rule: 'go.build-cache',
       held_by: [],
       selected: true,
+      plannable: true,
     },
     {
-      schema: 'kitx9-sweep/item@2',
+      schema: 'kitx9-sweep/item@3',
       id: 'dl-1',
       path: '/home/u/Downloads/old.zip',
       category: 'downloads',
@@ -65,9 +66,10 @@ const sampleScan: ScanView = {
       rule: 'downloads.old',
       held_by: [],
       selected: true, // even if true, user_data must never be preselected
+      plannable: true,
     },
     {
-      schema: 'kitx9-sweep/item@2',
+      schema: 'kitx9-sweep/item@3',
       id: 'prot-1',
       path: '/home/u/.ssh',
       category: 'other',
@@ -80,6 +82,8 @@ const sampleScan: ScanView = {
       rule: 'other.ssh',
       held_by: [],
       selected: false,
+      plannable: false,
+      exclusion: { code: 'protected_risk', message: 'Protected risk: never part of a plan.' },
     },
   ],
 };
@@ -119,6 +123,8 @@ describe('ScanPage', () => {
       bytes_reclaimable: 90_000,
       contains_protected: true,
       selected: false,
+      plannable: false,
+      exclusion: { code: 'contains_protected', message: 'Part of it is protected.' },
     };
     vi.mocked(scan).mockResolvedValue({
       ...sampleScan,
@@ -143,10 +149,45 @@ describe('ScanPage', () => {
     expect(createPlan).toHaveBeenCalledWith(['go-1']);
   });
 
+  it('locks every item the engine would not plan and shows why', async () => {
+    const young = {
+      ...sampleScan.items[0]!,
+      id: 'young-1',
+      path: '/home/u/.cache/young',
+      bytes_reclaimable: 90_000,
+      // The scan selected it, but the engine would drop it from a plan.
+      selected: true,
+      plannable: false,
+      exclusion: { code: 'min_age', message: "Modified more recently than the rule's minimum age." },
+    };
+    vi.mocked(scan).mockResolvedValue({
+      ...sampleScan,
+      items: [young, sampleScan.items[0]!],
+    });
+    const router = makeRouter();
+    await router.push('/');
+    await router.isReady();
+
+    const wrapper = mount(ScanPage, { global: { plugins: [router] } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="scan-exclusion"]').text()).toContain('minimum age');
+    // The locked item sorts first (largest) and is neither ticked nor tickable.
+    const box = wrapper.findAll('input[type="checkbox"]')[0]!;
+    expect((box.element as HTMLInputElement).disabled).toBe(true);
+    expect((box.element as HTMLInputElement).checked).toBe(false);
+    await box.trigger('change');
+    const createBtn = wrapper.findAll('button').find((b) => b.text().startsWith('Create plan'));
+    vi.mocked(createPlan).mockRejectedValue(new Error('stop'));
+    await createBtn?.trigger('click');
+    await flushPromises();
+    expect(createPlan).toHaveBeenCalledWith(['go-1']);
+  });
+
   it('opens the explain panel when Explain is clicked', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const explainResult: ExplainView = {
-      schema: 'kitx9-sweep/explain@2',
+      schema: 'kitx9-sweep/explain@3',
       path: '/home/u/.cache/go-build',
       item: sampleScan.items[0] ?? null,
       rule: 'go.build-cache',
@@ -178,7 +219,7 @@ describe('ScanPage', () => {
   it('creates a plan and navigates to PlanPage with the hash', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const planResult: PlanView = {
-      schema: 'kitx9-sweep/plan-view@2',
+      schema: 'kitx9-sweep/plan-view@3',
       plan_hash: 'a'.repeat(64),
       confirmation_code: 'AAAA',
       created_at: 1,
@@ -208,7 +249,7 @@ describe('ScanPage', () => {
 
   it('renders empty and error states', async () => {
     vi.mocked(scan).mockResolvedValue({
-      schema: 'kitx9-sweep/scan@2',
+      schema: 'kitx9-sweep/scan@3',
       items: [],
       totals: { items: 0, bytes_logical: 0, bytes_reclaimable: 0, estimate: false },
     });

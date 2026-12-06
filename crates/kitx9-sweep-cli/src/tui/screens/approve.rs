@@ -4,7 +4,10 @@
 //! * The code (the first four hex characters of the plan hash, uppercased,
 //!   as in TTY approval) is shown next to the input; the input itself is
 //!   never prefilled, so the human must type it.
-//! * Three wrong codes lock the plan until the TUI restarts.
+//! * Three wrong codes lock the plan until the TUI restarts; the engine's
+//!   `ApprovalAttempts` counts them, as it does for the desktop app.
+//! * Applying a plan that is not (or no longer) approved shows the
+//!   `pending@1` document as "waiting for approval", not as an error.
 //! * [`TuiApprover`] is private to this module: nothing else in the TUI can
 //!   approve.
 
@@ -16,20 +19,21 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::{
-    ApplyReport, Approval, ApprovedBy, Plan, PlanAction, PlanHash, RunOutcome, Timestamp,
+    ApplyReport, Approval, ApprovedBy, PendingApproval, Plan, PlanAction, PlanHash, RunOutcome,
+    Timestamp,
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
+use kitx9_sweep_engine::usecases::apply::ApplyOutcome;
+use kitx9_sweep_engine::usecases::attempts::{AttemptStatus, MAX_WRONG_CODES};
+use kitx9_sweep_engine::usecases::plan::{PlanStatus, PlanSummary, StoredPlan};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::tui::app::{Action, App, AppEvent, Ctx, Screen, ScreenView};
-use crate::tui::backend::{PlanStatus, PlanView};
 use crate::tui::widgets::{self, Hint};
 
-/// Wrong codes allowed per plan before the screen locks it.
-const MAX_WRONG: u8 = 3;
 /// Length of the confirmation code.
 const CODE_LEN: usize = 4;
 /// Lines the footer uses below the plan.
@@ -86,27 +90,54 @@ enum Phase {
     Report,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct ApproveScreen {
     /// Plans a human can still act on, for the picker.
-    pending: Vec<PlanView>,
+    pending: Vec<PlanSummary>,
     cursor: usize,
-    current: Option<PlanView>,
+    current: Option<StoredPlan>,
+    /// The engine clock when the plans were read.
+    now: Timestamp,
     input: String,
     /// The last submission was a wrong code.
     wrong: bool,
-    /// Wrong codes per plan hash; kept until the TUI restarts.
-    attempts: HashMap<String, u8>,
+    /// The engine's wrong-code count for the current plan.
+    attempt: AttemptStatus,
     applying: bool,
     apply_error: Option<String>,
+    /// The last apply found the current plan waiting for approval.
+    waiting: Option<PendingApproval>,
     reports: HashMap<String, ApplyReport>,
     scroll: Cell<usize>,
+}
+
+impl Default for ApproveScreen {
+    fn default() -> Self {
+        Self {
+            pending: Vec::new(),
+            cursor: 0,
+            current: None,
+            now: Timestamp::from_unix_ms(0),
+            input: String::new(),
+            wrong: false,
+            attempt: AttemptStatus {
+                attempts_left: MAX_WRONG_CODES,
+                locked: false,
+            },
+            applying: false,
+            apply_error: None,
+            waiting: None,
+            reports: HashMap::new(),
+            scroll: Cell::new(0),
+        }
+    }
 }
 
 impl ApproveScreen {
     /// Reloads the plan list and the chosen plan from the store.
     fn refresh(&mut self, ctx: &mut Ctx) {
-        self.pending = match ctx.backend.plan_views() {
+        self.now = ctx.backend.now();
+        self.pending = match ctx.backend.list_plans() {
             Ok(v) => v
                 .into_iter()
                 .filter(|v| matches!(v.status, PlanStatus::Pending | PlanStatus::Approved(_)))
@@ -119,7 +150,11 @@ impl ApproveScreen {
         self.cursor = self.cursor.min(self.pending.len().saturating_sub(1));
         self.current = None;
         if let Some(hash) = ctx.plan_hash.clone() {
-            match ctx.backend.plan_view(&hash) {
+            self.attempt = ctx.backend.approval_attempts(&hash);
+            if self.waiting.as_ref().is_some_and(|w| w.plan_hash != hash) {
+                self.waiting = None;
+            }
+            match ctx.backend.stored_plan(&hash) {
                 Ok(view) => self.current = Some(view),
                 Err(e) => {
                     ctx.error(format(
@@ -140,8 +175,15 @@ impl ApproveScreen {
         self.scroll.set(0);
     }
 
-    fn wrong_count(&self, hash: &PlanHash) -> u8 {
-        self.attempts.get(hash.as_str()).copied().unwrap_or(0)
+    /// Re-reads the current plan so the screen shows what the store holds.
+    fn reload_current(&mut self, ctx: &mut Ctx, hash: &PlanHash) {
+        self.now = ctx.backend.now();
+        self.attempt = ctx.backend.approval_attempts(hash);
+        if let Ok(view) = ctx.backend.stored_plan(hash)
+            && self.current.as_ref().map(|v| &v.plan.plan_hash) == Some(hash)
+        {
+            self.current = Some(view);
+        }
     }
 
     fn phase(&self) -> Phase {
@@ -155,18 +197,16 @@ impl ApproveScreen {
             PlanStatus::Expired => Phase::Expired,
             PlanStatus::Approved(_) if self.applying => Phase::Applying,
             PlanStatus::Approved(_) => Phase::Approved,
-            PlanStatus::Pending if self.wrong_count(&view.plan.plan_hash) >= MAX_WRONG => {
-                Phase::Locked
-            }
+            PlanStatus::Pending if self.attempt.locked => Phase::Locked,
             PlanStatus::Pending => Phase::Entry,
         }
     }
 
     fn open_selected(&mut self, ctx: &mut Ctx) {
-        let Some(view) = self.pending.get(self.cursor) else {
+        let Some(summary) = self.pending.get(self.cursor) else {
             return;
         };
-        *ctx.plan_hash = Some(view.plan.plan_hash.clone());
+        *ctx.plan_hash = Some(summary.plan_hash.clone());
         self.refresh(ctx);
     }
 
@@ -189,23 +229,22 @@ impl ApproveScreen {
         match result {
             Ok(_) => {
                 self.wrong = false;
-                // Re-read so the screen shows what the store holds.
-                if let Ok(view) = ctx.backend.plan_view(&hash) {
-                    self.current = Some(view);
-                }
+                self.waiting = None;
+                self.reload_current(ctx, &hash);
             }
             Err(_) if approver.was_denied() => {
+                // The engine counted the wrong code.
                 self.wrong = true;
-                *self.attempts.entry(hash.0).or_insert(0) += 1;
+                self.attempt = ctx.backend.approval_attempts(&hash);
             }
             Err(e) => {
-                ctx.error(format(
-                    ctx.lang,
-                    "tui.approve.approve_failed",
-                    &[("detail", &e.to_string())],
-                ));
-                if let Ok(view) = ctx.backend.plan_view(&hash) {
-                    self.current = Some(view);
+                self.reload_current(ctx, &hash);
+                if !self.attempt.locked {
+                    ctx.error(format(
+                        ctx.lang,
+                        "tui.approve.approve_failed",
+                        &[("detail", &e.to_string())],
+                    ));
                 }
             }
         }
@@ -278,16 +317,10 @@ impl ApproveScreen {
                 lang,
                 "tui.approve.picker_row",
                 &[
-                    ("hash", &v.plan.plan_hash.short()),
-                    ("items", &v.plan.totals.items.to_string()),
-                    (
-                        "size",
-                        &display::size(v.plan.totals.bytes.bytes_reclaimable),
-                    ),
-                    (
-                        "duration",
-                        &display::duration(lang, v.now, v.plan.expires_at),
-                    ),
+                    ("hash", &v.plan_hash.short()),
+                    ("items", &v.items.to_string()),
+                    ("size", &display::size(v.bytes_reclaimable)),
+                    ("duration", &display::duration(lang, self.now, v.expires_at)),
                     ("state", &state),
                 ],
             );
@@ -301,7 +334,7 @@ impl ApproveScreen {
         frame.render_widget(Paragraph::new(lines), area);
     }
 
-    fn render_plan(&self, frame: &mut Frame, area: Rect, app: &App, view: &PlanView) {
+    fn render_plan(&self, frame: &mut Frame, area: Rect, app: &App, view: &StoredPlan) {
         let (theme, lang) = (&app.theme, app.lang);
         let plan = &view.plan;
         let [head, list, foot] = Layout::vertical([
@@ -323,7 +356,7 @@ impl ApproveScreen {
                 ("logical", &display::size(plan.totals.bytes.bytes_logical)),
                 (
                     "duration",
-                    &display::duration(lang, view.now, plan.expires_at),
+                    &display::duration(lang, self.now, plan.expires_at),
                 ),
             ],
         );
@@ -406,7 +439,7 @@ impl ApproveScreen {
         );
     }
 
-    fn render_footer(&self, frame: &mut Frame, area: Rect, app: &App, view: &PlanView) {
+    fn render_footer(&self, frame: &mut Frame, area: Rect, app: &App, view: &StoredPlan) {
         let (theme, lang) = (&app.theme, app.lang);
         let mut lines: Vec<Line> = Vec::new();
         match self.phase() {
@@ -425,10 +458,19 @@ impl ApproveScreen {
                     Span::styled(format!("[ {boxed} ]"), theme.accent()),
                 ]));
                 if self.wrong {
-                    let left = MAX_WRONG - self.wrong_count(&view.plan.plan_hash).min(MAX_WRONG);
+                    let left = self.attempt.attempts_left;
                     lines.push(Line::styled(
                         format(lang, "tui.approve.wrong", &[("left", &left.to_string())]),
                         theme.danger(),
+                    ));
+                } else if let Some(doc) = &self.waiting {
+                    lines.push(Line::styled(
+                        format(
+                            lang,
+                            "tui.approve.waiting",
+                            &[("code", &doc.confirmation_code), ("how", &doc.how)],
+                        ),
+                        theme.warn(),
                     ));
                 }
             }
@@ -462,7 +504,7 @@ impl ApproveScreen {
                                     "at",
                                     &display::local_time(a.at, app.backend.tz_offset_secs(a.at)),
                                 ),
-                                ("duration", &display::duration(lang, view.now, a.expires_at)),
+                                ("duration", &display::duration(lang, self.now, a.expires_at)),
                             ],
                         ),
                         theme.ok(),
@@ -673,17 +715,19 @@ impl ScreenView for ApproveScreen {
         };
         self.applying = false;
         match result {
-            Ok(report) => {
+            Ok(ApplyOutcome::Applied(report)) => {
                 self.reports.insert(hash.0.clone(), report.clone());
                 self.apply_error = None;
+                self.waiting = None;
+            }
+            // Not an error: the plan is waiting for a human approval again.
+            Ok(ApplyOutcome::PendingApproval(doc)) => {
+                self.apply_error = None;
+                self.waiting = Some(doc.clone());
             }
             Err(e) => self.apply_error = Some(e.to_string()),
         }
-        if let Ok(view) = ctx.backend.plan_view(hash)
-            && self.current.as_ref().map(|v| &v.plan.plan_hash) == Some(hash)
-        {
-            self.current = Some(view);
-        }
+        self.reload_current(ctx, hash);
     }
 
     fn on_enter(&mut self, ctx: &mut Ctx) {

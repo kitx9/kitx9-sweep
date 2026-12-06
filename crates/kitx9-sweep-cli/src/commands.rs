@@ -2,9 +2,10 @@
 //! still a stub print a `not_implemented` JSON error and exit 1.
 
 use kitx9_sweep_core::i18n::LangSource;
-use kitx9_sweep_core::{ErrorCode, ExitCode, Lang};
-use kitx9_sweep_engine::EngineError;
+use kitx9_sweep_core::output::Excluded;
+use kitx9_sweep_core::{ErrorCode, ExitCode, Item, Lang};
 use kitx9_sweep_engine::usecases::scan::{ScanRequest, ScanScope};
+use kitx9_sweep_engine::{Engine, EngineError};
 
 use crate::cli::{AgentCommand, Cli, Command, PolicyCommand, ScanArgs, Scope};
 use crate::cmd;
@@ -16,13 +17,13 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Err(e) => return output::error(lang, ErrorCode::Internal, &[("detail", &e.to_string())]),
     };
     let result: Result<(), EngineError> = match &cli.command {
-        Command::Scan(args) => engine.scan_and_save(&scan_request(args)).map(|items| {
-            output::print_scan(&items, lang, cli.json);
+        Command::Scan(args) => scan(&engine, args).map(|(items, excluded)| {
+            output::print_scan(&items, &excluded, lang, cli.json);
         }),
         Command::Agent {
             action: AgentCommand::Scan(args),
-        } => engine.scan_and_save(&scan_request(args)).map(|items| {
-            output::print_scan(&items, lang, true);
+        } => scan(&engine, args).map(|(items, excluded)| {
+            output::print_scan(&items, &excluded, lang, true);
         }),
         Command::Plan(args) => return cmd::plan::run(&engine, args, lang, cli.json),
         Command::Agent {
@@ -65,6 +66,21 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Ok(()) => ExitCode::Success,
         Err(e) => output::engine_error(lang, &e),
     }
+}
+
+/// Scans, stores the result, and asks the engine which items a human
+/// selection could not plan (`item@3` `plannable`).
+fn scan(
+    engine: &Engine,
+    args: &ScanArgs,
+) -> Result<(Vec<Item>, Vec<Option<Excluded>>), EngineError> {
+    let items = engine.scan_and_save(&scan_request(args))?;
+    let excluded = engine
+        .selection_exclusions(&items)?
+        .iter()
+        .map(|e| e.as_ref().map(Excluded::from))
+        .collect();
+    Ok((items, excluded))
 }
 
 fn scan_request(args: &ScanArgs) -> ScanRequest {

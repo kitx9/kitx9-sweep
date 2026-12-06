@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { approvalStatus } from '../api/approval';
-import { formatApiError, isErrorView } from '../api/errors';
+import { formatApiError, isErrorView, isPendingApproval } from '../api/errors';
 import {
   applyPlan,
   approvePlan,
@@ -11,7 +11,7 @@ import {
   type DesktopPlanView,
   type PlanStatus,
 } from '../api/plans';
-import type { ApplyReport, Approval } from '../api/types.gen';
+import type { ApplyReport, Approval, PendingApproval } from '../api/types.gen';
 import StateBlock from '../components/StateBlock.vue';
 import PlanStatusChip from '../components/PlanStatusChip.vue';
 import RiskBadge from '../components/RiskBadge.vue';
@@ -43,6 +43,8 @@ const approval = ref<Approval | null>(null);
 const applying = ref(false);
 const applyError = ref<string | null>(null);
 const report = ref<ApplyReport | null>(null);
+// Set when apply found the plan waiting for approval (`pending@1`).
+const waiting = ref<PendingApproval | null>(null);
 
 // Plans that cannot be undone come first, with a warning.
 const sortedItems = computed(() => (plan.value ? sortPlanItems(plan.value.items) : []));
@@ -64,6 +66,7 @@ async function loadPlan(h: string) {
   plan.value = null;
   approval.value = null;
   report.value = null;
+  waiting.value = null;
   code.value = '';
   codeError.value = null;
   status.value = 'pending';
@@ -112,6 +115,7 @@ async function submit() {
   codeError.value = null;
   try {
     approval.value = await approvePlan(plan.value.plan_hash, code.value);
+    waiting.value = null;
     status.value = 'approved';
   } catch (err) {
     code.value = '';
@@ -140,8 +144,17 @@ async function apply() {
   applying.value = true;
   applyError.value = null;
   try {
-    report.value = await applyPlan(plan.value.plan_hash);
-    status.value = 'applied';
+    const result = await applyPlan(plan.value.plan_hash);
+    if (isPendingApproval(result)) {
+      // Not an error: the approval is gone (e.g. expired), so ask again.
+      waiting.value = result;
+      approval.value = null;
+      status.value = 'pending';
+    } else {
+      waiting.value = null;
+      report.value = result;
+      status.value = 'applied';
+    }
   } catch (err) {
     applyError.value = formatApiError(err, t('approve.applyFailed'));
   } finally {
@@ -344,6 +357,17 @@ function onInput(e: Event) {
         class="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
         @submit.prevent="submit"
       >
+        <div
+          v-if="waiting"
+          role="status"
+          data-testid="waiting"
+          class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+        >
+          <div class="font-semibold">{{ t('approve.waitingTitle') }}</div>
+          <p class="mt-1">
+            {{ t('approve.waitingBody', { code: waiting.confirmation_code, how: waiting.how }) }}
+          </p>
+        </div>
         <div
           class="inline-flex w-fit flex-col gap-1 rounded-md border border-slate-300 bg-slate-50 px-4 py-2 dark:border-slate-700 dark:bg-slate-800"
         >

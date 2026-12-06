@@ -15,16 +15,23 @@
 //!   item is planned, in path order.
 //! * An item whose rule has a native cleanup command is planned as that
 //!   command (not undoable); every other item is moved to the trash.
+//! * [`Engine::plan_selected`] plans exactly the items a human ticked, or
+//!   refuses with every id it will not plan. [`Engine::selection_exclusions`]
+//!   is the same rule ahead of time, so a surface can lock those items.
+//! * [`Engine::plan_status`] is the one place a plan's lifecycle status is
+//!   decided; [`PlanStatus`] carries the approval or run behind it.
 
 use std::cmp::Reverse;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use kitx9_sweep_core::output::{Excluded, ExplainView, PlanStatusCode};
 use kitx9_sweep_core::{
-    Item, Os, Plan, PlanAction, PlanHash, PlanItem, Risk, Run, RunId, RunOutcome, RunStatus,
-    ScanRecord, Timestamp,
+    Approval, Item, ItemId, Lang, Os, Plan, PlanAction, PlanHash, PlanItem, Risk, Run, RunId,
+    RunOutcome, RunStatus, ScanRecord, Timestamp,
 };
 
+use crate::error::SelectionError;
 use crate::usecases::guard::{Guard, GuardVerdict};
 use crate::usecases::scan::{MIN_AGE_KEY, ScanRequest};
 use crate::{Engine, EngineError};
@@ -52,6 +59,15 @@ pub struct PlanRequest {
 }
 
 impl PlanRequest {
+    /// The request a human selection is planned under: every risk a plan
+    /// may hold, no size or age filter. The human picked the items.
+    pub fn selection() -> Self {
+        Self {
+            risks: vec![Risk::Regenerable, Risk::Redownload, Risk::UserData],
+            ..Self::default()
+        }
+    }
+
     fn allows(&self, risk: Risk) -> bool {
         if self.risks.is_empty() {
             DEFAULT_RISKS.contains(&risk)
@@ -71,8 +87,37 @@ pub struct PlanOutcome {
     pub saved: bool,
 }
 
-/// Lifecycle state of a saved plan: the core JSON value.
-pub use kitx9_sweep_core::output::PlanStatus;
+/// Where a saved plan stands, decided only by [`Engine::plan_status`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlanStatus {
+    /// Waiting for a human approval.
+    Pending,
+    /// A valid approval covers it; it can be applied.
+    Approved(Approval),
+    /// Past its expiry without being applied.
+    Expired,
+    /// A run used its approval up; carries the newest such run.
+    Applied(RunId),
+}
+
+impl PlanStatus {
+    /// The JSON value of this status.
+    pub fn code(&self) -> PlanStatusCode {
+        match self {
+            PlanStatus::Pending => PlanStatusCode::Pending,
+            PlanStatus::Approved(_) => PlanStatusCode::Approved,
+            PlanStatus::Expired => PlanStatusCode::Expired,
+            PlanStatus::Applied(_) => PlanStatusCode::Applied,
+        }
+    }
+}
+
+/// A saved plan with its status, read at one moment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredPlan {
+    pub plan: Plan,
+    pub status: PlanStatus,
+}
 
 /// Summary of a saved plan, returned newest first by [`Engine::list_plans`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,6 +158,15 @@ pub enum Exclusion {
     ContainsProtected,
 }
 
+impl From<&Exclusion> for Excluded {
+    fn from(e: &Exclusion) -> Self {
+        Excluded {
+            code: e.code(),
+            message_key: e.message_key(),
+        }
+    }
+}
+
 impl Exclusion {
     /// Stable code for JSON.
     pub const fn code(&self) -> &'static str {
@@ -149,6 +203,22 @@ impl Exclusion {
     }
 }
 
+impl Explanation {
+    /// The `explain@3` document: the one conversion every surface uses.
+    pub fn view(&self, lang: Lang) -> ExplainView {
+        let reasons: Vec<Excluded> = self.reasons.iter().map(Excluded::from).collect();
+        ExplainView::new(
+            &self.path,
+            self.item
+                .as_ref()
+                .map(|i| (i, self.selection.as_ref().map(Excluded::from))),
+            self.plan_hash.clone(),
+            &reasons,
+            lang,
+        )
+    }
+}
+
 /// The answer of `explain`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Explanation {
@@ -160,6 +230,9 @@ pub struct Explanation {
     pub plan_hash: Option<PlanHash>,
     /// Empty when the item is in a plan.
     pub reasons: Vec<Exclusion>,
+    /// Why a human selection of the item would not be planned; `None` when
+    /// it would be. See [`Engine::selection_exclusions`].
+    pub selection: Option<Exclusion>,
 }
 
 impl Engine {
@@ -171,8 +244,95 @@ impl Engine {
         Ok(items)
     }
 
+    /// For each of `items` (one scan), why [`Engine::plan_selected`] would
+    /// refuse it, or `None` when a human may select it. Surfaces lock the
+    /// refused items, so a ticked item never drops out of a plan unseen.
+    ///
+    /// The rule is the one `plan_selected` applies: every exclusion under
+    /// [`PlanRequest::selection`] (held, protected, minimum age, left
+    /// unselected by the scan), and any item that contains another scanned
+    /// item, which a plan never takes.
+    pub fn selection_exclusions(
+        &self,
+        items: &[Item],
+    ) -> Result<Vec<Option<Exclusion>>, EngineError> {
+        let now = self.ports().clock.now();
+        let guard = self.guard(&self.ports().state.state_dir(), &[])?;
+        let request = PlanRequest::selection();
+        Ok(items
+            .iter()
+            .map(|i| self.selection_exclusion(&guard, i, items, &request, now))
+            .collect())
+    }
+
+    fn selection_exclusion(
+        &self,
+        guard: &Guard,
+        item: &Item,
+        all: &[Item],
+        request: &PlanRequest,
+        now: Timestamp,
+    ) -> Option<Exclusion> {
+        use crate::usecases::scan::is_inside;
+        let os = self.os();
+        if let Some(first) = self
+            .exclusions(guard, item, request, now)
+            .into_iter()
+            .next()
+        {
+            return Some(first);
+        }
+        all.iter()
+            .any(|o| is_inside(os, &item.path, &o.path))
+            .then_some(Exclusion::ContainsOthers)
+    }
+
+    /// Plans exactly the latest-scan items with `ids`, as a human selected
+    /// them, and saves the plan.
+    ///
+    /// The selection is planned whole or refused: no ids, no stored scan,
+    /// an id not in the scan, or an id [`Engine::selection_exclusions`]
+    /// refuses is an [`EngineError::Selection`] naming every such id.
+    /// Duplicate ids count once.
+    pub fn plan_selected(&self, ids: &[ItemId]) -> Result<PlanOutcome, EngineError> {
+        if ids.is_empty() {
+            return Err(SelectionError::Empty.into());
+        }
+        let record = self.latest_scan()?.ok_or(SelectionError::NoScan)?;
+        let now = self.ports().clock.now();
+        let guard = self.guard(&self.ports().state.state_dir(), &[])?;
+        let request = PlanRequest::selection();
+        let mut seen = HashSet::new();
+        let (mut unknown, mut refused, mut picked) = (Vec::new(), Vec::new(), Vec::new());
+        for id in ids {
+            if !seen.insert(id) {
+                continue;
+            }
+            let Some(item) = record.items.iter().find(|i| &i.id == id) else {
+                unknown.push(id.clone());
+                continue;
+            };
+            match self.selection_exclusion(&guard, item, &record.items, &request, now) {
+                Some(why) => refused.push((id.clone(), why)),
+                None => picked.push(item),
+            }
+        }
+        if !unknown.is_empty() || !refused.is_empty() {
+            return Err(SelectionError::Rejected { unknown, refused }.into());
+        }
+        picked.sort_by(|a, b| a.path.cmp(&b.path));
+        let items = picked
+            .into_iter()
+            .map(|i| Item {
+                selected: true,
+                ..i.clone()
+            })
+            .collect::<Vec<_>>();
+        self.save_new_plan(items.iter().collect(), now, None)
+    }
+
     /// The stored scan when it is fresh enough, otherwise a new one.
-    fn latest_scan(&self, request: &ScanRequest) -> Result<Vec<Item>, EngineError> {
+    fn fresh_scan(&self, request: &ScanRequest) -> Result<Vec<Item>, EngineError> {
         let now = self.ports().clock.now().unix_ms();
         if let Some(record) = self.ports().state.load_latest_scan()? {
             let age = now - record.created_at.unix_ms();
@@ -252,13 +412,13 @@ impl Engine {
 
     /// Builds a plan from the latest scan and saves it to the state store.
     pub fn plan(&self, request: &PlanRequest) -> Result<PlanOutcome, EngineError> {
-        let items = self.latest_scan(&request.scan)?;
+        let items = self.fresh_scan(&request.scan)?;
         self.plan_from(&items, request)
     }
 
     /// Builds a plan from `items` and saves it. Protected and held items are
     /// rejected even if present in the input.
-    pub fn plan_from(
+    pub(crate) fn plan_from(
         &self,
         items: &[Item],
         request: &PlanRequest,
@@ -299,7 +459,17 @@ impl Engine {
         } else {
             eligible.sort_by(|a, b| a.path.cmp(&b.path));
         }
+        self.save_new_plan(eligible, now, shortfall)
+    }
 
+    /// Builds the plan of `eligible` (in order) and saves it unless empty.
+    fn save_new_plan(
+        &self,
+        eligible: Vec<&Item>,
+        now: Timestamp,
+        shortfall: Option<u64>,
+    ) -> Result<PlanOutcome, EngineError> {
+        let os = self.os();
         let plan_items = eligible
             .into_iter()
             .map(|i| PlanItem {
@@ -317,7 +487,7 @@ impl Engine {
         );
         let saved = !plan.items.is_empty();
         if saved {
-            ports.state.save_plan(&plan)?;
+            self.ports().state.save_plan(&plan)?;
         }
         Ok(PlanOutcome {
             plan,
@@ -333,21 +503,23 @@ impl Engine {
         let ports = self.ports();
         let now = ports.clock.now();
         let guard = self.guard(&ports.state.state_dir(), &[])?;
-        let items = self.latest_scan(&ScanRequest::default())?;
+        let items = self.fresh_scan(&ScanRequest::default())?;
         let os = self.os();
         let Some(item) = items
             .iter()
             .find(|i| i.id.0 == target || same_path(os, &i.path, target))
         else {
             return match self.guard_check(&guard, Path::new(target))? {
-                Some(GuardVerdict::Protected(m)) => Ok(Explanation {
-                    path: target.to_owned(),
-                    item: None,
-                    plan_hash: None,
-                    reasons: vec![Exclusion::Protected(
-                        GuardVerdict::Protected(m).reason_key(),
-                    )],
-                }),
+                Some(GuardVerdict::Protected(m)) => {
+                    let why = Exclusion::Protected(GuardVerdict::Protected(m).reason_key());
+                    Ok(Explanation {
+                        path: target.to_owned(),
+                        item: None,
+                        plan_hash: None,
+                        reasons: vec![why.clone()],
+                        selection: Some(why),
+                    })
+                }
                 _ => Err(EngineError::Port(crate::PortError::NotFound(
                     target.to_owned(),
                 ))),
@@ -385,11 +557,14 @@ impl Engine {
                 reasons.push(Exclusion::NotInPlan);
             }
         }
+        let selection =
+            self.selection_exclusion(&guard, item, &items, &PlanRequest::selection(), now);
         Ok(Explanation {
             path: item.path.clone(),
             item: Some(item.clone()),
             plan_hash,
             reasons,
+            selection,
         })
     }
 
@@ -399,7 +574,7 @@ impl Engine {
     /// hide valid plans. Each summary carries its current [`PlanStatus`].
     pub fn list_plans(&self) -> Result<Vec<PlanSummary>, EngineError> {
         let now = self.ports().clock.now();
-        let applied = self.applied_plan_hashes()?;
+        let applied = self.applied_runs()?;
         let hashes = self.ports().state.list_plans()?;
         let mut summaries = Vec::with_capacity(hashes.len());
         for hash in hashes {
@@ -434,28 +609,27 @@ impl Engine {
         Ok(plan)
     }
 
-    /// Computes the current lifecycle status of `plan`.
+    /// Loads a saved plan with its current status.
+    pub fn stored_plan(&self, hash: &PlanHash) -> Result<StoredPlan, EngineError> {
+        let plan = self.load_plan(hash)?;
+        let status = self.plan_status(&plan)?;
+        Ok(StoredPlan { plan, status })
+    }
+
+    /// The current lifecycle status of `plan`: `Applied` (with the run)
+    /// once a run used its approval up, else `Expired` past its expiry,
+    /// else `Approved` (with the approval) when one covers it, else
+    /// `Pending`. Every surface and `agent status` use this one rule.
     pub fn plan_status(&self, plan: &Plan) -> Result<PlanStatus, EngineError> {
         let now = self.ports().clock.now();
-        let applied = self.applied_plan_hashes()?;
+        let applied = self.applied_runs()?;
         Ok(self.plan_status_at(plan, now, &applied))
     }
 
     /// The newest run that used up the approval of plan `hash`, if any.
     /// See [`run_uses_approval`] for which runs count.
     pub fn applied_run(&self, hash: &PlanHash) -> Result<Option<RunId>, EngineError> {
-        let mut newest: Option<(Timestamp, RunId)> = None;
-        // Unreadable run files are skipped here (this feeds displays);
-        // `ensure_not_applied` is the check that refuses on them.
-        for run in self.scan_runs()?.runs {
-            if &run.plan_hash == hash
-                && run_uses_approval(&run)
-                && newest.as_ref().is_none_or(|(at, _)| run.started_at >= *at)
-            {
-                newest = Some((run.started_at, run.id));
-            }
-        }
-        Ok(newest.map(|(_, id)| id))
+        Ok(self.applied_runs()?.remove(hash))
     }
 
     /// Refuses `plan` when a run already used its approval up: an approval
@@ -516,39 +690,41 @@ impl Engine {
         Ok(())
     }
 
-    fn applied_plan_hashes(&self) -> Result<HashSet<PlanHash>, EngineError> {
-        Ok(self
-            .scan_runs()?
-            .runs
-            .into_iter()
-            .filter(run_uses_approval)
-            .map(|run| run.plan_hash)
-            .collect())
+    /// For every plan with a run that used its approval up, the newest
+    /// such run. Unreadable run files are skipped here (this feeds
+    /// displays); `ensure_not_applied` is the check that refuses on them.
+    pub(crate) fn applied_runs(&self) -> Result<HashMap<PlanHash, RunId>, EngineError> {
+        let mut newest: HashMap<PlanHash, (Timestamp, RunId)> = HashMap::new();
+        for run in self.scan_runs()?.runs {
+            if !run_uses_approval(&run) {
+                continue;
+            }
+            let newer = newest
+                .get(&run.plan_hash)
+                .is_none_or(|(at, id)| (run.started_at, &run.id) >= (*at, id));
+            if newer {
+                newest.insert(run.plan_hash, (run.started_at, run.id));
+            }
+        }
+        Ok(newest.into_iter().map(|(h, (_, id))| (h, id)).collect())
     }
 
-    fn plan_status_at(
+    pub(crate) fn plan_status_at(
         &self,
         plan: &Plan,
         now: Timestamp,
-        applied: &HashSet<PlanHash>,
+        applied: &HashMap<PlanHash, RunId>,
     ) -> PlanStatus {
-        if applied.contains(&plan.plan_hash) {
-            return PlanStatus::Applied;
+        if let Some(run_id) = applied.get(&plan.plan_hash) {
+            return PlanStatus::Applied(run_id.clone());
         }
         if plan.is_expired(now) {
             return PlanStatus::Expired;
         }
-        if self
-            .ports()
-            .state
-            .load_approval(&plan.plan_hash)
-            .ok()
-            .flatten()
-            .is_some_and(|a| a.covers(&plan.plan_hash, now))
-        {
-            return PlanStatus::Approved;
+        match self.ports().state.load_approval(&plan.plan_hash) {
+            Ok(Some(a)) if a.covers(&plan.plan_hash, now) => PlanStatus::Approved(a),
+            _ => PlanStatus::Pending,
         }
-        PlanStatus::Pending
     }
 }
 
@@ -622,7 +798,7 @@ mod tests {
     use super::*;
     use crate::ports::{Clock, StateStore};
     use crate::testing::{FAKE_EPOCH, FakeWorld};
-    use kitx9_sweep_core::{Bytes, Category, FileIdentity, ItemId, RuleId};
+    use kitx9_sweep_core::{Bytes, Category, FileIdentity, RuleId};
 
     fn item(path: &str, risk: Risk, reclaimable: u64) -> Item {
         Item {
@@ -653,6 +829,140 @@ mod tests {
 
     fn paths(plan: &Plan) -> Vec<&str> {
         plan.items.iter().map(|p| p.item.path.as_str()).collect()
+    }
+
+    fn store_scan(w: &FakeWorld, items: Vec<Item>) {
+        w.state
+            .save_scan(&ScanRecord::new(w.clock.now(), items))
+            .unwrap();
+    }
+
+    fn selection_world() -> (FakeWorld, Vec<Item>) {
+        let w = FakeWorld::new();
+        let mut held = item("/home/u/held", Risk::Regenerable, 10);
+        held.held_by = vec![kitx9_sweep_core::HeldBy {
+            pid: 1,
+            name: "x".into(),
+        }];
+        held.selected = false;
+        let mut young = item("/home/u/young", Risk::Regenerable, 10);
+        young.cost_key = Some(MIN_AGE_KEY.into());
+        young.selected = false;
+        let items = vec![
+            item("/home/u/a", Risk::Regenerable, 10),
+            item("/home/u/docs", Risk::UserData, 30),
+            held,
+            young,
+            item("/home/u/outer", Risk::Regenerable, 10),
+            item("/home/u/outer/inner", Risk::Regenerable, 10),
+            item("/home/u/.ssh/keys", Risk::Regenerable, 10),
+            item("/home/u/p", Risk::Protected, 10),
+        ];
+        store_scan(&w, items.clone());
+        (w, items)
+    }
+
+    fn id_of(items: &[Item], path: &str) -> ItemId {
+        items.iter().find(|i| i.path == path).unwrap().id.clone()
+    }
+
+    #[test]
+    fn plan_selected_plans_exactly_the_ticked_items() {
+        let (w, items) = selection_world();
+        let ids = [
+            id_of(&items, "/home/u/docs"),
+            id_of(&items, "/home/u/a"),
+            id_of(&items, "/home/u/a"),
+        ];
+        let out = w.engine.plan_selected(&ids).unwrap();
+        assert!(out.saved);
+        assert_eq!(paths(&out.plan), ["/home/u/a", "/home/u/docs"]);
+        assert!(out.plan.items.iter().all(|p| p.item.selected));
+        assert_eq!(w.state.load_plan(&out.plan.plan_hash).unwrap(), out.plan);
+    }
+
+    #[test]
+    fn plan_selected_refuses_naming_every_id_it_will_not_plan() {
+        let (w, items) = selection_world();
+        let ids = [
+            id_of(&items, "/home/u/a"),
+            id_of(&items, "/home/u/held"),
+            id_of(&items, "/home/u/young"),
+            id_of(&items, "/home/u/outer"),
+            ItemId("gone".into()),
+        ];
+        let err = w.engine.plan_selected(&ids).unwrap_err();
+        let EngineError::Selection(SelectionError::Rejected { unknown, refused }) = &err else {
+            panic!("{err:?}");
+        };
+        assert_eq!(unknown, &[ItemId("gone".into())]);
+        let codes: Vec<(&str, &str)> = refused
+            .iter()
+            .map(|(id, why)| (id.0.as_str(), why.code()))
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                (ids[1].0.as_str(), "held"),
+                (ids[2].0.as_str(), "min_age"),
+                (ids[3].0.as_str(), "contains_others"),
+            ]
+        );
+        assert_eq!(err.code(), kitx9_sweep_core::ErrorCode::EmptySelection);
+        let detail = err
+            .message_args(kitx9_sweep_core::Lang::En)
+            .into_iter()
+            .find(|(k, _)| *k == "detail")
+            .unwrap()
+            .1;
+        for id in &ids[1..] {
+            assert!(detail.contains(id.0.as_str()), "{detail}");
+        }
+        assert!(!detail.contains(ids[0].0.as_str()), "{detail}");
+        assert!(w.state.list_plans().unwrap().is_empty(), "nothing is saved");
+    }
+
+    #[test]
+    fn plan_selected_needs_ids_and_a_stored_scan() {
+        let w = FakeWorld::new();
+        assert!(matches!(
+            w.engine.plan_selected(&[ItemId("x".into())]),
+            Err(EngineError::Selection(SelectionError::NoScan))
+        ));
+        let err = w.engine.plan_selected(&[]).unwrap_err();
+        assert!(matches!(err, EngineError::Selection(SelectionError::Empty)));
+        assert_eq!(err.code(), kitx9_sweep_core::ErrorCode::EmptySelection);
+        assert_eq!(
+            EngineError::from(SelectionError::NoScan).code(),
+            kitx9_sweep_core::ErrorCode::NotFound
+        );
+    }
+
+    #[test]
+    fn selection_exclusions_agree_with_plan_selected() {
+        let (w, items) = selection_world();
+        let exclusions = w.engine.selection_exclusions(&items).unwrap();
+        let codes: Vec<Option<&str>> = exclusions
+            .iter()
+            .map(|e| e.as_ref().map(Exclusion::code))
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                None,
+                None,
+                Some("held"),
+                Some("min_age"),
+                Some("contains_others"),
+                None,
+                Some("protected"),
+                Some("protected_risk"),
+            ]
+        );
+        for (item, why) in items.iter().zip(&exclusions) {
+            let planned = w.engine.plan_selected(std::slice::from_ref(&item.id));
+            assert_eq!(planned.is_ok(), why.is_none(), "{}", item.path);
+        }
     }
 
     #[test]
@@ -1031,7 +1341,7 @@ mod tests {
         assert_eq!(list[1].items, 1);
         assert_eq!(list[1].bytes_reclaimable, 1024);
         assert!(!list[1].estimate);
-        assert_eq!(list[1].status, PlanStatus::Approved);
+        assert!(matches!(&list[1].status, PlanStatus::Approved(a) if a.plan_hash == p1.plan_hash));
 
         assert_eq!(w.engine.load_plan(&p1.plan_hash).unwrap(), p1);
         assert!(matches!(
@@ -1105,16 +1415,24 @@ mod tests {
         assert_eq!(listed[0].plan_hash, p4.plan_hash);
         assert_eq!(listed[0].status, PlanStatus::Pending);
         assert_eq!(listed[1].plan_hash, p3.plan_hash);
-        assert_eq!(listed[1].status, PlanStatus::Approved);
+        assert!(matches!(listed[1].status, PlanStatus::Approved(_)));
         assert_eq!(listed[2].plan_hash, p2.plan_hash);
         assert_eq!(listed[2].status, PlanStatus::Expired);
         assert_eq!(listed[3].plan_hash, p1.plan_hash);
         // Applied stays Applied even after expiry.
-        assert_eq!(listed[3].status, PlanStatus::Applied);
+        let run_id = w.engine.applied_run(&p1.plan_hash).unwrap().unwrap();
+        assert_eq!(listed[3].status, PlanStatus::Applied(run_id));
+        assert_eq!(listed[3].status.code(), PlanStatusCode::Applied);
 
         let loaded = w.engine.load_plan(&p3.plan_hash).unwrap();
         assert_eq!(loaded.plan_hash, p3.plan_hash);
-        assert_eq!(w.engine.plan_status(&loaded).unwrap(), PlanStatus::Approved);
+        assert!(matches!(
+            w.engine.plan_status(&loaded).unwrap(),
+            PlanStatus::Approved(_)
+        ));
+        let stored = w.engine.stored_plan(&p3.plan_hash).unwrap();
+        assert_eq!(stored.plan, loaded);
+        assert_eq!(stored.status.code(), PlanStatusCode::Approved);
 
         // Tampered plan fails hash verification.
         let mut tampered = p4.clone();

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use kitx9_sweep_core::display;
 use kitx9_sweep_core::i18n::{format, text};
-use kitx9_sweep_core::output::{ErrorView, ScanView};
+use kitx9_sweep_core::output::{ErrorView, Excluded, ScanView};
 use kitx9_sweep_core::{
     Category, ErrorCode, ExitCode, Item, Lang, PendingApproval, PlanHash, Totals,
 };
@@ -51,9 +51,9 @@ pub fn engine_error(lang: Lang, e: &EngineError) -> ExitCode {
 }
 
 /// Prints the scan report: one JSON document, or a table grouped by category.
-pub fn print_scan(items: &[Item], lang: Lang, json: bool) {
+pub fn print_scan(items: &[Item], excluded: &[Option<Excluded>], lang: Lang, json: bool) {
     if json {
-        print_json(&ScanView::render(items, lang));
+        print_json(&ScanView::render(items, excluded, lang));
         return;
     }
     print!("{}", render_scan(items, lang));

@@ -6,7 +6,7 @@ use ratatui::style::Color;
 use super::app::Screen;
 use super::testing::{Call, Harness, assert_snapshot, item, sample_items};
 use super::theme::Theme;
-use kitx9_sweep_core::{Category, Risk};
+use kitx9_sweep_core::{Category, ItemId, Risk};
 
 fn rows_text(h: &Harness) -> String {
     h.screen(80, 24)
@@ -210,22 +210,19 @@ fn p_plans_exactly_the_selection() {
     let mut h = Harness::new(sample_items());
     h.type_str("p");
     let calls = h.backend.calls();
-    let Some(items) = calls.iter().rev().find_map(|c| match c {
-        Call::Plan(items) => Some(items),
+    let Some(ids) = calls.iter().rev().find_map(|c| match c {
+        Call::Plan(ids) => Some(ids),
         _ => None,
     }) else {
         panic!("no plan call: {calls:?}");
     };
-    let paths: Vec<&str> = items.iter().map(|i| i.path.as_str()).collect();
-    assert_eq!(
-        paths,
-        [
-            "/home/u/.npm/_cacache",
-            "/home/u/.local/share/pnpm/store",
-            "/home/u/.cargo/registry"
-        ]
-    );
-    assert!(items.iter().all(|i| i.selected && i.risk != Risk::UserData));
+    let want = [
+        "/home/u/.npm/_cacache",
+        "/home/u/.local/share/pnpm/store",
+        "/home/u/.cargo/registry",
+    ];
+    let want: Vec<ItemId> = want.iter().map(|p| ItemId::from_path(p)).collect();
+    assert_eq!(ids, &want);
     assert_eq!(h.app.active, Screen::Plan);
     let hash = h.app.plan_hash.clone().expect("plan hash stored");
     assert_eq!(hash.as_str().len(), 64);
@@ -242,13 +239,13 @@ fn p_with_user_data_ticked_plans_it_too() {
     h.press(KeyCode::Esc); // clear the filter
     h.type_str("p");
     let calls = h.backend.calls();
-    let Some(items) = calls.iter().rev().find_map(|c| match c {
-        Call::Plan(items) => Some(items),
+    let Some(ids) = calls.iter().rev().find_map(|c| match c {
+        Call::Plan(ids) => Some(ids),
         _ => None,
     }) else {
         panic!("no plan call: {calls:?}");
     };
-    assert!(items.iter().any(|i| i.risk == Risk::UserData));
+    assert!(ids.contains(&ItemId::from_path("/home/u/Downloads/old.iso")));
     assert_eq!(h.app.active, Screen::Plan);
 }
 
@@ -404,4 +401,42 @@ fn an_item_with_protected_content_cannot_be_ticked_and_shows_why() {
     h.press(KeyCode::Char(' '));
     h.type_str("a");
     assert!(selected_paths(&h).is_empty());
+}
+
+#[test]
+fn an_item_the_engine_would_drop_is_locked_so_p_plans_every_tick() {
+    // The engine never plans an item that contains another scanned item;
+    // the scan selected it, but the screen must not let it be ticked.
+    let outer = item(
+        "/home/u/.cache/outer",
+        Category::Node,
+        "node.npm-cache",
+        Risk::Regenerable,
+        900,
+    );
+    let inner = item(
+        "/home/u/.cache/outer/inner",
+        Category::Node,
+        "node.npm-cache",
+        Risk::Regenerable,
+        100,
+    );
+    let mut h = Harness::new(vec![outer, inner]);
+    assert_eq!(selected_paths(&h), ["/home/u/.cache/outer/inner"]);
+    assert!(
+        h.screen(120, 30).contains("It contains scanned items"),
+        "the engine's reason is shown"
+    );
+    h.type_str("a");
+    h.type_str("a");
+    assert_eq!(selected_paths(&h), ["/home/u/.cache/outer/inner"]);
+    h.type_str("p");
+    let plan = h
+        .backend
+        .world
+        .engine
+        .load_plan(h.app.plan_hash.as_ref().expect("planned"))
+        .unwrap();
+    let planned: Vec<&str> = plan.items.iter().map(|p| p.item.path.as_str()).collect();
+    assert_eq!(planned, ["/home/u/.cache/outer/inner"]);
 }

@@ -11,7 +11,8 @@ use std::thread;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use kitx9_sweep_core::i18n::text;
-use kitx9_sweep_core::{ApplyReport, Item, Lang, PlanHash};
+use kitx9_sweep_core::{Lang, PlanHash};
+use kitx9_sweep_engine::usecases::apply::ApplyOutcome;
 use kitx9_sweep_engine::usecases::purge::PurgeReport;
 use kitx9_sweep_engine::usecases::runs::RunSummary;
 use kitx9_sweep_engine::usecases::undo::UndoReport;
@@ -20,7 +21,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use super::backend::{BackendResult, TuiBackend};
+use super::backend::{BackendResult, ScanEntry, TuiBackend};
 use super::screens::Screens;
 use super::theme::Theme;
 use super::widgets::{self, Hint};
@@ -74,9 +75,9 @@ pub enum Action {
 /// Results of background work, delivered through the app's channel.
 #[derive(Debug)]
 pub enum AppEvent {
-    ScanDone(BackendResult<Vec<Item>>),
+    ScanDone(BackendResult<Vec<ScanEntry>>),
     /// An apply started from the Approve screen finished.
-    ApplyDone(PlanHash, BackendResult<ApplyReport>),
+    ApplyDone(PlanHash, BackendResult<ApplyOutcome>),
     RunsLoaded(BackendResult<Vec<RunSummary>>),
     UndoDone(BackendResult<UndoReport>),
     PurgeDone(BackendResult<PurgeReport>),

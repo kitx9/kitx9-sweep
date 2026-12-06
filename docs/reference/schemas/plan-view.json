@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PlanView",
-  "description": "`kitx9-sweep/plan-view@2`: a plan with rendered text, the confirmation code\na human retypes to approve, and any shortfall against `--free`.",
+  "description": "`kitx9-sweep/plan-view@3`: a plan with rendered text, the confirmation code\na human retypes to approve, and any shortfall against `--free`.",
   "type": "object",
   "properties": {
     "confirmation_code": {
@@ -52,7 +52,7 @@
       "description": "Lifecycle of a saved plan; set by surfaces that list stored plans.",
       "anyOf": [
         {
-          "$ref": "#/$defs/PlanStatus"
+          "$ref": "#/$defs/PlanStatusCode"
         },
         {
           "type": "null"
@@ -198,6 +198,17 @@
         "estimate": {
           "type": "boolean"
         },
+        "exclusion": {
+          "description": "Why the item cannot be planned; present exactly when `plannable` is\nfalse.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasonView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "held_by": {
           "type": "array",
           "items": {
@@ -209,6 +220,10 @@
         },
         "path": {
           "type": "string"
+        },
+        "plannable": {
+          "description": "Whether the engine would plan this item if a human selected it.\nSurfaces lock the items where this is false, so a ticked item never\nsilently drops out of the plan.",
+          "type": "boolean"
         },
         "reason": {
           "type": "string"
@@ -242,12 +257,13 @@
         "rule",
         "held_by",
         "selected",
+        "plannable",
         "action",
         "undoable"
       ]
     },
-    "PlanStatus": {
-      "description": "Lifecycle of a saved plan, decided once by the engine.",
+    "PlanStatusCode": {
+      "description": "The JSON value of a saved plan's lifecycle status. The engine's\n`PlanStatus` decides it (with the approval or run behind it) and maps to\nthis code; nothing else computes it.",
       "oneOf": [
         {
           "type": "string",
@@ -262,6 +278,23 @@
           "type": "string",
           "const": "pending"
         }
+      ]
+    },
+    "ReasonView": {
+      "description": "One reason an item is, or is not, in a plan.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Stable code, e.g. `held`, `protected`, `min_age`, `risk_filter`.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
       ]
     },
     "Risk": {

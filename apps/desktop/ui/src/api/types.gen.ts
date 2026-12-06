@@ -264,12 +264,14 @@ export type PlanAction =
       program: string;
     };
 /**
- * Lifecycle of a saved plan, decided once by the engine.
+ * The JSON value of a saved plan's lifecycle status. The engine's
+ * `PlanStatus` decides it (with the approval or run behind it) and maps to
+ * this code; nothing else computes it.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
- * via the `definition` "PlanStatus".
+ * via the `definition` "PlanStatusCode".
  */
-export type PlanStatus = ("approved" | "expired" | "applied") | "pending";
+export type PlanStatusCode = ("approved" | "expired" | "applied") | "pending";
 /**
  * `kitx9-sweep/status@1`: one plan's state, or the recent plans and runs.
  *
@@ -497,7 +499,7 @@ export interface ErrorView {
   schema: string;
 }
 /**
- * `kitx9-sweep/explain@2`: why an item is or is not in a plan.
+ * `kitx9-sweep/explain@3`: why an item is or is not in a plan.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ExplainView".
@@ -522,7 +524,7 @@ export interface ExplainView {
   schema: string;
 }
 /**
- * `kitx9-sweep/item@2`: an item as shown to agents and humans.
+ * `kitx9-sweep/item@3`: an item as shown to agents and humans.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ItemView".
@@ -537,24 +539,25 @@ export interface ItemView {
   contains_protected?: boolean;
   cost?: string | null;
   estimate: boolean;
+  /**
+   * Why the item cannot be planned; present exactly when `plannable` is
+   * false.
+   */
+  exclusion?: ReasonView | null;
   held_by: HeldBy[];
   id: ItemId;
   path: string;
+  /**
+   * Whether the engine would plan this item if a human selected it.
+   * Surfaces lock the items where this is false, so a ticked item never
+   * silently drops out of the plan.
+   */
+  plannable: boolean;
   reason: string;
   risk: Risk;
   rule: RuleId;
   schema: string;
   selected: boolean;
-}
-/**
- * A process that holds files under an item (open file or working directory).
- *
- * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
- * via the `definition` "HeldBy".
- */
-export interface HeldBy {
-  name: string;
-  pid: number;
 }
 /**
  * One reason an item is, or is not, in a plan.
@@ -568,6 +571,16 @@ export interface ReasonView {
    */
   code: string;
   message: string;
+}
+/**
+ * A process that holds files under an item (open file or working directory).
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "HeldBy".
+ */
+export interface HeldBy {
+  name: string;
+  pid: number;
 }
 /**
  * `kitx9-sweep/pending@1`: why a command exits 75. The plan has no valid
@@ -591,7 +604,7 @@ export interface PendingApproval {
   schema: string;
 }
 /**
- * `kitx9-sweep/plan-view@2`: a plan with rendered text, the confirmation code
+ * `kitx9-sweep/plan-view@3`: a plan with rendered text, the confirmation code
  * a human retypes to approve, and any shortfall against `--free`.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -619,7 +632,7 @@ export interface PlanView {
   /**
    * Lifecycle of a saved plan; set by surfaces that list stored plans.
    */
-  status?: PlanStatus | null;
+  status?: PlanStatusCode | null;
   totals: Totals;
 }
 /**
@@ -639,9 +652,20 @@ export interface PlanItemView {
   contains_protected?: boolean;
   cost?: string | null;
   estimate: boolean;
+  /**
+   * Why the item cannot be planned; present exactly when `plannable` is
+   * false.
+   */
+  exclusion?: ReasonView | null;
   held_by: HeldBy[];
   id: ItemId;
   path: string;
+  /**
+   * Whether the engine would plan this item if a human selected it.
+   * Surfaces lock the items where this is false, so a ticked item never
+   * silently drops out of the plan.
+   */
+  plannable: boolean;
   reason: string;
   risk: Risk;
   rule: RuleId;
@@ -858,7 +882,7 @@ export interface ScanRecord {
   schema: string;
 }
 /**
- * `kitx9-sweep/scan@2`: result of a scan.
+ * `kitx9-sweep/scan@3`: result of a scan.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ScanView".

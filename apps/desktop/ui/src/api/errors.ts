@@ -1,4 +1,18 @@
-import type { ErrorView } from './types.gen';
+import type { ErrorView, PendingApproval } from './types.gen';
+
+/**
+ * Whether a result is the `pending@1` document: the plan is waiting for a
+ * human approval. This is a state to show, not an error.
+ */
+export function isPendingApproval(result: unknown): result is PendingApproval {
+  return (
+    typeof result === 'object' &&
+    result !== null &&
+    'code' in result &&
+    (result as PendingApproval).code === 'pending_approval' &&
+    'confirmation_code' in result
+  );
+}
 
 export function isErrorView(err: unknown): err is ErrorView {
   return (

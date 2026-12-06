@@ -53,6 +53,15 @@ The `Approver` is deliberately not part of `Ports`: only the `approve` use
 case takes one, as an argument. Agent surfaces never construct one, so they
 cannot approve by construction.
 
+Surfaces reach the engine only through its use cases: `Engine::ports()` is
+private to the engine crate, so no surface reads the store or writes an
+approval around the engine's rules. Rules every surface shows have one
+implementation there: a plan's status (`Engine::plan_status`), which scan
+items a human may select (`Engine::selection_exclusions`, the `plannable`
+flag of `item@3`) and planning exactly that selection
+(`Engine::plan_selected`), wrong-code limits (`ApprovalAttempts`), and
+"waiting for approval" as the `pending@1` document (`Engine::apply_or_pending`).
+
 ## Cross-platform rules
 
 * Engine and rules never inspect the host OS. The platform crate reports the

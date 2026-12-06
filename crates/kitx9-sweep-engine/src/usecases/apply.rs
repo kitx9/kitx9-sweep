@@ -9,8 +9,8 @@ use std::path::Path;
 use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
-    ApplyReport, Item, Plan, PlanAction, PlanHash, PlanItem, Run, RunEntry, RunId, RunOutcome,
-    RunStatus, Timestamp,
+    ApplyReport, Item, PendingApproval, Plan, PlanAction, PlanHash, PlanItem, Run, RunEntry, RunId,
+    RunOutcome, RunStatus, Timestamp,
 };
 
 use crate::ports::{EntryKind, PortError, ToolInvocation};
@@ -23,7 +23,28 @@ const TREE_WALK_BUDGET: u64 = 5_000_000;
 /// Time limit for one native cleanup command.
 const NATIVE_TIMEOUT_MS: u64 = 10 * 60 * 1000;
 
+/// What applying a stored plan led to, for human surfaces: a run, or the
+/// `pending@1` document when no valid approval covers the plan. Waiting
+/// for approval is not a failure, so it is not an error here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApplyOutcome {
+    Applied(ApplyReport),
+    PendingApproval(PendingApproval),
+}
+
 impl Engine {
+    /// [`Engine::apply`], with "waiting for approval" as an
+    /// [`ApplyOutcome::PendingApproval`] instead of an error.
+    pub fn apply_or_pending(&self, hash: &PlanHash) -> Result<ApplyOutcome, EngineError> {
+        match self.apply(hash) {
+            Ok(report) => Ok(ApplyOutcome::Applied(report)),
+            Err(EngineError::PendingApproval(hash)) => {
+                Ok(ApplyOutcome::PendingApproval(PendingApproval::new(hash)))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     /// Applies the stored plan `hash`.
     ///
     /// Returns [`EngineError::PendingApproval`] (exit 75) when no valid
