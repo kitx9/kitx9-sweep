@@ -71,6 +71,20 @@ beforeEach(() => {
 });
 
 describe('RunsPage', () => {
+  it('drops the plan and approved-by columns while the details panel is open', async () => {
+    vi.mocked(listRuns).mockResolvedValue(sampleRuns);
+    vi.mocked(getRunDetail).mockResolvedValue(sampleDetail);
+    const wrapper = mount(RunsPage);
+    await flushPromises();
+    const planHeader = () => wrapper.findAll('thead th')[2]!;
+    expect(planHeader().classes()).not.toContain('hidden');
+
+    await wrapper.findAll('tbody tr')[0]!.trigger('click');
+    await flushPromises();
+    expect(planHeader().classes()).toContain('hidden');
+    expect(wrapper.findAll('thead th')[3]!.classes()).toContain('hidden');
+  });
+
   it('lists runs newest first and disables Undo for undone runs', async () => {
     vi.mocked(listRuns).mockResolvedValue(sampleRuns);
 

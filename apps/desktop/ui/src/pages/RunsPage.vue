@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { formatApiError } from '../api/errors';
 import {
   getRunDetail,
@@ -163,6 +163,10 @@ async function confirmPurge() {
   }
 }
 
+// With the details panel open the table drops the columns the panel repeats
+// (plan, approved by), so the actions column is never cut off.
+const compact = computed(() => activeRunId.value !== null);
+
 onMounted(() => {
   void fetchRuns();
 });
@@ -321,15 +325,15 @@ onMounted(() => {
             class="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300"
           >
             <tr>
-              <th class="px-3 py-2.5">{{ t('runs.columns.id') }}</th>
-              <th class="px-3 py-2.5">{{ t('runs.columns.date') }}</th>
-              <th class="px-3 py-2.5">{{ t('runs.columns.plan') }}</th>
-              <th class="px-3 py-2.5">{{ t('runs.columns.approvedBy') }}</th>
-              <th class="px-3 py-2.5 text-right">{{ t('runs.columns.items') }}</th>
-              <th class="px-3 py-2.5 text-right">{{ t('runs.columns.freed') }}</th>
-              <th class="px-3 py-2.5 text-right">{{ t('runs.columns.pendingTrash') }}</th>
-              <th class="px-3 py-2.5">{{ t('runs.columns.undone') }}</th>
-              <th class="px-3 py-2.5 text-right">{{ t('runs.columns.actions') }}</th>
+              <th class="px-2 py-2.5">{{ t('runs.columns.id') }}</th>
+              <th class="px-2 py-2.5">{{ t('runs.columns.date') }}</th>
+              <th class="px-2 py-2.5" :class="{ hidden: compact }">{{ t('runs.columns.plan') }}</th>
+              <th class="px-2 py-2.5" :class="{ hidden: compact }">{{ t('runs.columns.approvedBy') }}</th>
+              <th class="px-2 py-2.5 text-right">{{ t('runs.columns.items') }}</th>
+              <th class="px-2 py-2.5 text-right">{{ t('runs.columns.freed') }}</th>
+              <th class="px-2 py-2.5 text-right">{{ t('runs.columns.pendingTrash') }}</th>
+              <th class="px-2 py-2.5">{{ t('runs.columns.undone') }}</th>
+              <th class="px-2 py-2.5 text-right">{{ t('runs.columns.actions') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -340,31 +344,32 @@ onMounted(() => {
               :class="activeRunId === run.id ? 'bg-blue-50/70 dark:bg-blue-950/30' : ''"
               @click="selectRun(run)"
             >
-              <td class="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
+              <td class="whitespace-nowrap px-2 py-2.5 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
                 {{ run.id }}
               </td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-slate-700 dark:text-slate-300">
+              <td class="px-2 py-2.5 text-xs tabular-nums text-slate-700 dark:text-slate-300" data-testid="run-date-cell">
                 {{ formatTime(run.started_at) }}
               </td>
               <td
-                class="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-400"
+                class="whitespace-nowrap px-2 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-400"
+                :class="{ hidden: compact }"
                 :title="run.plan_hash"
               >
                 {{ run.plan_hash.slice(0, 12) }}
               </td>
-              <td class="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-slate-700 dark:text-slate-300">
+              <td class="whitespace-nowrap px-2 py-2.5 font-mono text-xs text-slate-700 dark:text-slate-300" :class="{ hidden: compact }">
                 {{ run.approved_by ?? t('runs.approvedUnknown') }}
               </td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
+              <td class="whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
                 {{ run.items }}
               </td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
+              <td class="whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
                 {{ formatBytes(run.freed) }}
               </td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
+              <td class="whitespace-nowrap px-2 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
                 {{ formatBytes(run.pending_trash) }}
               </td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-xs">
+              <td class="whitespace-nowrap px-2 py-2.5 text-xs">
                 <span
                   class="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium"
                   :class="
@@ -376,7 +381,7 @@ onMounted(() => {
                   {{ run.undone ? t('runs.undoneYes') : t('runs.undoneNo') }}
                 </span>
               </td>
-              <td class="whitespace-nowrap px-3 py-2.5 text-right" @click.stop>
+              <td class="whitespace-nowrap px-2 py-2.5 text-right" @click.stop>
                 <div class="inline-flex items-center gap-1.5">
                   <button
                     type="button"

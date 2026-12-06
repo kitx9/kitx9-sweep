@@ -20,7 +20,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-scan-dark.png">
-    <img alt="The kitx9-sweep desktop app on the Scan page: cleanable items with risk badges and sizes, and one item locked because a running process holds it" src=".github/assets/desktop-scan.png" width="800">
+    <img alt="The kitx9-sweep desktop app on the Scan page: cleanable items grouped by tool, with risk badges, sizes and the reason for each" src=".github/assets/desktop-scan.png" width="800">
   </picture>
 </p>
 

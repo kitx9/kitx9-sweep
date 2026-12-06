@@ -41,9 +41,7 @@ ui="$PWD/apps/desktop/ui"
 
 work="$(tmp="${TMPDIR:-/tmp}"; mktemp -d "${tmp%/}/kitx9-shots.XXXXXX")"
 demo=""
-holder=""
 cleanup() {
-  [ -z "$holder" ] || kill "$holder" 2>/dev/null || true
   rm -rf "$work"
   [ -z "$demo" ] || rm -rf "$demo"
 }
@@ -57,15 +55,7 @@ cli() { ( eval "$demo_env"; export KITX9_SWEEP_LANG=en; exec "$bin" "$@" ); }
 data="$work/data"
 mkdir -p "$data"
 
-# One cache is held open by a running process, so the engine reports it as in
-# use and the scan shows a locked, non-plannable item.
-held="$(find "$demo/Library/Developer/Xcode/DerivedData" "$demo/.cache/go-build" -type f 2>/dev/null | head -1 || true)"
-[ -n "$held" ] || { echo "no demo file to hold open" >&2; exit 1; }
-( exec 3<"$held"; exec sleep 600 ) &
-holder=$!
-sleep 1
 cli --json scan > "$data/scan.json"
-kill "$holder"; wait "$holder" 2>/dev/null || true; holder=""
 
 cli --json plan > "$data/plan.json"
 hash="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1])).plan_hash)' "$data/plan.json")"

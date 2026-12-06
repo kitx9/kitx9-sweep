@@ -90,11 +90,6 @@ const scenes = [
     name: 'scan',
     url: `${base}#/`,
     wait: 'table tbody tr',
-    act: async (page) => {
-      // Smallest first, so the locked item (nothing reclaimable) is on top.
-      await page.getByRole('button', { name: /^Reclaimable/ }).click();
-      await page.waitForSelector(':text("Held by")');
-    },
   },
   { name: 'plan', url: planUrl, wait: 'text=' + data.plan.confirmation_code },
   {
@@ -114,6 +109,12 @@ const scenes = [
     act: async (page) => {
       await page.locator('table tbody tr').first().click();
       await page.waitForSelector('text=' + data.run.id);
+      // The runs table must fit beside the details panel without scrolling.
+      const clipped = await page.evaluate(() => {
+        const box = document.querySelector('table').parentElement;
+        return box.scrollWidth - box.clientWidth;
+      });
+      if (clipped > 0) throw new Error(`the runs table is ${clipped}px wider than its box`);
     },
   },
 ];

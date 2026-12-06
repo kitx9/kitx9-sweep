@@ -44,6 +44,10 @@ const totalReclaimable = computed(() =>
 );
 const totalEstimate = computed(() => props.items.some((item) => item.estimate));
 
+function countLabel(count: number): string {
+  return count === 1 ? t('scan.itemCountOne') : t('scan.itemCount', { count });
+}
+
 function toggleCategory(cat: Category) {
   emit('selectCategory', props.selectedCategory === cat ? 'all' : cat);
 }
@@ -65,7 +69,7 @@ function toggleCategory(cat: Category) {
       <span class="mt-1 text-lg font-semibold tabular-nums">
         {{ totalEstimate ? '~' : '' }}{{ formatBytes(totalReclaimable) }}
       </span>
-      <span class="mt-0.5 text-xs opacity-70">{{ items.length }}</span>
+      <span class="mt-0.5 text-xs opacity-70">{{ countLabel(items.length) }}</span>
     </button>
 
     <button
@@ -87,7 +91,7 @@ function toggleCategory(cat: Category) {
         {{ bucket.estimate ? '~' : '' }}{{ formatBytes(bucket.bytesReclaimable) }}
       </span>
       <span class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-        {{ bucket.count }}
+        {{ countLabel(bucket.count) }}
       </span>
     </button>
   </section>
