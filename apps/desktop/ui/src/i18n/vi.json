@@ -45,9 +45,53 @@
     "goToScan": "Đến trang Quét"
   },
   "doctor": {
-    "title": "Kiểm tra",
+    "title": "Chẩn đoán",
     "placeholderTitle": "Các bước kiểm tra sẽ nằm ở đây",
-    "placeholderBody": "Trang này sẽ kiểm tra kitx9-sweep có đọc được ổ đĩa của bạn không, trạng thái và bản ghi thùng rác được lưu ở đâu, và có điều gì cần bạn chú ý không."
+    "placeholderBody": "Trang này sẽ kiểm tra kitx9-sweep có đọc được ổ đĩa của bạn không, trạng thái và bản ghi thùng rác được lưu ở đâu, và có điều gì cần bạn chú ý không.",
+    "subtitle": "Kiểm tra kitx9-sweep có đọc được những gì cần thiết và ghi được trạng thái của chính nó hay không.",
+    "refresh": "Chạy kiểm tra",
+    "refreshing": "Đang kiểm tra...",
+    "loading": "Đang chạy kiểm tra...",
+    "errorTitle": "Không thể chạy kiểm tra",
+    "retry": "Thử lại",
+    "howToFix": "Cách khắc phục",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "status": {
+      "ok": "Đạt",
+      "warn": "Cần chú ý",
+      "fail": "Lỗi"
+    },
+    "check": {
+      "full_disk_access": "Toàn quyền truy cập đĩa",
+      "local_snapshots": "Bản chụp cục bộ",
+      "state_dir_writable": "Thư mục trạng thái",
+      "home_volume_space": "Dung lượng ổ chứa thư mục home"
+    },
+    "environment": {
+      "title": "Môi trường",
+      "version": "Phiên bản",
+      "os": "Hệ điều hành",
+      "lang": "Ngôn ngữ",
+      "langSource": "Nguồn ngôn ngữ",
+      "stateDir": "Thư mục trạng thái",
+      "configDir": "Thư mục cấu hình"
+    },
+    "os": {
+      "macos": "macOS",
+      "windows": "Windows",
+      "linux": "Linux"
+    },
+    "langSource": {
+      "flag": "Tham số dòng lệnh",
+      "env": "Biến môi trường",
+      "config": "Tệp cấu hình",
+      "default": "Mặc định"
+    },
+    "summary": {
+      "allOk": "Mọi kiểm tra đều đạt",
+      "attention": "{count} kiểm tra cần chú ý"
+    }
   },
   "ui": {
     "segmentedBar": {
@@ -180,7 +224,8 @@
       "freed": "Đã giải phóng",
       "pendingTrash": "Đang trong thùng rác",
       "undone": "Đã hoàn tác",
-      "actions": "Thao tác"
+      "actions": "Thao tác",
+      "status": "Trạng thái"
     },
     "undoneYes": "Có",
     "undoneNo": "Không",
@@ -213,7 +258,11 @@
         "held": "đang bị tiến trình giữ",
         "protected": "được bảo vệ",
         "link": "liên kết tượng trưng hoặc junction"
-      }
+      },
+      "stateRestored": "Đã khôi phục",
+      "statePurged": "Đã xóa hẳn",
+      "stateGone": "Không còn trong thùng rác",
+      "stateLeft": "Để lại trong thùng rác"
     },
     "undo": {
       "dialogTitle": "Hoàn tác lượt chạy",
@@ -239,7 +288,7 @@
     },
     "purge": {
       "dialogTitle": "Xóa vĩnh viễn các mục trong thùng rác",
-      "retentionRule": "Quy tắc lưu giữ: các mục do kitx9-sweep chuyển vào thùng rác được giữ trong 72 giờ trước khi xóa vĩnh viễn.",
+      "retentionRule": "Quy tắc lưu giữ: các mục kitx9-sweep đưa vào thùng rác được giữ 72 giờ trước khi xóa hẳn. Các mục mới hơn sẽ được bỏ qua.",
       "trashScopeNote": "Chỉ các mục được ghi nhận trong các lượt chạy kitx9-sweep chưa hoàn tác mới bị xóa. Các tệp khác trong thùng rác hệ thống không bao giờ bị ảnh hưởng.",
       "irreversibleWarning": "Các mục đã xóa vĩnh viễn không thể hoàn tác được nữa.",
       "confirmPrompt": "Nhập purge để xác nhận xóa vĩnh viễn:",
@@ -253,6 +302,12 @@
       "resultSkippedYoung": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
       "resultSkippedIdentity": "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào.",
       "dismiss": "Đóng"
+    },
+    "summary": {
+      "pending": "Đang trong thùng rác",
+      "pendingHint": "Vẫn khôi phục được cho đến khi xóa hẳn",
+      "undoable": "Lượt chạy còn hoàn tác được",
+      "undoableHint": "trên {total} lượt chạy"
     }
   },
   "plan": {
