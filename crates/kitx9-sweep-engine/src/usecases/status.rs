@@ -115,7 +115,7 @@ mod tests {
             path: path.to_owned(),
             category: Category::Go,
             risk: Risk::Regenerable,
-            rule: RuleId::new("go.build-cache").unwrap(),
+            rule: RuleId::new("python.pip-cache").unwrap(),
             bytes: Bytes {
                 bytes_logical: 10,
                 bytes_reclaimable: 10,

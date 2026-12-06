@@ -62,7 +62,10 @@ pub fn run(engine: Engine, lang: Lang) -> ExitCode {
     }
     let (tx, rx) = mpsc::channel();
     let mut app = App::new(
-        Arc::new(EngineBackend::new(engine)),
+        Arc::new(EngineBackend::new(
+            engine,
+            kitx9_sweep_platform::load_config(),
+        )),
         lang,
         Theme::detect(),
         tx,

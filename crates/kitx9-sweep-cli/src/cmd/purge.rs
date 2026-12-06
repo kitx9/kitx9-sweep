@@ -1,25 +1,22 @@
 //! `kitx9-sweep purge [--purge-now]` handler and formatting.
 
 use std::io::IsTerminal;
-use std::path::Path;
 
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::{ExitCode, Lang};
 use kitx9_sweep_engine::Engine;
-use kitx9_sweep_engine::usecases::purge::{DEFAULT_RETENTION_HOURS, PurgeReport, PurgeRequest};
+use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 
 use crate::commands::engine_error;
-use crate::lang;
 use crate::output;
 
 pub fn run(engine: &Engine, purge_now: bool, lang: Lang, json: bool) -> ExitCode {
-    let retention_hours = config_retention_hours(&lang::config_path());
-    let is_tty = std::io::stdin().is_terminal();
-    let request = PurgeRequest {
-        retention_hours,
-        now: purge_now,
-        is_tty,
-    };
+    // The engine refuses an immediate purge (the flag, or a configured
+    // retention below the default) unless a human is at the terminal: both
+    // stdin and stdout, as for `approve`.
+    let is_tty = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+    let config = kitx9_sweep_platform::load_config();
+    let request = PurgeRequest::from_config(&config, purge_now, is_tty);
     match engine.purge(&request) {
         Ok(report) => {
             if json {
@@ -30,30 +27,6 @@ pub fn run(engine: &Engine, purge_now: bool, lang: Lang, json: bool) -> ExitCode
             ExitCode::Success
         }
         Err(e) => engine_error(lang, &e),
-    }
-}
-
-/// Reads `purge_retention_hours` (or `[purge] retention_hours`) from `config.toml`,
-/// falling back to [`DEFAULT_RETENTION_HOURS`] when unset or invalid.
-fn config_retention_hours(path: &Path) -> i64 {
-    let Ok(src) = std::fs::read_to_string(path) else {
-        return DEFAULT_RETENTION_HOURS;
-    };
-    parse_retention_hours(&src)
-}
-
-fn parse_retention_hours(src: &str) -> i64 {
-    let Ok(table) = toml::from_str::<toml::Table>(src) else {
-        return DEFAULT_RETENTION_HOURS;
-    };
-    let value = table
-        .get("purge")
-        .and_then(|v| v.as_table())
-        .and_then(|t| t.get("retention_hours"))
-        .or_else(|| table.get("purge_retention_hours"));
-    match value.and_then(|v| v.as_integer()) {
-        Some(h) if h >= 0 => h,
-        _ => DEFAULT_RETENTION_HOURS,
     }
 }
 
@@ -103,21 +76,6 @@ pub fn render_purge(report: &PurgeReport, lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn parses_retention_hours_from_config() {
-        assert_eq!(parse_retention_hours(""), DEFAULT_RETENTION_HOURS);
-        assert_eq!(parse_retention_hours("purge_retention_hours = 48\n"), 48);
-        assert_eq!(parse_retention_hours("[purge]\nretention_hours = 24\n"), 24);
-        assert_eq!(
-            parse_retention_hours("purge_retention_hours = -5\n"),
-            DEFAULT_RETENTION_HOURS
-        );
-        assert_eq!(
-            parse_retention_hours("not valid toml = ="),
-            DEFAULT_RETENTION_HOURS
-        );
-    }
 
     #[test]
     fn renders_purge_report() {

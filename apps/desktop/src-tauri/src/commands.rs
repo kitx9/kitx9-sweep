@@ -19,7 +19,7 @@ use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanRequest, PlanStatus};
 use kitx9_sweep_engine::usecases::purge::PurgeRequest;
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
-use kitx9_sweep_engine::{Engine, EngineError, PortError};
+use kitx9_sweep_engine::{Config, Engine, EngineError, PortError};
 use kitx9_sweep_rules::Var;
 use serde::Serialize;
 use tauri::State;
@@ -136,16 +136,9 @@ impl Approver for GuiApprover {
 }
 
 fn map_engine_error(lang: Lang, err: &EngineError) -> ErrorView {
-    let detail = err.to_string();
-    let command = match err {
-        EngineError::NotImplemented(name) => *name,
-        _ => "",
-    };
-    ErrorView::new(
-        lang,
-        err.code(),
-        &[("command", command), ("detail", &detail)],
-    )
+    let args = err.message_args();
+    let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    ErrorView::new(lang, err.code(), &args)
 }
 
 fn spawn_err(lang: Lang, err: tauri::Error) -> ErrorView {
@@ -349,9 +342,16 @@ pub(crate) fn undo_inner(
     Ok(report)
 }
 
-pub(crate) fn purge_inner(engine: &Engine, lang: Lang) -> Result<PurgeReportView, ErrorView> {
+/// Purges with the retention from `config`. The window is not a terminal,
+/// so a configured retention below the default is refused by the engine
+/// (`purge_needs_tty`), as it is for any caller without one.
+pub(crate) fn purge_inner(
+    engine: &Engine,
+    lang: Lang,
+    config: &Config,
+) -> Result<PurgeReportView, ErrorView> {
     let report = engine
-        .purge(&PurgeRequest::default())
+        .purge(&PurgeRequest::from_config(config, false, false))
         .map_err(|e| map_engine_error(lang, &e))?;
     Ok(report)
 }
@@ -510,9 +510,13 @@ pub async fn purge(state: State<'_, AppState>) -> Result<PurgeReportView, ErrorV
     let engine = state.engine.clone();
     let lang = state.lang;
     let tray = state.tray.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || purge_inner(&engine, lang))
-        .await
-        .map_err(|e| spawn_err(lang, e))?;
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        // Read on every purge, so an edit to config.toml applies without a
+        // restart, as it does for the CLI.
+        purge_inner(&engine, lang, &kitx9_sweep_platform::load_config())
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?;
     if result.is_ok() {
         tray.refresh();
     }
@@ -975,7 +979,7 @@ paths.windows = ["{home}/Downloads/archive"]
         apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).unwrap();
 
         // Young item is never deleted under default 72h retention.
-        let young = purge_inner(&engine, Lang::En).expect("purge young");
+        let young = purge_inner(&engine, Lang::En, &Config::default()).expect("purge young");
         assert_eq!(young.purged_items, 0);
         assert_eq!(young.freed_bytes, 0);
         assert_eq!(young.skipped_young, 1);
@@ -984,7 +988,7 @@ paths.windows = ["{home}/Downloads/archive"]
 
         // Still skipped just before the 72h mark.
         world.clock.advance_hours(71);
-        let still_young = purge_inner(&engine, Lang::En).expect("purge at 71h");
+        let still_young = purge_inner(&engine, Lang::En, &Config::default()).expect("purge at 71h");
         assert_eq!(still_young.purged_items, 0);
         assert_eq!(still_young.freed_bytes, 0);
         assert_eq!(still_young.skipped_young, 1);
@@ -992,11 +996,79 @@ paths.windows = ["{home}/Downloads/archive"]
 
         // Advancing past 72h retention makes it eligible.
         world.clock.advance_hours(2);
-        let aged = purge_inner(&engine, Lang::En).expect("purge aged");
+        let aged = purge_inner(&engine, Lang::En, &Config::default()).expect("purge aged");
         assert_eq!(aged.purged_items, 1);
         assert_eq!(aged.freed_bytes, 4096);
         assert_eq!(aged.skipped_young, 0);
         assert!(world.trash.tickets().is_empty());
+    }
+
+    #[test]
+    fn purge_follows_the_configured_retention_and_never_purges_early() {
+        let (world, engine) = test_world();
+        let scanned = scan_inner(&engine, Lang::En).unwrap();
+        let ids = vec![scanned.items[0].id.0.clone()];
+        let plan = create_plan_inner(&engine, Lang::En, &ids).unwrap();
+        approve_inner(
+            &engine,
+            Lang::En,
+            &ApprovalAttempts::default(),
+            plan.plan_hash.as_str(),
+            &plan.confirmation_code,
+        )
+        .unwrap();
+        apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).unwrap();
+        world.clock.advance_hours(100);
+
+        // A short retention from config.toml is an immediate purge, which the
+        // window (not a terminal) may not do.
+        let short = Config {
+            purge_retention_hours: 0,
+            ..Config::default()
+        };
+        let err = purge_inner(&engine, Lang::En, &short).unwrap_err();
+        assert_eq!(err.code, ErrorCode::PurgeNeedsTty);
+        assert!(err.message.contains("72 hours"), "{}", err.message);
+        assert!(world.trash.purged().is_empty());
+
+        // A longer one is honored.
+        let long = Config {
+            purge_retention_hours: 168,
+            ..Config::default()
+        };
+        let report = purge_inner(&engine, Lang::En, &long).unwrap();
+        assert_eq!((report.purged_items, report.skipped_young), (0, 1));
+        world.clock.advance_hours(68);
+        assert_eq!(
+            purge_inner(&engine, Lang::En, &long).unwrap().purged_items,
+            1
+        );
+    }
+
+    #[test]
+    fn an_applied_plan_cannot_be_approved_or_applied_again() {
+        let (world, engine) = test_world();
+        let scanned = scan_inner(&engine, Lang::En).unwrap();
+        let ids = vec![scanned.items[0].id.0.clone()];
+        let plan = create_plan_inner(&engine, Lang::En, &ids).unwrap();
+        let attempts = ApprovalAttempts::default();
+        let hash = plan.plan_hash.as_str();
+        approve_inner(&engine, Lang::En, &attempts, hash, &plan.confirmation_code).unwrap();
+        let report = apply_inner(&engine, Lang::En, hash).unwrap();
+        undo_inner(&engine, Lang::En, report.run_id.0.as_str()).unwrap();
+        let tickets = world.trash.tickets().len();
+
+        let err = apply_inner(&engine, Lang::En, hash).unwrap_err();
+        assert_eq!(err.code, ErrorCode::PlanAlreadyApplied);
+        assert!(
+            err.message.contains(report.run_id.0.as_str()),
+            "{}",
+            err.message
+        );
+        let err =
+            approve_inner(&engine, Lang::En, &attempts, hash, &plan.confirmation_code).unwrap_err();
+        assert_eq!(err.code, ErrorCode::PlanAlreadyApplied);
+        assert_eq!(world.trash.tickets().len(), tickets);
     }
 
     #[test]
@@ -1195,7 +1267,7 @@ paths.windows = ["{home}/Downloads/archive"]
             ])
         );
 
-        let purge_view = purge_inner(&engine, Lang::En).unwrap();
+        let purge_view = purge_inner(&engine, Lang::En, &Config::default()).unwrap();
         let purge_json = serde_json::to_value(&purge_view).unwrap();
         assert_eq!(
             json_keys(&purge_json),

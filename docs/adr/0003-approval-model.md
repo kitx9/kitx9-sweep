@@ -37,9 +37,26 @@ reviewed, and the agent needs an unambiguous "wait" signal.
   or a plan field invalidates stored approvals and requires a schema version
   bump.
 
+## Amendment: one approval, one apply (2026-12-06)
+
+* An approval is used up by the first apply of its plan. `apply` and
+  `approve` refuse a plan that already has a run with
+  `plan_already_applied` (exit 1). Every run counts except a failed one that
+  trashed and ran nothing (it stopped before its first action, so the
+  approval was never exercised). An undone run still counts: undo restores
+  files, not the approval.
+* `approve` and `apply` also check the plan against the engine's rules
+  before anything else: a known schema version, every item's rule known,
+  every action exactly the one its rule gives, and totals equal to the sum
+  of the items. A plan file's hash is computed by whoever wrote the file, so
+  it binds the approval to the content but does not vouch for it. Plans are
+  `plan@3` (and `scan-record@3`): unknown fields are rejected.
+
 ## Consequences
 
 * Editing a plan file in any way invalidates its approval.
+* Running a plan again, even after `undo`, needs a new plan and a new
+  approval.
 * An agent can be given `Bash(kitx9-sweep agent *)` permission safely with
   respect to approvals: no agent command can produce one.
 * A determined agent with a full shell can still fake a TTY; accepted in the

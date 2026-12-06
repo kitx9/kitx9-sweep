@@ -18,6 +18,11 @@ pub enum ErrorCode {
     PendingApproval,
     ApprovalNeedsTty,
     ApprovalDenied,
+    // The plan already has a run: its approval is used up.
+    PlanAlreadyApplied,
+    // An immediate purge (`--purge-now`, or a retention below the default)
+    // was asked for without an interactive terminal.
+    PurgeNeedsTty,
     AuditUnavailable,
     PermissionDenied,
     PartialRun,
@@ -26,7 +31,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 14] = [
+    pub const ALL: [ErrorCode; 16] = [
         ErrorCode::NotImplemented,
         ErrorCode::InvalidArguments,
         ErrorCode::InvalidPlan,
@@ -36,6 +41,8 @@ impl ErrorCode {
         ErrorCode::PendingApproval,
         ErrorCode::ApprovalNeedsTty,
         ErrorCode::ApprovalDenied,
+        ErrorCode::PlanAlreadyApplied,
+        ErrorCode::PurgeNeedsTty,
         ErrorCode::AuditUnavailable,
         ErrorCode::PermissionDenied,
         ErrorCode::PartialRun,

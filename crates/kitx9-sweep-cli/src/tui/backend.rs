@@ -7,16 +7,14 @@
 
 use std::fmt;
 
-use kitx9_sweep_core::{
-    ApplyReport, Approval, Item, Plan, PlanHash, Risk, RunId, RunStatus, Timestamp,
-};
+use kitx9_sweep_core::{ApplyReport, Approval, Item, Plan, PlanHash, Risk, RunId, Timestamp};
 use kitx9_sweep_engine::ports::Approver;
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanRequest, PlanSummary};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
 use kitx9_sweep_engine::usecases::undo::UndoReport;
-use kitx9_sweep_engine::{Engine, EngineError};
+use kitx9_sweep_engine::{Config, Engine, EngineError};
 use kitx9_sweep_rules::Var;
 
 /// A failed engine call, reduced to text for the status line.
@@ -53,6 +51,8 @@ pub trait TuiBackend: Send + Sync + fmt::Debug {
     fn run_detail(&self, run_id: &RunId) -> BackendResult<RunDetail>;
     fn undo(&self, run_id: &RunId) -> BackendResult<UndoReport>;
     fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport>;
+    /// The user's settings from `config.toml` (purge retention).
+    fn config(&self) -> Config;
     /// One stored plan with its approval state, as of now.
     fn plan_view(&self, hash: &PlanHash) -> BackendResult<PlanView>;
     /// Every stored plan with its approval state, newest first.
@@ -94,15 +94,13 @@ pub fn plan_view_of(engine: &Engine, hash: &PlanHash) -> BackendResult<PlanView>
         .load_plan(hash)
         .map_err(|e| BackendError(e.to_string()))?;
     let now = engine.ports().clock.now();
-    let applied = engine
-        .list_runs()?
-        .into_iter()
-        .find(|r| r.plan_hash == plan.plan_hash && r.status != RunStatus::Failed);
+    // The engine's rule for "this plan's approval is used up".
+    let applied = engine.applied_run(&plan.plan_hash)?;
     let approval = state
         .load_approval(hash)
         .map_err(|e| BackendError(e.to_string()))?;
-    let status = if let Some(run) = applied {
-        PlanStatus::Applied(run.id)
+    let status = if let Some(run_id) = applied {
+        PlanStatus::Applied(run_id)
     } else if plan.is_expired(now) {
         PlanStatus::Expired
     } else {
@@ -146,11 +144,14 @@ pub fn plan_request_for(items: &[Item]) -> PlanRequest {
 #[derive(Debug, Clone)]
 pub struct EngineBackend {
     engine: Engine,
+    config: Config,
 }
 
 impl EngineBackend {
-    pub fn new(engine: Engine) -> Self {
-        Self { engine }
+    /// `config` comes from `kitx9_sweep_platform::load_config`, the same
+    /// reader the CLI and the desktop app use.
+    pub fn new(engine: Engine, config: Config) -> Self {
+        Self { engine, config }
     }
 }
 
@@ -196,6 +197,10 @@ impl TuiBackend for EngineBackend {
 
     fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport> {
         Ok(self.engine.purge(request)?)
+    }
+
+    fn config(&self) -> Config {
+        self.config.clone()
     }
 
     fn plan_view(&self, hash: &PlanHash) -> BackendResult<PlanView> {

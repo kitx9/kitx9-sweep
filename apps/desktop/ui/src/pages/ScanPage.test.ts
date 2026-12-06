@@ -221,7 +221,7 @@ describe('ScanPage', () => {
     expect(emptyWrapper.text()).toContain('Nothing to clean was found.');
 
     vi.mocked(scan).mockRejectedValue({
-      schema: 'kitx9-sweep/error@2',
+      schema: 'kitx9-sweep/error@3',
       code: 'permission_denied',
       exit_code: 77,
       message: 'Full Disk Access required',

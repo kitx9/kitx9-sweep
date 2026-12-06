@@ -3,7 +3,9 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Bytes, Item, Os, Timestamp, canonical, schema_tag};
+use crate::{
+    Bytes, Item, Os, PLAN_SCHEMA_VERSION, Timestamp, canonical, schema_tag, schema_tag_version,
+};
 
 /// Default plan lifetime.
 pub const DEFAULT_PLAN_TTL_HOURS: i64 = 24;
@@ -68,6 +70,7 @@ impl PlanAction {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PlanItem {
     pub item: Item,
     pub action: PlanAction,
@@ -93,7 +96,12 @@ impl Totals {
 
 /// An immutable plan. Create with [`Plan::new`]; the hash covers every other
 /// field, so any edit makes [`Plan::verify_hash`] fail.
+///
+/// Plan files are untrusted input: unknown fields are rejected, and the
+/// engine checks every action and the totals against its rules before it
+/// approves or applies a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Plan {
     pub schema: String,
     pub plan_hash: PlanHash,
@@ -131,6 +139,18 @@ impl Plan {
 
     pub fn is_expired(&self, now: Timestamp) -> bool {
         now >= self.expires_at
+    }
+
+    /// Whether `schema` names a plan version this build reads. Version 2
+    /// plans have the same fields, so they are still accepted; version 1
+    /// used other enum values and no longer parses.
+    pub fn has_known_schema(&self) -> bool {
+        (2..=PLAN_SCHEMA_VERSION).any(|v| self.schema == schema_tag_version("plan", v))
+    }
+
+    /// Whether `totals` is exactly what the items add up to.
+    pub fn totals_match(&self) -> bool {
+        self.totals == Totals::of(self.items.iter().map(|p| &p.item))
     }
 }
 
@@ -194,7 +214,7 @@ mod tests {
         assert_eq!(sample().plan_hash.as_str(), GOLDEN_HASH);
     }
 
-    const GOLDEN_HASH: &str = "c526d6313c7221bdb2b8ce9f2ba63e28d7835092efa28afcd29c4e84edece193";
+    const GOLDEN_HASH: &str = "00ced4409792097e1162f12f95bdf6a715cae5d2acc826a88056e85fbbe5a1bb";
 
     #[test]
     fn hash_ignores_key_order_and_whitespace() {
@@ -222,6 +242,53 @@ mod tests {
         let mut reordered = sample();
         reordered.items.reverse();
         assert!(!reordered.verify_hash(), "item order is part of the plan");
+    }
+
+    #[test]
+    fn rejects_unknown_fields_at_every_level() {
+        let good = serde_json::to_value(sample()).unwrap();
+        assert!(serde_json::from_value::<Plan>(good.clone()).is_ok());
+
+        let edits = [
+            ("plan", "/extra"),
+            ("plan item", "/items/0/extra"),
+            ("item", "/items/0/item/extra"),
+        ];
+        for (name, pointer) in edits {
+            let mut v = good.clone();
+            let (parent, key) = pointer.rsplit_once('/').unwrap();
+            v.pointer_mut(parent).unwrap()[key] = 1.into();
+            let err = serde_json::from_value::<Plan>(v).unwrap_err();
+            assert!(err.to_string().contains("unknown field"), "{name}: {err}");
+        }
+    }
+
+    #[test]
+    fn schema_and_totals_checks() {
+        let plan = sample();
+        assert_eq!(plan.schema, "kitx9-sweep/plan@3");
+        assert!(plan.has_known_schema() && plan.totals_match());
+
+        let mut v2 = sample();
+        v2.schema = "kitx9-sweep/plan@2".into();
+        assert!(v2.has_known_schema());
+        for bad in [
+            "kitx9-sweep/plan@1",
+            "kitx9-sweep/plan@4",
+            "kitx9-sweep/run@3",
+            "",
+        ] {
+            let mut p = sample();
+            p.schema = bad.into();
+            assert!(!p.has_known_schema(), "{bad}");
+        }
+
+        let mut low = sample();
+        low.totals.bytes.bytes_reclaimable = 1;
+        assert!(!low.totals_match());
+        let mut count = sample();
+        count.totals.items = 1;
+        assert!(!count.totals_match());
     }
 
     #[test]

@@ -73,6 +73,13 @@ impl Fixture {
     /// Runs `approve <hash>` on a pseudo-terminal and types `answer`.
     /// Returns (exit code, terminal output).
     fn approve_on_pty(&self, hash: &str, answer: &str) -> (u32, String) {
+        self.run_on_pty(&["approve", hash], Some(answer))
+    }
+
+    /// Runs the binary with `args` on a pseudo-terminal (stdin and stdout
+    /// both terminals). With `answer`, types it at the approval prompt.
+    /// Returns (exit code, terminal output).
+    fn run_on_pty(&self, args: &[&str], answer: Option<&str>) -> (u32, String) {
         let pair = native_pty_system()
             .openpty(PtySize {
                 rows: 40,
@@ -82,7 +89,8 @@ impl Fixture {
             })
             .expect("pty");
         let mut cmd = CommandBuilder::new(BIN);
-        cmd.args(["--lang", "en", "approve", hash]);
+        cmd.args(["--lang", "en"]);
+        cmd.args(args);
         cmd.env_remove("KITX9_SWEEP_LANG");
         for (k, v) in self.env() {
             cmd.env(k, v);
@@ -101,14 +109,17 @@ impl Fixture {
             }
         });
         let mut seen = String::new();
-        let mut typed = false;
+        let mut typed = answer.is_none();
         let deadline = std::time::Instant::now() + Duration::from_secs(20);
         let status = loop {
             while let Ok(chunk) = rx.try_recv() {
                 seen.push_str(&String::from_utf8_lossy(&chunk));
             }
             // The prompt is the last thing written before the program reads.
-            if !typed && seen.contains("to approve") && seen.trim_end().ends_with(':') {
+            if let Some(answer) = answer.filter(|_| !typed)
+                && seen.contains("to approve")
+                && seen.trim_end().ends_with(':')
+            {
                 writer.write_all(format!("{answer}\r").as_bytes()).unwrap();
                 writer.flush().unwrap();
                 typed = true;
@@ -118,7 +129,7 @@ impl Fixture {
             }
             assert!(
                 std::time::Instant::now() < deadline,
-                "approve timed out; saw: {seen}"
+                "{args:?} timed out; saw: {seen}"
             );
             std::thread::sleep(Duration::from_millis(25));
         };
@@ -254,8 +265,18 @@ fn scan_plan_approve_apply_runs_undo_purge() {
         1024
     );
 
-    // A second round (new plan, new approval), then purge with retention 0
-    // frees what the trash holds.
+    // The approval was used up by the first apply: undoing the run does not
+    // let the same plan run again, and it cannot be approved again.
+    let out = fx.run(&["agent", "apply", "--plan", &hash]);
+    assert_eq!(out.status.code(), Some(1));
+    let refused = json(&out);
+    assert_eq!(refused["code"], "plan_already_applied", "{refused}");
+    assert!(fx.target.exists(), "nothing was trashed again");
+    let (exit, seen) = fx.approve_on_pty(&hash, &code);
+    assert_eq!(exit, 1, "{seen}");
+    assert!(seen.contains("plan_already_applied"), "{seen}");
+
+    // A second round (new plan, new approval).
     assert_eq!(fx.run(&["agent", "scan"]).status.code(), Some(0));
     let plan = json(&fx.run(&["agent", "plan"]));
     let hash = plan["plan_hash"].as_str().unwrap().to_owned();
@@ -266,14 +287,26 @@ fn scan_plan_approve_apply_runs_undo_purge() {
     assert_eq!(out.status.code(), Some(0));
     assert!(!fx.target.exists());
 
-    std::fs::write(
-        fx.home.join("no-config.toml"),
-        "[purge]\nretention_hours = 0\n",
-    )
-    .unwrap();
+    // A config retention below the default is an immediate purge: without a
+    // terminal it is refused and nothing is deleted or logged.
+    let audit = fx.home.join(audit_path());
+    let config = fx.home.join("no-config.toml");
+    std::fs::write(&config, "[purge]\nretention_hours = 0\n").unwrap();
+    let before = std::fs::read_to_string(&audit).unwrap();
     let out = fx.run(&["purge", "--json"]);
-    assert_eq!(out.status.code(), Some(0));
-    let purge = json(&out);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(json(&out)["code"], "purge_needs_tty");
+    let out = fx.run(&["purge", "--purge-now", "--json"]);
+    assert_eq!(json(&out)["code"], "purge_needs_tty");
+    assert_eq!(std::fs::read_to_string(&audit).unwrap(), before);
+    std::fs::remove_file(&config).unwrap();
+
+    // At a terminal, `--purge-now` frees what the trash holds.
+    let (exit, seen) = fx.run_on_pty(&["purge", "--purge-now", "--json"], None);
+    assert_eq!(exit, 0, "{seen}");
+    let start = seen.find('{').unwrap_or_else(|| panic!("no JSON: {seen}"));
+    let purge: serde_json::Value =
+        serde_json::from_str(seen[start..].trim()).unwrap_or_else(|e| panic!("{e}: {seen}"));
     assert!(purge["purged_items"].as_u64().unwrap() >= 1, "{purge}");
     assert!(
         purge["freed_bytes"].as_u64().unwrap() >= 64 * 1024,
@@ -290,8 +323,8 @@ fn scan_plan_approve_apply_runs_undo_purge() {
         "purge emptied what this test trashed"
     );
 
-    // A second purge finds nothing left to do and logs nothing new.
-    let audit = fx.home.join(audit_path());
+    // A second purge (default retention, no terminal needed) finds nothing
+    // left to do and logs nothing new.
     let before = std::fs::read_to_string(&audit).unwrap();
     let out = fx.run(&["purge", "--json"]);
     assert_eq!(out.status.code(), Some(0));

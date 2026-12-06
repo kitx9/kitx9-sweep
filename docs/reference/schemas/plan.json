@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Plan",
-  "description": "An immutable plan. Create with [`Plan::new`]; the hash covers every other\nfield, so any edit makes [`Plan::verify_hash`] fail.",
+  "description": "An immutable plan. Create with [`Plan::new`]; the hash covers every other\nfield, so any edit makes [`Plan::verify_hash`] fail.\n\nPlan files are untrusted input: unknown fields are rejected, and the\nengine checks every action and the totals against its rules before it\napproves or applies a plan.",
   "type": "object",
   "properties": {
     "created_at": {
@@ -29,6 +29,7 @@
       "$ref": "#/$defs/Totals"
     }
   },
+  "additionalProperties": false,
   "required": [
     "schema",
     "plan_hash",
@@ -117,7 +118,7 @@
       ]
     },
     "Item": {
-      "description": "One cleanable location found by a scan.\n\nText is stored as message keys (`reason_key`, `cost_key`), never as\nrendered text, so items and plans are language-neutral and plan hashes do\nnot depend on the display language. Output types in [`crate::output`]\nrender the text.",
+      "description": "One cleanable location found by a scan.\n\nText is stored as message keys (`reason_key`, `cost_key`), never as\nrendered text, so items and plans are language-neutral and plan hashes do\nnot depend on the display language. Output types in [`crate::output`]\nrender the text.\n\nUnknown fields are rejected: items are read back from plan files, which\nare untrusted.",
       "type": "object",
       "properties": {
         "bytes_logical": {
@@ -184,6 +185,7 @@
           "type": "boolean"
         }
       },
+      "additionalProperties": false,
       "required": [
         "id",
         "path",
@@ -265,6 +267,7 @@
           "$ref": "#/$defs/Item"
         }
       },
+      "additionalProperties": false,
       "required": [
         "item",
         "action"

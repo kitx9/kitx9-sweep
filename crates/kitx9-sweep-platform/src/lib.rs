@@ -3,8 +3,8 @@
 //! This is the only crate with OS-specific code. Each OS has its own module
 //! (`macos/`, `windows/`, `linux/`) selected with `cfg(target_os)`, and each
 //! port has its own file per OS so adapters can be developed in parallel.
-//! Portable adapters (audit log, state store, clock, tool runner) live in
-//! `common/`.
+//! Portable adapters (audit log, state store, clock, tool runner) and the
+//! `config.toml` reader live in `common/`.
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 compile_error!("kitx9-sweep supports macOS, Windows and Linux only");
@@ -36,6 +36,7 @@ use macos as native;
 use windows as native;
 
 pub use common::clock::SystemClock;
+pub use common::config::{CONFIG_ENV, config_path, load_config, load_config_from, parse_config};
 pub use common::env::TEST_TRASH_DIR_ENV;
 
 /// The OS this binary was built for.

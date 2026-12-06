@@ -55,6 +55,18 @@ kitx9-sweep never touched. So:
   those items from the OS trash by hand. `run@3` only renamed the kebab-case
   enum values to snake_case (`in_trash`); `run@2` files still load.
 
+## Amendment: immediate purge is decided by the engine (2026-12-06)
+
+* Any purge that may delete items sooner than the default retention is an
+  immediate purge: `--purge-now`, and also any `retention_hours` below 72 in
+  `config.toml`, which is as easy to set as a flag. The engine refuses an
+  immediate purge with `purge_needs_tty` unless the caller is a human at an
+  interactive terminal (stdin and stdout, as for `approve`; the TUI runs only
+  on one). The desktop window and agents are not terminals.
+* `config.toml` is read by one loader in `kitx9-sweep-platform`; the CLI, the
+  TUI and the desktop app all build their purge request from it, so they
+  use the same retention.
+
 ## Consequences
 
 * Mistakes are recoverable for at least the retention period.

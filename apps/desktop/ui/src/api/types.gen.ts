@@ -203,6 +203,8 @@ export type ErrorCode =
   | "pending_approval"
   | "approval_needs_tty"
   | "approval_denied"
+  | "plan_already_applied"
+  | "purge_needs_tty"
   | "audit_unavailable"
   | "permission_denied"
   | "partial_run"
@@ -481,7 +483,7 @@ export interface DoctorCheckView {
   status: DoctorCheckStatus;
 }
 /**
- * `kitx9-sweep/error@2`: printed on stdout for every failed command.
+ * `kitx9-sweep/error@3`: printed on stdout for every failed command.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ErrorView".
@@ -668,6 +670,10 @@ export interface Totals {
  * An immutable plan. Create with [`Plan::new`]; the hash covers every other
  * field, so any edit makes [`Plan::verify_hash`] fail.
  *
+ * Plan files are untrusted input: unknown fields are rejected, and the
+ * engine checks every action and the totals against its rules before it
+ * approves or applies a plan.
+ *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "Plan".
  */
@@ -695,6 +701,9 @@ export interface PlanItem {
  * rendered text, so items and plans are language-neutral and plan hashes do
  * not depend on the display language. Output types in [`crate::output`]
  * render the text.
+ *
+ * Unknown fields are rejected: items are read back from plan files, which
+ * are untrusted.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "Item".

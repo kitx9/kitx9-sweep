@@ -6,6 +6,7 @@
 //! adapters and [`testing`] (feature `testing`) provides in-memory fakes.
 //! The engine never inspects the host OS.
 
+pub mod config;
 pub mod engine;
 pub mod error;
 pub mod ports;
@@ -14,6 +15,7 @@ pub mod usecases;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
+pub use config::Config;
 pub use engine::{Engine, Ports};
 pub use error::EngineError;
 pub use ports::PortError;

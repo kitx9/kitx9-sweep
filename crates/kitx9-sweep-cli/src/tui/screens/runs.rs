@@ -15,7 +15,7 @@ use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
     ApprovedBy, Lang, RunEntry, RunId, RunOutcome, RunStatus, TicketState, Timestamp,
 };
-use kitx9_sweep_engine::usecases::purge::{DEFAULT_RETENTION_HOURS, PurgeReport, PurgeRequest};
+use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::undo::UndoReport;
 use ratatui::Frame;
@@ -80,6 +80,9 @@ pub struct RunsScreen {
     detail_offset: Cell<usize>,
     modal: Option<Modal>,
     busy: Option<Busy>,
+    /// The purge the confirm dialog offers, built from the user's config
+    /// when the dialog opens.
+    purge: PurgeRequest,
 }
 
 impl RunsScreen {
@@ -137,7 +140,7 @@ impl RunsScreen {
                         ctx.lang,
                         "tui.runs.purge_nothing",
                         &[
-                            ("hours", &DEFAULT_RETENTION_HOURS.to_string()),
+                            ("hours", &self.purge.retention_hours.to_string()),
                             ("skipped", &report.skipped_young.to_string()),
                         ],
                     ));
@@ -221,7 +224,10 @@ impl RunsScreen {
         self.modal = Some(Modal::UndoConfirm(run.id.clone()));
     }
 
-    fn open_purge(&mut self) {
+    fn open_purge(&mut self, ctx: &mut Ctx) {
+        // The TUI only runs with a terminal on stdin and stdout, so a
+        // configured short retention is allowed here, as at the CLI.
+        self.purge = PurgeRequest::from_config(&ctx.backend.config(), false, true);
         self.modal = Some(Modal::PurgeConfirm {
             input: String::new(),
             mismatch: false,
@@ -257,9 +263,8 @@ impl RunsScreen {
                 KeyCode::Enter => {
                     if input == PURGE_CONFIRM_WORD {
                         self.busy = Some(Busy::Purging);
-                        ctx.spawn(|backend| {
-                            AppEvent::PurgeDone(backend.purge(&PurgeRequest::default()))
-                        });
+                        let request = self.purge.clone();
+                        ctx.spawn(move |backend| AppEvent::PurgeDone(backend.purge(&request)));
                     } else {
                         mismatch = true;
                         self.modal = Some(Modal::PurgeConfirm { input, mismatch });
@@ -578,7 +583,7 @@ impl RunsScreen {
                         format(
                             lang,
                             "tui.runs.purge_rule",
-                            &[("hours", &DEFAULT_RETENTION_HOURS.to_string())],
+                            &[("hours", &self.purge.retention_hours.to_string())],
                         ),
                         theme.normal(),
                     ),
@@ -678,7 +683,7 @@ impl ScreenView for RunsScreen {
                 }
                 KeyCode::Esc | KeyCode::Enter => self.detail_focus = false,
                 KeyCode::Char('u') => self.open_undo(ctx),
-                KeyCode::Char('P') => self.open_purge(),
+                KeyCode::Char('P') => self.open_purge(ctx),
                 KeyCode::Char('r') => self.start_load(ctx),
                 _ => return Action::Unhandled,
             }
@@ -702,7 +707,7 @@ impl ScreenView for RunsScreen {
                 self.refresh_detail(ctx);
             }
             KeyCode::Char('u') => self.open_undo(ctx),
-            KeyCode::Char('P') => self.open_purge(),
+            KeyCode::Char('P') => self.open_purge(ctx),
             KeyCode::Char('r') => self.start_load(ctx),
             _ => return Action::Unhandled,
         }

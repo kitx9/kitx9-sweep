@@ -47,14 +47,24 @@ pub const SCHEMA_VERSION: u32 = 1;
 /// snake_case.
 pub const RUN_SCHEMA_VERSION: u32 = 3;
 
+/// Version of the `plan` document. Version 2 made every enum value
+/// snake_case; version 3 rejects unknown fields in the plan, its plan items
+/// and their items, and plans are checked against the rules (actions and
+/// totals) before they are approved or applied.
+pub const PLAN_SCHEMA_VERSION: u32 = 3;
+
 /// Version of one top-level document kind. Version 2 made every code and
 /// enum value snake_case (`user_data`, `native_command`, `in_trash`) and
 /// renamed the error code `approval_required` to `pending_approval`.
+/// Version 3 of `plan` and `scan-record` rejects unknown fields in items;
+/// version 3 of `error` added the codes `plan_already_applied` and
+/// `purge_needs_tty`.
 pub fn schema_version(kind: &str) -> u32 {
     match kind {
         "run" => RUN_SCHEMA_VERSION,
-        "item" | "scan" | "plan" | "plan-view" | "explain" | "scan-record" | "apply" | "audit"
-        | "error" => 2,
+        "plan" => PLAN_SCHEMA_VERSION,
+        "scan-record" | "error" => 3,
+        "item" | "scan" | "plan-view" | "explain" | "apply" | "audit" => 2,
         _ => SCHEMA_VERSION,
     }
 }

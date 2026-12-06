@@ -3,7 +3,7 @@ import { formatApiError, isErrorView } from './errors';
 
 it('identifies serialized ErrorView objects', () => {
   const err = {
-    schema: 'kitx9-sweep/error@2',
+    schema: 'kitx9-sweep/error@3',
     code: 'not_found',
     exit_code: 1,
     message: 'Not found',

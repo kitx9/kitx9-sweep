@@ -1,4 +1,4 @@
-use kitx9_sweep_core::{ErrorCode, ExitCode, PendingApproval, PlanHash};
+use kitx9_sweep_core::{ErrorCode, ExitCode, PendingApproval, PlanHash, RunId};
 
 use crate::PortError;
 
@@ -20,6 +20,12 @@ pub enum EngineError {
     ApprovalNeedsTty,
     #[error("the plan was not approved")]
     ApprovalDenied,
+    /// The plan already has a run that used its approval up.
+    #[error("plan was already applied in run {0}")]
+    PlanAlreadyApplied(RunId),
+    /// An immediate purge was asked for without an interactive terminal.
+    #[error("purging before the default retention requires an interactive terminal")]
+    PurgeNeedsTty,
     #[error("audit log unavailable: {0}")]
     AuditUnavailable(String),
     #[error("rules: {0}")]
@@ -38,6 +44,8 @@ impl EngineError {
             EngineError::PendingApproval(_) => ErrorCode::PendingApproval,
             EngineError::ApprovalNeedsTty => ErrorCode::ApprovalNeedsTty,
             EngineError::ApprovalDenied => ErrorCode::ApprovalDenied,
+            EngineError::PlanAlreadyApplied(_) => ErrorCode::PlanAlreadyApplied,
+            EngineError::PurgeNeedsTty => ErrorCode::PurgeNeedsTty,
             EngineError::AuditUnavailable(_) => ErrorCode::AuditUnavailable,
             EngineError::Rules(_) => ErrorCode::Internal,
             EngineError::Port(PortError::PermissionDenied(_)) => ErrorCode::PermissionDenied,
@@ -49,6 +57,26 @@ impl EngineError {
 
     pub fn exit_code(&self) -> ExitCode {
         self.code().exit_code()
+    }
+
+    /// Placeholder values for the localized message of [`Self::code`]:
+    /// `command`, `detail`, and the values some messages name (`run_id`,
+    /// `hours`). Every surface renders engine errors with these.
+    pub fn message_args(&self) -> Vec<(&'static str, String)> {
+        let command = match self {
+            EngineError::NotImplemented(name) => (*name).to_owned(),
+            _ => String::new(),
+        };
+        let mut args = vec![("command", command), ("detail", self.to_string())];
+        match self {
+            EngineError::PlanAlreadyApplied(run_id) => args.push(("run_id", run_id.0.clone())),
+            EngineError::PurgeNeedsTty => args.push((
+                "hours",
+                crate::usecases::purge::DEFAULT_RETENTION_HOURS.to_string(),
+            )),
+            _ => {}
+        }
+        args
     }
 }
 
@@ -77,5 +105,19 @@ mod tests {
                 .code(),
             77
         );
+    }
+
+    #[test]
+    fn new_codes_and_message_args() {
+        let used = EngineError::PlanAlreadyApplied(RunId("run-1-0".into()));
+        assert_eq!(used.code(), ErrorCode::PlanAlreadyApplied);
+        assert_eq!(used.exit_code().code(), 1);
+        assert!(
+            used.message_args()
+                .contains(&("run_id", "run-1-0".to_owned()))
+        );
+        let tty = EngineError::PurgeNeedsTty;
+        assert_eq!(tty.code().code(), "purge_needs_tty");
+        assert!(tty.message_args().contains(&("hours", "72".to_owned())));
     }
 }
