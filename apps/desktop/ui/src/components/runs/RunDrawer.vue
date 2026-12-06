@@ -77,7 +77,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
           </div>
           <div>
             <dt class="text-muted">{{ t('runs.detail.approvedBy') }}</dt>
-            <dd class="mt-0.5 font-mono text-text">{{ detail.approved_by ?? t('runs.approvedUnknown') }}</dd>
+            <dd class="mt-0.5 font-mono text-text">{{
+                detail.approved_by === 'policy'
+                  ? t('runs.approvedByPolicy')
+                  : (detail.approved_by ?? t('runs.approvedUnknown'))
+              }}</dd>
           </div>
         </dl>
 

@@ -1,4 +1,12 @@
-import { History, House, ListChecks, ScanSearch, ShieldCheck, Stethoscope } from 'lucide-vue-next';
+import {
+  History,
+  House,
+  ListChecks,
+  ScanSearch,
+  Settings,
+  ShieldCheck,
+  Stethoscope,
+} from 'lucide-vue-next';
 import type { Component } from 'vue';
 
 export interface NavItem {
@@ -48,6 +56,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     key: 'system',
     labelKey: 'app.navGroups.system',
-    items: [{ name: 'doctor', to: '/doctor', labelKey: 'app.nav.doctor', icon: Stethoscope }],
+    items: [
+      { name: 'doctor', to: '/doctor', labelKey: 'app.nav.doctor', icon: Stethoscope },
+      { name: 'settings', to: '/settings', labelKey: 'app.nav.settings', icon: Settings },
+    ],
   },
 ];

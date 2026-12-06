@@ -71,6 +71,21 @@ beforeEach(() => {
 });
 
 describe('RunsPage', () => {
+  it('marks runs approved by the policy with an auto badge and says so in the detail', async () => {
+    const auto: RunSummary = { ...sampleRuns[0]!, id: 'run-auto', approved_by: 'policy' };
+    vi.mocked(listRuns).mockResolvedValue([auto, sampleRuns[1]!]);
+    vi.mocked(getRunDetail).mockResolvedValue({ ...sampleDetail, ...auto });
+    const wrapper = mount(RunsPage);
+    await flushPromises();
+    const rows = wrapper.findAll('tbody tr');
+    expect(rows[0]!.find('[data-testid="auto-badge"]').text()).toBe('auto');
+    expect(rows[1]!.find('[data-testid="auto-badge"]').exists()).toBe(false);
+
+    await rows[0]!.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('aside').text()).toContain('Approved by policy');
+  });
+
   it('opens the details as a drawer over the table without hiding any column', async () => {
     vi.mocked(listRuns).mockResolvedValue(sampleRuns);
     vi.mocked(getRunDetail).mockResolvedValue(sampleDetail);

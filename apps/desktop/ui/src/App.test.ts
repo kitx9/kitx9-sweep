@@ -107,7 +107,7 @@ describe('App shell', () => {
   it('groups the sidebar and marks the current page', async () => {
     const { wrapper } = await mountAt('/runs');
     const links = wrapper.findAll('nav a').map((a) => a.attributes('data-nav'));
-    expect(links).toEqual(['home', 'scan', 'plan', 'approve', 'runs', 'doctor']);
+    expect(links).toEqual(['home', 'scan', 'plan', 'approve', 'runs', 'doctor', 'settings']);
     expect(wrapper.find('[data-nav="runs"]').attributes('aria-current')).toBe('page');
     expect(wrapper.find('[data-nav="home"]').attributes('aria-current')).toBeUndefined();
     expect(wrapper.find('[data-testid="page-title"]').text()).toContain('Runs');

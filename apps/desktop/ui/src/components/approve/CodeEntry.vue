@@ -13,6 +13,15 @@ const props = defineProps<{
   attemptsLeft: number;
   locked: boolean;
   error: string | null;
+  /** Wording for other uses (the auto-approve switch); the plan wording by default. */
+  texts?: {
+    shown?: string;
+    help?: string;
+    submit?: string;
+    submitting?: string;
+    lockedTitle?: string;
+    lockedNext?: string;
+  };
 }>();
 const emit = defineEmits<{
   'update:modelValue': [value: string];
@@ -90,7 +99,7 @@ function setRef(i: number, el: unknown) {
 <template>
   <form class="flex flex-col items-center gap-5" @submit.prevent="complete && !disabled && emit('submit')">
     <div class="flex flex-col items-center gap-2">
-      <span class="text-caption text-muted">{{ t('approve.codeShown') }}</span>
+      <span class="text-caption text-muted">{{ texts?.shown ?? t('approve.codeShown') }}</span>
       <div class="rounded-card border border-line bg-surface-2 px-8 py-4">
         <span
           data-testid="shown-code"
@@ -99,7 +108,7 @@ function setRef(i: number, el: unknown) {
         >
       </div>
     </div>
-    <p class="max-w-md text-center text-body text-muted">{{ t('approve.codeHelp') }}</p>
+    <p class="max-w-md text-center text-body text-muted">{{ texts?.help ?? t('approve.codeHelp') }}</p>
 
     <div class="flex flex-col items-center gap-2">
       <span id="approve-code-label" class="text-body font-medium text-text">{{ t('approve.codeLabel') }}</span>
@@ -149,12 +158,16 @@ function setRef(i: number, el: unknown) {
       data-testid="locked"
       class="w-full rounded-control border border-danger bg-danger-soft px-4 py-3 text-body text-danger"
     >
-      <div class="font-semibold">{{ t('approve.lockedTitle') }}</div>
-      <p class="mt-1">{{ t('approve.lockedNext') }}</p>
+      <div class="font-semibold">{{ texts?.lockedTitle ?? t('approve.lockedTitle') }}</div>
+      <p class="mt-1">{{ texts?.lockedNext ?? t('approve.lockedNext') }}</p>
     </div>
 
     <Button type="submit" variant="primary" :disabled="disabled || !complete" :loading="submitting">
-      {{ submitting ? t('approve.approving') : t('approve.approve') }}
+      {{
+        submitting
+          ? (texts?.submitting ?? t('approve.approving'))
+          : (texts?.submit ?? t('approve.approve'))
+      }}
     </Button>
   </form>
 </template>
