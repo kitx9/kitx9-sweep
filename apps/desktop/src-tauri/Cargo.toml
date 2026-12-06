@@ -1,0 +1,44 @@
+[package]
+name = "kitx9-sweep-desktop"
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+publish = false
+
+[workspace]
+
+[lib]
+name = "kitx9_sweep_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+kitx9-sweep-core = { path = "../../../crates/kitx9-sweep-core" }
+kitx9-sweep-engine = { path = "../../../crates/kitx9-sweep-engine" }
+kitx9-sweep-platform = { path = "../../../crates/kitx9-sweep-platform" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+toml = "0.9"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+kitx9-sweep-engine = { path = "../../../crates/kitx9-sweep-engine", features = ["testing"] }
+kitx9-sweep-rules = { path = "../../../crates/kitx9-sweep-rules" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "z"
+panic = "abort"
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

@@ -1,6 +1,6 @@
 # Desktop app
 
-Status: planned · Priority: P3
+Status: in progress (scaffold and Scan view done) · Priority: P3
 
 A desktop app for people who do not use a terminal, in `apps/desktop/`, built with Tauri v2 so one code base
 serves macOS, Windows and Linux.

@@ -1,0 +1,97 @@
+{
+  "app": {
+    "title": "kitx9-sweep",
+    "nav": {
+      "scan": "Scan",
+      "plan": "Plan",
+      "approve": "Approve",
+      "runs": "Runs"
+    }
+  },
+  "scan": {
+    "title": "Scan",
+    "subtitle": "Read-only scan of cleanable caches, build artifacts, and old files.",
+    "rescan": "Rescan",
+    "scanning": "Scanning...",
+    "createPlan": "Create plan ({count})",
+    "creatingPlan": "Creating plan...",
+    "totalReclaimable": "Total reclaimable",
+    "selectedSummary": "{count} selected · {size}",
+    "estimateNote": "Sizes marked with ~ are estimates (clones, snapshots, or unread entries may change the actual figure).",
+    "searchPlaceholder": "Filter by path, rule, or reason...",
+    "allCategories": "All categories",
+    "allRisks": "All risks",
+    "loading": "Scanning disk for cleanable items...",
+    "empty": "Nothing to clean was found.",
+    "emptyFiltered": "No items match the current filters.",
+    "errorTitle": "Scan failed",
+    "retry": "Try again",
+    "columns": {
+      "select": "Select",
+      "path": "Item / Path",
+      "category": "Category",
+      "risk": "Risk",
+      "size": "Reclaimable",
+      "reason": "Reason & cost"
+    },
+    "heldBy": "Held by {processes}",
+    "explainButton": "Explain",
+    "userDataNote": "User data is never preselected."
+  },
+  "explain": {
+    "title": "Item details",
+    "close": "Close",
+    "loading": "Loading explanation...",
+    "path": "Path",
+    "rule": "Rule",
+    "risk": "Risk",
+    "reclaimable": "Reclaimable",
+    "logical": "Logical size",
+    "reason": "Why it matched",
+    "cost": "Cleanup cost",
+    "status": "Plan status",
+    "inPlan": "In plan {hash}",
+    "notInPlan": "Not in any saved plan",
+    "reasons": "Notes",
+    "heldBy": "Held by running processes",
+    "empty": "Select an item to inspect why it matched."
+  },
+  "risk": {
+    "regenerable": "Regenerable",
+    "redownload": "Redownload",
+    "user-data": "User data",
+    "protected": "Protected"
+  },
+  "category": {
+    "xcode": "Xcode",
+    "node": "Node.js",
+    "rust": "Rust",
+    "go": "Go",
+    "python": "Python",
+    "java": "Java",
+    "package-manager": "Package manager",
+    "containers": "Containers",
+    "simulators": "Simulators",
+    "browser": "Browser",
+    "app-cache": "App cache",
+    "system-cache": "System cache",
+    "logs": "Logs",
+    "temp": "Temp",
+    "project-build": "Project build",
+    "downloads": "Downloads",
+    "large-old": "Large & old",
+    "other": "Other"
+  },
+  "placeholder": {
+    "planTitle": "Plan",
+    "planBody": "The Plan view will be added in a follow-up task.",
+    "planHashLabel": "Created plan hash",
+    "approveTitle": "Approve",
+    "approveBody": "The Approve view will be added in a follow-up task.",
+    "runsTitle": "Runs",
+    "runsBody": "The Runs view will be added in a follow-up task."
+  },
+  "error": {
+    "unknown": "An unexpected error occurred."
+  }
+}

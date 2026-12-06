@@ -1,0 +1,38 @@
+//! Thin Tauri desktop shell wiring `kitx9_sweep_engine` and `kitx9_sweep_platform`
+//! into the desktop window.
+
+mod commands;
+mod lang;
+
+pub fn run() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .init();
+    // Release uses panic=abort: log the panic through tracing before aborting.
+    std::panic::set_hook(Box::new(|info| tracing::error!("panic: {info}")));
+
+    let engine = kitx9_sweep_platform::engine().expect("failed to initialize sweep engine");
+    let (resolved_lang, source) = lang::resolve();
+    tracing::info!(lang = %resolved_lang, source = %source.code(), "starting desktop app");
+
+    tauri::Builder::default()
+        .manage(commands::AppState::new(engine, resolved_lang))
+        .invoke_handler(tauri::generate_handler![
+            commands::get_language,
+            commands::scan,
+            commands::explain,
+            commands::create_plan,
+            commands::list_plans,
+            commands::get_plan,
+            commands::approve,
+            commands::apply,
+            commands::runs,
+            commands::undo,
+            commands::purge,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

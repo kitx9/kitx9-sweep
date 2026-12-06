@@ -1,0 +1,23 @@
+// Every #[tauri::command] is listed here and granted in capabilities/default.json
+// as `allow-<name-with-dashes>`.
+const COMMANDS: &[&str] = &[
+    "get_language",
+    "scan",
+    "explain",
+    "create_plan",
+    "list_plans",
+    "get_plan",
+    "approve",
+    "apply",
+    "runs",
+    "undo",
+    "purge",
+];
+
+fn main() {
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
+    )
+    .expect("failed to run tauri build");
+}
