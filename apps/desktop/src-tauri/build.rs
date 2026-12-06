@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "list_plans",
     "get_plan",
     "approve",
+    "approval_status",
     "apply",
     "runs",
     "undo",

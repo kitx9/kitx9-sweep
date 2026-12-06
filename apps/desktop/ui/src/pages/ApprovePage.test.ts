@@ -1,0 +1,194 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import type { ApplyReport, PlanView } from '../api/types.gen';
+
+vi.mock('../api/plans', () => ({
+  getPlan: vi.fn(),
+  listPlans: vi.fn(),
+  approvePlan: vi.fn(),
+  applyPlan: vi.fn(),
+}));
+vi.mock('../api/approval', () => ({ approvalStatus: vi.fn() }));
+vi.mock('../api/runs', () => ({ listRuns: vi.fn() }));
+
+import { approvalStatus } from '../api/approval';
+import { applyPlan, approvePlan, getPlan, listPlans } from '../api/plans';
+import { listRuns } from '../api/runs';
+import ApprovePage from './ApprovePage.vue';
+
+const HASH = 'abcd1234ef567890'.repeat(4);
+
+function plan(overrides: Partial<PlanView> = {}): PlanView {
+  const item = {
+    schema: 's',
+    category: 'go' as const,
+    bytes_logical: 100,
+    bytes_reclaimable: 100,
+    estimate: false,
+    held_by: [],
+    reason: 'r',
+    rule: 'go.x',
+    selected: true,
+    action: { kind: 'trash' as const },
+  };
+  return {
+    schema: 's',
+    plan_hash: HASH,
+    confirmation_code: 'ABCD',
+    created_at: Date.now(),
+    expires_at: Date.now() + 3_600_000,
+    totals: { items: 2, bytes_logical: 200, bytes_reclaimable: 200, estimate: false },
+    items: [
+      { ...item, id: 'a', path: '/safe', risk: 'regenerable', undoable: true },
+      { ...item, id: 'b', path: '/risky', risk: 'user-data', undoable: false },
+    ],
+    ...overrides,
+  };
+}
+
+async function mountPage(hash: string | null = HASH) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/approve', name: 'approve', component: ApprovePage },
+      { path: '/runs', name: 'runs', component: { template: '<div />' } },
+    ],
+  });
+  await router.push(hash ? { name: 'approve', query: { hash } } : { name: 'approve' });
+  await router.isReady();
+  const wrapper = mount(ApprovePage, { global: { plugins: [router] } });
+  await flushPromises();
+  return wrapper;
+}
+
+async function typeCode(wrapper: Awaited<ReturnType<typeof mountPage>>, value: string) {
+  const input = wrapper.get('[data-testid="code-input"]');
+  await input.setValue(value);
+  await wrapper.get('form').trigger('submit');
+  await flushPromises();
+}
+
+beforeEach(() => {
+  vi.mocked(getPlan).mockReset().mockResolvedValue(plan());
+  vi.mocked(listPlans).mockReset().mockResolvedValue([plan()]);
+  vi.mocked(approvePlan).mockReset();
+  vi.mocked(applyPlan).mockReset();
+  vi.mocked(listRuns).mockReset().mockResolvedValue([]);
+  vi.mocked(approvalStatus).mockReset().mockResolvedValue({ attempts_left: 3, locked: false });
+});
+
+describe('ApprovePage', () => {
+  it('shows the plan with not-undoable items first and a warning', async () => {
+    const w = await mountPage();
+    expect(w.get('[data-testid="short-hash"]').text()).toBe(HASH.slice(0, 12));
+    expect(w.find('[data-testid="irreversible-warning"]').exists()).toBe(true);
+    const rows = w.findAll('li[data-undoable]');
+    expect(rows[0].attributes('data-undoable')).toBe('false');
+    expect(w.get('[data-testid="shown-code"]').text()).toBe('ABCD');
+    expect((w.get('[data-testid="code-input"]').element as HTMLInputElement).value).toBe('');
+  });
+
+  it('wrong code clears the input and shows an inline error', async () => {
+    vi.mocked(approvePlan).mockRejectedValue({ code: 'approval_denied', message: 'no' });
+    vi.mocked(approvalStatus)
+      .mockResolvedValueOnce({ attempts_left: 3, locked: false })
+      .mockResolvedValueOnce({ attempts_left: 2, locked: false });
+    const w = await mountPage();
+    await typeCode(w, 'zzzz');
+    expect(approvePlan).toHaveBeenCalledWith(HASH, 'ZZZZ');
+    expect(w.get('[data-testid="code-error"]').text()).toContain('2');
+    expect((w.get('[data-testid="code-input"]').element as HTMLInputElement).value).toBe('');
+    expect(w.find('[data-testid="approved"]').exists()).toBe(false);
+  });
+
+  it('locks the plan after 3 wrong attempts', async () => {
+    vi.mocked(approvePlan).mockRejectedValue({ code: 'approval_denied', message: 'no' });
+    vi.mocked(approvalStatus)
+      .mockResolvedValueOnce({ attempts_left: 3, locked: false })
+      .mockResolvedValueOnce({ attempts_left: 2, locked: false })
+      .mockResolvedValueOnce({ attempts_left: 1, locked: false })
+      .mockResolvedValueOnce({ attempts_left: 0, locked: true });
+    const w = await mountPage();
+    await typeCode(w, 'AAAA');
+    await typeCode(w, 'BBBB');
+    await typeCode(w, 'CCCC');
+    expect(approvePlan).toHaveBeenCalledTimes(3);
+    expect(w.get('[data-testid="code-input"]').attributes('disabled')).toBeDefined();
+    expect(w.get('[data-testid="code-error"]').text()).toMatch(/lock/i);
+  });
+
+  it('starts locked after a reload when the backend says so', async () => {
+    vi.mocked(approvalStatus).mockResolvedValue({ attempts_left: 0, locked: true });
+    const w = await mountPage();
+    expect(w.get('[data-testid="code-input"]').attributes('disabled')).toBeDefined();
+    expect(w.find('[data-testid="locked"]').exists()).toBe(true);
+  });
+
+  it('cannot approve an expired plan', async () => {
+    vi.mocked(getPlan).mockResolvedValue(plan({ expires_at: Date.now() - 1000 }));
+    const w = await mountPage();
+    expect(w.get('[data-testid="blocked"]').text()).toMatch(/expired/i);
+    expect(w.find('[data-testid="code-input"]').exists()).toBe(false);
+  });
+
+  it('cannot approve an already applied plan', async () => {
+    vi.mocked(listRuns).mockResolvedValue([
+      { schema: 's', id: 'run-1', plan_hash: HASH, started_at: 1, status: 'completed', entries: [] },
+    ]);
+    const w = await mountPage();
+    expect(w.get('[data-testid="blocked"]').text()).toMatch(/already been applied/i);
+  });
+
+  it('approves, then applies and shows the report', async () => {
+    vi.mocked(approvePlan).mockResolvedValue({
+      schema: 's',
+      plan_hash: HASH,
+      by: 'gui',
+      at: Date.now(),
+      expires_at: Date.now() + 1000,
+    });
+    const report: ApplyReport = {
+      schema: 's',
+      run_id: 'run-42',
+      status: 'completed',
+      freed_now: 2048,
+      pending_trash: 4096,
+      skipped: [],
+    };
+    vi.mocked(applyPlan).mockResolvedValue(report);
+    const w = await mountPage();
+    await typeCode(w, 'abcd');
+    expect(approvePlan).toHaveBeenCalledWith(HASH, 'ABCD');
+    expect(w.get('[data-testid="approved"]').text()).toContain('gui');
+    expect(w.get('[data-testid="approved"]').text()).toMatch(/agent can now apply/i);
+
+    await w.get('[data-testid="approved"] button').trigger('click');
+    await flushPromises();
+    expect(applyPlan).toHaveBeenCalledWith(HASH);
+    const rep = w.get('[data-testid="report"]');
+    expect(rep.text()).toContain('run-42');
+    expect(rep.text()).toContain('2.0 KiB');
+    expect(rep.get('a').attributes('href')).toBe('/runs');
+  });
+
+  it('blocks paste and drop into the code input', async () => {
+    const w = await mountPage();
+    const input = w.get('[data-testid="code-input"]');
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    input.element.dispatchEvent(paste);
+    expect(paste.defaultPrevented).toBe(true);
+    const drop = new Event('drop', { bubbles: true, cancelable: true });
+    input.element.dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(true);
+    expect(input.attributes('autocomplete')).toBe('off');
+  });
+
+  it('lists pending plans when no hash is given', async () => {
+    const w = await mountPage(null);
+    expect(w.text()).toContain(HASH.slice(0, 12));
+    vi.mocked(listPlans).mockResolvedValue([]);
+    const empty = await mountPage(null);
+    expect(empty.find('[data-testid="approve-empty"]').exists()).toBe(true);
+  });
+});

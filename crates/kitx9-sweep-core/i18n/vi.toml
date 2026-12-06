@@ -191,6 +191,7 @@ config = "config file"  # TODO(vi)
 default = "default"  # TODO(vi)
 
 [approve]
+gui_locked = "Nhập sai mã quá nhiều lần. Kế hoạch này bị khóa cho đến khi khởi động lại ứng dụng."
 title = "Plan {hash}"  # TODO(vi)
 expires = "The plan expires in {duration}."  # TODO(vi)
 item = "  {size}  {risk}  {path}  ({action})"  # TODO(vi)

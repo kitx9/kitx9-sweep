@@ -41,11 +41,23 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    cannot approve. The TUI and desktop app approve by direct interaction.
    `kitx9-sweep agent …` and the MCP server have no approval path, and their
    code never receives an `Approver`.
+<<<<<<< HEAD
    TUI approval works like TTY approval: the Approve screen shows the code
    with the same prompt and the human types it. The code input starts empty
    and is never prefilled, three wrong codes lock the plan until the TUI
    restarts, and the approver exists only inside the Approve screen and
    records `by: tui`.
+=======
+   **GUI approval.** The desktop app approves only through its Approve page:
+   the user types the 4-character code shown for that plan, and the page
+   blocks paste, drop and autofill. The code is not a secret; it proves a
+   human read this plan, not that the caller is authenticated. The backend
+   counts wrong codes per plan hash in memory and locks the plan after 3
+   until the app restarts, so reloading the UI cannot reset the counter. The
+   webview is trusted code; a compromised webview could still call the
+   approve command, so the capability file grants one permission per
+   command and nothing broader. Touch ID is not used yet.
+>>>>>>> 0de59f3 (desktop: Approve page with code confirmation and backend lockout)
 3. **Exit 75** tells an agent to wait for a human instead of retrying in a
    tight loop or looking for workarounds.
 4. **Re-verification before every action**: identity (device, inode), size

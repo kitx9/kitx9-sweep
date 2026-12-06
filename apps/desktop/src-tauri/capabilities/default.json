@@ -12,6 +12,7 @@
     "allow-list-plans",
     "allow-get-plan",
     "allow-approve",
+    "allow-approval-status",
     "allow-apply",
     "allow-runs",
     "allow-undo",
