@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+Plan 25ad3148033e
+2 items, 4.5 GiB reclaimable (4.5 GiB on disk). Expires in 24 h 0 min.
+Not undoable (1): these run the owning tool's own cleanup command.
+     3.0 GiB Re-download  pnpm store prune
+Moved to the trash (1):
+     1.5 GiB Regenerable  ~/.npm/_cacache
+
+
+
+
+
+
+
+
+
+
+
+This plan was already applied (run run-1796515200000) and cannot be approved
+again.
+
+
+
+Esc back  ? help  q quit

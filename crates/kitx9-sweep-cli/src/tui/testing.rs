@@ -22,7 +22,9 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 
 use super::app::{App, AppEvent};
-use super::backend::{BackendResult, TuiBackend, plan_request_for};
+use super::backend::{
+    BackendResult, PlanView, TuiBackend, plan_request_for, plan_view_of, plan_views_of,
+};
 use super::theme::Theme;
 
 /// What the screens asked the backend to do.
@@ -105,6 +107,14 @@ impl TuiBackend for FakeBackend {
 
     fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport> {
         Ok(self.world.engine.purge(request)?)
+    }
+
+    fn plan_view(&self, hash: &PlanHash) -> BackendResult<PlanView> {
+        plan_view_of(&self.world.engine, hash)
+    }
+
+    fn plan_views(&self) -> BackendResult<Vec<PlanView>> {
+        plan_views_of(&self.world.engine)
     }
 }
 
