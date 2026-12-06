@@ -1,12 +1,13 @@
 //! End to end on a fixture home: scan -> plan -> apply (exit 75, not
 //! approved) -> approve on a real pseudo-terminal -> apply -> runs -> undo ->
 //! purge. Everything lives in a temp HOME, so no real file or state directory
-//! is touched.
+//! is touched, and `KITX9_SWEEP_TEST_TRASH_DIR` points the trash adapter at a
+//! directory in that HOME, so the real trash is never touched either.
 
 #![cfg(unix)]
 
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Output};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -48,7 +49,16 @@ impl Fixture {
             ("XDG_DATA_HOME", format!("{h}/.local/share")),
             ("TMPDIR", format!("{h}/tmp")),
             ("KITX9_SWEEP_CONFIG", format!("{h}/no-config.toml")),
+            (
+                "KITX9_SWEEP_TEST_TRASH_DIR",
+                self.trash().display().to_string(),
+            ),
         ]
+    }
+
+    /// The directory that stands in for the OS trash.
+    fn trash(&self) -> PathBuf {
+        self.home.join("test-trash")
     }
 
     fn run(&self, args: &[&str]) -> Output {
@@ -121,12 +131,6 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        // macOS moves the trashed directory to the user's Trash.
-        if let Some(name) = self.target.file_name()
-            && let Some(real_home) = std::env::var_os("HOME")
-        {
-            let _ = std::fs::remove_dir_all(Path::new(&real_home).join(".Trash").join(name));
-        }
         let _ = std::fs::remove_dir_all(&self.home);
     }
 }
@@ -216,7 +220,19 @@ fn scan_plan_approve_apply_runs_undo_purge() {
     );
     let out = fx.run(&["runs", "show", &run_id, "--json"]);
     assert_eq!(out.status.code(), Some(0));
-    assert_eq!(json(&out)["entries"].as_array().unwrap().len(), 1);
+    let detail = json(&out);
+    let entries = detail["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 1);
+    // The item went to the test trash, never to the real one, and the
+    // ticket records what landed there.
+    let trash_path = PathBuf::from(entries[0]["ticket"]["trash_path"].as_str().unwrap());
+    assert!(trash_path.starts_with(fx.trash()), "{detail}");
+    assert!(trash_path.exists());
+    assert!(
+        entries[0]["ticket"]["identity"]["inode"].is_u64(),
+        "{detail}"
+    );
+    assert_eq!(entries[0]["ticket"]["state"]["kind"], "in-trash");
 
     // undo: restores the files from the trash.
     let out = fx.run(&["undo", &run_id, "--json"]);
@@ -261,4 +277,31 @@ fn scan_plan_approve_apply_runs_undo_purge() {
         purge["freed_bytes"].as_u64().unwrap() >= 64 * 1024,
         "{purge}"
     );
+    let trash_dir = if cfg!(target_os = "linux") {
+        fx.trash().join("files")
+    } else {
+        fx.trash()
+    };
+    assert_eq!(
+        std::fs::read_dir(&trash_dir).unwrap().count(),
+        0,
+        "purge emptied what this test trashed"
+    );
+
+    // A second purge finds nothing left to do and logs nothing new.
+    let audit = fx.home.join(audit_path());
+    let before = std::fs::read_to_string(&audit).unwrap();
+    let out = fx.run(&["purge", "--json"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(json(&out)["purged_items"], 0);
+    assert_eq!(std::fs::read_to_string(&audit).unwrap(), before);
+}
+
+/// The audit log, relative to the fixture HOME.
+fn audit_path() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Library/Application Support/kitx9-sweep/audit.jsonl"
+    } else {
+        ".local/state/kitx9-sweep/audit.jsonl"
+    }
 }

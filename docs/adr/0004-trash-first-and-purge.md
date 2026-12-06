@@ -24,9 +24,41 @@ delete things kitx9-sweep never touched.
 * Native cleanup commands (`pnpm store prune`, …) bypass the trash, are not
   undoable, and plans mark them as such.
 
+## Amendment: file identity and per-entry state (2026-12-06)
+
+Trash names are reused. Once an item kitx9-sweep trashed is gone (the user
+emptied the trash, or restored it by hand), the user's own later trash can
+land under the same name, and a ticket's `trash_path` then names something
+kitx9-sweep never touched. So:
+
+* At trash time the ticket records the identity of what landed at
+  `trash_path`, read without following links: device and inode on macOS and
+  Linux, volume serial number and file index on Windows, plus size and mtime.
+* `undo` and `purge` compare that identity with what is at `trash_path` now.
+  On a mismatch they skip the entry with a reason and never restore or
+  delete it. They fail closed: a ticket with no recorded identity, or an
+  identity that cannot be read now, is never acted on.
+* Each trashed entry carries a state in the run: `in-trash`, `restored`,
+  `purged`, `gone` or `skipped` (with a reason). `undo` and `purge` save it
+  after every entry; restored, purged, gone and skipped entries are not
+  touched again. An unreadable identity is retried next time. `runs` reports
+  as `pending_trash` only entries still `in-trash`.
+* `purge` writes its audit record only after the identity check passes,
+  right before the delete; nothing is logged for entries that are gone or
+  skipped.
+* `apply` saves the run before its first item (as `failed`, until it
+  finishes) and after every entry, so a killed apply leaves a run that `undo`
+  and `purge` can use. Run ids are `run-<unix ms>-<8 hex digits>`, so two
+  applies in the same millisecond never share a run file.
+* These fields are in `run@2`. Runs written before (`run@1`) still load, but
+  their tickets have no identity, so `undo` and `purge` skip them; restore
+  those items from the OS trash by hand.
+
 ## Consequences
 
 * Mistakes are recoverable for at least the retention period.
+* `purge` can only delete an object kitx9-sweep itself moved to the trash,
+  never one that merely took over its name.
 * Reported savings are honest: nothing is counted as freed while it sits in
   the trash.
 * `emergency` mode, for a full disk, frees a reserve file first so the audit

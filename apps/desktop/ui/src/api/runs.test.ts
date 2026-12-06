@@ -48,6 +48,7 @@ it('undoRun invokes undo with runId', async () => {
     restored_count: 1,
     gone_count: 0,
     not_undoable_count: 0,
+    skipped_count: 0,
     failed_count: 0,
     entries: [],
   };
@@ -62,6 +63,8 @@ it('purgeTrash invokes purge', async () => {
     purged_items: 2,
     freed_bytes: 4096,
     skipped_young: 1,
+    skipped_identity: 0,
+    gone: 0,
   };
   vi.mocked(invoke).mockResolvedValue(report);
 

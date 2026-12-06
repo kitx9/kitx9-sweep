@@ -296,9 +296,34 @@ pub fn buffer_text(buf: &Buffer) -> String {
     out
 }
 
+/// Masks the random suffix of run ids (`run-<ms>-<8 hex>`) with `x`, so
+/// snapshots stay stable. The width is kept, so the layout is unchanged.
+fn mask_run_ids(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find("run-") {
+        out.push_str(&rest[..at + 4]);
+        rest = &rest[at + 4..];
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let suffix = rest.get(digits + 1..digits + 9);
+        let is_id = digits > 0
+            && rest[digits..].starts_with('-')
+            && suffix.is_some_and(|h| h.bytes().all(|b| b.is_ascii_hexdigit()));
+        if is_id {
+            out.push_str(&rest[..=digits]);
+            out.push_str("xxxxxxxx");
+            rest = &rest[digits + 9..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Compares `actual` with `snapshots/<name>.txt`. Run with
-/// `UPDATE_SNAPSHOTS=1` to write the file.
+/// `UPDATE_SNAPSHOTS=1` to write the file. Run id suffixes are masked.
 pub fn assert_snapshot(name: &str, actual: &str) {
+    let masked = mask_run_ids(actual);
+    let actual = masked.as_str();
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/tui/snapshots")
         .join(format!("{name}.txt"));

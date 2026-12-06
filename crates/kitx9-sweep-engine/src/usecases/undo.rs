@@ -1,8 +1,11 @@
 //! `undo`: restore what a run moved to the trash.
 
 use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
-use kitx9_sweep_core::{ExitCode, ItemId, RunId, RunOutcome, RunStatus};
+use kitx9_sweep_core::{
+    ExitCode, ItemId, RunId, RunOutcome, RunStatus, TicketSkipReason, TicketState,
+};
 
+use crate::usecases::ticket::TicketCheck;
 use crate::{Engine, EngineError, PortError};
 
 /// Outcome of attempting to undo one entry of a run.
@@ -10,12 +13,17 @@ use crate::{Engine, EngineError, PortError};
 pub enum UndoOutcome {
     /// The trashed item was restored to its original path.
     Restored,
+    /// An earlier undo already restored it.
+    AlreadyRestored,
     /// The trashed item is no longer in the trash (e.g. already purged or removed).
     Gone,
     /// Native cleanup commands cannot be undone.
     NotUndoable,
     /// The entry was skipped or failed during apply, so nothing was trashed.
     NothingToUndo,
+    /// Left in the trash: the object at the trash path is not provably the
+    /// one this run trashed.
+    Skipped { reason: TicketSkipReason },
     /// Restoring the item failed (e.g. original path is occupied or I/O error).
     Failed { detail: String },
 }
@@ -36,6 +44,7 @@ pub struct UndoReport {
     pub restored_count: u64,
     pub gone_count: u64,
     pub not_undoable_count: u64,
+    pub skipped_count: u64,
     pub failed_count: u64,
     pub entries: Vec<UndoEntry>,
 }
@@ -43,7 +52,10 @@ pub struct UndoReport {
 impl UndoReport {
     /// Returns `true` when at least one entry could not be restored.
     pub fn is_partial(&self) -> bool {
-        self.gone_count > 0 || self.failed_count > 0 || self.not_undoable_count > 0
+        self.gone_count > 0
+            || self.failed_count > 0
+            || self.not_undoable_count > 0
+            || self.skipped_count > 0
     }
 
     /// Exit code for this undo report: `0` on full restore, `3` on partial restore.
@@ -57,9 +69,15 @@ impl UndoReport {
 }
 
 impl Engine {
-    /// Restores every trashed entry of `run_id` in reverse order, writing an
-    /// audit record before each restore. Native commands cannot be undone and
-    /// are reported as [`UndoOutcome::NotUndoable`].
+    /// Restores every trashed entry of `run_id` in reverse order.
+    ///
+    /// An entry is restored only when the object at its trash path is the
+    /// one recorded at trash time (see [`TrashTicket`](kitx9_sweep_core::TrashTicket));
+    /// otherwise it is skipped and left where it is. The audit record is
+    /// written after that check and before the restore. Each entry's new
+    /// state is saved in the run at once, so entries restored, purged, gone
+    /// or skipped earlier are not touched again. Native commands cannot be
+    /// undone and are reported as [`UndoOutcome::NotUndoable`].
     pub fn undo(&self, run_id: &RunId) -> Result<UndoReport, EngineError> {
         let mut run = self.ports().state.load_run(run_id)?;
 
@@ -67,40 +85,76 @@ impl Engine {
         let mut restored_count = 0u64;
         let mut gone_count = 0u64;
         let mut not_undoable_count = 0u64;
+        let mut skipped_count = 0u64;
         let mut failed_count = 0u64;
 
-        for entry in run.entries.iter().rev() {
+        for idx in (0..run.entries.len()).rev() {
+            let entry = &run.entries[idx];
+            let (item_id, path) = (entry.item_id.clone(), entry.path.clone());
+            let mut new_state = None;
             let outcome = match &entry.outcome {
-                RunOutcome::Trashed { ticket } => {
-                    let record = AuditRecord {
-                        at: self.ports().clock.now(),
-                        event: AuditEvent::Undo {
-                            run_id: run.id.clone(),
-                            path: entry.path.clone(),
-                        },
-                    };
-                    self.ports()
-                        .audit
-                        .append(&record)
-                        .map_err(|e| EngineError::AuditUnavailable(e.to_string()))?;
+                RunOutcome::Trashed { ticket } => match &ticket.state {
+                    TicketState::Restored { .. } => UndoOutcome::AlreadyRestored,
+                    TicketState::Purged { .. } | TicketState::Gone { .. } => {
+                        gone_count += 1;
+                        UndoOutcome::Gone
+                    }
+                    TicketState::Skipped { reason, .. } => {
+                        skipped_count += 1;
+                        UndoOutcome::Skipped { reason: *reason }
+                    }
+                    TicketState::InTrash => {
+                        let now = self.ports().clock.now();
+                        match self.check_ticket(ticket) {
+                            TicketCheck::Gone => {
+                                gone_count += 1;
+                                new_state = Some(TicketState::Gone { at: now });
+                                UndoOutcome::Gone
+                            }
+                            TicketCheck::Skip(reason) => {
+                                skipped_count += 1;
+                                if reason != TicketSkipReason::IdentityUnreadable {
+                                    new_state = Some(TicketState::Skipped { at: now, reason });
+                                }
+                                UndoOutcome::Skipped { reason }
+                            }
+                            TicketCheck::Ours => {
+                                let record = AuditRecord {
+                                    at: now,
+                                    event: AuditEvent::Undo {
+                                        run_id: run.id.clone(),
+                                        path: path.clone(),
+                                    },
+                                };
+                                self.ports()
+                                    .audit
+                                    .append(&record)
+                                    .map_err(|e| EngineError::AuditUnavailable(e.to_string()))?;
 
-                    match self.ports().trash.restore(ticket) {
-                        Ok(()) => {
-                            restored_count += 1;
-                            UndoOutcome::Restored
-                        }
-                        Err(PortError::NotFound(_)) => {
-                            gone_count += 1;
-                            UndoOutcome::Gone
-                        }
-                        Err(e) => {
-                            failed_count += 1;
-                            UndoOutcome::Failed {
-                                detail: e.to_string(),
+                                match self.ports().trash.restore(ticket) {
+                                    Ok(()) => {
+                                        restored_count += 1;
+                                        new_state = Some(TicketState::Restored {
+                                            at: self.ports().clock.now(),
+                                        });
+                                        UndoOutcome::Restored
+                                    }
+                                    Err(PortError::NotFound(_)) => {
+                                        gone_count += 1;
+                                        new_state = Some(TicketState::Gone { at: now });
+                                        UndoOutcome::Gone
+                                    }
+                                    Err(e) => {
+                                        failed_count += 1;
+                                        UndoOutcome::Failed {
+                                            detail: e.to_string(),
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                }
+                },
                 RunOutcome::NativeCommandRan { .. } => {
                     not_undoable_count += 1;
                     UndoOutcome::NotUndoable
@@ -109,14 +163,21 @@ impl Engine {
                     UndoOutcome::NothingToUndo
                 }
             };
+            if let Some(state) = new_state
+                && let RunOutcome::Trashed { ticket } = &mut run.entries[idx].outcome
+            {
+                ticket.state = state;
+                self.ports().state.save_run(&run)?;
+            }
             entries.push(UndoEntry {
-                item_id: entry.item_id.clone(),
-                path: entry.path.clone(),
+                item_id,
+                path,
                 outcome,
             });
         }
 
-        let is_partial = gone_count > 0 || failed_count > 0 || not_undoable_count > 0;
+        let is_partial =
+            gone_count > 0 || failed_count > 0 || not_undoable_count > 0 || skipped_count > 0;
         let status = if !is_partial {
             run.status = RunStatus::Undone;
             RunStatus::Undone
@@ -135,6 +196,7 @@ impl Engine {
             restored_count,
             gone_count,
             not_undoable_count,
+            skipped_count,
             failed_count,
             entries,
         })
@@ -315,6 +377,92 @@ mod tests {
         ));
         assert_eq!(report.entries[1].outcome, UndoOutcome::Restored);
         assert!(w.fs.exists(Path::new("/home/u/.cache/ok")));
+    }
+
+    fn undo_records(w: &FakeWorld) -> usize {
+        w.audit
+            .records()
+            .iter()
+            .filter(|r| matches!(r.event, AuditEvent::Undo { .. }))
+            .count()
+    }
+
+    #[test]
+    fn reused_trash_name_is_never_restored() {
+        let w = FakeWorld::new();
+        let run = seed_trashed_run(&w, "run-006", &[("/home/u/.cache/pip", 64)]);
+        let RunOutcome::Trashed { ticket } = &run.entries[0].outcome else {
+            unreachable!()
+        };
+        // The trash was emptied and the user's own item took the name.
+        w.fs.remove_tree(Path::new(&ticket.trash_path));
+        w.fs.add_file(&ticket.trash_path, 5);
+
+        let report = w.engine.undo(&run.id).unwrap();
+        assert_eq!(report.restored_count, 0);
+        assert_eq!(report.skipped_count, 1);
+        assert_eq!(report.exit_code(), ExitCode::Partial);
+        assert_eq!(
+            report.entries[0].outcome,
+            UndoOutcome::Skipped {
+                reason: TicketSkipReason::IdentityMismatch
+            }
+        );
+        assert!(!w.fs.exists("/home/u/.cache/pip"));
+        assert!(w.fs.exists(&ticket.trash_path));
+        assert_eq!(undo_records(&w), 0, "nothing logged for a skip");
+    }
+
+    #[test]
+    fn identityless_ticket_is_never_restored() {
+        let w = FakeWorld::new();
+        let mut run = seed_trashed_run(&w, "run-007", &[("/home/u/.cache/a", 64)]);
+        if let RunOutcome::Trashed { ticket } = &mut run.entries[0].outcome {
+            ticket.identity = None;
+        }
+        w.state.save_run(&run).unwrap();
+        let report = w.engine.undo(&run.id).unwrap();
+        assert_eq!(
+            report.entries[0].outcome,
+            UndoOutcome::Skipped {
+                reason: TicketSkipReason::IdentityUnknown
+            }
+        );
+        assert!(!w.fs.exists("/home/u/.cache/a"));
+    }
+
+    #[test]
+    fn second_undo_skips_restored_entries() {
+        let w = FakeWorld::new();
+        let run = seed_trashed_run(
+            &w,
+            "run-008",
+            &[("/home/u/.cache/ok", 50), ("/home/u/.cache/occupied", 50)],
+        );
+        w.fs.add_file("/home/u/.cache/occupied", 10);
+        let first = w.engine.undo(&run.id).unwrap();
+        assert_eq!(first.restored_count, 1);
+        assert_eq!(undo_records(&w), 2);
+
+        // The user clears the way; the second undo restores only the rest.
+        w.fs.remove_tree(Path::new("/home/u/.cache/occupied"));
+        let second = w.engine.undo(&run.id).unwrap();
+        assert_eq!(second.restored_count, 1);
+        assert_eq!(second.status, RunStatus::Undone);
+        assert_eq!(second.exit_code(), ExitCode::Success);
+        assert_eq!(second.entries[1].outcome, UndoOutcome::AlreadyRestored);
+        assert_eq!(undo_records(&w), 3);
+        assert!(w.fs.exists("/home/u/.cache/occupied"));
+
+        let saved = w.state.load_run(&run.id).unwrap();
+        assert_eq!(saved.status, RunStatus::Undone);
+        assert_eq!(saved.pending_trash(), 0);
+        for e in &saved.entries {
+            let RunOutcome::Trashed { ticket } = &e.outcome else {
+                unreachable!()
+            };
+            assert!(matches!(ticket.state, TicketState::Restored { .. }));
+        }
     }
 
     #[test]

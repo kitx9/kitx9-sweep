@@ -10,7 +10,7 @@ use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
     ApplyReport, Item, Plan, PlanAction, PlanHash, PlanItem, Run, RunEntry, RunId, RunOutcome,
-    RunStatus,
+    RunStatus, Timestamp,
 };
 
 use crate::ports::{EntryKind, PortError, ToolInvocation};
@@ -51,30 +51,39 @@ impl Engine {
 
         let state_dir = self.ports().state.state_dir();
         let guard = self.guard(&state_dir, &[])?;
-        let mut run = Run::new(
-            RunId(format!("run-{}", now.unix_ms())),
-            plan.plan_hash.clone(),
-            now,
-        );
+        let mut run = Run::new(self.new_run_id(now), plan.plan_hash.clone(), now);
+        // Saved as failed until it finishes: an apply killed partway through
+        // leaves a run that undo and purge can use.
+        run.status = RunStatus::Failed;
         let mut freed_now = 0u64;
 
         self.audit(AuditEvent::RunStarted {
             run_id: run.id.clone(),
             plan_hash: plan.plan_hash.clone(),
         })?;
+        // No record of the run, no action.
+        self.ports().state.save_run(&run)?;
 
         for plan_item in &plan.items {
-            match self.apply_item(&guard, &run.id, plan_item, &mut freed_now) {
-                Ok(entry) => run.entries.push(entry),
-                Err(e) => {
-                    // The audit trail broke: stop, but keep what was done so
-                    // far undoable.
-                    run.status = RunStatus::Failed;
-                    run.finished_at = Some(self.ports().clock.now());
-                    let _ = self.ports().state.save_run(&run);
-                    return Err(e);
+            let result = self.apply_item(&guard, &run.id, plan_item, &mut freed_now);
+            let stop = match result {
+                Ok(entry) => {
+                    run.entries.push(entry);
+                    None
                 }
+                // The audit trail broke: stop, but keep what was done so far
+                // undoable.
+                Err(e) => Some(e),
+            };
+            if let Some(e) = stop {
+                run.finished_at = Some(self.ports().clock.now());
+                let _ = self.ports().state.save_run(&run);
+                return Err(e);
             }
+            // Every entry is on disk before the next item is touched. If the
+            // run cannot be recorded, stop: an untracked trash move could be
+            // neither undone nor purged.
+            self.ports().state.save_run(&run)?;
         }
 
         let skipped = run.entries.iter().any(|e| {
@@ -95,6 +104,25 @@ impl Engine {
             run_id: run.id.clone(),
         });
         Ok(ApplyReport::from_run(&run, freed_now))
+    }
+
+    /// A run id no stored run has: `run-<unix ms>-<8 hex digits>`. The time
+    /// prefix keeps ids readable and sortable; the suffix keeps two applies in
+    /// the same millisecond (in one process or two) apart.
+    fn new_run_id(&self, now: Timestamp) -> RunId {
+        let make = || RunId(format!("run-{}-{:08x}", now.unix_ms(), run_id_suffix()));
+        for _ in 0..16 {
+            let id = make();
+            if matches!(
+                self.ports().state.load_run(&id),
+                Err(PortError::NotFound(_))
+            ) {
+                return id;
+            }
+        }
+        // The store keeps answering with something other than "not found";
+        // saving the run will report that error.
+        make()
     }
 
     fn audit(&self, event: AuditEvent) -> Result<(), EngineError> {
@@ -239,12 +267,10 @@ impl Engine {
         if meta.kind == EntryKind::Link {
             return skip(SkipReason::Link);
         }
-        if let Some(p) = planned {
-            let now = &meta.identity;
-            if (p.device, p.inode, p.size, p.mtime) != (now.device, now.inode, now.size, now.mtime)
-            {
-                return skip(SkipReason::Changed);
-            }
+        if let Some(p) = planned
+            && !p.same_object(&meta.identity)
+        {
+            return skip(SkipReason::Changed);
         }
         // The plan file is untrusted, so the flag is only a hint: look inside
         // directories again. A walk that cannot finish counts as protected.
@@ -263,6 +289,18 @@ impl Engine {
             Err(_) => skip(SkipReason::Held),
         }
     }
+}
+
+/// 32 bits that differ between calls and between processes: a per-process
+/// counter mixed with std's randomly seeded hasher keys.
+fn run_id_suffix() -> u32 {
+    use std::hash::{BuildHasher, Hasher};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u64(COUNTER.fetch_add(1, Ordering::Relaxed));
+    h.finish() as u32
 }
 
 fn error_code(e: &PortError) -> String {
@@ -516,6 +554,102 @@ mod tests {
             &report.skipped[0].outcome,
             RunOutcome::Failed { code } if code == "native_only"
         ));
+    }
+
+    #[test]
+    fn apply_killed_midway_leaves_a_usable_run() {
+        let paths = ["/home/u/.cache/a", "/home/u/.cache/b", "/home/u/.cache/c"];
+        let (w, plan) = setup(&paths);
+        approve(&w, &plan);
+        // The process dies while moving the third item.
+        w.trash.panic_on(paths[2]);
+        let engine = w.engine.clone();
+        let crashed =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| engine.apply_plan(&plan)));
+        assert!(crashed.is_err());
+
+        let ids = w.state.list_runs().unwrap();
+        assert_eq!(ids.len(), 1, "the run was saved before the crash");
+        let run = w.state.load_run(&ids[0]).unwrap();
+        assert_eq!(run.status, RunStatus::Failed);
+        assert_eq!(run.finished_at, None);
+        assert_eq!(run.entries.len(), 2);
+        assert_eq!(run.pending_trash(), 2 * 4096);
+        assert_eq!(w.engine.list_runs().unwrap()[0].pending_trash, 2 * 4096);
+        assert!(w.fs.exists(paths[2]));
+
+        // Undo finds and restores what the killed apply trashed.
+        let undo = w.engine.undo(&run.id).unwrap();
+        assert_eq!(undo.restored_count, 2);
+        assert!(paths.iter().all(|p| w.fs.exists(p)));
+    }
+
+    #[test]
+    fn killed_apply_can_be_purged() {
+        let paths = ["/home/u/.cache/a", "/home/u/.cache/b"];
+        let (w, plan) = setup(&paths);
+        approve(&w, &plan);
+        w.trash.panic_on(paths[1]);
+        let engine = w.engine.clone();
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| engine.apply_plan(&plan)));
+        w.clock.advance_hours(80);
+        let report = w
+            .engine
+            .purge(&crate::usecases::purge::PurgeRequest::default())
+            .unwrap();
+        assert_eq!(report.purged_items, 1);
+        assert_eq!(w.trash.purged()[0].original_path, paths[0]);
+    }
+
+    #[test]
+    fn run_is_saved_before_the_first_item() {
+        let (w, plan) = setup(&[PATH]);
+        approve(&w, &plan);
+        w.trash.panic_on(PATH);
+        let engine = w.engine.clone();
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| engine.apply_plan(&plan)));
+        let ids = w.state.list_runs().unwrap();
+        assert_eq!(ids.len(), 1);
+        let run = w.state.load_run(&ids[0]).unwrap();
+        assert_eq!(run.status, RunStatus::Failed);
+        assert!(run.entries.is_empty());
+    }
+
+    #[test]
+    fn trashed_entries_record_identity_at_the_trash_path() {
+        let (w, plan) = setup(&[PATH]);
+        approve(&w, &plan);
+        let report = w.engine.apply_plan(&plan).unwrap();
+        let run = w.state.load_run(&report.run_id).unwrap();
+        let RunOutcome::Trashed { ticket } = &run.entries[0].outcome else {
+            panic!("{:?}", run.entries[0].outcome)
+        };
+        let at_trash =
+            w.fs.symlink_metadata(Path::new(&ticket.trash_path))
+                .unwrap()
+                .identity;
+        assert_eq!(ticket.identity, Some(at_trash));
+        assert!(ticket.is_in_trash());
+        assert_eq!(run.schema, "kitx9-sweep/run@2");
+    }
+
+    #[test]
+    fn two_runs_in_the_same_millisecond_get_distinct_ids() {
+        let (w, plan) = setup(&["/home/u/.cache/a"]);
+        approve(&w, &plan);
+        // The clock does not move between the two applies.
+        let first = w.engine.apply_plan(&plan).unwrap();
+        let second = w.engine.apply_plan(&plan).unwrap();
+        assert_ne!(first.run_id, second.run_id);
+        let prefix = format!("run-{}-", w.clock.now().unix_ms());
+        assert!(first.run_id.0.starts_with(&prefix), "{}", first.run_id);
+        assert!(second.run_id.0.starts_with(&prefix), "{}", second.run_id);
+        assert_eq!(w.state.list_runs().unwrap().len(), 2);
+
+        let ids: std::collections::HashSet<_> = (0..1000)
+            .map(|_| w.engine.new_run_id(w.clock.now()))
+            .collect();
+        assert_eq!(ids.len(), 1000);
     }
 
     #[test]

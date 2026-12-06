@@ -203,7 +203,10 @@
       "entryGone": "Không còn trong thùng rác",
       "entryNotUndoable": "Không thể hoàn tác",
       "entryNothing": "Không có gì để hoàn tác",
-      "entryFailed": "Thất bại: {detail}"
+      "entryFailed": "Thất bại: {detail}",
+      "entryAlreadyRestored": "Đã khôi phục trước đó",
+      "entryLeftInTrash": "Để lại trong thùng rác: không phải mục lần chạy này đã chuyển vào",
+      "leftInTrash": "Để lại trong thùng rác: {count}"
     },
     "purge": {
       "dialogTitle": "Xóa vĩnh viễn các mục trong thùng rác",
@@ -219,6 +222,7 @@
       "resultPurged": "Đã xóa vĩnh viễn {items} mục và giải phóng {bytes}.",
       "resultNothing": "Không có mục nào trong thùng rác đủ điều kiện để xóa vĩnh viễn.",
       "resultSkippedYoung": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
+      "resultSkippedIdentity": "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào.",
       "dismiss": "Đóng"
     }
   },

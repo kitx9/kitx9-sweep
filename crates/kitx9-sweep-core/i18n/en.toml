@@ -189,6 +189,10 @@ entry_trashed = "  [trashed] {path} ({size})"
 entry_native = "  [native exit={exit_status}] {path}"
 entry_skipped = "  [skipped: {reason}] {path}"
 entry_failed = "  [failed: {code}] {path}"
+entry_restored = "  [restored] {path} ({size})"
+entry_purged = "  [purged] {path} ({size})"
+entry_gone = "  [no longer in the trash] {path}"
+entry_left = "  [left in the trash: {reason}] {path}"
 
 [undo]
 heading = "Undo run {run_id}: {status}"
@@ -197,12 +201,21 @@ entry_gone = "  [gone] {path}"
 entry_not_undoable = "  [not undoable] {path}"
 entry_nothing = "  [skipped] {path}"
 entry_failed = "  [failed: {detail}] {path}"
-summary = "Restored: {restored}, gone: {gone}, not undoable: {not_undoable}, failed: {failed}"
+entry_already_restored = "  [already restored] {path}"
+entry_left = "  [left in the trash: {reason}] {path}"
+summary = "Restored: {restored}, gone: {gone}, not undoable: {not_undoable}, left in the trash: {skipped}, failed: {failed}"
 
 [purge]
 summary = "Purged {items} item(s), freed {bytes}."
 skipped_young = "Skipped {count} item(s) still within the retention period."
 nothing = "No trashed items are eligible to purge."
+skipped_identity = "Left {count} item(s) in the trash: they are not provably the ones kitx9-sweep moved there."
+gone = "{count} item(s) were no longer in the trash."
+
+[ticket_skip]
+identity_mismatch = "the item there now is not the one kitx9-sweep moved"
+identity_unknown = "no file identity was recorded"
+identity_unreadable = "its file identity cannot be read"
 
 [lang_source]
 flag = "--lang flag"

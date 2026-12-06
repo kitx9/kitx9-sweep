@@ -7,8 +7,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 
-use kitx9_sweep_core::{Timestamp, TrashTicket};
-use kitx9_sweep_engine::ports::{PortError, PortResult, Trash};
+use kitx9_sweep_core::{FileIdentity, Timestamp, TrashTicket};
+use kitx9_sweep_engine::ports::{FileSystem, PortError, PortResult, Trash};
 
 use crate::common::env::env_path;
 
@@ -16,8 +16,38 @@ use crate::common::env::env_path;
 const MAX_COLLISION_ATTEMPTS: u32 = 100_000;
 
 /// freedesktop.org trash (`$XDG_DATA_HOME/Trash`, per-volume `.Trash-$uid`).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NativeTrash;
+///
+/// With a root (tests only, see
+/// [`TEST_TRASH_DIR_ENV`](crate::common::env::TEST_TRASH_DIR_ENV)), every item
+/// goes to a freedesktop trash in that directory instead, whatever its volume.
+#[derive(Debug, Clone, Default)]
+pub struct NativeTrash {
+    root: Option<PathBuf>,
+}
+
+impl NativeTrash {
+    /// A trash directory standing in for the user's trash, for tests.
+    pub fn with_root(root: impl Into<PathBuf>) -> Self {
+        Self {
+            root: Some(root.into()),
+        }
+    }
+
+    /// The user's trash (the default), or the test trash directory when
+    /// `KITX9_SWEEP_TEST_TRASH_DIR` is set.
+    pub fn from_env() -> Self {
+        crate::common::env::test_trash_dir().map_or_else(Self::default, Self::with_root)
+    }
+}
+
+/// Identity of the object at `path`, read the same way the file system port
+/// reads it, or `None` when it cannot be read.
+fn identity_at(path: &Path) -> Option<FileIdentity> {
+    super::fs::NativeFileSystem
+        .symlink_metadata(path)
+        .ok()
+        .map(|m| m.identity)
+}
 
 /// Resolved destination trash directory and optional mount topdir for relative
 /// `.trashinfo` `Path=` encoding.
@@ -450,12 +480,14 @@ fn move_to_trash_in_target(
 
         match rename_noreplace(abs_path, &dest_file) {
             Ok(()) => {
-                return Ok(TrashTicket {
-                    original_path: abs_path.display().to_string(),
-                    trash_path: dest_file.display().to_string(),
-                    trashed_at: now,
+                let mut ticket = TrashTicket::new(
+                    abs_path.display().to_string(),
+                    dest_file.display().to_string(),
+                    now,
                     bytes_reclaimable,
-                });
+                );
+                ticket.identity = identity_at(&dest_file);
+                return Ok(ticket);
             }
             Err(e) if e.kind() == ErrorKind::AlreadyExists => {
                 let _ = fs::remove_file(&info_file);
@@ -527,7 +559,13 @@ impl Trash for NativeTrash {
         let abs_path = normalize_no_follow(path)?;
         // Use `lstat` only: symlinks are trashed as the link itself.
         let meta = fs::symlink_metadata(&abs_path).map_err(|e| map_err(&abs_path, e))?;
-        let target = select_trash_target(&abs_path, meta.dev())?;
+        let target = match &self.root {
+            Some(root) => TrashTarget {
+                trash_dir: root.clone(),
+                topdir: None,
+            },
+            None => select_trash_target(&abs_path, meta.dev())?,
+        };
         move_to_trash_in_target(&abs_path, &target, now, bytes_reclaimable)
     }
 
@@ -678,8 +716,11 @@ mod tests {
         fs::write(&file, vec![b'a'; 8192]).unwrap();
 
         let ts = Timestamp::from_unix_ms(1_735_689_600_000); // 2025-01-01T00:00:00Z
-        let ticket =
-            with_xdg_data_home(&xdg, || NativeTrash.move_to_trash(&file, ts, 8192).unwrap());
+        let ticket = with_xdg_data_home(&xdg, || {
+            NativeTrash::default()
+                .move_to_trash(&file, ts, 8192)
+                .unwrap()
+        });
 
         assert!(!file.exists());
         assert_eq!(ticket.original_path, file.display().to_string());
@@ -729,9 +770,9 @@ mod tests {
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
         let (t1, t2, t3) = with_xdg_data_home(&xdg, || {
             (
-                NativeTrash.move_to_trash(&a, ts, 3).unwrap(),
-                NativeTrash.move_to_trash(&b, ts, 3).unwrap(),
-                NativeTrash.move_to_trash(&c, ts, 5).unwrap(),
+                NativeTrash::default().move_to_trash(&a, ts, 3).unwrap(),
+                NativeTrash::default().move_to_trash(&b, ts, 3).unwrap(),
+                NativeTrash::default().move_to_trash(&c, ts, 5).unwrap(),
             )
         });
 
@@ -771,13 +812,16 @@ mod tests {
         fs::write(dir.join("data.bin"), b"payload").unwrap();
 
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
-        let ticket =
-            with_xdg_data_home(&xdg, || NativeTrash.move_to_trash(&dir, ts, 4096).unwrap());
+        let ticket = with_xdg_data_home(&xdg, || {
+            NativeTrash::default()
+                .move_to_trash(&dir, ts, 4096)
+                .unwrap()
+        });
         let info_path = info_path_for_trash_path(Path::new(&ticket.trash_path)).unwrap();
         assert!(!dir.exists());
         assert!(info_path.exists());
 
-        NativeTrash.restore(&ticket).unwrap();
+        NativeTrash::default().restore(&ticket).unwrap();
 
         assert_eq!(fs::read(dir.join("data.bin")).unwrap(), b"payload");
         assert!(!Path::new(&ticket.trash_path).exists());
@@ -792,11 +836,13 @@ mod tests {
         fs::write(&file, "original").unwrap();
 
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
-        let ticket = with_xdg_data_home(&xdg, || NativeTrash.move_to_trash(&file, ts, 8).unwrap());
+        let ticket = with_xdg_data_home(&xdg, || {
+            NativeTrash::default().move_to_trash(&file, ts, 8).unwrap()
+        });
 
         // Case 1: regular file occupies original path.
         fs::write(&file, "replacement").unwrap();
-        let err = NativeTrash.restore(&ticket).unwrap_err();
+        let err = NativeTrash::default().restore(&ticket).unwrap_err();
         assert!(matches!(err, PortError::Io(_)), "{err:?}");
         assert_eq!(fs::read_to_string(&file).unwrap(), "replacement");
         assert!(Path::new(&ticket.trash_path).exists());
@@ -804,7 +850,7 @@ mod tests {
         // Case 2: dangling symlink occupies original path.
         fs::remove_file(&file).unwrap();
         symlink("/nonexistent/kitx9-sweep/target", &file).unwrap();
-        let err = NativeTrash.restore(&ticket).unwrap_err();
+        let err = NativeTrash::default().restore(&ticket).unwrap_err();
         assert!(matches!(err, PortError::Io(_)), "{err:?}");
         assert!(
             fs::symlink_metadata(&file)
@@ -831,13 +877,15 @@ mod tests {
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
         let (ticket, other_ticket) = with_xdg_data_home(&xdg, || {
             (
-                NativeTrash.move_to_trash(&dir, ts, 16_384).unwrap(),
-                NativeTrash.move_to_trash(&other, ts, 4).unwrap(),
+                NativeTrash::default()
+                    .move_to_trash(&dir, ts, 16_384)
+                    .unwrap(),
+                NativeTrash::default().move_to_trash(&other, ts, 4).unwrap(),
             )
         });
         let info_path = info_path_for_trash_path(Path::new(&ticket.trash_path)).unwrap();
 
-        let freed = NativeTrash.purge(&ticket).unwrap();
+        let freed = NativeTrash::default().purge(&ticket).unwrap();
         assert!(
             freed >= 16_384,
             "expected >= 16384 freed bytes, got {freed}"
@@ -867,7 +915,9 @@ mod tests {
         symlink(&target_dir, &link).unwrap();
 
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
-        let ticket = with_xdg_data_home(&xdg, || NativeTrash.move_to_trash(&link, ts, 0).unwrap());
+        let ticket = with_xdg_data_home(&xdg, || {
+            NativeTrash::default().move_to_trash(&link, ts, 0).unwrap()
+        });
 
         // The symlink moved into trash, while the target directory is untouched.
         assert!(fs::symlink_metadata(&link).is_err());
@@ -880,7 +930,7 @@ mod tests {
         assert_eq!(fs::read_to_string(&target_file).unwrap(), "must survive");
 
         // Purging the trashed symlink removes only the link, never the target.
-        NativeTrash.purge(&ticket).unwrap();
+        NativeTrash::default().purge(&ticket).unwrap();
         assert!(fs::symlink_metadata(&ticket.trash_path).is_err());
         assert_eq!(fs::read_to_string(&target_file).unwrap(), "must survive");
     }
@@ -898,8 +948,10 @@ mod tests {
         symlink(&outside, dir.join("escape")).unwrap();
 
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
-        let ticket = with_xdg_data_home(&xdg, || NativeTrash.move_to_trash(&dir, ts, 0).unwrap());
-        NativeTrash.purge(&ticket).unwrap();
+        let ticket = with_xdg_data_home(&xdg, || {
+            NativeTrash::default().move_to_trash(&dir, ts, 0).unwrap()
+        });
+        NativeTrash::default().purge(&ticket).unwrap();
 
         assert_eq!(
             fs::read_to_string(outside.join("keep.txt")).unwrap(),
@@ -921,7 +973,9 @@ mod tests {
 
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
         let err = with_xdg_data_home(&xdg, || {
-            NativeTrash.move_to_trash(&file, ts, 4).unwrap_err()
+            NativeTrash::default()
+                .move_to_trash(&file, ts, 4)
+                .unwrap_err()
         });
         assert!(matches!(err, PortError::IsLink(_)), "{err:?}");
         assert!(file.exists());
@@ -955,7 +1009,7 @@ mod tests {
         );
 
         // Restore and purge work identically for topdir trash tickets.
-        NativeTrash.restore(&ticket).unwrap();
+        NativeTrash::default().restore(&ticket).unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "mount-data");
     }
 
@@ -998,22 +1052,24 @@ mod tests {
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
 
         let err = with_xdg_data_home(&xdg, || {
-            NativeTrash.move_to_trash(&missing, ts, 0).unwrap_err()
+            NativeTrash::default()
+                .move_to_trash(&missing, ts, 0)
+                .unwrap_err()
         });
         assert!(matches!(err, PortError::NotFound(_)), "{err:?}");
 
-        let fake_ticket = TrashTicket {
-            original_path: missing.display().to_string(),
-            trash_path: xdg.join("Trash/files/missing").display().to_string(),
-            trashed_at: ts,
-            bytes_reclaimable: 0,
-        };
+        let fake_ticket = TrashTicket::new(
+            missing.display().to_string(),
+            xdg.join("Trash/files/missing").display().to_string(),
+            ts,
+            0,
+        );
         assert!(matches!(
-            NativeTrash.restore(&fake_ticket),
+            NativeTrash::default().restore(&fake_ticket),
             Err(PortError::NotFound(_))
         ));
         assert!(matches!(
-            NativeTrash.purge(&fake_ticket),
+            NativeTrash::default().purge(&fake_ticket),
             Err(PortError::NotFound(_))
         ));
     }
@@ -1039,9 +1095,11 @@ mod tests {
 
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
         let ticket = with_xdg_data_home(&xdg, || {
-            NativeTrash.move_to_trash(&dir, ts, own_alloc).unwrap()
+            NativeTrash::default()
+                .move_to_trash(&dir, ts, own_alloc)
+                .unwrap()
         });
-        let freed = NativeTrash.purge(&ticket).unwrap();
+        let freed = NativeTrash::default().purge(&ticket).unwrap();
         assert_eq!(freed, own_alloc + dir_alloc);
         assert!(external.exists());
     }
@@ -1059,15 +1117,44 @@ mod tests {
         fs::write(&file, "data").unwrap();
 
         let ts = Timestamp::from_unix_ms(1_735_689_600_000);
-        let ticket = with_xdg_data_home(&xdg, || NativeTrash.move_to_trash(&file, ts, 4).unwrap());
+        let ticket = with_xdg_data_home(&xdg, || {
+            NativeTrash::default().move_to_trash(&file, ts, 4).unwrap()
+        });
 
         // Replace the original parent directory with a symlink.
         fs::remove_dir(&parent).unwrap();
         symlink(&elsewhere, &parent).unwrap();
 
-        let err = NativeTrash.restore(&ticket).unwrap_err();
+        let err = NativeTrash::default().restore(&ticket).unwrap_err();
         assert!(matches!(err, PortError::IsLink(_)), "{err:?}");
         assert!(Path::new(&ticket.trash_path).exists());
         assert!(!elsewhere.join("item.txt").exists());
+    }
+
+    #[test]
+    fn test_root_holds_the_trash_and_tickets_record_identity() {
+        let tmp = TempDir::new("test-root");
+        let root = tmp.path().join("test-trash");
+        let file = tmp.path().join("work/pip");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, b"cache").unwrap();
+        let ts = Timestamp::from_unix_ms(1_735_689_600_000);
+
+        let trash = NativeTrash::with_root(&root);
+        let ticket = trash.move_to_trash(&file, ts, 5).unwrap();
+        let landed = PathBuf::from(&ticket.trash_path);
+        assert!(
+            landed.starts_with(root.join("files")),
+            "{}",
+            ticket.trash_path
+        );
+        assert!(info_path_for_trash_path(&landed).unwrap().exists());
+
+        let meta = fs::symlink_metadata(&landed).unwrap();
+        let identity = ticket.identity.expect("identity recorded at trash time");
+        assert_eq!((identity.device, identity.inode), (meta.dev(), meta.ino()));
+
+        trash.restore(&ticket).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"cache");
     }
 }

@@ -44,6 +44,42 @@
     "entries"
   ],
   "$defs": {
+    "FileIdentity": {
+      "description": "Identity of a file system object, recorded at scan time and re-checked\nright before any action.\n\nOn macOS and Linux `device`/`inode` are `st_dev`/`st_ino`. On Windows they\nare the volume serial number and the file index.",
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "inode": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "mtime": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "nlink": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "device",
+        "inode",
+        "nlink",
+        "size",
+        "mtime"
+      ]
+    },
     "ItemId": {
       "description": "Short stable id of an item within a scan, derived from its path.",
       "type": "string"
@@ -135,7 +171,7 @@
       ]
     },
     "RunId": {
-      "description": "Run id: unique per apply, sortable by start time.",
+      "description": "Run id: unique per apply, sortable by start time. The form is\n`run-<unix ms>-<suffix>`; the suffix keeps two applies started in the same\nmillisecond apart.",
       "type": "string"
     },
     "RunStatus": {
@@ -144,7 +180,6 @@
           "type": "string",
           "enum": [
             "completed",
-            "failed",
             "undone"
           ]
         },
@@ -152,6 +187,11 @@
           "description": "Some items were skipped or failed (exit code 3).",
           "type": "string",
           "const": "partial"
+        },
+        {
+          "description": "The apply stopped early. A run is saved as failed before its first\nitem and gets its real status when it finishes, so an apply that was\nkilled leaves a failed run whose trashed entries undo and purge can\nstill use.",
+          "type": "string",
+          "const": "failed"
         }
       ]
     },
@@ -185,13 +225,129 @@
         }
       ]
     },
+    "TicketSkipReason": {
+      "description": "Why undo or purge left a trashed entry alone.",
+      "oneOf": [
+        {
+          "description": "The object at `trash_path` is not the one that was trashed (the name\nwas reused, or the item was replaced or changed).",
+          "type": "string",
+          "const": "identity-mismatch"
+        },
+        {
+          "description": "The ticket records no identity (written before identities were\nrecorded, or unreadable at trash time).",
+          "type": "string",
+          "const": "identity-unknown"
+        },
+        {
+          "description": "The identity at `trash_path` could not be read now. Not final: the\nentry stays in the trash and is tried again next time.",
+          "type": "string",
+          "const": "identity-unreadable"
+        }
+      ]
+    },
+    "TicketState": {
+      "description": "Lifecycle of a trash ticket after `apply`.",
+      "oneOf": [
+        {
+          "description": "Still in the trash, as far as this tool knows.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "in-trash"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Moved back to `original_path` by `undo`.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "kind": {
+              "type": "string",
+              "const": "restored"
+            }
+          },
+          "required": [
+            "kind",
+            "at"
+          ]
+        },
+        {
+          "description": "Deleted for good by `purge`.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "freed_bytes": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "purged"
+            }
+          },
+          "required": [
+            "kind",
+            "at",
+            "freed_bytes"
+          ]
+        },
+        {
+          "description": "Nothing was at `trash_path` any more (the user emptied the trash or\nrestored it by hand).",
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "kind": {
+              "type": "string",
+              "const": "gone"
+            }
+          },
+          "required": [
+            "kind",
+            "at"
+          ]
+        },
+        {
+          "description": "Something else is at `trash_path`, or the ticket has no identity:\nnever restored or purged.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "kind": {
+              "type": "string",
+              "const": "skipped"
+            },
+            "reason": {
+              "$ref": "#/$defs/TicketSkipReason"
+            }
+          },
+          "required": [
+            "kind",
+            "at",
+            "reason"
+          ]
+        }
+      ]
+    },
     "Timestamp": {
       "description": "Milliseconds since the Unix epoch, UTC.",
       "type": "integer",
       "format": "int64"
     },
     "TrashTicket": {
-      "description": "Where a trashed item went, so it can be restored or purged. Purge only\never touches locations recorded in a ticket.",
+      "description": "Where a trashed item went, so it can be restored or purged. Purge only\never touches locations recorded in a ticket.\n\n`identity` is read at `trash_path` right after the move. Undo and purge\nact only when the object at `trash_path` still has this identity: trash\nnames are reused, so the name alone may now belong to something the user\ntrashed later. A ticket without an identity is never acted on.",
       "type": "object",
       "properties": {
         "bytes_reclaimable": {
@@ -199,8 +355,25 @@
           "format": "uint64",
           "minimum": 0
         },
+        "identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "original_path": {
           "type": "string"
+        },
+        "state": {
+          "description": "What undo and purge have done with this ticket since.",
+          "$ref": "#/$defs/TicketState",
+          "default": {
+            "kind": "in-trash"
+          }
         },
         "trash_path": {
           "type": "string"

@@ -5,7 +5,7 @@ Freed now: 3.0 GiB
 Moved to trash (pending): 1.5 GiB
 Skipped items: 0
 
-Run: run-1796515200000
+Run: run-1796515200000-xxxxxxxx
 Press r to open the Runs screen.
 
 

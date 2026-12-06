@@ -141,7 +141,7 @@
       ]
     },
     "RunId": {
-      "description": "Run id: unique per apply, sortable by start time.",
+      "description": "Run id: unique per apply, sortable by start time. The form is\n`run-<unix ms>-<suffix>`; the suffix keeps two applies started in the same\nmillisecond apart.",
       "type": "string"
     },
     "RunStatus": {
@@ -150,7 +150,6 @@
           "type": "string",
           "enum": [
             "completed",
-            "failed",
             "undone"
           ]
         },
@@ -158,6 +157,11 @@
           "description": "Some items were skipped or failed (exit code 3).",
           "type": "string",
           "const": "partial"
+        },
+        {
+          "description": "The apply stopped early. A run is saved as failed before its first\nitem and gets its real status when it finishes, so an apply that was\nkilled leaves a failed run whose trashed entries undo and purge can\nstill use.",
+          "type": "string",
+          "const": "failed"
         }
       ]
     },

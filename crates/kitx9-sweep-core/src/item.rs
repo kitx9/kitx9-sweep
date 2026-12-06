@@ -82,6 +82,17 @@ pub struct FileIdentity {
     pub mtime: Timestamp,
 }
 
+impl FileIdentity {
+    /// Whether `other` is the same object, unchanged: same device and inode
+    /// (volume serial and file index on Windows), same size and mtime. The
+    /// link count is ignored, since a hard link elsewhere does not change
+    /// the object itself.
+    pub fn same_object(&self, other: &FileIdentity) -> bool {
+        (self.device, self.inode, self.size, self.mtime)
+            == (other.device, other.inode, other.size, other.mtime)
+    }
+}
+
 /// One cleanable location found by a scan.
 ///
 /// Text is stored as message keys (`reason_key`, `cost_key`), never as

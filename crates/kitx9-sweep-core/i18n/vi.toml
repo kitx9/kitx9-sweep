@@ -188,6 +188,10 @@ entry_trashed = "  [trashed] {path} ({size})"  # TODO(vi)
 entry_native = "  [native exit={exit_status}] {path}"  # TODO(vi)
 entry_skipped = "  [skipped: {reason}] {path}"  # TODO(vi)
 entry_failed = "  [failed: {code}] {path}"  # TODO(vi)
+entry_restored = "  [đã khôi phục] {path} ({size})"
+entry_purged = "  [đã xóa vĩnh viễn] {path} ({size})"
+entry_gone = "  [không còn trong thùng rác] {path}"
+entry_left = "  [để lại trong thùng rác: {reason}] {path}"
 
 [undo]
 heading = "Undo run {run_id}: {status}"  # TODO(vi)
@@ -196,12 +200,21 @@ entry_gone = "  [gone] {path}"  # TODO(vi)
 entry_not_undoable = "  [not undoable] {path}"  # TODO(vi)
 entry_nothing = "  [skipped] {path}"  # TODO(vi)
 entry_failed = "  [failed: {detail}] {path}"  # TODO(vi)
-summary = "Restored: {restored}, gone: {gone}, not undoable: {not_undoable}, failed: {failed}"  # TODO(vi)
+entry_already_restored = "  [đã khôi phục trước đó] {path}"
+entry_left = "  [để lại trong thùng rác: {reason}] {path}"
+summary = "Đã khôi phục: {restored}, không còn: {gone}, không hoàn tác được: {not_undoable}, để lại trong thùng rác: {skipped}, thất bại: {failed}"
 
 [purge]
 summary = "Purged {items} item(s), freed {bytes}."  # TODO(vi)
 skipped_young = "Skipped {count} item(s) still within the retention period."  # TODO(vi)
 nothing = "No trashed items are eligible to purge."  # TODO(vi)
+skipped_identity = "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào."
+gone = "{count} mục không còn trong thùng rác."
+
+[ticket_skip]
+identity_mismatch = "mục hiện ở đó không phải mục kitx9-sweep đã chuyển vào"
+identity_unknown = "không có thông tin nhận dạng tệp được ghi lại"
+identity_unreadable = "không đọc được thông tin nhận dạng tệp"
 
 [lang_source]
 flag = "--lang flag"  # TODO(vi)

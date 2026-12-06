@@ -10,4 +10,5 @@ pub mod purge;
 pub mod runs;
 pub mod scan;
 pub mod status;
+mod ticket;
 pub mod undo;

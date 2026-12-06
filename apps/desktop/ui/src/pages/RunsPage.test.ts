@@ -136,6 +136,7 @@ describe('RunsPage', () => {
       restored_count: 1,
       gone_count: 0,
       not_undoable_count: 1,
+      skipped_count: 0,
       failed_count: 0,
       entries: [
         { item_id: 'item-1', path: '/home/u/.cache/go-build', outcome: 'restored' },
@@ -182,6 +183,8 @@ describe('RunsPage', () => {
       purged_items: 1,
       freed_bytes: 2048,
       skipped_young: 1,
+      skipped_identity: 0,
+      gone: 0,
     };
     vi.mocked(purgeTrash).mockResolvedValue(purgeReport);
 

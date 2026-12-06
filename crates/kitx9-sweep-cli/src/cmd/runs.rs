@@ -3,8 +3,8 @@
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
-    ApprovedBy, ExitCode, Lang, PlanHash, RunEntry, RunId, RunOutcome, RunStatus, Timestamp,
-    schema_tag,
+    ApprovedBy, ExitCode, Lang, PlanHash, RunEntry, RunId, RunOutcome, RunStatus, TicketSkipReason,
+    TicketState, Timestamp, schema_tag,
 };
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
@@ -200,14 +200,28 @@ pub fn render_detail(detail: &RunDetail, lang: Lang) -> String {
         out.push('\n');
         for entry in &detail.entries {
             let line = match &entry.outcome {
-                RunOutcome::Trashed { ticket } => format(
-                    lang,
-                    "runs.entry_trashed",
-                    &[
-                        ("path", &entry.path),
-                        ("size", &output::human_size(ticket.bytes_reclaimable)),
-                    ],
-                ),
+                RunOutcome::Trashed { ticket } => {
+                    let size = output::human_size(ticket.bytes_reclaimable);
+                    let path_size = [("path", entry.path.as_str()), ("size", size.as_str())];
+                    match &ticket.state {
+                        TicketState::InTrash => format(lang, "runs.entry_trashed", &path_size),
+                        TicketState::Restored { .. } => {
+                            format(lang, "runs.entry_restored", &path_size)
+                        }
+                        TicketState::Purged { .. } => format(lang, "runs.entry_purged", &path_size),
+                        TicketState::Gone { .. } => {
+                            format(lang, "runs.entry_gone", &[("path", &entry.path)])
+                        }
+                        TicketState::Skipped { reason, .. } => format(
+                            lang,
+                            "runs.entry_left",
+                            &[
+                                ("path", &entry.path),
+                                ("reason", &ticket_skip_label(lang, *reason)),
+                            ],
+                        ),
+                    }
+                }
                 RunOutcome::NativeCommandRan { exit_status } => format(
                     lang,
                     "runs.entry_native",
@@ -239,6 +253,18 @@ fn approved_by_label(by: Option<&ApprovedBy>, lang: Lang) -> String {
         Some(v) => String::from(v.clone()),
         None => text(lang, "runs.approved_unknown"),
     }
+}
+
+/// Why undo or purge left a trashed entry alone, in words.
+pub fn ticket_skip_label(lang: Lang, reason: TicketSkipReason) -> String {
+    text(
+        lang,
+        match reason {
+            TicketSkipReason::IdentityMismatch => "ticket_skip.identity_mismatch",
+            TicketSkipReason::IdentityUnknown => "ticket_skip.identity_unknown",
+            TicketSkipReason::IdentityUnreadable => "ticket_skip.identity_unreadable",
+        },
+    )
 }
 
 fn skip_reason_str(reason: &SkipReason) -> &'static str {
@@ -316,21 +342,46 @@ mod tests {
 
         let detail = RunDetail {
             summary,
-            entries: vec![RunEntry {
-                item_id: ItemId("i1".into()),
-                path: "/cache/a".into(),
-                outcome: RunOutcome::Trashed {
-                    ticket: TrashTicket {
-                        original_path: "/cache/a".into(),
-                        trash_path: "/trash/1".into(),
-                        trashed_at: Timestamp::from_unix_ms(1_796_515_200_000),
-                        bytes_reclaimable: 2048,
+            entries: [
+                ("/cache/a", TicketState::InTrash),
+                (
+                    "/cache/b",
+                    TicketState::Restored {
+                        at: Timestamp::from_unix_ms(1),
                     },
-                },
-            }],
+                ),
+                (
+                    "/cache/c",
+                    TicketState::Skipped {
+                        at: Timestamp::from_unix_ms(1),
+                        reason: TicketSkipReason::IdentityUnknown,
+                    },
+                ),
+            ]
+            .into_iter()
+            .map(|(path, state)| {
+                let mut ticket = TrashTicket::new(
+                    path,
+                    "/trash/1",
+                    Timestamp::from_unix_ms(1_796_515_200_000),
+                    2048,
+                );
+                ticket.state = state;
+                RunEntry {
+                    item_id: ItemId("i1".into()),
+                    path: path.into(),
+                    outcome: RunOutcome::Trashed { ticket },
+                }
+            })
+            .collect(),
         };
         let rendered = render_detail(&detail, Lang::En);
         assert!(rendered.contains("Run: run-1"));
         assert!(rendered.contains("[trashed] /cache/a (2.0 KiB)"));
+        assert!(rendered.contains("[restored] /cache/b (2.0 KiB)"));
+        assert!(
+            rendered.contains("[left in the trash: no file identity was recorded] /cache/c"),
+            "{rendered}"
+        );
     }
 }

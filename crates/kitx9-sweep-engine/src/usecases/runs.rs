@@ -80,17 +80,9 @@ impl Engine {
             .sum();
 
         let undone = run.status == RunStatus::Undone;
-        let pending_trash: u64 = if undone {
-            0
-        } else {
-            run.entries
-                .iter()
-                .filter_map(|e| match &e.outcome {
-                    RunOutcome::Trashed { ticket } => Some(ticket.bytes_reclaimable),
-                    _ => None,
-                })
-                .sum()
-        };
+        // Only what is still in the trash: restored, purged, gone and
+        // skipped entries are not pending.
+        let pending_trash: u64 = if undone { 0 } else { run.pending_trash() };
 
         RunSummary {
             id: run.id.clone(),
