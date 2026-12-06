@@ -58,14 +58,16 @@ pub struct AppState {
     pub engine: Engine,
     pub lang: Lang,
     pub attempts: ApprovalAttempts,
+    pub tray: crate::tray::TrayRefresher,
 }
 
 impl AppState {
-    pub fn new(engine: Engine, lang: Lang) -> Self {
+    pub fn new(engine: Engine, lang: Lang, tray: crate::tray::TrayRefresher) -> Self {
         Self {
             engine,
             lang,
             attempts: ApprovalAttempts::default(),
+            tray,
         }
     }
 }
@@ -545,9 +547,16 @@ pub async fn create_plan(
 ) -> Result<PlanView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
-    tauri::async_runtime::spawn_blocking(move || create_plan_inner(&engine, lang, &item_ids))
-        .await
-        .map_err(|e| spawn_err(lang, e))?
+    let tray = state.tray.clone();
+    let result =
+        tauri::async_runtime::spawn_blocking(move || create_plan_inner(&engine, lang, &item_ids))
+            .await
+            .map_err(|e| spawn_err(lang, e))?;
+    if let Ok(ref plan) = result {
+        tray.mark_seen(plan.plan_hash.clone());
+        tray.refresh();
+    }
+    result
 }
 
 #[tauri::command]
@@ -580,11 +589,16 @@ pub async fn approve(
     let engine = state.engine.clone();
     let lang = state.lang;
     let attempts = state.attempts.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let tray = state.tray.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
         approve_inner(&engine, lang, &attempts, &hash, &code)
     })
     .await
-    .map_err(|e| spawn_err(lang, e))?
+    .map_err(|e| spawn_err(lang, e))?;
+    if result.is_ok() {
+        tray.refresh();
+    }
+    result
 }
 
 #[tauri::command]
@@ -596,9 +610,14 @@ pub fn approval_status(state: State<'_, AppState>, hash: String) -> ApprovalStat
 pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyReport, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
-    tauri::async_runtime::spawn_blocking(move || apply_inner(&engine, lang, &hash))
+    let tray = state.tray.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || apply_inner(&engine, lang, &hash))
         .await
-        .map_err(|e| spawn_err(lang, e))?
+        .map_err(|e| spawn_err(lang, e))?;
+    if result.is_ok() {
+        tray.refresh();
+    }
+    result
 }
 
 #[tauri::command]
@@ -626,18 +645,28 @@ pub async fn run_detail(
 pub async fn undo(state: State<'_, AppState>, run_id: String) -> Result<UndoReportView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
-    tauri::async_runtime::spawn_blocking(move || undo_inner(&engine, lang, &run_id))
+    let tray = state.tray.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || undo_inner(&engine, lang, &run_id))
         .await
-        .map_err(|e| spawn_err(lang, e))?
+        .map_err(|e| spawn_err(lang, e))?;
+    if result.is_ok() {
+        tray.refresh();
+    }
+    result
 }
 
 #[tauri::command]
 pub async fn purge(state: State<'_, AppState>) -> Result<PurgeReportView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
-    tauri::async_runtime::spawn_blocking(move || purge_inner(&engine, lang))
+    let tray = state.tray.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || purge_inner(&engine, lang))
         .await
-        .map_err(|e| spawn_err(lang, e))?
+        .map_err(|e| spawn_err(lang, e))?;
+    if result.is_ok() {
+        tray.refresh();
+    }
+    result
 }
 
 #[cfg(test)]
