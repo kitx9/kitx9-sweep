@@ -48,6 +48,9 @@ pub struct ItemView {
     pub cost: Option<String>,
     pub rule: RuleId,
     pub held_by: Vec<HeldBy>,
+    /// Part of the item is protected: it can never be planned.
+    #[serde(default)]
+    pub contains_protected: bool,
     pub selected: bool,
 }
 
@@ -64,6 +67,7 @@ impl ItemView {
             cost: item.cost_key.as_deref().map(|k| i18n::text(lang, k)),
             rule: item.rule.clone(),
             held_by: item.held_by.clone(),
+            contains_protected: item.contains_protected,
             selected: item.selected,
         }
     }

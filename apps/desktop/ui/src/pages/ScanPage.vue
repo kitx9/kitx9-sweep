@@ -96,7 +96,9 @@ const selectedBytes = computed(() =>
 const hasEstimate = computed(() => visibleItems.value.some((item) => item.estimate));
 
 function isSelectable(item: ItemView): boolean {
-  return item.risk !== 'protected' && item.held_by.length === 0;
+  return (
+    item.risk !== 'protected' && item.held_by.length === 0 && !item.contains_protected
+  );
 }
 
 function toggleSelect(item: ItemView) {
@@ -384,6 +386,12 @@ onMounted(() => {
                   </div>
                   <div class="truncate font-mono text-xs text-slate-500 dark:text-slate-400" :title="item.path">
                     {{ item.path }}
+                  </div>
+                  <div
+                    v-if="item.contains_protected"
+                    class="mt-1 text-xs text-amber-700 dark:text-amber-300"
+                  >
+                    {{ t('scan.containsProtected') }}
                   </div>
                   <div
                     v-if="item.held_by.length > 0"

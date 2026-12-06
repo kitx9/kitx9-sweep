@@ -44,6 +44,7 @@ impl Entry {
     fn new(item: Item) -> Self {
         let selectable = item.risk.plannable()
             && item.held_by.is_empty()
+            && !item.contains_protected
             && item.cost_key.as_deref() != Some(MIN_AGE_KEY)
             && (item.selected || item.risk == Risk::UserData);
         // `user-data` is never preselected, whatever the scan says.
@@ -467,6 +468,9 @@ impl ScanScreen {
                 "tui.scan.held_by",
                 &[("name", &h.name), ("pid", &h.pid.to_string())],
             );
+        }
+        if item.contains_protected {
+            return text(lang, "tui.scan.contains_protected");
         }
         text(lang, &item.reason_key)
     }

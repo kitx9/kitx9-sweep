@@ -154,6 +154,7 @@ mod tests {
             reason_key: "rule.go.build-cache.reason".into(),
             cost_key: None,
             held_by: vec![],
+            contains_protected: false,
             identity: None,
             selected: true,
         }

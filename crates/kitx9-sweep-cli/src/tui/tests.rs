@@ -382,3 +382,26 @@ fn help_opens_and_closes() {
     h.press(KeyCode::Char('q'));
     assert!(!h.app.help_open && !h.app.should_quit);
 }
+
+#[test]
+fn an_item_with_protected_content_cannot_be_ticked_and_shows_why() {
+    let mut archives = item(
+        "/Users/u/Library/Developer/Xcode/Archives",
+        Category::Xcode,
+        "xcode.archives",
+        Risk::UserData,
+        900,
+    );
+    archives.contains_protected = true;
+    archives.selected = false;
+    let mut h = Harness::new(vec![archives]);
+    assert!(
+        h.screen(120, 30).contains("protected files"),
+        "reason is shown"
+    );
+    // Group header, then the item: ticking by hand and by group does nothing.
+    h.press(KeyCode::Down);
+    h.press(KeyCode::Char(' '));
+    h.type_str("a");
+    assert!(selected_paths(&h).is_empty());
+}

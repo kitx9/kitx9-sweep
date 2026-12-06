@@ -167,6 +167,7 @@ pub fn item(path: &str, category: Category, rule: &str, risk: Risk, size_mib: u6
         reason_key: format!("rule.{rule}.reason"),
         cost_key: None,
         held_by: vec![],
+        contains_protected: false,
         identity: None,
         selected: risk.auto_selectable(),
     }

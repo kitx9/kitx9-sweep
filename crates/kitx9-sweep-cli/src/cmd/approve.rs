@@ -282,6 +282,7 @@ mod tests {
             reason_key: "rule.node.pnpm-store.reason".into(),
             cost_key: None,
             held_by: vec![],
+            contains_protected: false,
             identity: None,
             selected: true,
         };

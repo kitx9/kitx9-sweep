@@ -165,6 +165,7 @@ not_selected = "Not selected by the scan: part of it is protected or its age cou
 too_small = "Smaller than the minimum size."  # TODO(vi)
 too_new = "Modified more recently than the age limit."  # TODO(vi)
 not_in_plan = "It qualifies, but no saved plan contains it. Run plan."  # TODO(vi)
+contains_protected = "Một phần bên trong được bảo vệ (ví dụ tệp thông tin xác thực), nên không bao giờ được đưa vào kế hoạch."
 contains_others = "Chứa các mục đã quét nhưng không nằm trong kế hoạch này, nên chuyển nó vào thùng rác sẽ kéo theo cả chúng."
 
 [runs]
@@ -556,6 +557,7 @@ plan_empty = "Không mục nào đã chọn có thể đưa vào kế hoạch."
 plan_created = "Đã tạo kế hoạch {code}."
 plan_failed = "Không thể tạo kế hoạch: {detail}"
 held_by = "Đang được {name} sử dụng (pid {pid})"
+contains_protected = "Có tệp được bảo vệ, không được lập kế hoạch"
 
 [tui.scan.col]
 item = "Mục"

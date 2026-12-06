@@ -249,6 +249,20 @@ export type PlanAction =
       kind: "native-command";
       program: string;
     };
+/**
+ * `kitx9-sweep/status@1`: one plan's state, or the recent plans and runs.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "StatusView".
+ */
+export type StatusView = PlanStatusView | RecentStatusView;
+/**
+ * Lifecycle state of a plan, as reported by `agent status`.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PlanState".
+ */
+export type PlanState = "pending_approval" | "approved" | "expired" | "applied" | "partly_applied" | "undone";
 
 export interface Kitx9SweepSchemas {
   ApplyReport: ApplyReport;
@@ -263,6 +277,7 @@ export interface Kitx9SweepSchemas {
   Run: Run;
   ScanRecord: ScanRecord;
   ScanView: ScanView;
+  StatusView: StatusView;
 }
 /**
  * Result of `apply`. Moving to the trash frees nothing yet, so the report
@@ -380,6 +395,10 @@ export interface ItemView {
   bytes_logical: number;
   bytes_reclaimable: number;
   category: Category;
+  /**
+   * Part of the item is protected: it can never be planned.
+   */
+  contains_protected?: boolean;
   cost?: string | null;
   estimate: boolean;
   held_by: HeldBy[];
@@ -449,6 +468,10 @@ export interface PlanItemView {
   bytes_logical: number;
   bytes_reclaimable: number;
   category: Category;
+  /**
+   * Part of the item is protected: it can never be planned.
+   */
+  contains_protected?: boolean;
   cost?: string | null;
   estimate: boolean;
   held_by: HeldBy[];
@@ -519,6 +542,12 @@ export interface Item {
   bytes_logical: number;
   bytes_reclaimable: number;
   category: Category;
+  /**
+   * Set by the scan when the protected list matches something inside the
+   * item. Such an item is never planned or applied, whatever its risk or
+   * how it was selected.
+   */
+  contains_protected?: boolean;
   cost_key?: string | null;
   estimate: boolean;
   held_by?: HeldBy[];
@@ -588,4 +617,49 @@ export interface ScanView {
   items: ItemView[];
   schema: string;
   totals: Totals;
+}
+/**
+ * One plan's state: the body of `agent status` for a single plan.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PlanStatusView".
+ */
+export interface PlanStatusView {
+  approved_at?: Timestamp | null;
+  approved_by?: ApprovedBy | null;
+  expires_at: Timestamp;
+  /**
+   * What the agent or the human should do next, in the selected language.
+   */
+  next: string;
+  plan_hash: PlanHash;
+  /**
+   * The run that applied the plan, when it was applied.
+   */
+  run_id?: RunId | null;
+  schema: string;
+  state: PlanState;
+}
+/**
+ * `agent status` without a plan: the most recent plans and runs.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "RecentStatusView".
+ */
+export interface RecentStatusView {
+  plans: PlanStatusView[];
+  runs: RunStatusView[];
+  schema: string;
+}
+/**
+ * One run in the recent-runs list of `agent status`.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "RunStatusView".
+ */
+export interface RunStatusView {
+  plan_hash: PlanHash;
+  run_id: RunId;
+  started_at: Timestamp;
+  status: RunStatus;
 }

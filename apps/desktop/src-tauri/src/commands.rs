@@ -1159,6 +1159,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "cost".into(),
                 "rule".into(),
                 "held_by".into(),
+                "contains_protected".into(),
                 "selected".into(),
             ])
         );
@@ -1225,6 +1226,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "cost".into(),
                 "rule".into(),
                 "held_by".into(),
+                "contains_protected".into(),
                 "selected".into(),
                 "action".into(),
                 "undoable".into(),

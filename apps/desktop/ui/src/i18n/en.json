@@ -35,6 +35,7 @@
       "reason": "Reason & cost"
     },
     "heldBy": "Held by {processes}",
+    "containsProtected": "Has protected files, never planned",
     "explainButton": "Explain",
     "userDataNote": "User data is never preselected."
   },
