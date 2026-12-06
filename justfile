@@ -57,3 +57,12 @@ screenshots:
 # English-only check: no Vietnamese outside the vi catalogs.
 check-text:
     scripts/check-text.sh
+
+# Check the desktop app (excluded from `just ci` so CLI builds do not need Tauri).
+desktop-check:
+    pnpm --dir apps/desktop/ui install --frozen-lockfile
+    pnpm --dir apps/desktop/ui typecheck
+    pnpm --dir apps/desktop/ui test
+    cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+    cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+    cd apps/desktop && ui/node_modules/.bin/tauri build --debug

@@ -1,0 +1,97 @@
+{
+  "app": {
+    "title": "kitx9-sweep",
+    "nav": {
+      "scan": "Quét",
+      "plan": "Kế hoạch",
+      "approve": "Phê duyệt",
+      "runs": "Lịch sử"
+    }
+  },
+  "scan": {
+    "title": "Quét",
+    "subtitle": "Quét chỉ đọc bộ nhớ đệm, tệp build và tệp cũ có thể dọn dẹp.",
+    "rescan": "Quét lại",
+    "scanning": "Đang quét...",
+    "createPlan": "Tạo kế hoạch ({count})",
+    "creatingPlan": "Đang tạo kế hoạch...",
+    "totalReclaimable": "Tổng có thể thu hồi",
+    "selectedSummary": "Đã chọn {count} · {size}",
+    "estimateNote": "Dung lượng có dấu ~ là ước tính (bản sao, snapshot hoặc thư mục chưa đọc có thể làm thay đổi con số thực tế).",
+    "searchPlaceholder": "Lọc theo đường dẫn, quy tắc hoặc lý do...",
+    "allCategories": "Tất cả danh mục",
+    "allRisks": "Tất cả mức rủi ro",
+    "loading": "Đang quét ổ đĩa để tìm mục có thể dọn dẹp...",
+    "empty": "Không tìm thấy mục nào cần dọn dẹp.",
+    "emptyFiltered": "Không có mục nào khớp với bộ lọc hiện tại.",
+    "errorTitle": "Quét thất bại",
+    "retry": "Thử lại",
+    "columns": {
+      "select": "Chọn",
+      "path": "Mục / Đường dẫn",
+      "category": "Danh mục",
+      "risk": "Rủi ro",
+      "size": "Thu hồi",
+      "reason": "Lý do & chi phí"
+    },
+    "heldBy": "Đang được giữ bởi {processes}",
+    "explainButton": "Giải thích",
+    "userDataNote": "Dữ liệu người dùng không bao giờ được chọn sẵn."
+  },
+  "explain": {
+    "title": "Chi tiết mục",
+    "close": "Đóng",
+    "loading": "Đang tải giải thích...",
+    "path": "Đường dẫn",
+    "rule": "Quy tắc",
+    "risk": "Rủi ro",
+    "reclaimable": "Có thể thu hồi",
+    "logical": "Dung lượng logic",
+    "reason": "Lý do khớp",
+    "cost": "Chi phí dọn dẹp",
+    "status": "Trạng thái kế hoạch",
+    "inPlan": "Trong kế hoạch {hash}",
+    "notInPlan": "Chưa thuộc kế hoạch nào đã lưu",
+    "reasons": "Ghi chú",
+    "heldBy": "Đang được giữ bởi tiến trình",
+    "empty": "Chọn một mục để xem lý do khớp."
+  },
+  "risk": {
+    "regenerable": "Tái tạo được",
+    "redownload": "Tải lại được",
+    "user-data": "Dữ liệu người dùng",
+    "protected": "Được bảo vệ"
+  },
+  "category": {
+    "xcode": "Xcode",
+    "node": "Node.js",
+    "rust": "Rust",
+    "go": "Go",
+    "python": "Python",
+    "java": "Java",
+    "package-manager": "Trình quản lý gói",
+    "containers": "Container",
+    "simulators": "Trình mô phỏng",
+    "browser": "Trình duyệt",
+    "app-cache": "Bộ đệm ứng dụng",
+    "system-cache": "Bộ đệm hệ thống",
+    "logs": "Nhật ký",
+    "temp": "Tệp tạm",
+    "project-build": "Build dự án",
+    "downloads": "Tải xuống",
+    "large-old": "Lớn & cũ",
+    "other": "Khác"
+  },
+  "placeholder": {
+    "planTitle": "Kế hoạch",
+    "planBody": "Chế độ xem Kế hoạch sẽ được bổ sung ở tác vụ tiếp theo.",
+    "planHashLabel": "Mã băm kế hoạch vừa tạo",
+    "approveTitle": "Phê duyệt",
+    "approveBody": "Chế độ xem Phê duyệt sẽ được bổ sung ở tác vụ tiếp theo.",
+    "runsTitle": "Lịch sử",
+    "runsBody": "Chế độ xem Lịch sử sẽ được bổ sung ở tác vụ tiếp theo."
+  },
+  "error": {
+    "unknown": "Đã xảy ra lỗi không mong muốn."
+  }
+}
