@@ -118,7 +118,7 @@ fn preselects_safe_items_only() {
     );
     let text = rows_text(&h);
     assert!(!text.contains(".ssh"), "protected items never appear");
-    assert!(text.contains("old.iso"), "user-data is listed");
+    assert!(text.contains("old.iso"), "user_data is listed");
 }
 
 #[test]

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RunsView",
+  "description": "`kitx9-sweep/runs@1`: recorded runs, newest first.",
+  "type": "object",
+  "properties": {
+    "runs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RunSummaryView"
+      }
+    },
+    "schema": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "runs"
+  ],
+  "$defs": {
+    "ApprovedBy": {
+      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
+      "type": "string"
+    },
+    "PlanHash": {
+      "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "RunId": {
+      "description": "Run id: unique per apply, sortable by start time. The form is\n`run-<unix ms>-<suffix>`; the suffix keeps two applies started in the same\nmillisecond apart.",
+      "type": "string"
+    },
+    "RunStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "completed",
+            "undone"
+          ]
+        },
+        {
+          "description": "Some items were skipped or failed (exit code 3).",
+          "type": "string",
+          "const": "partial"
+        },
+        {
+          "description": "The apply stopped early. A run is saved as failed before its first\nitem and gets its real status when it finishes, so an apply that was\nkilled leaves a failed run whose trashed entries undo and purge can\nstill use.",
+          "type": "string",
+          "const": "failed"
+        }
+      ]
+    },
+    "RunSummaryView": {
+      "description": "One run in `runs` and `runs show`.",
+      "type": "object",
+      "properties": {
+        "approved_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApprovedBy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "freed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "id": {
+          "$ref": "#/$defs/RunId"
+        },
+        "items": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "pending_trash": {
+          "description": "Bytes still in the trash, in entries not yet restored or purged.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "plan_hash": {
+          "$ref": "#/$defs/PlanHash"
+        },
+        "started_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        },
+        "undone": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "started_at",
+        "plan_hash",
+        "items",
+        "freed",
+        "pending_trash",
+        "status",
+        "undone"
+      ]
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "format": "int64"
+    }
+  }
+}

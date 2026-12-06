@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::output::{ErrorView, ScanView};
-use kitx9_sweep_core::{Category, ErrorCode, ExitCode, Item, Lang, Timestamp, Totals};
+use kitx9_sweep_core::{
+    Category, ErrorCode, ExitCode, Item, Lang, PendingApproval, PlanHash, Timestamp, Totals,
+};
 use serde::Serialize;
 
 /// Prints a JSON document on stdout.
@@ -21,6 +23,13 @@ pub fn error(lang: Lang, code: ErrorCode, args: &[(&str, &str)]) -> ExitCode {
     let view = ErrorView::new(lang, code, args);
     print_json(&view);
     code.exit_code()
+}
+
+/// Prints the `pending@1` document and returns exit 75: the one body for
+/// "this plan waits for a human approval".
+pub fn pending_approval(plan_hash: PlanHash) -> ExitCode {
+    print_json(&PendingApproval::new(plan_hash));
+    ExitCode::ApprovalPending
 }
 
 pub fn not_implemented(lang: Lang, command: &str) -> ExitCode {
@@ -40,6 +49,24 @@ pub fn human_size(bytes: u64) -> String {
         unit += 1;
     }
     format!("{value:.1} {}", UNITS[unit])
+}
+
+/// The time from `now` to `until` in words, e.g. `23 h 59 min`, `5 min` or
+/// `<1 min`: the one duration formatter, backed by the `duration.*` keys.
+pub fn duration(lang: Lang, now: Timestamp, until: Timestamp) -> String {
+    let minutes = (until.unix_ms() - now.unix_ms()).max(0) / 60_000;
+    match minutes {
+        0 => text(lang, "duration.under_min"),
+        1..=59 => format(lang, "duration.mins", &[("mins", &minutes.to_string())]),
+        _ => format(
+            lang,
+            "duration.hours_mins",
+            &[
+                ("hours", &(minutes / 60).to_string()),
+                ("mins", &(minutes % 60).to_string()),
+            ],
+        ),
+    }
 }
 
 /// Formats `ts` as local date and time plus its distance from `now`, e.g.
@@ -171,6 +198,17 @@ pub fn render_scan(items: &[Item], lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn durations_come_from_keys_in_both_languages() {
+        let now = Timestamp::from_unix_ms(1_796_515_200_000);
+        let in_mins = |m: i64| now.plus_ms(m * 60_000);
+        assert_eq!(duration(Lang::En, now, in_mins(0)), "<1 min");
+        assert_eq!(duration(Lang::En, now, in_mins(5)), "5 min");
+        assert_eq!(duration(Lang::En, now, in_mins(125)), "2 h 5 min");
+        assert_eq!(duration(Lang::En, in_mins(9), now), "<1 min");
+        assert_ne!(duration(Lang::Vi, now, in_mins(125)), "2 h 5 min");
+    }
 
     #[test]
     fn when_shows_local_time_and_relative_distance() {

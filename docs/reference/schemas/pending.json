@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PendingApproval",
+  "description": "`kitx9-sweep/pending@1`: why a command exits 75. The plan has no valid\nhuman approval yet; an agent tells the human to run `how` and retries\nlater. Every surface (CLI, MCP, TUI, desktop) uses this one document.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "description": "Always `pending_approval`.",
+      "type": "string"
+    },
+    "confirmation_code": {
+      "type": "string"
+    },
+    "how": {
+      "description": "The command a human runs to approve, e.g. `kitx9-sweep approve <hash>`.",
+      "type": "string"
+    },
+    "plan_hash": {
+      "$ref": "#/$defs/PlanHash"
+    },
+    "schema": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "code",
+    "plan_hash",
+    "confirmation_code",
+    "how"
+  ],
+  "$defs": {
+    "PlanHash": {
+      "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    }
+  }
+}

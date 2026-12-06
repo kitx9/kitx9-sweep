@@ -63,7 +63,7 @@ audit log before each move. Trashed bytes are reported as *pending*, not freed, 
 
 - **Reclaimable** counts a hardlinked file only when every link to it is in the plan. Container tools report their
   own figure (`podman system df`, `docker system df`), or 0 marked as an estimate.
-- **Risk levels**: `regenerable` (rebuilt on next use), `redownload` (fetched again), `user-data` (never selected
+- **Risk levels**: `regenerable` (rebuilt on next use), `redownload` (fetched again), `user_data` (never selected
   by default) and `protected` (never planned).
 - **Protected list**: credentials, cookies, keys, keychains and browser profiles never enter a plan, and neither
   does a directory a running process holds open (Chrome, Slack, VS Code…).
@@ -103,7 +103,7 @@ cost:
 
 | Group | Examples |
 |---|---|
-| Xcode and simulators | DerivedData, device support, simulator caches (Archives are `user-data`) |
+| Xcode and simulators | DerivedData, device support, simulator caches (Archives are `user_data`) |
 | Node.js | npm, pnpm, Yarn and Bun caches |
 | Rust, Go, Python, Java | Cargo registry and git, Go build and module cache, pip and uv, Gradle and Maven |
 | Package managers | Homebrew, CocoaPods, SwiftPM, NuGet |

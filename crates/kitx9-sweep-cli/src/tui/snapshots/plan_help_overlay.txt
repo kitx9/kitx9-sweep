@@ -1,6 +1,6 @@
  kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
-┌ Plans (1) ────────────┐┌ Plan 1444ec77164c ──────────────────────────────────┐
-│1444ec77        Pending││Hash:    1444ec77164c                                │
+┌ Plans (1) ────────────┐┌ Plan b557b085ed53 ──────────────────────────────────┐
+│b557b085        Pending││Hash:    b557b085ed53                                │
 │  1 item        1.5 GiB││Created: 2026-12-06 00:00                            │
 │                       ││Expires: 2026-12-07 00:00 (in 24 h)                  │
 │                       ││Status:  Pending approval                            │

@@ -53,7 +53,7 @@ pub struct PlanArgs {
     /// Pick the cheapest items until this much space is reclaimable, e.g. 50GB.
     #[arg(long, value_name = "SIZE")]
     pub free: Option<String>,
-    /// Risk levels to include (repeatable): regenerable, redownload, user-data.
+    /// Risk levels to include (repeatable): regenerable, redownload, user_data.
     #[arg(long = "risk", value_name = "RISK")]
     pub risks: Vec<String>,
     /// Skip items smaller than this, e.g. 100MB.

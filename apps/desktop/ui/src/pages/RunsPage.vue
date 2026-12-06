@@ -42,15 +42,15 @@ function undoEntryLabel(entry: UndoEntry): string {
   switch (entry.outcome) {
     case 'restored':
       return t('runs.undo.entryRestored');
-    case 'already-restored':
+    case 'already_restored':
       return t('runs.undo.entryAlreadyRestored');
     case 'skipped':
       return t('runs.undo.entryLeftInTrash');
     case 'gone':
       return t('runs.undo.entryGone');
-    case 'not-undoable':
+    case 'not_undoable':
       return t('runs.undo.entryNotUndoable');
-    case 'nothing-to-undo':
+    case 'nothing_to_undo':
       return t('runs.undo.entryNothing');
     case 'failed':
       return t('runs.undo.entryFailed', { detail: entry.detail });

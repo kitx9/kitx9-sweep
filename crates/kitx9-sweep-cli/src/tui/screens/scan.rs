@@ -1,6 +1,6 @@
 //! The Scan screen: scan results grouped by category, with checkboxes.
 //!
-//! * `user-data` items are never preselected; `protected` items never show.
+//! * `user_data` items are never preselected; `protected` items never show.
 //! * Only items the engine would plan can be toggled: held items, items
 //!   younger than their rule's minimum age and items with a protected part
 //!   stay locked.
@@ -47,7 +47,7 @@ impl Entry {
             && !item.contains_protected
             && item.cost_key.as_deref() != Some(MIN_AGE_KEY)
             && (item.selected || item.risk == Risk::UserData);
-        // `user-data` is never preselected, whatever the scan says.
+        // `user_data` is never preselected, whatever the scan says.
         let selected = selectable && item.selected && item.risk != Risk::UserData;
         Self {
             item,

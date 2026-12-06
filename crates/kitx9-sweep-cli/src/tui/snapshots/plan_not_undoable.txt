@@ -1,6 +1,6 @@
  kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
-┌ Plans (1) ────────────┐┌ Plan c3003b9a7f15 ──────────────────────────────────┐
-│c3003b9a        Pending││Hash:    c3003b9a7f15                                │
+┌ Plans (1) ────────────┐┌ Plan c4008ee2734c ──────────────────────────────────┐
+│c4008ee2        Pending││Hash:    c4008ee2734c                                │
 │  2 items      ~4.5 GiB││Created: 2026-12-06 00:00                            │
 │                       ││Expires: 2026-12-07 00:00 (in 23 h)                  │
 │                       ││Status:  Pending approval                            │

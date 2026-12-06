@@ -58,7 +58,10 @@ pub fn run(engine: &Engine, target: &str, lang: Lang, json: bool) -> ExitCode {
                         "approve.approved",
                         &[
                             ("hash", approval.plan_hash.as_str()),
-                            ("duration", &duration(now, approval.expires_at)),
+                            (
+                                "duration",
+                                &output::duration(lang, now, approval.expires_at)
+                            ),
                         ],
                     )
                 );
@@ -70,6 +73,9 @@ pub fn run(engine: &Engine, target: &str, lang: Lang, json: bool) -> ExitCode {
 }
 
 fn engine_error(lang: Lang, e: &EngineError) -> ExitCode {
+    if let EngineError::PendingApproval(hash) = e {
+        return output::pending_approval(hash.clone());
+    }
     output::error(lang, e.code(), &[("detail", &e.to_string())])
 }
 
@@ -207,7 +213,7 @@ pub fn render_summary(plan: &Plan, now: Timestamp, lang: Lang) -> String {
     out.push_str(&format(
         lang,
         "approve.expires",
-        &[("duration", &duration(now, plan.expires_at))],
+        &[("duration", &output::duration(lang, now, plan.expires_at))],
     ));
     out.push_str("\n\n");
     for p in &plan.items {
@@ -249,12 +255,6 @@ pub fn render_summary(plan: &Plan, now: Timestamp, lang: Lang) -> String {
     ));
     out.push_str("\n\n");
     out
-}
-
-/// `now` to `until` as hours and minutes, e.g. `23 h 59 min`.
-fn duration(now: Timestamp, until: Timestamp) -> String {
-    let minutes = (until.unix_ms() - now.unix_ms()).max(0) / 60_000;
-    format!("{} h {} min", minutes / 60, minutes % 60)
 }
 
 #[cfg(test)]

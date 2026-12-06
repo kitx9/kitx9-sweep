@@ -14,7 +14,7 @@ macos = ["{home}/Library/Developer/Xcode/DerivedData"]
 [[rule]]
 id = "xcode.archives"
 category = "xcode"
-risk = "user-data"
+risk = "user_data"
 scope = "global"
 reason_key = "rule.xcode.archives.reason"
 cost_key = "rule.xcode.archives.cost"

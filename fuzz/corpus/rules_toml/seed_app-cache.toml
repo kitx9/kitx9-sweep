@@ -2,7 +2,7 @@
 
 [[rule]]
 id = "app-cache.vscode"
-category = "app-cache"
+category = "app_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.app-cache.vscode.reason"
@@ -35,7 +35,7 @@ linux = [
 
 [[rule]]
 id = "app-cache.cursor"
-category = "app-cache"
+category = "app_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.app-cache.cursor.reason"
@@ -68,7 +68,7 @@ linux = [
 
 [[rule]]
 id = "app-cache.jetbrains"
-category = "app-cache"
+category = "app_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.app-cache.jetbrains.reason"
@@ -90,7 +90,7 @@ linux = ["{cache}/JetBrains/*"]
 # Electron apps: Cache, Code Cache, and GPUCache directories only.
 [[rule]]
 id = "app-cache.slack"
-category = "app-cache"
+category = "app_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.app-cache.slack.reason"
@@ -118,7 +118,7 @@ linux = [
 
 [[rule]]
 id = "app-cache.discord"
-category = "app-cache"
+category = "app_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.app-cache.discord.reason"
@@ -143,7 +143,7 @@ linux = [
 
 [[rule]]
 id = "app-cache.teams"
-category = "app-cache"
+category = "app_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.app-cache.teams.reason"
@@ -177,7 +177,7 @@ linux = [
 # More specific rules take precedence over this wildcard for the same path.
 [[rule]]
 id = "app-cache.user-apps"
-category = "app-cache"
+category = "app_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.app-cache.user-apps.reason"

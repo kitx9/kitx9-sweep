@@ -35,7 +35,7 @@ export type RunEntry1 =
     }
   | {
       exit_status: number;
-      outcome: "native-command-ran";
+      outcome: "native_command_ran";
     }
   | {
       outcome: "skipped";
@@ -58,7 +58,7 @@ export type Timestamp = number;
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "TicketSkipReason".
  */
-export type TicketSkipReason = "identity-mismatch" | "identity-unknown" | "identity-unreadable";
+export type TicketSkipReason = "identity_mismatch" | "identity_unknown" | "identity_unreadable";
 /**
  * Why an item was skipped at apply time.
  *
@@ -99,28 +99,28 @@ export type PlanHash = string;
 export type AuditRecord =
   | {
       by: ApprovedBy;
-      event: "plan-approved";
+      event: "plan_approved";
       plan_hash: PlanHash;
     }
   | {
-      event: "run-started";
+      event: "run_started";
       plan_hash: PlanHash;
       run_id: RunId;
     }
   | {
       action: string;
-      event: "action-intent";
+      event: "action_intent";
       path: string;
       run_id: RunId;
     }
   | {
-      event: "action-result";
+      event: "action_result";
       path: string;
       result: RunOutcome;
       run_id: RunId;
     }
   | {
-      event: "run-finished";
+      event: "run_finished";
       run_id: RunId;
     }
   | {
@@ -134,7 +134,7 @@ export type AuditRecord =
       path: string;
     }
   | {
-      event: "policy-approved";
+      event: "policy_approved";
       policy_hash: string;
     };
 /**
@@ -148,7 +148,7 @@ export type RunOutcome =
     }
   | {
       exit_status: number;
-      outcome: "native-command-ran";
+      outcome: "native_command_ran";
     }
   | {
       outcome: "skipped";
@@ -200,7 +200,7 @@ export type ErrorCode =
   | "empty_selection"
   | "plan_expired"
   | "plan_hash_mismatch"
-  | "approval_required"
+  | "pending_approval"
   | "approval_needs_tty"
   | "approval_denied"
   | "audit_unavailable"
@@ -219,23 +219,23 @@ export type Category =
   | "go"
   | "python"
   | "java"
-  | "package-manager"
+  | "package_manager"
   | "containers"
   | "simulators"
   | "browser"
-  | "app-cache"
-  | "system-cache"
+  | "app_cache"
+  | "system_cache"
   | "logs"
   | "temp"
-  | "project-build"
+  | "project_build"
   | "downloads"
-  | "large-old"
+  | "large_old"
   | "other";
 /**
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "Risk".
  */
-export type Risk = "regenerable" | "redownload" | "user-data" | "protected";
+export type Risk = "regenerable" | "redownload" | "user_data" | "protected";
 /**
  * A rule id: `<group>.<name>`, lowercase ASCII letters, digits and `-`,
  * for example `node.pnpm-store`.
@@ -256,9 +256,16 @@ export type PlanAction =
     }
   | {
       args: string[];
-      kind: "native-command";
+      kind: "native_command";
       program: string;
     };
+/**
+ * Lifecycle of a saved plan, decided once by the engine.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PlanStatus".
+ */
+export type PlanStatus = ("approved" | "expired" | "applied") | "pending";
 /**
  * `kitx9-sweep/status@1`: one plan's state, or the recent plans and runs.
  *
@@ -274,6 +281,40 @@ export type StatusView = PlanStatusView | RecentStatusView;
  */
 export type PlanState = "pending_approval" | "approved" | "expired" | "applied" | "partly_applied" | "undone";
 /**
+ * Per-entry result of an undo.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "UndoEntryView".
+ */
+export type UndoEntryView = {
+  item_id: ItemId;
+  path: string;
+} & UndoEntryView1;
+export type UndoEntryView1 =
+  | {
+      outcome: "restored";
+    }
+  | {
+      outcome: "already_restored";
+    }
+  | {
+      outcome: "gone";
+    }
+  | {
+      outcome: "not_undoable";
+    }
+  | {
+      outcome: "nothing_to_undo";
+    }
+  | {
+      outcome: "skipped";
+      reason: TicketSkipReason;
+    }
+  | {
+      detail: string;
+      outcome: "failed";
+    };
+/**
  * Lifecycle of a trash ticket after `apply`.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -281,7 +322,7 @@ export type PlanState = "pending_approval" | "approved" | "expired" | "applied" 
  */
 export type TicketState =
   | {
-      kind: "in-trash";
+      kind: "in_trash";
     }
   | {
       at: Timestamp;
@@ -310,12 +351,17 @@ export interface Kitx9SweepSchemas {
   ErrorView: ErrorView;
   ExplainView: ExplainView;
   ItemView: ItemView;
+  PendingApproval: PendingApproval;
   PlanView: PlanView;
   Plan: Plan;
+  PurgeReportView: PurgeReportView;
+  RunDetailView: RunDetailView;
   Run: Run;
+  RunsView: RunsView;
   ScanRecord: ScanRecord;
   ScanView: ScanView;
   StatusView: StatusView;
+  UndoReportView: UndoReportView;
 }
 /**
  * Result of `apply`. Moving to the trash frees nothing yet, so the report
@@ -354,7 +400,7 @@ export interface TrashTicket {
    */
   state?:
     | {
-        kind: "in-trash";
+        kind: "in_trash";
       }
     | {
         at: Timestamp;
@@ -435,7 +481,7 @@ export interface DoctorCheckView {
   status: DoctorCheckStatus;
 }
 /**
- * `kitx9-sweep/error@1`: printed on stdout for every failed command.
+ * `kitx9-sweep/error@2`: printed on stdout for every failed command.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ErrorView".
@@ -447,7 +493,7 @@ export interface ErrorView {
   schema: string;
 }
 /**
- * `kitx9-sweep/explain@1`: why an item is or is not in a plan.
+ * `kitx9-sweep/explain@2`: why an item is or is not in a plan.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ExplainView".
@@ -472,7 +518,7 @@ export interface ExplainView {
   schema: string;
 }
 /**
- * `kitx9-sweep/item@1`: an item as shown to agents and humans.
+ * `kitx9-sweep/item@2`: an item as shown to agents and humans.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ItemView".
@@ -520,7 +566,28 @@ export interface ReasonView {
   message: string;
 }
 /**
- * `kitx9-sweep/plan-view@1`: a plan with rendered text, the confirmation code
+ * `kitx9-sweep/pending@1`: why a command exits 75. The plan has no valid
+ * human approval yet; an agent tells the human to run `how` and retries
+ * later. Every surface (CLI, MCP, TUI, desktop) uses this one document.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PendingApproval".
+ */
+export interface PendingApproval {
+  /**
+   * Always `pending_approval`.
+   */
+  code: string;
+  confirmation_code: string;
+  /**
+   * The command a human runs to approve, e.g. `kitx9-sweep approve <hash>`.
+   */
+  how: string;
+  plan_hash: PlanHash;
+  schema: string;
+}
+/**
+ * `kitx9-sweep/plan-view@2`: a plan with rendered text, the confirmation code
  * a human retypes to approve, and any shortfall against `--free`.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -534,6 +601,10 @@ export interface PlanView {
    * Where the plan file was written, when `-o` was given.
    */
   file?: string | null;
+  /**
+   * The user's home directory, so a surface can show `~` paths.
+   */
+  home_dir?: string | null;
   items: PlanItemView[];
   plan_hash: PlanHash;
   schema: string;
@@ -541,6 +612,10 @@ export interface PlanView {
    * Bytes still missing when `--free` could not be met.
    */
   shortfall_bytes?: number | null;
+  /**
+   * Lifecycle of a saved plan; set by surfaces that list stored plans.
+   */
+  status?: PlanStatus | null;
   totals: Totals;
 }
 /**
@@ -653,6 +728,51 @@ export interface Item {
   selected: boolean;
 }
 /**
+ * `kitx9-sweep/purge@1`: result of a purge.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "PurgeReportView".
+ */
+export interface PurgeReportView {
+  freed_bytes: number;
+  /**
+   * Entries no longer in the trash (emptied or restored by hand).
+   */
+  gone: number;
+  purged_items: number;
+  schema: string;
+  /**
+   * Entries left alone because the object at the trash path is not
+   * provably the one this tool trashed.
+   */
+  skipped_identity: number;
+  skipped_young: number;
+}
+/**
+ * `kitx9-sweep/run-detail@1`: one run with the outcome and trash state of
+ * every entry.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "RunDetailView".
+ */
+export interface RunDetailView {
+  approved_by?: ApprovedBy | null;
+  entries: RunEntry[];
+  finished_at?: Timestamp | null;
+  freed: number;
+  id: RunId;
+  items: number;
+  /**
+   * Bytes still in the trash, in entries not yet restored or purged.
+   */
+  pending_trash: number;
+  plan_hash: PlanHash;
+  schema: string;
+  started_at: Timestamp;
+  status: RunStatus;
+  undone: boolean;
+}
+/**
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "Run".
  */
@@ -666,6 +786,37 @@ export interface Run {
   status: RunStatus;
 }
 /**
+ * `kitx9-sweep/runs@1`: recorded runs, newest first.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "RunsView".
+ */
+export interface RunsView {
+  runs: RunSummaryView[];
+  schema: string;
+}
+/**
+ * One run in `runs` and `runs show`.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "RunSummaryView".
+ */
+export interface RunSummaryView {
+  approved_by?: ApprovedBy | null;
+  finished_at?: Timestamp | null;
+  freed: number;
+  id: RunId;
+  items: number;
+  /**
+   * Bytes still in the trash, in entries not yet restored or purged.
+   */
+  pending_trash: number;
+  plan_hash: PlanHash;
+  started_at: Timestamp;
+  status: RunStatus;
+  undone: boolean;
+}
+/**
  * The latest scan, stored so `plan` and `explain` can reuse it.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -677,7 +828,7 @@ export interface ScanRecord {
   schema: string;
 }
 /**
- * `kitx9-sweep/scan@1`: result of a scan.
+ * `kitx9-sweep/scan@2`: result of a scan.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ScanView".
@@ -730,5 +881,22 @@ export interface RunStatusView {
   plan_hash: PlanHash;
   run_id: RunId;
   started_at: Timestamp;
+  status: RunStatus;
+}
+/**
+ * `kitx9-sweep/undo@1`: result of undoing a run.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "UndoReportView".
+ */
+export interface UndoReportView {
+  entries: UndoEntryView[];
+  failed_count: number;
+  gone_count: number;
+  not_undoable_count: number;
+  restored_count: number;
+  run_id: RunId;
+  schema: string;
+  skipped_count: number;
   status: RunStatus;
 }

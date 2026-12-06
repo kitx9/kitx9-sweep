@@ -173,7 +173,7 @@ pub fn item(path: &str, category: Category, rule: &str, risk: Risk, size_mib: u6
     }
 }
 
-/// Two Node items, one Rust item, a `user-data` download, an item held by a
+/// Two Node items, one Rust item, a `user_data` download, an item held by a
 /// running process and a `protected` item that must never show.
 pub fn sample_items() -> Vec<Item> {
     let mut estimate = item(

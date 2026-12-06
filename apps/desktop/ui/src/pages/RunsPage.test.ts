@@ -57,7 +57,7 @@ const sampleDetail: RunDetail = {
     {
       item_id: 'item-2',
       path: '/home/u/go/pkg/mod',
-      outcome: 'native-command-ran',
+      outcome: 'native_command_ran',
       exit_status: 0,
     },
   ],
@@ -140,7 +140,7 @@ describe('RunsPage', () => {
       failed_count: 0,
       entries: [
         { item_id: 'item-1', path: '/home/u/.cache/go-build', outcome: 'restored' },
-        { item_id: 'item-2', path: '/home/u/go/pkg/mod', outcome: 'not-undoable' },
+        { item_id: 'item-2', path: '/home/u/go/pkg/mod', outcome: 'not_undoable' },
       ],
     };
     vi.mocked(undoRun).mockResolvedValue(undoReport);
@@ -235,7 +235,7 @@ describe('RunsPage', () => {
     expect(emptyWrapper.text()).toContain('No cleanup runs recorded yet.');
 
     vi.mocked(listRuns).mockRejectedValueOnce({
-      schema: 'kitx9-sweep/error@1',
+      schema: 'kitx9-sweep/error@2',
       code: 'internal',
       exit_code: 1,
       message: 'State directory unreadable',

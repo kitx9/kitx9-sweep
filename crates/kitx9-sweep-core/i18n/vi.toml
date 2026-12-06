@@ -165,38 +165,43 @@ not_in_plan = "It qualifies, but no saved plan contains it. Run plan."  # TODO(v
 contains_protected = "Một phần bên trong được bảo vệ (ví dụ tệp thông tin xác thực), nên không bao giờ được đưa vào kế hoạch."
 contains_others = "Chứa các mục đã quét nhưng không nằm trong kế hoạch này, nên chuyển nó vào thùng rác sẽ kéo theo cả chúng."
 
+[duration]
+hours_mins = "{hours} giờ {mins} phút"
+mins = "{mins} phút"
+under_min = "dưới 1 phút"
+
 [runs]
-empty = "No runs recorded yet."  # TODO(vi)
-row = "{id}  {time}  plan:{plan_hash}  by:{approved_by}  items:{items}  freed:{freed}  pending:{pending_trash}  undone:{undone}"  # TODO(vi)
-approved_unknown = "-"  # TODO(vi)
-undone_yes = "yes"  # TODO(vi)
-undone_no = "no"  # TODO(vi)
-detail_id = "Run: {id}"  # TODO(vi)
-detail_time = "Started: {time}"  # TODO(vi)
-detail_plan = "Plan: {plan_hash}"  # TODO(vi)
-detail_approved_by = "Approved by: {approved_by}"  # TODO(vi)
-detail_status = "Status: {status}"  # TODO(vi)
-detail_undone = "Undone: {undone}"  # TODO(vi)
-detail_items = "Items: {items}"  # TODO(vi)
-detail_freed = "Freed: {freed}"  # TODO(vi)
-detail_pending_trash = "Pending trash: {pending_trash}"  # TODO(vi)
-detail_entries_heading = "Entries:"  # TODO(vi)
-entry_trashed = "  [trashed] {path} ({size})"  # TODO(vi)
-entry_native = "  [native exit={exit_status}] {path}"  # TODO(vi)
-entry_skipped = "  [skipped: {reason}] {path}"  # TODO(vi)
-entry_failed = "  [failed: {code}] {path}"  # TODO(vi)
+empty = "Chưa có lần chạy nào được ghi lại."
+row = "{id}  {time}  kế hoạch:{plan_hash}  duyệt bởi:{approved_by}  mục:{items}  đã giải phóng:{freed}  chờ trong thùng rác:{pending_trash}  đã hoàn tác:{undone}"
+approved_unknown = "-"
+undone_yes = "có"
+undone_no = "không"
+detail_id = "Lần chạy: {id}"
+detail_time = "Bắt đầu: {time}"
+detail_plan = "Kế hoạch: {plan_hash}"
+detail_approved_by = "Duyệt bởi: {approved_by}"
+detail_status = "Trạng thái: {status}"
+detail_undone = "Đã hoàn tác: {undone}"
+detail_items = "Mục: {items}"
+detail_freed = "Đã giải phóng: {freed}"
+detail_pending_trash = "Chờ trong thùng rác: {pending_trash}"
+detail_entries_heading = "Các mục:"
+entry_trashed = "  [đã chuyển vào thùng rác] {path} ({size})"
+entry_native = "  [lệnh gốc, mã thoát={exit_status}] {path}"
+entry_skipped = "  [bỏ qua: {reason}] {path}"
+entry_failed = "  [thất bại: {code}] {path}"
 entry_restored = "  [đã khôi phục] {path} ({size})"
 entry_purged = "  [đã xóa vĩnh viễn] {path} ({size})"
 entry_gone = "  [không còn trong thùng rác] {path}"
 entry_left = "  [để lại trong thùng rác: {reason}] {path}"
 
 [undo]
-heading = "Undo run {run_id}: {status}"  # TODO(vi)
-entry_restored = "  [restored] {path}"  # TODO(vi)
-entry_gone = "  [gone] {path}"  # TODO(vi)
-entry_not_undoable = "  [not undoable] {path}"  # TODO(vi)
-entry_nothing = "  [skipped] {path}"  # TODO(vi)
-entry_failed = "  [failed: {detail}] {path}"  # TODO(vi)
+heading = "Hoàn tác lần chạy {run_id}: {status}"
+entry_restored = "  [đã khôi phục] {path}"
+entry_gone = "  [không còn trong thùng rác] {path}"
+entry_not_undoable = "  [không thể hoàn tác] {path}"
+entry_nothing = "  [không có gì để hoàn tác] {path}"
+entry_failed = "  [thất bại: {detail}] {path}"
 entry_already_restored = "  [đã khôi phục trước đó] {path}"
 entry_left = "  [để lại trong thùng rác: {reason}] {path}"
 summary = "Đã khôi phục: {restored}, không còn: {gone}, không hoàn tác được: {not_undoable}, để lại trong thùng rác: {skipped}, thất bại: {failed}"
@@ -238,7 +243,7 @@ invalid_plan = "The plan file is not valid: {detail}"  # TODO(vi)
 empty_selection = "Không thể tạo kế hoạch từ lựa chọn này: {detail}"
 plan_expired = "The plan has expired. Create a new plan."  # TODO(vi)
 plan_hash_mismatch = "The plan content does not match its hash. Create a new plan."  # TODO(vi)
-approval_required = "This plan is waiting for human approval. Run it again after it is approved."  # TODO(vi)
+pending_approval = "Kế hoạch này đang chờ người dùng duyệt. Hãy chạy lại sau khi đã được duyệt."
 approval_needs_tty = "Approval requires an interactive terminal."  # TODO(vi)
 approval_denied = "The plan was not approved."  # TODO(vi)
 audit_unavailable = "The audit log cannot be written, so no action was taken."  # TODO(vi)
@@ -250,7 +255,7 @@ internal = "Internal error: {detail}"  # TODO(vi)
 [risk]
 regenerable = "Tái tạo được"
 redownload = "Tải lại được"
-user-data = "Dữ liệu người dùng"
+user_data = "Dữ liệu người dùng"
 protected = "Được bảo vệ"
 
 [protect]
@@ -267,17 +272,17 @@ rust = "Rust"
 go = "Go"
 python = "Python"
 java = "Java"
-package-manager = "Trình quản lý gói"
+package_manager = "Trình quản lý gói"
 containers = "Container"
 simulators = "Trình mô phỏng"
 browser = "Trình duyệt"
-app-cache = "Bộ đệm ứng dụng"
-system-cache = "Bộ đệm hệ thống"
+app_cache = "Bộ đệm ứng dụng"
+system_cache = "Bộ đệm hệ thống"
 logs = "Nhật ký"
 temp = "Tệp tạm"
-project-build = "Đầu ra build dự án"
+project_build = "Đầu ra build dự án"
 downloads = "Tải xuống"
-large-old = "Tệp lớn và cũ"
+large_old = "Tệp lớn và cũ"
 other = "Khác"
 
 [plan_status]
@@ -642,11 +647,11 @@ detail_meta = "Thời gian: {time}  Kế hoạch: {plan}  Duyệt bởi: {by}  T
 detail_totals = "Mục: {items}  Đã giải phóng: {freed}  Chờ trong thùng rác: {pending}"
 detail_empty = "Không có mục nào được ghi lại cho lần chạy này."
 detail_failed = "Không thể tải chi tiết lần chạy: {detail}"
-status_completed = "hoàn tất"
-status_partial = "một phần"
-status_failed = "thất bại"
-status_undone = "đã hoàn tác"
 outcome_trashed = "đã chuyển vào thùng rác"
+outcome_restored = "đã khôi phục"
+outcome_purged = "đã xóa vĩnh viễn"
+outcome_gone = "không còn"
+outcome_left = "để lại: {reason}"
 outcome_native = "lệnh gốc (mã {exit_status})"
 outcome_skipped = "bỏ qua ({reason})"
 outcome_failed = "thất bại ({code})"

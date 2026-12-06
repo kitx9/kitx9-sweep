@@ -28,7 +28,7 @@ function makeRouter() {
 }
 
 const sampleScan: ScanView = {
-  schema: 'kitx9-sweep/scan@1',
+  schema: 'kitx9-sweep/scan@2',
   totals: {
     items: 3,
     bytes_logical: 15_000,
@@ -37,7 +37,7 @@ const sampleScan: ScanView = {
   },
   items: [
     {
-      schema: 'kitx9-sweep/item@1',
+      schema: 'kitx9-sweep/item@2',
       id: 'go-1',
       path: '/home/u/.cache/go-build',
       category: 'go',
@@ -52,11 +52,11 @@ const sampleScan: ScanView = {
       selected: true,
     },
     {
-      schema: 'kitx9-sweep/item@1',
+      schema: 'kitx9-sweep/item@2',
       id: 'dl-1',
       path: '/home/u/Downloads/old.zip',
       category: 'downloads',
-      risk: 'user-data',
+      risk: 'user_data',
       bytes_logical: 8192,
       bytes_reclaimable: 8192,
       estimate: true,
@@ -64,10 +64,10 @@ const sampleScan: ScanView = {
       cost: null,
       rule: 'downloads.old',
       held_by: [],
-      selected: true, // even if true, user-data must never be preselected
+      selected: true, // even if true, user_data must never be preselected
     },
     {
-      schema: 'kitx9-sweep/item@1',
+      schema: 'kitx9-sweep/item@2',
       id: 'prot-1',
       path: '/home/u/.ssh',
       category: 'other',
@@ -91,7 +91,7 @@ beforeEach(() => {
 });
 
 describe('ScanPage', () => {
-  it('hides protected items and never preselects user-data', async () => {
+  it('hides protected items and never preselects user_data', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const router = makeRouter();
     await router.push('/');
@@ -146,7 +146,7 @@ describe('ScanPage', () => {
   it('opens the explain panel when Explain is clicked', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const explainResult: ExplainView = {
-      schema: 'kitx9-sweep/explain@1',
+      schema: 'kitx9-sweep/explain@2',
       path: '/home/u/.cache/go-build',
       item: sampleScan.items[0] ?? null,
       rule: 'go.build-cache',
@@ -178,7 +178,7 @@ describe('ScanPage', () => {
   it('creates a plan and navigates to PlanPage with the hash', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const planResult: PlanView = {
-      schema: 'kitx9-sweep/plan-view@1',
+      schema: 'kitx9-sweep/plan-view@2',
       plan_hash: 'a'.repeat(64),
       confirmation_code: 'AAAA',
       created_at: 1,
@@ -208,7 +208,7 @@ describe('ScanPage', () => {
 
   it('renders empty and error states', async () => {
     vi.mocked(scan).mockResolvedValue({
-      schema: 'kitx9-sweep/scan@1',
+      schema: 'kitx9-sweep/scan@2',
       items: [],
       totals: { items: 0, bytes_logical: 0, bytes_reclaimable: 0, estimate: false },
     });
@@ -221,7 +221,7 @@ describe('ScanPage', () => {
     expect(emptyWrapper.text()).toContain('Nothing to clean was found.');
 
     vi.mocked(scan).mockRejectedValue({
-      schema: 'kitx9-sweep/error@1',
+      schema: 'kitx9-sweep/error@2',
       code: 'permission_denied',
       exit_code: 77,
       message: 'Full Disk Access required',

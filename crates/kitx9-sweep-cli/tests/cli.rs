@@ -76,7 +76,7 @@ fn tui_refuses_to_start_without_a_terminal() {
         String::from_utf8_lossy(&out.stderr)
     );
     let v = json(&out);
-    assert_eq!(v["schema"], "kitx9-sweep/error@1");
+    assert_eq!(v["schema"], "kitx9-sweep/error@2");
     assert_eq!(v["code"], "invalid_arguments");
     let detail = i18n::text(Lang::En, "tui.not_tty");
     assert!(v["message"].as_str().unwrap().contains(&detail), "{v}");
@@ -93,7 +93,7 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
         let out = run(args, &[]);
         assert_eq!(out.status.code(), Some(1), "{args:?}");
         let v = json(&out);
-        assert_eq!(v["schema"], "kitx9-sweep/error@1", "{args:?}");
+        assert_eq!(v["schema"], "kitx9-sweep/error@2", "{args:?}");
         assert_eq!(v["code"], "not_implemented", "{args:?}");
         assert_eq!(v["exit_code"], 1);
         let expected = i18n::format(Lang::En, "error.not_implemented", &[("command", name)]);
@@ -132,7 +132,7 @@ fn plan_with_nothing_to_clean_is_empty_json_and_agent_plan_is_json() {
         let (out, home) = run_isolated(args);
         assert_eq!(out.status.code(), Some(0), "{args:?}");
         let v = json(&out);
-        assert_eq!(v["schema"], "kitx9-sweep/plan-view@1");
+        assert_eq!(v["schema"], "kitx9-sweep/plan-view@2");
         assert_eq!(v["totals"]["items"], 0);
         assert_eq!(v["items"].as_array().unwrap().len(), 0);
         let _ = std::fs::remove_dir_all(home);
@@ -237,7 +237,7 @@ fn purge_now_without_tty_is_refused() {
     let out = run(&["purge", "--purge-now"], &[]);
     assert_eq!(out.status.code(), Some(1));
     let v = json(&out);
-    assert_eq!(v["schema"], "kitx9-sweep/error@1");
+    assert_eq!(v["schema"], "kitx9-sweep/error@2");
     assert_eq!(v["code"], "approval_needs_tty");
     assert_eq!(v["exit_code"], 1);
 }
@@ -291,7 +291,7 @@ fn scan_json_prints_the_report() {
         let out = run_scan(args, &home);
         assert_eq!(out.status.code(), Some(0), "{args:?}");
         let v = json(&out);
-        assert_eq!(v["schema"], "kitx9-sweep/scan@1");
+        assert_eq!(v["schema"], "kitx9-sweep/scan@2");
         let item = v["items"]
             .as_array()
             .unwrap()

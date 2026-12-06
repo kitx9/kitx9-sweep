@@ -8,11 +8,12 @@ use serde::{Deserialize, Serialize};
 use crate::approval::ApprovedBy;
 use crate::i18n::{self, Lang};
 use crate::{
-    Approval, Bytes, Category, ErrorCode, HeldBy, Item, ItemId, Plan, PlanAction, PlanHash, Risk,
-    RuleId, RunId, RunStatus, Timestamp, Totals, schema_tag,
+    Approval, Bytes, Category, ErrorCode, ExitCode, HeldBy, Item, ItemId, Plan, PlanAction,
+    PlanHash, Risk, RuleId, RunEntry, RunId, RunStatus, TicketSkipReason, Timestamp, Totals,
+    schema_tag,
 };
 
-/// `kitx9-sweep/error@1`: printed on stdout for every failed command.
+/// `kitx9-sweep/error@2`: printed on stdout for every failed command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ErrorView {
     pub schema: String,
@@ -33,7 +34,7 @@ impl ErrorView {
     }
 }
 
-/// `kitx9-sweep/item@1`: an item as shown to agents and humans.
+/// `kitx9-sweep/item@2`: an item as shown to agents and humans.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ItemView {
     pub schema: String,
@@ -73,7 +74,7 @@ impl ItemView {
     }
 }
 
-/// `kitx9-sweep/scan@1`: result of a scan.
+/// `kitx9-sweep/scan@2`: result of a scan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ScanView {
     pub schema: String,
@@ -100,7 +101,7 @@ pub struct PlanItemView {
     pub undoable: bool,
 }
 
-/// `kitx9-sweep/plan-view@1`: a plan with rendered text, the confirmation code
+/// `kitx9-sweep/plan-view@2`: a plan with rendered text, the confirmation code
 /// a human retypes to approve, and any shortfall against `--free`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PlanView {
@@ -117,6 +118,35 @@ pub struct PlanView {
     /// Where the plan file was written, when `-o` was given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
+    /// Lifecycle of a saved plan; set by surfaces that list stored plans.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<PlanStatus>,
+    /// The user's home directory, so a surface can show `~` paths.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home_dir: Option<String>,
+}
+
+/// Lifecycle of a saved plan, decided once by the engine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanStatus {
+    /// Waiting for a human approval.
+    Pending,
+    Approved,
+    Expired,
+    Applied,
+}
+
+impl PlanStatus {
+    /// Stable wire name, the same as the JSON value.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            PlanStatus::Pending => "pending",
+            PlanStatus::Approved => "approved",
+            PlanStatus::Expired => "expired",
+            PlanStatus::Applied => "applied",
+        }
+    }
 }
 
 impl PlanView {
@@ -139,7 +169,16 @@ impl PlanView {
             totals: plan.totals,
             shortfall_bytes: shortfall,
             file: None,
+            status: None,
+            home_dir: None,
         }
+    }
+
+    /// Adds the lifecycle status and home directory of a stored plan.
+    pub fn with_status(mut self, status: PlanStatus, home_dir: Option<String>) -> Self {
+        self.status = Some(status);
+        self.home_dir = home_dir;
+        self
     }
 }
 
@@ -255,7 +294,7 @@ pub struct ReasonView {
     pub message: String,
 }
 
-/// `kitx9-sweep/explain@1`: why an item is or is not in a plan.
+/// `kitx9-sweep/explain@2`: why an item is or is not in a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ExplainView {
     pub schema: String,
@@ -275,19 +314,163 @@ pub struct ExplainView {
     pub reasons: Vec<ReasonView>,
 }
 
+/// One run in `runs` and `runs show`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RunSummaryView {
+    pub id: RunId,
+    pub started_at: Timestamp,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<Timestamp>,
+    pub plan_hash: PlanHash,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_by: Option<ApprovedBy>,
+    pub items: u64,
+    pub freed: u64,
+    /// Bytes still in the trash, in entries not yet restored or purged.
+    pub pending_trash: u64,
+    pub status: RunStatus,
+    pub undone: bool,
+}
+
+/// `kitx9-sweep/runs@1`: recorded runs, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RunsView {
+    pub schema: String,
+    pub runs: Vec<RunSummaryView>,
+}
+
+impl RunsView {
+    pub fn new(runs: Vec<RunSummaryView>) -> Self {
+        Self {
+            schema: schema_tag("runs"),
+            runs,
+        }
+    }
+}
+
+/// `kitx9-sweep/run-detail@1`: one run with the outcome and trash state of
+/// every entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RunDetailView {
+    pub schema: String,
+    #[serde(flatten)]
+    pub summary: RunSummaryView,
+    pub entries: Vec<RunEntry>,
+}
+
+impl RunDetailView {
+    pub fn new(summary: RunSummaryView, entries: Vec<RunEntry>) -> Self {
+        Self {
+            schema: schema_tag("run-detail"),
+            summary,
+            entries,
+        }
+    }
+}
+
+/// Outcome of undoing one entry of a run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum UndoOutcomeView {
+    /// The trashed item was restored to its original path.
+    Restored,
+    /// An earlier undo already restored it.
+    AlreadyRestored,
+    /// The trashed item is no longer in the trash (purged or removed).
+    Gone,
+    /// Native cleanup commands cannot be undone.
+    NotUndoable,
+    /// The entry was skipped or failed during apply, so nothing was trashed.
+    NothingToUndo,
+    /// Left in the trash: the object at the trash path is not provably the
+    /// one this run trashed.
+    Skipped { reason: TicketSkipReason },
+    /// Restoring the item failed (the original path is occupied, or I/O).
+    Failed { detail: String },
+}
+
+/// Per-entry result of an undo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UndoEntryView {
+    pub item_id: ItemId,
+    pub path: String,
+    #[serde(flatten)]
+    pub outcome: UndoOutcomeView,
+}
+
+/// `kitx9-sweep/undo@1`: result of undoing a run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UndoReportView {
+    pub schema: String,
+    pub run_id: RunId,
+    pub status: RunStatus,
+    pub restored_count: u64,
+    pub gone_count: u64,
+    pub not_undoable_count: u64,
+    pub skipped_count: u64,
+    pub failed_count: u64,
+    pub entries: Vec<UndoEntryView>,
+}
+
+impl UndoReportView {
+    /// `true` when at least one entry could not be restored.
+    pub fn is_partial(&self) -> bool {
+        self.gone_count > 0
+            || self.failed_count > 0
+            || self.not_undoable_count > 0
+            || self.skipped_count > 0
+    }
+
+    /// `0` on full restore, `3` on partial restore.
+    pub fn exit_code(&self) -> ExitCode {
+        if self.is_partial() {
+            ExitCode::Partial
+        } else {
+            ExitCode::Success
+        }
+    }
+}
+
+/// `kitx9-sweep/purge@1`: result of a purge.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PurgeReportView {
+    pub schema: String,
+    pub purged_items: u64,
+    pub freed_bytes: u64,
+    pub skipped_young: u64,
+    /// Entries left alone because the object at the trash path is not
+    /// provably the one this tool trashed.
+    pub skipped_identity: u64,
+    /// Entries no longer in the trash (emptied or restored by hand).
+    pub gone: u64,
+}
+
+impl Default for PurgeReportView {
+    fn default() -> Self {
+        Self {
+            schema: schema_tag("purge"),
+            purged_items: 0,
+            freed_bytes: 0,
+            skipped_young: 0,
+            skipped_identity: 0,
+            gone: 0,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn error_view_follows_language_but_keeps_code() {
-        let en = ErrorView::new(Lang::En, ErrorCode::ApprovalRequired, &[]);
-        let vi = ErrorView::new(Lang::Vi, ErrorCode::ApprovalRequired, &[]);
+        let en = ErrorView::new(Lang::En, ErrorCode::PendingApproval, &[]);
+        let vi = ErrorView::new(Lang::Vi, ErrorCode::PendingApproval, &[]);
         assert_eq!(en.code, vi.code);
         assert_eq!(en.exit_code, 75);
         let json = serde_json::to_value(&en).unwrap();
-        assert_eq!(json["code"], "approval_required");
-        assert_eq!(json["schema"], "kitx9-sweep/error@1");
+        assert_eq!(json["code"], "pending_approval");
+        assert_eq!(json["schema"], "kitx9-sweep/error@2");
     }
 }
 

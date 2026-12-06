@@ -4,37 +4,13 @@ use std::io::IsTerminal;
 use std::path::Path;
 
 use kitx9_sweep_core::i18n::{format, text};
-use kitx9_sweep_core::{ExitCode, Lang, schema_tag};
+use kitx9_sweep_core::{ExitCode, Lang};
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::usecases::purge::{DEFAULT_RETENTION_HOURS, PurgeReport, PurgeRequest};
-use serde::Serialize;
 
 use crate::commands::engine_error;
 use crate::lang;
 use crate::output;
-
-#[derive(Debug, Serialize)]
-struct PurgeReportView {
-    schema: String,
-    purged_items: u64,
-    freed_bytes: u64,
-    skipped_young: u64,
-    skipped_identity: u64,
-    gone: u64,
-}
-
-impl From<&PurgeReport> for PurgeReportView {
-    fn from(r: &PurgeReport) -> Self {
-        Self {
-            schema: schema_tag("purge"),
-            purged_items: r.purged_items,
-            freed_bytes: r.freed_bytes,
-            skipped_young: r.skipped_young,
-            skipped_identity: r.skipped_identity,
-            gone: r.gone,
-        }
-    }
-}
 
 pub fn run(engine: &Engine, purge_now: bool, lang: Lang, json: bool) -> ExitCode {
     let retention_hours = config_retention_hours(&lang::config_path());
@@ -47,7 +23,7 @@ pub fn run(engine: &Engine, purge_now: bool, lang: Lang, json: bool) -> ExitCode
     match engine.purge(&request) {
         Ok(report) => {
             if json {
-                output::print_json(&PurgeReportView::from(&report));
+                output::print_json(&report);
             } else {
                 print!("{}", render_purge(&report, lang));
             }
@@ -151,6 +127,7 @@ mod tests {
             skipped_young: 2,
             skipped_identity: 1,
             gone: 0,
+            ..PurgeReport::default()
         };
         let text = render_purge(&empty, Lang::En);
         assert!(text.contains("No trashed items are eligible to purge."));

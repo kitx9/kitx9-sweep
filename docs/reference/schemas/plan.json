@@ -48,17 +48,17 @@
         "go",
         "python",
         "java",
-        "package-manager",
+        "package_manager",
         "containers",
         "simulators",
         "browser",
-        "app-cache",
-        "system-cache",
+        "app_cache",
+        "system_cache",
         "logs",
         "temp",
-        "project-build",
+        "project_build",
         "downloads",
-        "large-old",
+        "large_old",
         "other"
       ]
     },
@@ -237,7 +237,7 @@
             },
             "kind": {
               "type": "string",
-              "const": "native-command"
+              "const": "native_command"
             },
             "program": {
               "type": "string"
@@ -285,7 +285,7 @@
         {
           "description": "Only the user can decide (large and old files, downloads). Listed but\nnever selected automatically.",
           "type": "string",
-          "const": "user-data"
+          "const": "user_data"
         },
         {
           "description": "Never part of a plan, even when explicitly requested.",

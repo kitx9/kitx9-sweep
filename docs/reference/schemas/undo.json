@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UndoReportView",
+  "description": "`kitx9-sweep/undo@1`: result of undoing a run.",
+  "type": "object",
+  "properties": {
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/UndoEntryView"
+      }
+    },
+    "failed_count": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "gone_count": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "not_undoable_count": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "restored_count": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "run_id": {
+      "$ref": "#/$defs/RunId"
+    },
+    "schema": {
+      "type": "string"
+    },
+    "skipped_count": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "status": {
+      "$ref": "#/$defs/RunStatus"
+    }
+  },
+  "required": [
+    "schema",
+    "run_id",
+    "status",
+    "restored_count",
+    "gone_count",
+    "not_undoable_count",
+    "skipped_count",
+    "failed_count",
+    "entries"
+  ],
+  "$defs": {
+    "ItemId": {
+      "description": "Short stable id of an item within a scan, derived from its path.",
+      "type": "string"
+    },
+    "RunId": {
+      "description": "Run id: unique per apply, sortable by start time. The form is\n`run-<unix ms>-<suffix>`; the suffix keeps two applies started in the same\nmillisecond apart.",
+      "type": "string"
+    },
+    "RunStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "completed",
+            "undone"
+          ]
+        },
+        {
+          "description": "Some items were skipped or failed (exit code 3).",
+          "type": "string",
+          "const": "partial"
+        },
+        {
+          "description": "The apply stopped early. A run is saved as failed before its first\nitem and gets its real status when it finishes, so an apply that was\nkilled leaves a failed run whose trashed entries undo and purge can\nstill use.",
+          "type": "string",
+          "const": "failed"
+        }
+      ]
+    },
+    "TicketSkipReason": {
+      "description": "Why undo or purge left a trashed entry alone.",
+      "oneOf": [
+        {
+          "description": "The object at `trash_path` is not the one that was trashed (the name\nwas reused, or the item was replaced or changed).",
+          "type": "string",
+          "const": "identity_mismatch"
+        },
+        {
+          "description": "The ticket records no identity (written before identities were\nrecorded, or unreadable at trash time).",
+          "type": "string",
+          "const": "identity_unknown"
+        },
+        {
+          "description": "The identity at `trash_path` could not be read now. Not final: the\nentry stays in the trash and is tried again next time.",
+          "type": "string",
+          "const": "identity_unreadable"
+        }
+      ]
+    },
+    "UndoEntryView": {
+      "description": "Per-entry result of an undo.",
+      "type": "object",
+      "properties": {
+        "item_id": {
+          "$ref": "#/$defs/ItemId"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "description": "The trashed item was restored to its original path.",
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "restored"
+            }
+          },
+          "required": [
+            "outcome"
+          ]
+        },
+        {
+          "description": "An earlier undo already restored it.",
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "already_restored"
+            }
+          },
+          "required": [
+            "outcome"
+          ]
+        },
+        {
+          "description": "The trashed item is no longer in the trash (purged or removed).",
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "gone"
+            }
+          },
+          "required": [
+            "outcome"
+          ]
+        },
+        {
+          "description": "Native cleanup commands cannot be undone.",
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "not_undoable"
+            }
+          },
+          "required": [
+            "outcome"
+          ]
+        },
+        {
+          "description": "The entry was skipped or failed during apply, so nothing was trashed.",
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "nothing_to_undo"
+            }
+          },
+          "required": [
+            "outcome"
+          ]
+        },
+        {
+          "description": "Left in the trash: the object at the trash path is not provably the\none this run trashed.",
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "skipped"
+            },
+            "reason": {
+              "$ref": "#/$defs/TicketSkipReason"
+            }
+          },
+          "required": [
+            "outcome",
+            "reason"
+          ]
+        },
+        {
+          "description": "Restoring the item failed (the original path is occupied, or I/O).",
+          "type": "object",
+          "properties": {
+            "detail": {
+              "type": "string"
+            },
+            "outcome": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "outcome",
+            "detail"
+          ]
+        }
+      ],
+      "required": [
+        "item_id",
+        "path"
+      ]
+    }
+  }
+}

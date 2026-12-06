@@ -1,72 +1,19 @@
 //! `undo`: restore what a run moved to the trash.
 
 use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
-use kitx9_sweep_core::{
-    ExitCode, ItemId, RunId, RunOutcome, RunStatus, TicketSkipReason, TicketState,
-};
+use kitx9_sweep_core::{RunId, RunOutcome, RunStatus, TicketSkipReason, TicketState};
 
 use crate::usecases::ticket::TicketCheck;
 use crate::{Engine, EngineError, PortError};
 
-/// Outcome of attempting to undo one entry of a run.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum UndoOutcome {
-    /// The trashed item was restored to its original path.
-    Restored,
-    /// An earlier undo already restored it.
-    AlreadyRestored,
-    /// The trashed item is no longer in the trash (e.g. already purged or removed).
-    Gone,
-    /// Native cleanup commands cannot be undone.
-    NotUndoable,
-    /// The entry was skipped or failed during apply, so nothing was trashed.
-    NothingToUndo,
-    /// Left in the trash: the object at the trash path is not provably the
-    /// one this run trashed.
-    Skipped { reason: TicketSkipReason },
-    /// Restoring the item failed (e.g. original path is occupied or I/O error).
-    Failed { detail: String },
-}
+/// Outcome of attempting to undo one entry of a run: the core JSON view.
+pub use kitx9_sweep_core::output::UndoOutcomeView as UndoOutcome;
 
 /// Per-entry result recorded by [`Engine::undo`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UndoEntry {
-    pub item_id: ItemId,
-    pub path: String,
-    pub outcome: UndoOutcome,
-}
+pub use kitx9_sweep_core::output::UndoEntryView as UndoEntry;
 
 /// Result of undoing a run.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UndoReport {
-    pub run_id: RunId,
-    pub status: RunStatus,
-    pub restored_count: u64,
-    pub gone_count: u64,
-    pub not_undoable_count: u64,
-    pub skipped_count: u64,
-    pub failed_count: u64,
-    pub entries: Vec<UndoEntry>,
-}
-
-impl UndoReport {
-    /// Returns `true` when at least one entry could not be restored.
-    pub fn is_partial(&self) -> bool {
-        self.gone_count > 0
-            || self.failed_count > 0
-            || self.not_undoable_count > 0
-            || self.skipped_count > 0
-    }
-
-    /// Exit code for this undo report: `0` on full restore, `3` on partial restore.
-    pub fn exit_code(&self) -> ExitCode {
-        if self.is_partial() {
-            ExitCode::Partial
-        } else {
-            ExitCode::Success
-        }
-    }
-}
+pub use kitx9_sweep_core::output::UndoReportView as UndoReport;
 
 impl Engine {
     /// Restores every trashed entry of `run_id` in reverse order.
@@ -191,6 +138,7 @@ impl Engine {
         self.ports().state.save_run(&run)?;
 
         Ok(UndoReport {
+            schema: kitx9_sweep_core::schema_tag("undo"),
             run_id: run.id,
             status,
             restored_count,

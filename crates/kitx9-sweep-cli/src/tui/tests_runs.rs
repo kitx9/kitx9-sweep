@@ -6,7 +6,7 @@ use crossterm::event::KeyCode;
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
     Approval, ApprovedBy, Bytes, Category, Item, ItemId, Os, Plan, PlanAction, PlanHash, PlanItem,
-    Risk, RuleId, Run, RunEntry, RunId, RunOutcome, RunStatus,
+    Risk, RuleId, Run, RunEntry, RunId, RunOutcome, RunStatus, TicketSkipReason, TicketState,
 };
 use kitx9_sweep_engine::ports::{Clock, StateStore, Trash};
 use kitx9_sweep_engine::usecases::purge::PurgeRequest;
@@ -243,6 +243,54 @@ fn runs_listed_newest_first_with_detail_pane() {
             .calls()
             .contains(&Call::RunDetail(RunId("run-001".into())))
     );
+}
+
+/// The detail pane shows what became of each trashed entry (run@2 state).
+#[test]
+fn detail_shows_the_per_entry_trash_state() {
+    let mut h = open_runs_harness(false);
+    seed_sample_runs(&h.backend);
+    let w = &h.backend.world;
+    let at = w.clock.now();
+    let id = RunId("run-003".into());
+    let mut run = w.state.load_run(&id).unwrap();
+    let states = [
+        TicketState::Restored { at },
+        TicketState::Skipped {
+            at,
+            reason: TicketSkipReason::IdentityMismatch,
+        },
+    ];
+    for (entry, state) in run.entries.iter_mut().zip(states) {
+        if let RunOutcome::Trashed { ticket } = &mut entry.outcome {
+            ticket.state = state;
+        }
+    }
+    w.state.save_run(&run).unwrap();
+    // A third entry that was purged, and a fourth that is gone.
+    for (path, state) in [
+        ("/home/u/a", TicketState::Purged { at, freed_bytes: 1 }),
+        ("/home/u/b", TicketState::Gone { at }),
+    ] {
+        let mut ticket = kitx9_sweep_core::TrashTicket::new(path, "/trash/x", at, 1);
+        ticket.state = state;
+        run.entries.push(RunEntry {
+            item_id: ItemId(path.into()),
+            path: path.into(),
+            outcome: RunOutcome::Trashed { ticket },
+        });
+    }
+    w.state.save_run(&run).unwrap();
+
+    h.type_str("r");
+    h.wait_event();
+    h.press(KeyCode::Enter);
+    let screen = h.screen(100, 24);
+    assert!(screen.contains("restored"), "{screen}");
+    assert!(screen.contains("purged"), "{screen}");
+    assert!(screen.contains("gone"), "{screen}");
+    assert!(screen.contains("left:"), "{screen}");
+    assert!(!screen.contains("trashed"), "{screen}");
 }
 
 #[test]

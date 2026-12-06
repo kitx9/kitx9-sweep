@@ -130,7 +130,7 @@ pub fn plan_views_of(engine: &Engine) -> BackendResult<Vec<PlanView>> {
 }
 
 /// The plan request that covers exactly the risks present in `items`:
-/// `user-data` is planned only when the user picked such an item by hand.
+/// `user_data` is planned only when the user picked such an item by hand.
 pub fn plan_request_for(items: &[Item]) -> PlanRequest {
     let mut risks = vec![Risk::Regenerable, Risk::Redownload];
     if items.iter().any(|i| i.risk == Risk::UserData) {

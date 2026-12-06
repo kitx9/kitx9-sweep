@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ExplainView",
-  "description": "`kitx9-sweep/explain@1`: why an item is or is not in a plan.",
+  "description": "`kitx9-sweep/explain@2`: why an item is or is not in a plan.",
   "type": "object",
   "properties": {
     "in_plan": {
@@ -79,17 +79,17 @@
         "go",
         "python",
         "java",
-        "package-manager",
+        "package_manager",
         "containers",
         "simulators",
         "browser",
-        "app-cache",
-        "system-cache",
+        "app_cache",
+        "system_cache",
         "logs",
         "temp",
-        "project-build",
+        "project_build",
         "downloads",
-        "large-old",
+        "large_old",
         "other"
       ]
     },
@@ -116,7 +116,7 @@
       "type": "string"
     },
     "ItemView": {
-      "description": "`kitx9-sweep/item@1`: an item as shown to agents and humans.",
+      "description": "`kitx9-sweep/item@2`: an item as shown to agents and humans.",
       "type": "object",
       "properties": {
         "bytes_logical": {
@@ -225,7 +225,7 @@
         {
           "description": "Only the user can decide (large and old files, downloads). Listed but\nnever selected automatically.",
           "type": "string",
-          "const": "user-data"
+          "const": "user_data"
         },
         {
           "description": "Never part of a plan, even when explicitly requested.",

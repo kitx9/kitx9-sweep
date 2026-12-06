@@ -45,7 +45,7 @@ paths.linux = ["{temp}/claude-*"]
 
 [[rule]]
 id = "mac.http"
-category = "app-cache"
+category = "app_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.test.reason"

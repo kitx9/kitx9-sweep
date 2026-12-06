@@ -26,7 +26,7 @@ const NATIVE_TIMEOUT_MS: u64 = 10 * 60 * 1000;
 impl Engine {
     /// Applies the stored plan `hash`.
     ///
-    /// Returns [`EngineError::ApprovalRequired`] (exit 75) when no valid
+    /// Returns [`EngineError::PendingApproval`] (exit 75) when no valid
     /// approval covers the hash. For each item: re-verify identity, links,
     /// holders and the protected list; write the audit record first; then
     /// trash or run the native command. A run with skipped items reports
@@ -378,7 +378,7 @@ mod tests {
     fn unapproved_plan_is_pending_and_touches_nothing() {
         let (w, plan) = setup(&[PATH]);
         let err = w.engine.apply_plan(&plan).unwrap_err();
-        assert!(matches!(err, EngineError::ApprovalRequired(_)));
+        assert!(matches!(err, EngineError::PendingApproval(_)));
         assert_eq!(err.exit_code().code(), 75);
         assert!(w.trash.tickets().is_empty());
         assert!(w.audit.records().is_empty());
@@ -392,7 +392,7 @@ mod tests {
             .set(Timestamp(w.clock.now().unix_ms() + 2 * 3_600_000));
         // The plan itself (24h) is still valid; only the approval expired.
         let err = w.engine.apply_plan(&plan).unwrap_err();
-        assert!(matches!(err, EngineError::ApprovalRequired(_)));
+        assert!(matches!(err, EngineError::PendingApproval(_)));
     }
 
     #[test]
@@ -630,7 +630,7 @@ mod tests {
                 .identity;
         assert_eq!(ticket.identity, Some(at_trash));
         assert!(ticket.is_in_trash());
-        assert_eq!(run.schema, "kitx9-sweep/run@2");
+        assert_eq!(run.schema, "kitx9-sweep/run@3");
     }
 
     #[test]
@@ -663,7 +663,7 @@ mod tests {
         ));
     }
 
-    /// A hand-built plan holding a user-data folder with a protected `.env`
+    /// A hand-built plan holding a user_data folder with a protected `.env`
     /// inside is refused, whether or not the plan carries the flag.
     #[test]
     fn user_data_item_with_protected_content_is_refused() {

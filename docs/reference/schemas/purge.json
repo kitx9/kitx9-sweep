@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PurgeReportView",
+  "description": "`kitx9-sweep/purge@1`: result of a purge.",
+  "type": "object",
+  "properties": {
+    "freed_bytes": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "gone": {
+      "description": "Entries no longer in the trash (emptied or restored by hand).",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "purged_items": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "schema": {
+      "type": "string"
+    },
+    "skipped_identity": {
+      "description": "Entries left alone because the object at the trash path is not\nprovably the one this tool trashed.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "skipped_young": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema",
+    "purged_items",
+    "freed_bytes",
+    "skipped_young",
+    "skipped_identity",
+    "gone"
+  ]
+}

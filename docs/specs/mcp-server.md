@@ -18,8 +18,9 @@ The agent subset only, as listed in `kitx9_sweep_mcp::TOOLS`:
 | `status` | `agent status` | `kitx9-sweep/status@1` |
 
 There is no approval tool, and none may be added: the existing test `exposes_no_approval_tool` stays. A plan
-that is not approved returns a tool result with `pending_approval: true` and the command the human must run,
-not a protocol error.
+that is not approved returns a tool result with the `kitx9-sweep/pending@1` document
+(`{schema, code: "pending_approval", plan_hash, confirmation_code, how}`, where `how` is the command the human
+must run), not a protocol error. It is the same document the CLI prints with exit 75.
 
 ## Rules
 

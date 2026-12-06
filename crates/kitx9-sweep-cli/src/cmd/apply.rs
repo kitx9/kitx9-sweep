@@ -3,10 +3,7 @@
 use std::path::Path;
 
 use kitx9_sweep_core::i18n::{format, text};
-use kitx9_sweep_core::run::SkipReason;
-use kitx9_sweep_core::{
-    ApplyReport, ExitCode, Lang, PendingApproval, Plan, PlanHash, RunOutcome, RunStatus,
-};
+use kitx9_sweep_core::{ApplyReport, ExitCode, Lang, Plan, PlanHash, RunOutcome, RunStatus};
 use kitx9_sweep_engine::{Engine, EngineError};
 
 use crate::cli::ApplyArgs;
@@ -24,11 +21,8 @@ pub fn run(engine: &Engine, args: &ApplyArgs, lang: Lang, json: bool) -> ExitCod
             }
             exit_code(&report)
         }
-        Err(EngineError::ApprovalRequired(hash)) => {
-            // The one body for exit 75: what an agent tells the human.
-            output::print_json(&PendingApproval::new(hash));
-            ExitCode::ApprovalPending
-        }
+        // The one body for exit 75: what an agent tells the human.
+        Err(EngineError::PendingApproval(hash)) => output::pending_approval(hash),
         Err(e) => {
             let detail = e.to_string();
             output::error(lang, e.code(), &[("command", "apply"), ("detail", &detail)])
@@ -88,16 +82,7 @@ fn render(report: &ApplyReport, lang: Lang) -> String {
         ));
         for e in &report.skipped {
             let reason = match &e.outcome {
-                RunOutcome::Skipped { reason } => text(
-                    lang,
-                    match reason {
-                        SkipReason::Missing => "apply.reason.missing",
-                        SkipReason::Changed => "apply.reason.changed",
-                        SkipReason::Held => "apply.reason.held",
-                        SkipReason::Protected => "apply.reason.protected",
-                        SkipReason::Link => "apply.reason.link",
-                    },
-                ),
+                RunOutcome::Skipped { reason } => text(lang, reason.message_key()),
                 RunOutcome::Failed { code } => {
                     format(lang, "apply.reason.failed", &[("code", code)])
                 }

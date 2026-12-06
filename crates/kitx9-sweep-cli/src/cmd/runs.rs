@@ -1,76 +1,23 @@
 //! `kitx9-sweep runs` and `kitx9-sweep runs show <id>` handler and formatting.
 
 use kitx9_sweep_core::i18n::{format, text};
-use kitx9_sweep_core::run::SkipReason;
+use kitx9_sweep_core::output::RunsView;
 use kitx9_sweep_core::{
-    ApprovedBy, ExitCode, Lang, PlanHash, RunEntry, RunId, RunOutcome, RunStatus, TicketSkipReason,
-    TicketState, Timestamp, schema_tag,
+    ApprovedBy, ExitCode, Lang, RunId, RunOutcome, TicketSkipReason, TicketState, Timestamp,
 };
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
-use serde::Serialize;
 
 use crate::cli::RunsCommand;
 use crate::commands::engine_error;
 use crate::output;
-
-#[derive(Debug, Serialize)]
-struct RunSummaryView<'a> {
-    id: &'a RunId,
-    started_at: Timestamp,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    finished_at: Option<Timestamp>,
-    plan_hash: &'a PlanHash,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    approved_by: Option<&'a ApprovedBy>,
-    items: u64,
-    freed: u64,
-    pending_trash: u64,
-    status: RunStatus,
-    undone: bool,
-}
-
-impl<'a> From<&'a RunSummary> for RunSummaryView<'a> {
-    fn from(s: &'a RunSummary) -> Self {
-        Self {
-            id: &s.id,
-            started_at: s.started_at,
-            finished_at: s.finished_at,
-            plan_hash: &s.plan_hash,
-            approved_by: s.approved_by.as_ref(),
-            items: s.items,
-            freed: s.freed,
-            pending_trash: s.pending_trash,
-            status: s.status,
-            undone: s.undone,
-        }
-    }
-}
-
-#[derive(Debug, Serialize)]
-struct RunsListView<'a> {
-    schema: String,
-    runs: Vec<RunSummaryView<'a>>,
-}
-
-#[derive(Debug, Serialize)]
-struct RunDetailView<'a> {
-    schema: String,
-    #[serde(flatten)]
-    summary: RunSummaryView<'a>,
-    entries: &'a [RunEntry],
-}
 
 pub fn run(engine: &Engine, action: Option<&RunsCommand>, lang: Lang, json: bool) -> ExitCode {
     match action {
         None => match engine.list_runs() {
             Ok(runs) => {
                 if json {
-                    let view = RunsListView {
-                        schema: schema_tag("runs"),
-                        runs: runs.iter().map(RunSummaryView::from).collect(),
-                    };
-                    output::print_json(&view);
+                    output::print_json(&RunsView::new(runs));
                 } else {
                     print!("{}", render_list(&runs, lang));
                 }
@@ -81,12 +28,7 @@ pub fn run(engine: &Engine, action: Option<&RunsCommand>, lang: Lang, json: bool
         Some(RunsCommand::Show { run_id }) => match engine.show_run(&RunId(run_id.clone())) {
             Ok(detail) => {
                 if json {
-                    let view = RunDetailView {
-                        schema: schema_tag("run-detail"),
-                        summary: RunSummaryView::from(&detail.summary),
-                        entries: &detail.entries,
-                    };
-                    output::print_json(&view);
+                    output::print_json(&detail);
                 } else {
                     print!("{}", render_detail(&detail, lang));
                 }
@@ -148,12 +90,7 @@ pub fn render_detail(detail: &RunDetail, lang: Lang) -> String {
             "runs.undone_no"
         },
     );
-    let status = match s.status {
-        RunStatus::Completed => "completed",
-        RunStatus::Partial => "partial",
-        RunStatus::Failed => "failed",
-        RunStatus::Undone => "undone",
-    };
+    let status = text(lang, s.status.label_key());
 
     let mut out = String::new();
     out.push_str(&format(lang, "runs.detail_id", &[("id", &s.id.0)]));
@@ -172,7 +109,7 @@ pub fn render_detail(detail: &RunDetail, lang: Lang) -> String {
         &[("approved_by", &approved)],
     ));
     out.push('\n');
-    out.push_str(&format(lang, "runs.detail_status", &[("status", status)]));
+    out.push_str(&format(lang, "runs.detail_status", &[("status", &status)]));
     out.push('\n');
     out.push_str(&format(lang, "runs.detail_undone", &[("undone", &undone)]));
     out.push('\n');
@@ -233,7 +170,10 @@ pub fn render_detail(detail: &RunDetail, lang: Lang) -> String {
                 RunOutcome::Skipped { reason } => format(
                     lang,
                     "runs.entry_skipped",
-                    &[("path", &entry.path), ("reason", skip_reason_str(reason))],
+                    &[
+                        ("path", &entry.path),
+                        ("reason", &text(lang, reason.message_key())),
+                    ],
                 ),
                 RunOutcome::Failed { code } => format(
                     lang,
@@ -257,24 +197,7 @@ fn approved_by_label(by: Option<&ApprovedBy>, lang: Lang) -> String {
 
 /// Why undo or purge left a trashed entry alone, in words.
 pub fn ticket_skip_label(lang: Lang, reason: TicketSkipReason) -> String {
-    text(
-        lang,
-        match reason {
-            TicketSkipReason::IdentityMismatch => "ticket_skip.identity_mismatch",
-            TicketSkipReason::IdentityUnknown => "ticket_skip.identity_unknown",
-            TicketSkipReason::IdentityUnreadable => "ticket_skip.identity_unreadable",
-        },
-    )
-}
-
-fn skip_reason_str(reason: &SkipReason) -> &'static str {
-    match reason {
-        SkipReason::Missing => "missing",
-        SkipReason::Changed => "changed",
-        SkipReason::Held => "held",
-        SkipReason::Protected => "protected",
-        SkipReason::Link => "link",
-    }
+    text(lang, reason.message_key())
 }
 
 /// Formats a UTC timestamp in milliseconds since Unix epoch as `YYYY-MM-DDTHH:MM:SSZ`.
@@ -304,7 +227,7 @@ pub fn format_timestamp(ts: Timestamp) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kitx9_sweep_core::{ItemId, TrashTicket};
+    use kitx9_sweep_core::{ItemId, PlanHash, RunEntry, RunStatus, TrashTicket};
 
     #[test]
     fn formats_utc_timestamps() {
@@ -340,9 +263,9 @@ mod tests {
         assert!(list.contains("pending:2.0 KiB"));
         assert!(list.contains("undone:no"));
 
-        let detail = RunDetail {
+        let detail = RunDetail::new(
             summary,
-            entries: [
+            [
                 ("/cache/a", TicketState::InTrash),
                 (
                     "/cache/b",
@@ -374,14 +297,19 @@ mod tests {
                 }
             })
             .collect(),
-        };
+        );
         let rendered = render_detail(&detail, Lang::En);
         assert!(rendered.contains("Run: run-1"));
+        assert!(rendered.contains("Status: Completed"), "{rendered}");
         assert!(rendered.contains("[trashed] /cache/a (2.0 KiB)"));
         assert!(rendered.contains("[restored] /cache/b (2.0 KiB)"));
         assert!(
             rendered.contains("[left in the trash: no file identity was recorded] /cache/c"),
             "{rendered}"
         );
+        let vi = render_detail(&detail, Lang::Vi);
+        assert!(vi.contains(&text(Lang::Vi, "run_status.completed")), "{vi}");
+        assert!(!vi.contains("Status: Completed"), "{vi}");
+        assert!(!vi.contains("identity was recorded"), "{vi}");
     }
 }

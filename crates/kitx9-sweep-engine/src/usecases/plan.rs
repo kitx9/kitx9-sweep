@@ -7,7 +7,7 @@
 //!   unselected by their rule's `min_age_days` are never planned, whatever
 //!   the filters say. Items the scan left unselected because part of them is
 //!   protected are skipped too.
-//! * `risks` defaults to `regenerable` and `redownload`. `user-data` is
+//! * `risks` defaults to `regenerable` and `redownload`. `user_data` is
 //!   planned only when asked for by name.
 //! * With `free_bytes`, items are taken cheapest first (lower risk, then
 //!   larger) until the reclaimable total reaches the target; a target that
@@ -70,26 +70,8 @@ pub struct PlanOutcome {
     pub saved: bool,
 }
 
-/// Lifecycle state of a saved plan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PlanStatus {
-    Pending,
-    Approved,
-    Expired,
-    Applied,
-}
-
-impl PlanStatus {
-    /// Stable wire name for JSON/IPC.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            PlanStatus::Pending => "pending",
-            PlanStatus::Approved => "approved",
-            PlanStatus::Expired => "expired",
-            PlanStatus::Applied => "applied",
-        }
-    }
-}
+/// Lifecycle state of a saved plan: the core JSON value.
+pub use kitx9_sweep_core::output::PlanStatus;
 
 /// Summary of a saved plan, returned newest first by [`Engine::list_plans`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -812,7 +794,7 @@ mod tests {
             .plan_from(&[parent.clone(), child], &PlanRequest::default())
             .unwrap();
         assert!(out.plan.items.is_empty(), "{:?}", paths(&out.plan));
-        // A user-data descendant is not plannable either.
+        // A user_data descendant is not plannable either.
         let child = item("/home/u/.cache/Google/Profile", Risk::UserData, 10);
         let out = w
             .engine
@@ -1083,7 +1065,7 @@ mod tests {
                 "planned with risks {risks:?}"
             );
         }
-        // Even a user-selected copy (the TUI and desktop tick user-data
+        // Even a user-selected copy (the TUI and desktop tick user_data
         // items) stays out.
         let mut ticked = items.clone();
         for i in &mut ticked {

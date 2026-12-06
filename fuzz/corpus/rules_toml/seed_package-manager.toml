@@ -2,7 +2,7 @@
 
 [[rule]]
 id = "package-manager.homebrew"
-category = "package-manager"
+category = "package_manager"
 risk = "redownload"
 scope = "global"
 reason_key = "rule.package-manager.homebrew.reason"
@@ -19,7 +19,7 @@ path_query = ["--cache"]
 
 [[rule]]
 id = "package-manager.cocoapods"
-category = "package-manager"
+category = "package_manager"
 risk = "redownload"
 scope = "global"
 reason_key = "rule.package-manager.cocoapods.reason"
@@ -30,7 +30,7 @@ macos = ["{cache}/CocoaPods"]
 
 [[rule]]
 id = "package-manager.swiftpm"
-category = "package-manager"
+category = "package_manager"
 risk = "redownload"
 scope = "global"
 reason_key = "rule.package-manager.swiftpm.reason"
@@ -43,7 +43,7 @@ linux = ["{cache}/org.swift.swiftpm", "{home}/.swiftpm/cache"]
 
 [[rule]]
 id = "package-manager.nuget"
-category = "package-manager"
+category = "package_manager"
 risk = "redownload"
 scope = "global"
 reason_key = "rule.package-manager.nuget.reason"

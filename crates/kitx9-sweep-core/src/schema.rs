@@ -3,8 +3,11 @@
 
 use schemars::{Schema, schema_for};
 
-use crate::output::{DoctorView, ErrorView, ExplainView, ItemView, PlanView, ScanView, StatusView};
-use crate::{ApplyReport, Approval, Plan, Run, ScanRecord, audit::AuditRecord};
+use crate::output::{
+    DoctorView, ErrorView, ExplainView, ItemView, PlanView, PurgeReportView, RunDetailView,
+    RunsView, ScanView, StatusView, UndoReportView,
+};
+use crate::{ApplyReport, Approval, PendingApproval, Plan, Run, ScanRecord, audit::AuditRecord};
 
 /// Every top-level JSON document, keyed by its schema kind.
 pub fn all() -> Vec<(&'static str, Schema)> {
@@ -22,15 +25,86 @@ pub fn all() -> Vec<(&'static str, Schema)> {
         ("explain", schema_for!(ExplainView)),
         ("scan-record", schema_for!(ScanRecord)),
         ("status", schema_for!(StatusView)),
+        ("pending", schema_for!(PendingApproval)),
+        ("runs", schema_for!(RunsView)),
+        ("run-detail", schema_for!(RunDetailView)),
+        ("undo", schema_for!(UndoReportView)),
+        ("purge", schema_for!(PurgeReportView)),
     ]
 }
 
 #[cfg(test)]
 mod tests {
+    /// Collects every enum value, constant and property name in a schema.
+    fn names(value: &serde_json::Value, out: &mut Vec<String>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                for (key, v) in map {
+                    match key.as_str() {
+                        "properties" => {
+                            if let Some(props) = v.as_object() {
+                                out.extend(props.keys().cloned());
+                            }
+                        }
+                        "const" => out.extend(v.as_str().map(str::to_owned)),
+                        "enum" => {
+                            out.extend(
+                                v.as_array()
+                                    .into_iter()
+                                    .flatten()
+                                    .filter_map(|e| e.as_str().map(str::to_owned)),
+                            );
+                        }
+                        _ => {}
+                    }
+                    names(v, out);
+                }
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|v| names(v, out)),
+            _ => {}
+        }
+    }
+
+    /// The one casing rule: every field name, code and enum value in JSON is
+    /// snake_case (see docs/development/conventions.md).
+    #[test]
+    fn json_names_and_values_are_snake_case() {
+        for (kind, schema) in super::all() {
+            let json = serde_json::to_value(&schema).unwrap();
+            let mut found = Vec::new();
+            names(&json, &mut found);
+            for name in found {
+                // `schema` tags (`kitx9-sweep/run@3`) and `policy:<hash>` are not enum values.
+                if name.starts_with("kitx9-sweep/") || name.contains(':') {
+                    continue;
+                }
+                assert!(
+                    !name.contains('-') && name == name.to_lowercase(),
+                    "{kind}: `{name}` is not snake_case"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_document_has_a_registered_schema() {
+        let kinds: Vec<&str> = super::all().into_iter().map(|(k, _)| k).collect();
+        for kind in [
+            "pending",
+            "runs",
+            "run-detail",
+            "undo",
+            "purge",
+            "plan-view",
+        ] {
+            assert!(kinds.contains(&kind), "{kind} is not registered");
+        }
+    }
+
     #[test]
     fn schemas_generate() {
         let all = super::all();
-        assert_eq!(all.len(), 13);
+        assert_eq!(all.len(), 18);
         for (name, schema) in all {
             let json = serde_json::to_value(&schema).unwrap();
             assert!(json.is_object(), "{name}");
