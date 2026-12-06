@@ -23,7 +23,7 @@ const undoable = computed(
     />
     <StatTile
       :label="t('runs.summary.undoable')"
-      :value="undoable"
+      :value="String(undoable)"
       :hint="t('runs.summary.undoableHint', { total: runs.length })"
     />
   </div>

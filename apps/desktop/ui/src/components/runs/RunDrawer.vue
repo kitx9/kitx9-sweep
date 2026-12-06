@@ -22,7 +22,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="fixed inset-0 z-40 flex justify-end bg-text/20" @click.self="emit('close')">
+  <div class="fixed inset-0 z-40 flex justify-end bg-scrim" @click.self="emit('close')">
     <aside
       role="complementary"
       class="flex h-full w-[28rem] max-w-full flex-col border-l border-line bg-surface shadow-lg"
@@ -40,12 +40,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
       <div
         v-else-if="error"
         role="alert"
-        class="m-5 rounded-control border border-danger bg-danger-soft p-3 text-sm text-danger"
+        class="m-5 rounded-control border border-danger-line bg-danger-soft p-3 text-sm text-danger"
       >
         {{ error }}
       </div>
 
-      <div v-else-if="detail" class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5 text-sm">
+      <div v-else-if="detail" class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5 text-body">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <div class="text-xs text-muted">{{ t('runs.detail.id') }}</div>

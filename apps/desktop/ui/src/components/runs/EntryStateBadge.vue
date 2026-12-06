@@ -3,10 +3,11 @@ import { computed } from 'vue';
 import type { RunEntry } from '../../api/types.gen';
 import { formatBytes, t } from '../../i18n';
 import Badge from '../ui/Badge.vue';
+import type { BadgeTone } from '../ui/types';
 
 const props = defineProps<{ entry: RunEntry }>();
 
-const view = computed<{ tone: string; label: string }>(() => {
+const view = computed<{ tone: BadgeTone; label: string }>(() => {
   const entry = props.entry;
   switch (entry.outcome) {
     case 'trashed': {

@@ -155,7 +155,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-5 overflow-y-auto p-6">
+  <div class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-page">
     <PageHeader :title="t('runs.title')" :subtitle="t('runs.subtitle')">
       <template #actions>
         <Button variant="secondary" :disabled="loading" @click="fetchRuns">
@@ -170,7 +170,7 @@ onMounted(() => {
     <div
       v-if="actionError"
       role="alert"
-      class="rounded-control border border-danger bg-danger-soft px-4 py-3 text-sm text-danger"
+      class="rounded-control border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger"
     >
       {{ actionError }}
     </div>

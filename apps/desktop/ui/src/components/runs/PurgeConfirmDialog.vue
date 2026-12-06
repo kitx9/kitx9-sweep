@@ -17,7 +17,7 @@ function handleConfirm() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-text/40 p-4" role="dialog" aria-modal="true" :aria-label="t('runs.purge.dialogTitle')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4" role="dialog" aria-modal="true" :aria-label="t('runs.purge.dialogTitle')">
     <div class="w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-lg">
       <h2 class="text-base font-semibold text-text">{{ t('runs.purge.dialogTitle') }}</h2>
       <div class="mt-3 space-y-2 text-sm text-text">

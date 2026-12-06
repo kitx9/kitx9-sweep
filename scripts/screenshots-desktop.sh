@@ -10,7 +10,7 @@ Builds the release CLI, creates a demo home (scripts/demo-home.sh --env) and
 records the CLI's JSON for scan, plan, a pending approval, an applied run, the
 run's detail and undo. It then builds the Vue UI (apps/desktop/ui), opens it in
 headless Chromium with the Tauri IPC answered from that JSON, and writes
-desktop-{scan,plan,approve,runs}.png and their -dark twins to <dir> (default:
+desktop-{scan,plan,approve,runs,doctor}.png and their -dark twins to <dir> (default:
 .github/assets). The window is 1600x1000 at scale 1.125 (1800 px wide), in
 English. The real home is never touched; the demo home is deleted at the end,
 and its path is shown as ~. Needs: node, pnpm, expect. Downloads Chromium for
@@ -83,6 +83,8 @@ cli --json runs > "$data/runs.json"
 run="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1])).runs[0].id)' "$data/runs.json")"
 cli --json runs show "$run" > "$data/run.json"
 cli --json undo "$run" > "$data/undo.json"
+# doctor exits non-zero when a check fails; the document is what matters here.
+cli --json doctor > "$data/doctor.json" || true
 
 # Show the demo home as ~ so the images carry no temporary path. The resolved
 # form (macOS /private prefix) goes first.

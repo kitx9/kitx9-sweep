@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { formatApiError } from '../api/errors';
-import { getDoctor, type Doctor } from '../api/system';
+import type { Doctor } from '../api/system';
 import CheckCard from '../components/doctor/CheckCard.vue';
 import CopyField from '../components/doctor/CopyField.vue';
 import StateBlock from '../components/StateBlock.vue';
 import Button from '../components/ui/Button.vue';
 import Card from '../components/ui/Card.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
+import { useHealth } from '../composables/useHealth';
 import { t } from '../i18n';
+
+const { loadDoctor } = useHealth();
 
 const doctor = ref<Doctor | null>(null);
 const loading = ref(false);
@@ -22,7 +25,7 @@ async function load() {
   loading.value = true;
   error.value = null;
   try {
-    doctor.value = await getDoctor();
+    doctor.value = await loadDoctor();
   } catch (err) {
     error.value = formatApiError(err, t('error.unknown'));
   } finally {
@@ -36,7 +39,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-5 overflow-y-auto p-6">
+  <div class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-page">
     <PageHeader :title="t('doctor.title')" :subtitle="t('doctor.subtitle')">
       <template #actions>
         <Button variant="secondary" :disabled="loading" @click="load">
