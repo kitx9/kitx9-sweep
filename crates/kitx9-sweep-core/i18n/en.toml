@@ -57,7 +57,8 @@ howto = "Open System Settings > Privacy & Security > Full Disk Access, enable yo
 
 [doctor.check.local_snapshots]
 none = "No local APFS snapshots present on /."
-present = "{count} local APFS snapshot(s) present on /; deleted files may not free disk space immediately."
+present_one = "{count} local APFS snapshot present on /; deleted files may not free disk space immediately."
+present_other = "{count} local APFS snapshots present on /; deleted files may not free disk space immediately."
 unavailable = "Could not check local APFS snapshots: {detail}"
 howto = "macOS reclaims local snapshots automatically when space is needed, or you can thin them with `tmutil thinlocalsnapshots /`."
 
@@ -210,11 +211,15 @@ entry_left = "  [left in the trash: {reason}] {path}"
 summary = "Restored: {restored}, gone: {gone}, not undoable: {not_undoable}, left in the trash: {skipped}, failed: {failed}"
 
 [purge]
-summary = "Purged {items} item(s), freed {bytes}."
-skipped_young = "Skipped {count} item(s) still within the retention period."
+summary_one = "Purged {items} item, freed {bytes}."
+summary_other = "Purged {items} items, freed {bytes}."
+skipped_young_one = "Skipped {count} item still within the retention period."
+skipped_young_other = "Skipped {count} items still within the retention period."
 nothing = "No trashed items are eligible to purge."
-skipped_identity = "Left {count} item(s) in the trash: they are not provably the ones kitx9-sweep moved there."
-gone = "{count} item(s) were no longer in the trash."
+skipped_identity_one = "Left {count} item in the trash: it is not provably the one kitx9-sweep moved there."
+skipped_identity_other = "Left {count} items in the trash: they are not provably the ones kitx9-sweep moved there."
+gone_one = "{count} item was no longer in the trash."
+gone_other = "{count} items were no longer in the trash."
 
 [ticket_skip]
 identity_mismatch = "the item there now is not the one kitx9-sweep moved"
@@ -679,7 +684,8 @@ purge_scope = "Other items in your trash are never touched. This cannot be undon
 purge_prompt = "Type \"purge\" and press Enter to confirm, or Esc to cancel:"
 purge_mismatch = "Type exactly \"purge\" to confirm."
 purging = "Purging expired trash items..."
-purge_done = "Purged {items} item(s), freed {bytes} ({skipped} still within retention)."
+purge_done_one = "Purged {items} item, freed {bytes} ({skipped} still within retention)."
+purge_done_other = "Purged {items} items, freed {bytes} ({skipped} still within retention)."
 purge_nothing = "No trashed items are past the {hours}h retention period ({skipped} skipped)."
 purge_failed = "Purge failed: {detail}"
 hint_detail = "detail"

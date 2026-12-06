@@ -3,7 +3,7 @@
 use std::io::IsTerminal;
 
 use kitx9_sweep_core::display;
-use kitx9_sweep_core::i18n::{format, text};
+use kitx9_sweep_core::i18n::{format_plural, text};
 use kitx9_sweep_core::{ExitCode, Lang};
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
@@ -36,9 +36,10 @@ pub fn render_purge(report: &PurgeReport, lang: Lang) -> String {
         out.push_str(&text(lang, "purge.nothing"));
         out.push('\n');
     } else {
-        out.push_str(&format(
+        out.push_str(&format_plural(
             lang,
             "purge.summary",
+            report.purged_items,
             &[
                 ("items", &report.purged_items.to_string()),
                 ("bytes", &display::size(report.freed_bytes)),
@@ -47,25 +48,28 @@ pub fn render_purge(report: &PurgeReport, lang: Lang) -> String {
         out.push('\n');
     }
     if report.skipped_young > 0 {
-        out.push_str(&format(
+        out.push_str(&format_plural(
             lang,
             "purge.skipped_young",
+            report.skipped_young,
             &[("count", &report.skipped_young.to_string())],
         ));
         out.push('\n');
     }
     if report.skipped_identity > 0 {
-        out.push_str(&format(
+        out.push_str(&format_plural(
             lang,
             "purge.skipped_identity",
+            report.skipped_identity,
             &[("count", &report.skipped_identity.to_string())],
         ));
         out.push('\n');
     }
     if report.gone > 0 {
-        out.push_str(&format(
+        out.push_str(&format_plural(
             lang,
             "purge.gone",
+            report.gone,
             &[("count", &report.gone.to_string())],
         ));
         out.push('\n');
@@ -90,8 +94,8 @@ mod tests {
         };
         let text = render_purge(&empty, Lang::En);
         assert!(text.contains("No trashed items are eligible to purge."));
-        assert!(text.contains("Skipped 2 item(s)"));
-        assert!(text.contains("Left 1 item(s) in the trash"), "{text}");
+        assert!(text.contains("Skipped 2 items"));
+        assert!(text.contains("Left 1 item in the trash"), "{text}");
         assert!(!text.contains("no longer in the trash"), "{text}");
 
         let purged = PurgeReport {
@@ -100,6 +104,6 @@ mod tests {
             ..PurgeReport::default()
         };
         let text = render_purge(&purged, Lang::En);
-        assert!(text.contains("Purged 3 item(s), freed 4.0 KiB."));
+        assert!(text.contains("Purged 3 items, freed 4.0 KiB."));
     }
 }

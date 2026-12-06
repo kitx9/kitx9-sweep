@@ -3,6 +3,7 @@
 // verifying generate_handler! and capabilities/default.json match).
 pub const COMMANDS: &[&str] = &[
     "get_language",
+    "set_language",
     "get_home_dir",
     "scan",
     "explain",
@@ -16,4 +17,6 @@ pub const COMMANDS: &[&str] = &[
     "undo",
     "purge",
     "run_detail",
+    "doctor",
+    "overview",
 ];

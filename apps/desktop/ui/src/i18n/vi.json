@@ -5,7 +5,155 @@
       "scan": "Quét",
       "plan": "Kế hoạch",
       "approve": "Phê duyệt",
-      "runs": "Lịch sử"
+      "runs": "Lượt chạy",
+      "home": "Trang chủ",
+      "doctor": "Kiểm tra"
+    },
+    "navLabel": "Điều hướng chính",
+    "navGroups": {
+      "overview": "Tổng quan",
+      "clean": "Dọn dẹp",
+      "history": "Lịch sử",
+      "system": "Hệ thống"
+    },
+    "approveBadge_one": "{count} kế hoạch đang chờ phê duyệt",
+    "approveBadge_other": "{count} kế hoạch đang chờ phê duyệt"
+  },
+  "theme": {
+    "label": "Giao diện",
+    "system": "Theo hệ thống",
+    "light": "Sáng",
+    "dark": "Tối"
+  },
+  "language": {
+    "label": "Ngôn ngữ",
+    "en": "Tiếng Anh",
+    "vi": "Tiếng Việt",
+    "code": {
+      "en": "EN",
+      "vi": "VI"
+    }
+  },
+  "health": {
+    "ok": "Đã có quyền đọc ổ đĩa",
+    "missing": "Thiếu quyền đọc ổ đĩa",
+    "unknown": "Chưa kiểm tra quyền đọc ổ đĩa"
+  },
+  "home": {
+    "title": "Trang chủ",
+    "subtitle": "Ổ đĩa này có gì và việc nào đang chờ bạn.",
+    "scanButton": "Quét",
+    "loading": "Đang tải tổng quan...",
+    "errorTitle": "Không tải được tổng quan",
+    "retry": "Thử lại",
+    "disk": {
+      "title": "Ổ đĩa",
+      "foundOf": "có thể dọn, trên {free} còn trống của ổ đĩa này",
+      "found": "có thể dọn",
+      "noScan": "Chưa có lần quét nào nên chưa có gì để ước tính.",
+      "noScanAction": "Chạy quét",
+      "noVolume": "Hệ điều hành không báo dung lượng của ổ đĩa này.",
+      "other": "Dữ liệu khác",
+      "reclaimable": "Có thể thu hồi (ước tính)",
+      "pending": "Chờ trong thùng rác",
+      "free": "Còn trống"
+    },
+    "tiles": {
+      "waiting": "Đang chờ bạn duyệt",
+      "waitingHint": "Các kế hoạch bạn chưa duyệt. Không có gì chạy cho đến khi bạn duyệt.",
+      "waitingNone": "Không có kế hoạch nào đang chờ.",
+      "waitingAction": "Đến trang Duyệt",
+      "trash": "Trong thùng rác",
+      "trashHint": "Đang chờ trong thùng rác. Dọn sạch thùng rác sẽ giải phóng dung lượng này.",
+      "trashAction": "Mở Lịch sử chạy",
+      "lastScan": "Lần quét gần nhất",
+      "never": "Chưa bao giờ",
+      "neverHint": "Chưa có lần quét nào được lưu.",
+      "lastScanHint_one": "{time} · {items} mục",
+      "lastScanHint_other": "{time} · {items} mục"
+    },
+    "relative": {
+      "justNow": "vừa xong",
+      "minutesAgo": "{n} phút trước",
+      "hoursAgo": "{n} giờ trước",
+      "daysAgo": "{n} ngày trước"
+    },
+    "health": {
+      "title": "Sức khỏe",
+      "open": "Mở Doctor",
+      "unavailable": "Không chạy được các kiểm tra sức khỏe.",
+      "check": {
+        "full_disk_access": "Quyền truy cập đĩa",
+        "local_snapshots": "Bản chụp cục bộ",
+        "state_dir_writable": "Thư mục trạng thái",
+        "home_volume_space": "Dung lượng trống"
+      }
+    },
+    "runs": {
+      "title": "Lần chạy gần đây",
+      "open": "Tất cả lần chạy",
+      "emptyTitle": "Chưa có lần chạy nào",
+      "emptyBody": "Các kế hoạch đã áp dụng sẽ hiện ở đây.",
+      "items_one": "{n} mục",
+      "items_other": "{n} mục",
+      "pending": "{size} chờ trong thùng rác"
+    }
+  },
+  "doctor": {
+    "title": "Chẩn đoán",
+    "placeholderTitle": "Các bước kiểm tra sẽ nằm ở đây",
+    "placeholderBody": "Trang này sẽ kiểm tra kitx9-sweep có đọc được ổ đĩa của bạn không, trạng thái và bản ghi thùng rác được lưu ở đâu, và có điều gì cần bạn chú ý không.",
+    "subtitle": "Kiểm tra kitx9-sweep có đọc được những gì cần thiết và ghi được trạng thái của chính nó hay không.",
+    "refresh": "Chạy kiểm tra",
+    "refreshing": "Đang kiểm tra...",
+    "loading": "Đang chạy kiểm tra...",
+    "errorTitle": "Không thể chạy kiểm tra",
+    "retry": "Thử lại",
+    "howToFix": "Cách khắc phục",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "status": {
+      "ok": "Đạt",
+      "warn": "Cần chú ý",
+      "fail": "Lỗi"
+    },
+    "check": {
+      "full_disk_access": "Toàn quyền truy cập đĩa",
+      "local_snapshots": "Bản chụp cục bộ",
+      "state_dir_writable": "Thư mục trạng thái",
+      "home_volume_space": "Dung lượng ổ chứa thư mục home"
+    },
+    "environment": {
+      "title": "Môi trường",
+      "version": "Phiên bản",
+      "os": "Hệ điều hành",
+      "lang": "Ngôn ngữ",
+      "langSource": "Nguồn ngôn ngữ",
+      "stateDir": "Thư mục trạng thái",
+      "configDir": "Thư mục cấu hình"
+    },
+    "os": {
+      "macos": "macOS",
+      "windows": "Windows",
+      "linux": "Linux"
+    },
+    "langSource": {
+      "flag": "Tham số dòng lệnh",
+      "env": "Biến môi trường",
+      "config": "Tệp cấu hình",
+      "default": "Mặc định"
+    },
+    "summary": {
+      "allOk": "Mọi kiểm tra đều đạt",
+      "attention_one": "{count} kiểm tra cần chú ý",
+      "attention_other": "{count} kiểm tra cần chú ý"
+    }
+  },
+  "ui": {
+    "segmentedBar": {
+      "label": "{label}: {size}",
+      "total": "Tổng {size}",
+      "empty": "Không có gì để hiển thị"
     }
   },
   "scan": {
@@ -16,8 +164,8 @@
     "createPlan": "Tạo kế hoạch ({count})",
     "creatingPlan": "Đang tạo kế hoạch...",
     "totalReclaimable": "Tổng có thể thu hồi",
-    "itemCount": "{count} mục",
-    "itemCountOne": "1 mục",
+    "itemCount_one": "{count} mục",
+    "itemCount_other": "{count} mục",
     "selectedSummary": "Đã chọn {count} · {size}",
     "estimateNote": "Dung lượng có dấu ~ là ước tính (bản sao, snapshot hoặc thư mục chưa đọc có thể làm thay đổi con số thực tế).",
     "searchPlaceholder": "Lọc theo đường dẫn, quy tắc hoặc lý do...",
@@ -42,7 +190,11 @@
     "heldBy": "Đang được giữ bởi {processes}",
     "containsProtected": "Có tệp được bảo vệ, không được lập kế hoạch",
     "explainButton": "Giải thích",
-    "userDataNote": "Dữ liệu người dùng không bao giờ được chọn sẵn."
+    "userDataNote": "Dữ liệu người dùng không bao giờ được chọn sẵn.",
+    "foundSummary": "Tìm thấy {count} mục · {size} có thể thu hồi",
+    "selectGroup": "Chọn mọi mục có thể lập kế hoạch trong {name}",
+    "groupShare": "{percent}% tổng số đã tìm thấy",
+    "locked": "Đã khóa"
   },
   "explain": {
     "title": "Chi tiết mục",
@@ -73,13 +225,15 @@
     "loadFailed": "Không thể tải kế hoạch.",
     "retry": "Thử lại",
     "empty": "Không có kế hoạch nào đang chờ phê duyệt.",
-    "itemCount": "{count} mục",
+    "itemCount_one": "{count} mục",
+    "itemCount_other": "{count} mục",
     "expiresAt": "hết hạn {when}",
     "hash": "Kế hoạch",
     "items": "Số mục",
     "total": "Tổng",
     "expires": "Hết hạn",
-    "irreversibleTitle": "{count} mục không thể hoàn tác",
+    "irreversibleTitle_one": "{count} mục không thể hoàn tác",
+    "irreversibleTitle_other": "{count} mục không thể hoàn tác",
     "irreversibleBody": "Các mục này không được chuyển vào thùng rác. Sau khi áp dụng sẽ không thể khôi phục. Hãy kiểm tra kỹ.",
     "notUndoable": "Không thể hoàn tác",
     "blockedExpired": "Kế hoạch này đã hết hạn và không thể phê duyệt. Hãy tạo kế hoạch mới.",
@@ -89,7 +243,8 @@
     "codeLabel": "Nhập mã",
     "approve": "Phê duyệt",
     "approving": "Đang phê duyệt…",
-    "wrongCode": "Sai mã. Còn {left} lần thử.",
+    "wrongCode_one": "Sai mã. Còn {left} lần thử.",
+    "wrongCode_other": "Sai mã. Còn {left} lần thử.",
     "locked": "Nhập sai mã quá nhiều lần. Kế hoạch này bị khóa cho đến khi khởi động lại ứng dụng.",
     "failed": "Phê duyệt thất bại.",
     "approvedTitle": "Đã phê duyệt kế hoạch",
@@ -106,7 +261,13 @@
     "viewRuns": "Xem các lượt chạy",
     "status": "Trạng thái",
     "waitingTitle": "Đang chờ duyệt",
-    "waitingBody": "Kế hoạch này chưa được phê duyệt nên chưa có gì được thực hiện. Hãy nhập {code} bên dưới, hoặc chạy {how}."
+    "waitingBody": "Kế hoạch này chưa được phê duyệt nên chưa có gì được thực hiện. Hãy nhập {code} bên dưới, hoặc chạy {how}.",
+    "codeChar": "Ký tự {n} trên {total}",
+    "attemptsLeft_one": "Còn {left} lần thử",
+    "attemptsLeft_other": "Còn {left} lần thử",
+    "lockedTitle": "Kế hoạch này đã bị khóa",
+    "lockedNext": "Hãy khởi động lại ứng dụng để thử lại, hoặc tạo kế hoạch mới. Không có gì trên ổ đĩa của bạn bị thay đổi.",
+    "applyWhat": "Áp dụng sẽ chuyển từng mục vào thùng rác, nên bạn có thể hoàn tác trong Lịch sử. Các mục đánh dấu không thể hoàn tác sẽ bị xóa vĩnh viễn."
   },
   "runs": {
     "title": "Lịch sử",
@@ -127,7 +288,8 @@
       "freed": "Đã giải phóng",
       "pendingTrash": "Đang trong thùng rác",
       "undone": "Đã hoàn tác",
-      "actions": "Thao tác"
+      "actions": "Thao tác",
+      "status": "Trạng thái"
     },
     "undoneYes": "Có",
     "undoneNo": "Không",
@@ -160,7 +322,11 @@
         "held": "đang bị tiến trình giữ",
         "protected": "được bảo vệ",
         "link": "liên kết tượng trưng hoặc junction"
-      }
+      },
+      "stateRestored": "Đã khôi phục",
+      "statePurged": "Đã xóa hẳn",
+      "stateGone": "Không còn trong thùng rác",
+      "stateLeft": "Để lại trong thùng rác"
     },
     "undo": {
       "dialogTitle": "Hoàn tác lượt chạy",
@@ -186,7 +352,7 @@
     },
     "purge": {
       "dialogTitle": "Xóa vĩnh viễn các mục trong thùng rác",
-      "retentionRule": "Quy tắc lưu giữ: các mục do kitx9-sweep chuyển vào thùng rác được giữ trong 72 giờ trước khi xóa vĩnh viễn.",
+      "retentionRule": "Quy tắc lưu giữ: các mục kitx9-sweep đưa vào thùng rác được giữ 72 giờ trước khi xóa hẳn. Các mục mới hơn sẽ được bỏ qua.",
       "trashScopeNote": "Chỉ các mục được ghi nhận trong các lượt chạy kitx9-sweep chưa hoàn tác mới bị xóa. Các tệp khác trong thùng rác hệ thống không bao giờ bị ảnh hưởng.",
       "irreversibleWarning": "Các mục đã xóa vĩnh viễn không thể hoàn tác được nữa.",
       "confirmPrompt": "Nhập purge để xác nhận xóa vĩnh viễn:",
@@ -195,11 +361,21 @@
       "confirm": "Xóa vĩnh viễn",
       "confirming": "Đang xóa vĩnh viễn...",
       "resultTitle": "Xóa vĩnh viễn hoàn tất",
-      "resultPurged": "Đã xóa vĩnh viễn {items} mục và giải phóng {bytes}.",
+      "resultPurged_one": "Đã xóa vĩnh viễn {items} mục và giải phóng {bytes}.",
+      "resultPurged_other": "Đã xóa vĩnh viễn {items} mục và giải phóng {bytes}.",
       "resultNothing": "Không có mục nào trong thùng rác đủ điều kiện để xóa vĩnh viễn.",
-      "resultSkippedYoung": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
-      "resultSkippedIdentity": "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào.",
+      "resultSkippedYoung_one": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
+      "resultSkippedYoung_other": "Đã bỏ qua {count} mục vẫn còn trong thời gian lưu giữ 72 giờ.",
+      "resultSkippedIdentity_one": "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào.",
+      "resultSkippedIdentity_other": "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào.",
       "dismiss": "Đóng"
+    },
+    "summary": {
+      "pending": "Đang trong thùng rác",
+      "pendingHint": "Vẫn khôi phục được cho đến khi xóa hẳn",
+      "undoable": "Lượt chạy còn hoàn tác được",
+      "undoableHint_one": "trên {total} lượt chạy",
+      "undoableHint_other": "trên {total} lượt chạy"
     }
   },
   "plan": {
@@ -215,8 +391,8 @@
     "errorListTitle": "Không thể tải danh sách kế hoạch",
     "errorDetailTitle": "Không thể tải kế hoạch",
     "retry": "Thử lại",
-    "itemCount": "{count} mục",
-    "itemCountOne": "1 mục",
+    "itemCount_one": "{count} mục",
+    "itemCount_other": "{count} mục",
     "created": "Đã tạo",
     "expires": "Hết hạn",
     "planHash": "Mã băm kế hoạch",
@@ -228,7 +404,8 @@
     },
     "estimateNote": "Dung lượng có dấu ~ là ước tính (bản sao, snapshot hoặc khối dùng chung có thể làm thay đổi con số thực tế).",
     "notUndoableBadge": "Không thể hoàn tác",
-    "notUndoableNotice": "{count} mục chạy lệnh gốc và không thể hoàn tác. Các mục này được liệt kê đầu tiên.",
+    "notUndoableNotice_one": "{count} mục chạy lệnh gốc và không thể hoàn tác. Các mục này được liệt kê đầu tiên.",
+    "notUndoableNotice_other": "{count} mục chạy lệnh gốc và không thể hoàn tác. Các mục này được liệt kê đầu tiên.",
     "nativeCommand": "Lệnh: {cmd}",
     "columns": {
       "path": "Đường dẫn",
@@ -244,7 +421,15 @@
       "expiredHoursAgo": "hết hạn {n} giờ trước",
       "expiredMinutesAgo": "hết hạn {n} phút trước",
       "expiredDaysAgo": "hết hạn {n} ngày trước",
-      "expiredJustNow": "vừa hết hạn"
-    }
+      "expiredJustNow": "vừa hết hạn",
+      "createdJustNow": "vừa xong",
+      "createdMinutesAgo": "{n} phút trước",
+      "createdHoursAgo": "{n} giờ trước",
+      "createdDaysAgo": "{n} ngày trước"
+    },
+    "emptyTitle": "Chưa có kế hoạch nào",
+    "goToScan": "Đi tới Quét",
+    "viewRun": "Xem trong Lịch sử",
+    "expiredNotice": "Kế hoạch này đã hết hạn và không thể duyệt nữa. Cần tạo kế hoạch mới từ trang Quét."
   }
 }

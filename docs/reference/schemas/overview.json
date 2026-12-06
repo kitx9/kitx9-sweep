@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OverviewView",
+  "description": "`kitx9-sweep/overview@1`: the numbers behind the desktop Home page. Every\nvalue comes from the engine; a value it cannot know is absent.",
+  "type": "object",
+  "properties": {
+    "home_volume": {
+      "description": "`None` when the OS could not report the volume.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VolumeUsageView"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "latest_scan": {
+      "description": "`None` when no scan was stored yet.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LatestScanView"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pending_trash_bytes": {
+      "description": "Bytes still in the trash across all runs.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "permission": {
+      "$ref": "#/$defs/PermissionSummary"
+    },
+    "plans_waiting_for_approval": {
+      "description": "Plans neither approved, applied nor expired.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "recent_runs": {
+      "description": "The three most recent runs, newest first.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RunSummaryView"
+      }
+    },
+    "runs_skipped": {
+      "description": "Run files that could not be read; their trash bytes are not counted.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "schema": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "plans_waiting_for_approval",
+    "pending_trash_bytes",
+    "runs_skipped",
+    "recent_runs",
+    "permission"
+  ],
+  "$defs": {
+    "ApprovedBy": {
+      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
+      "type": "string"
+    },
+    "LatestScanView": {
+      "description": "The latest stored scan, summarized.",
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "totals": {
+          "description": "Totals over every item of the scan. Sizes keep their `estimate` flag.",
+          "$ref": "#/$defs/Totals"
+        }
+      },
+      "required": [
+        "created_at",
+        "totals"
+      ]
+    },
+    "PermissionSummary": {
+      "description": "Whether the app can read what it needs, summarized from `doctor`.",
+      "oneOf": [
+        {
+          "description": "Nothing is missing (including OSes that need no extra permission).",
+          "type": "string",
+          "const": "ok"
+        },
+        {
+          "description": "Full Disk Access is missing or the state directory is not writable.",
+          "type": "string",
+          "const": "missing"
+        },
+        {
+          "description": "The permission could not be determined.",
+          "type": "string",
+          "const": "unknown"
+        }
+      ]
+    },
+    "PlanHash": {
+      "description": "blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64\nlowercase hex characters.",
+      "type": "string"
+    },
+    "RunId": {
+      "description": "Run id: unique per apply, sortable by start time. The form is\n`run-<unix ms>-<suffix>`; the suffix keeps two applies started in the same\nmillisecond apart.",
+      "type": "string"
+    },
+    "RunStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "completed",
+            "undone"
+          ]
+        },
+        {
+          "description": "Some items were skipped or failed (exit code 3).",
+          "type": "string",
+          "const": "partial"
+        },
+        {
+          "description": "The apply stopped early. A run is saved as failed before its first\nitem and gets its real status when it finishes, so an apply that was\nkilled leaves a failed run whose trashed entries undo and purge can\nstill use.",
+          "type": "string",
+          "const": "failed"
+        }
+      ]
+    },
+    "RunSummaryView": {
+      "description": "One run in `runs` and `runs show`.",
+      "type": "object",
+      "properties": {
+        "approved_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApprovedBy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "freed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "id": {
+          "$ref": "#/$defs/RunId"
+        },
+        "items": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "pending_trash": {
+          "description": "Bytes still in the trash, in entries not yet restored or purged.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "plan_hash": {
+          "$ref": "#/$defs/PlanHash"
+        },
+        "started_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        },
+        "undone": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "started_at",
+        "plan_hash",
+        "items",
+        "freed",
+        "pending_trash",
+        "status",
+        "undone"
+      ]
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "Totals": {
+      "description": "The three size figures every item reports.\n\n* `bytes_logical`: sum of file sizes (what most cleaners show).\n* `bytes_reclaimable`: allocated blocks that deleting the item actually\n  returns, after removing hardlinks still referenced from elsewhere\n  (deduplicated by file identity and link count).\n* `estimate`: `true` when clones or snapshots may share blocks, so\n  `bytes_reclaimable` is an upper bound.",
+      "type": "object",
+      "properties": {
+        "bytes_logical": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "bytes_reclaimable": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "estimate": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "bytes_logical",
+        "bytes_reclaimable",
+        "estimate",
+        "items"
+      ]
+    },
+    "VolumeUsageView": {
+      "description": "Total and free bytes of the home volume, as the OS reports them.",
+      "type": "object",
+      "properties": {
+        "free_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "total_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "total_bytes",
+        "free_bytes"
+      ]
+    }
+  }
+}

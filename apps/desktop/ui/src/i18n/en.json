@@ -5,7 +5,155 @@
       "scan": "Scan",
       "plan": "Plan",
       "approve": "Approve",
-      "runs": "Runs"
+      "runs": "Runs",
+      "home": "Home",
+      "doctor": "Doctor"
+    },
+    "navLabel": "Main navigation",
+    "navGroups": {
+      "overview": "Overview",
+      "clean": "Clean",
+      "history": "History",
+      "system": "System"
+    },
+    "approveBadge_one": "{count} plan waiting for approval",
+    "approveBadge_other": "{count} plans waiting for approval"
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "vi": "Vietnamese",
+    "code": {
+      "en": "EN",
+      "vi": "VI"
+    }
+  },
+  "health": {
+    "ok": "Disk access granted",
+    "missing": "Disk access missing",
+    "unknown": "Disk access not checked"
+  },
+  "home": {
+    "title": "Home",
+    "subtitle": "What is on this disk, and what is waiting on you.",
+    "scanButton": "Scan",
+    "loading": "Loading overview...",
+    "errorTitle": "Could not load the overview",
+    "retry": "Try again",
+    "disk": {
+      "title": "Disk",
+      "foundOf": "found to clean, of {free} free on this disk",
+      "found": "found to clean",
+      "noScan": "No scan yet, so there is nothing to estimate.",
+      "noScanAction": "Run a scan",
+      "noVolume": "The operating system did not report the size of this disk.",
+      "other": "Other data",
+      "reclaimable": "Reclaimable (estimate)",
+      "pending": "Pending in trash",
+      "free": "Free"
+    },
+    "tiles": {
+      "waiting": "Waiting for your approval",
+      "waitingHint": "Plans you have not approved yet. Nothing runs until you do.",
+      "waitingNone": "No plans are waiting.",
+      "waitingAction": "Go to Approve",
+      "trash": "In the trash",
+      "trashHint": "Pending in trash. Purging the trash frees this space.",
+      "trashAction": "Open Runs",
+      "lastScan": "Last scan",
+      "never": "Never",
+      "neverHint": "No scan has been stored yet.",
+      "lastScanHint_one": "{time} · {items} item",
+      "lastScanHint_other": "{time} · {items} items"
+    },
+    "relative": {
+      "justNow": "just now",
+      "minutesAgo": "{n} min ago",
+      "hoursAgo": "{n} h ago",
+      "daysAgo": "{n} d ago"
+    },
+    "health": {
+      "title": "Health",
+      "open": "Open Doctor",
+      "unavailable": "The health checks could not be run.",
+      "check": {
+        "full_disk_access": "Disk access",
+        "local_snapshots": "Local snapshots",
+        "state_dir_writable": "State folder",
+        "home_volume_space": "Free space"
+      }
+    },
+    "runs": {
+      "title": "Recent runs",
+      "open": "All runs",
+      "emptyTitle": "No runs yet",
+      "emptyBody": "Applied plans will show up here.",
+      "items_one": "{n} item",
+      "items_other": "{n} items",
+      "pending": "{size} pending in trash"
+    }
+  },
+  "doctor": {
+    "title": "Doctor",
+    "placeholderTitle": "Health checks will live here",
+    "placeholderBody": "This page will check that kitx9-sweep can read your disk, where its state and trash records live, and whether anything needs your attention.",
+    "subtitle": "Checks that kitx9-sweep can read what it needs and write its own state.",
+    "refresh": "Run checks",
+    "refreshing": "Checking...",
+    "loading": "Running checks...",
+    "errorTitle": "Failed to run checks",
+    "retry": "Try again",
+    "howToFix": "How to fix",
+    "copy": "Copy",
+    "copied": "Copied",
+    "status": {
+      "ok": "OK",
+      "warn": "Needs attention",
+      "fail": "Failing"
+    },
+    "check": {
+      "full_disk_access": "Full Disk Access",
+      "local_snapshots": "Local snapshots",
+      "state_dir_writable": "State directory",
+      "home_volume_space": "Home volume space"
+    },
+    "environment": {
+      "title": "Environment",
+      "version": "Version",
+      "os": "Operating system",
+      "lang": "Language",
+      "langSource": "Language source",
+      "stateDir": "State directory",
+      "configDir": "Config directory"
+    },
+    "os": {
+      "macos": "macOS",
+      "windows": "Windows",
+      "linux": "Linux"
+    },
+    "langSource": {
+      "flag": "Command-line flag",
+      "env": "Environment variable",
+      "config": "Config file",
+      "default": "Default"
+    },
+    "summary": {
+      "allOk": "All checks passed",
+      "attention_one": "{count} check needs attention",
+      "attention_other": "{count} checks need attention"
+    }
+  },
+  "ui": {
+    "segmentedBar": {
+      "label": "{label}: {size}",
+      "total": "Total {size}",
+      "empty": "Nothing to show"
     }
   },
   "scan": {
@@ -16,8 +164,8 @@
     "createPlan": "Create plan ({count})",
     "creatingPlan": "Creating plan...",
     "totalReclaimable": "Total reclaimable",
-    "itemCount": "{count} items",
-    "itemCountOne": "1 item",
+    "itemCount_one": "{count} item",
+    "itemCount_other": "{count} items",
     "selectedSummary": "{count} selected · {size}",
     "estimateNote": "Sizes marked with ~ are estimates (clones, snapshots, or unread entries may change the actual figure).",
     "searchPlaceholder": "Filter by path, rule, or reason...",
@@ -42,7 +190,11 @@
     "heldBy": "Held by {processes}",
     "containsProtected": "Has protected files, never planned",
     "explainButton": "Explain",
-    "userDataNote": "User data is never preselected."
+    "userDataNote": "User data is never preselected.",
+    "foundSummary": "{count} found · {size} reclaimable",
+    "selectGroup": "Select all plannable items in {name}",
+    "groupShare": "{percent}% of everything found",
+    "locked": "Locked"
   },
   "explain": {
     "title": "Item details",
@@ -73,13 +225,15 @@
     "loadFailed": "Could not load the plan.",
     "retry": "Retry",
     "empty": "No plans are waiting for approval.",
-    "itemCount": "{count} items",
+    "itemCount_one": "{count} item",
+    "itemCount_other": "{count} items",
     "expiresAt": "expires {when}",
     "hash": "Plan",
     "items": "Items",
     "total": "Total",
     "expires": "Expires",
-    "irreversibleTitle": "{count} item(s) cannot be undone",
+    "irreversibleTitle_one": "{count} item cannot be undone",
+    "irreversibleTitle_other": "{count} items cannot be undone",
     "irreversibleBody": "These items are not moved to the trash. Once applied they cannot be restored. Check them carefully.",
     "notUndoable": "Cannot be undone",
     "blockedExpired": "This plan has expired and cannot be approved. Create a new plan.",
@@ -89,7 +243,8 @@
     "codeLabel": "Type the code",
     "approve": "Approve",
     "approving": "Approving…",
-    "wrongCode": "Wrong code. {left} attempt(s) left.",
+    "wrongCode_one": "Wrong code. {left} attempt left.",
+    "wrongCode_other": "Wrong code. {left} attempts left.",
     "locked": "Too many wrong codes. This plan is locked until the app restarts.",
     "failed": "Approval failed.",
     "approvedTitle": "Plan approved",
@@ -106,7 +261,13 @@
     "viewRuns": "View runs",
     "status": "Status",
     "waitingTitle": "Waiting for approval",
-    "waitingBody": "This plan is not approved yet, so nothing was applied. Type {code} below, or run {how}."
+    "waitingBody": "This plan is not approved yet, so nothing was applied. Type {code} below, or run {how}.",
+    "codeChar": "Character {n} of {total}",
+    "attemptsLeft_one": "{left} attempt left",
+    "attemptsLeft_other": "{left} attempts left",
+    "lockedTitle": "This plan is locked",
+    "lockedNext": "Restart the app to try again, or create a new plan. Nothing was changed on your disk.",
+    "applyWhat": "Apply moves each item to the trash, so you can undo it from Runs. Items marked as not undoable are removed for good."
   },
   "runs": {
     "title": "Runs",
@@ -127,7 +288,8 @@
       "freed": "Freed now",
       "pendingTrash": "Pending in trash",
       "undone": "Undone",
-      "actions": "Actions"
+      "actions": "Actions",
+      "status": "Status"
     },
     "undoneYes": "Yes",
     "undoneNo": "No",
@@ -160,7 +322,11 @@
         "held": "held by process",
         "protected": "protected",
         "link": "symlink or junction"
-      }
+      },
+      "stateRestored": "Restored",
+      "statePurged": "Purged",
+      "stateGone": "Gone from trash",
+      "stateLeft": "Left in trash"
     },
     "undo": {
       "dialogTitle": "Undo run",
@@ -186,7 +352,7 @@
     },
     "purge": {
       "dialogTitle": "Purge trashed items",
-      "retentionRule": "Retention rule: items moved to the trash by kitx9-sweep are kept for 72 hours before purge permanently deletes them.",
+      "retentionRule": "Retention rule: items moved to the trash by kitx9-sweep are kept for 72 hours before purge permanently deletes them. Newer items are skipped.",
       "trashScopeNote": "Only items recorded in non-undone kitx9-sweep runs are touched. Other files in your system trash are never deleted.",
       "irreversibleWarning": "Purged items are permanently deleted and can no longer be undone.",
       "confirmPrompt": "Type purge to confirm permanent deletion:",
@@ -195,11 +361,21 @@
       "confirm": "Purge",
       "confirming": "Purging...",
       "resultTitle": "Purge complete",
-      "resultPurged": "Purged {items} item(s) and freed {bytes}.",
+      "resultPurged_one": "Purged {items} item and freed {bytes}.",
+      "resultPurged_other": "Purged {items} items and freed {bytes}.",
       "resultNothing": "No trashed items were eligible to purge.",
-      "resultSkippedYoung": "Skipped {count} item(s) still within the 72-hour retention window.",
-      "resultSkippedIdentity": "Left {count} item(s) in the trash: they are not provably the ones kitx9-sweep moved there.",
+      "resultSkippedYoung_one": "Skipped {count} item still within the 72-hour retention window.",
+      "resultSkippedYoung_other": "Skipped {count} items still within the 72-hour retention window.",
+      "resultSkippedIdentity_one": "Left {count} item in the trash: it is not provably the one kitx9-sweep moved there.",
+      "resultSkippedIdentity_other": "Left {count} items in the trash: they are not provably the ones kitx9-sweep moved there.",
       "dismiss": "Dismiss"
+    },
+    "summary": {
+      "pending": "Pending in trash",
+      "pendingHint": "Still restorable until purged",
+      "undoable": "Runs you can still undo",
+      "undoableHint_one": "of {total} run",
+      "undoableHint_other": "of {total} runs"
     }
   },
   "plan": {
@@ -215,8 +391,8 @@
     "errorListTitle": "Could not load saved plans",
     "errorDetailTitle": "Could not load plan",
     "retry": "Try again",
-    "itemCount": "{count} items",
-    "itemCountOne": "1 item",
+    "itemCount_one": "{count} item",
+    "itemCount_other": "{count} items",
     "created": "Created",
     "expires": "Expires",
     "planHash": "Plan hash",
@@ -228,7 +404,8 @@
     },
     "estimateNote": "Sizes marked with ~ are estimates (clones, snapshots, or shared blocks may change the actual figure).",
     "notUndoableBadge": "Not undoable",
-    "notUndoableNotice": "{count} item(s) run a native command and cannot be undone. They are listed first.",
+    "notUndoableNotice_one": "{count} item runs a native command and cannot be undone. It is listed first.",
+    "notUndoableNotice_other": "{count} items run a native command and cannot be undone. They are listed first.",
     "nativeCommand": "Command: {cmd}",
     "columns": {
       "path": "Path",
@@ -244,7 +421,15 @@
       "expiredHoursAgo": "expired {n} h ago",
       "expiredMinutesAgo": "expired {n} min ago",
       "expiredDaysAgo": "expired {n} d ago",
-      "expiredJustNow": "expired just now"
-    }
+      "expiredJustNow": "expired just now",
+      "createdJustNow": "just now",
+      "createdMinutesAgo": "{n} min ago",
+      "createdHoursAgo": "{n} h ago",
+      "createdDaysAgo": "{n} d ago"
+    },
+    "emptyTitle": "No saved plans",
+    "goToScan": "Go to Scan",
+    "viewRun": "View in Runs",
+    "expiredNotice": "This plan has expired and can no longer be approved. A new plan is needed: create one from Scan."
   }
 }

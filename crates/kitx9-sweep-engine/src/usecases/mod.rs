@@ -4,7 +4,9 @@
 pub mod apply;
 pub mod approve;
 pub mod attempts;
+pub mod doctor;
 pub mod guard;
+pub mod overview;
 pub mod plan;
 pub mod policy;
 pub mod purge;

@@ -441,7 +441,7 @@ fn purge_confirmed_calls_backend_once_and_reloads() {
         ..PurgeRequest::default()
     };
     assert_eq!(purge_calls, vec![Call::Purge(expected)]);
-    assert!(h.screen(80, 24).contains("Purged 3 item(s)"));
+    assert!(h.screen(80, 24).contains("Purged 3 items"));
 }
 
 #[test]

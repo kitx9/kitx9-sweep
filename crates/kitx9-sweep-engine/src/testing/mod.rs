@@ -8,6 +8,7 @@ mod approver;
 mod audit;
 mod clock;
 mod fs;
+mod host;
 mod process;
 mod scheduler;
 mod state;
@@ -23,6 +24,7 @@ pub use approver::FakeApprover;
 pub use audit::MemoryAuditLog;
 pub use clock::FixedClock;
 pub use fs::FakeFileSystem;
+pub use host::FakeHostProbe;
 pub use process::FakeProcessProbe;
 pub use scheduler::FakeScheduler;
 pub use state::MemoryStateStore;
@@ -46,6 +48,7 @@ pub struct FakeWorld {
     pub clock: Arc<FixedClock>,
     pub tools: Arc<FakeToolRunner>,
     pub scheduler: Arc<FakeScheduler>,
+    pub host: Arc<FakeHostProbe>,
 }
 
 impl FakeWorld {
@@ -80,6 +83,7 @@ impl FakeWorld {
         let clock = Arc::new(FixedClock::new(FAKE_EPOCH));
         let tools = Arc::new(FakeToolRunner::default());
         let scheduler = Arc::new(FakeScheduler::default());
+        let host = Arc::new(FakeHostProbe::default());
         let ports = Ports {
             fs: fs.clone(),
             trash: trash.clone(),
@@ -89,6 +93,7 @@ impl FakeWorld {
             clock: clock.clone(),
             tools: tools.clone(),
             scheduler: scheduler.clone(),
+            host: host.clone(),
         };
         Self {
             engine: Engine::new(ports, rules, vars),
@@ -100,6 +105,7 @@ impl FakeWorld {
             clock,
             tools,
             scheduler,
+            host,
         }
     }
 }

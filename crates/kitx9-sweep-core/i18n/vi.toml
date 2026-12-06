@@ -56,7 +56,8 @@ howto = "Open System Settings > Privacy & Security > Full Disk Access, enable yo
 
 [doctor.check.local_snapshots]
 none = "No local APFS snapshots present on /."  # TODO(vi)
-present = "{count} local APFS snapshot(s) present on /; deleted files may not free disk space immediately."  # TODO(vi)
+present_one = "Có {count} ảnh chụp nhanh APFS cục bộ trên /; các tệp đã xóa có thể chưa giải phóng dung lượng ngay."
+present_other = "Có {count} ảnh chụp nhanh APFS cục bộ trên /; các tệp đã xóa có thể chưa giải phóng dung lượng ngay."
 unavailable = "Could not check local APFS snapshots: {detail}"  # TODO(vi)
 howto = "macOS reclaims local snapshots automatically when space is needed, or you can thin them with `tmutil thinlocalsnapshots /`."  # TODO(vi)
 
@@ -209,11 +210,15 @@ entry_left = "  [để lại trong thùng rác: {reason}] {path}"
 summary = "Đã khôi phục: {restored}, không còn: {gone}, không hoàn tác được: {not_undoable}, để lại trong thùng rác: {skipped}, thất bại: {failed}"
 
 [purge]
-summary = "Đã xóa vĩnh viễn {items} mục, giải phóng {bytes}."
-skipped_young = "Bỏ qua {count} mục còn trong thời hạn lưu giữ."
+summary_one = "Đã xóa vĩnh viễn {items} mục, giải phóng {bytes}."
+summary_other = "Đã xóa vĩnh viễn {items} mục, giải phóng {bytes}."
+skipped_young_one = "Bỏ qua {count} mục còn trong thời hạn lưu giữ."
+skipped_young_other = "Bỏ qua {count} mục còn trong thời hạn lưu giữ."
 nothing = "Không có mục nào trong thùng rác đủ điều kiện xóa vĩnh viễn."
-skipped_identity = "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào."
-gone = "{count} mục không còn trong thùng rác."
+skipped_identity_one = "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào."
+skipped_identity_other = "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào."
+gone_one = "{count} mục không còn trong thùng rác."
+gone_other = "{count} mục không còn trong thùng rác."
 
 [ticket_skip]
 identity_mismatch = "mục hiện ở đó không phải mục kitx9-sweep đã chuyển vào"
@@ -678,7 +683,8 @@ purge_scope = "Các mục khác trong thùng rác của bạn không bao giờ b
 purge_prompt = "Nhập \"purge\" rồi nhấn Enter để xác nhận, hoặc Esc để hủy:"
 purge_mismatch = "Hãy nhập chính xác \"purge\" để xác nhận."
 purging = "Đang xóa vĩnh viễn các mục quá hạn trong thùng rác..."
-purge_done = "Đã xóa vĩnh viễn {items} mục, giải phóng {bytes} ({skipped} mục vẫn trong thời hạn lưu giữ)."
+purge_done_one = "Đã xóa vĩnh viễn {items} mục, giải phóng {bytes} ({skipped} mục vẫn trong thời hạn lưu giữ)."
+purge_done_other = "Đã xóa vĩnh viễn {items} mục, giải phóng {bytes} ({skipped} mục vẫn trong thời hạn lưu giữ)."
 purge_nothing = "Không có mục nào quá thời hạn lưu giữ {hours} giờ ({skipped} mục được giữ lại)."
 purge_failed = "Xóa vĩnh viễn thất bại: {detail}"
 hint_detail = "chi tiết"

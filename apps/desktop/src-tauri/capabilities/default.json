@@ -7,6 +7,7 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-get-language",
+    "allow-set-language",
     "allow-get-home-dir",
     "allow-scan",
     "allow-explain",
@@ -19,6 +20,8 @@
     "allow-runs",
     "allow-undo",
     "allow-purge",
-    "allow-run-detail"
+    "allow-run-detail",
+    "allow-doctor",
+    "allow-overview"
   ]
 }
