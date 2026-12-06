@@ -2,7 +2,7 @@
 //!
 //! A policy file is approved by its hash. Editing it changes the hash, and
 //! the next `policy run` returns exit 75 until a human approves again.
-//! Policies never act on `user-data` or `protected` items, and act on
+//! Policies never act on `user_data` or `protected` items, and act on
 //! `redownload` only with `allow_redownload`.
 
 use kitx9_sweep_core::{ApplyReport, Approval};

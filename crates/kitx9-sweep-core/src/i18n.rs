@@ -63,7 +63,7 @@ impl std::fmt::Display for Lang {
 
 /// Where the selected language came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
+#[serde(rename_all = "snake_case")]
 pub enum LangSource {
     Flag,
     Env,

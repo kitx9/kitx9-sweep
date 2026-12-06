@@ -39,7 +39,7 @@ const sortedItems = computed(() =>
 const notUndoableCount = computed(
   () =>
     sortedItems.value.filter(
-      (item) => !item.undoable || item.action.kind === 'native-command',
+      (item) => !item.undoable || item.action.kind === 'native_command',
     ).length,
 );
 
@@ -384,7 +384,7 @@ onMounted(() => {
                         {{ formatPath(item.path, selectedPlan.home_dir) }}
                       </span>
                       <span
-                        v-if="!item.undoable || item.action.kind === 'native-command'"
+                        v-if="!item.undoable || item.action.kind === 'native_command'"
                         class="inline-flex shrink-0 items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-800 dark:bg-rose-950/70 dark:text-rose-300"
                       >
                         {{ t('plan.notUndoableBadge') }}

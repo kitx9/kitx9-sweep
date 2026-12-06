@@ -7,45 +7,25 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use kitx9_sweep_core::i18n::text;
-use kitx9_sweep_core::output::{ErrorView, ExplainView, ItemView, PlanView, ReasonView, ScanView};
+use kitx9_sweep_core::output::{
+    ErrorView, ExplainView, ItemView, PlanView, PurgeReportView, ReasonView, RunDetailView,
+    RunsView, ScanView, UndoReportView,
+};
 use kitx9_sweep_core::{
-    ApplyReport, Approval, ApprovedBy, ErrorCode, ItemId, Lang, Plan, PlanHash, Risk, RunEntry,
-    RunId, RunStatus, TicketSkipReason, Timestamp, schema_tag,
+    ApplyReport, Approval, ApprovedBy, ErrorCode, Lang, Plan, PlanHash, Risk, RunId, Timestamp,
+    schema_tag,
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanRequest, PlanStatus};
-use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
-use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
+use kitx9_sweep_engine::usecases::purge::PurgeRequest;
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
-use kitx9_sweep_engine::usecases::undo::{UndoOutcome, UndoReport};
 use kitx9_sweep_engine::{Engine, EngineError, PortError};
 use kitx9_sweep_rules::Var;
 use serde::Serialize;
 use tauri::State;
 
-/// Plan view enriched with desktop-only lifecycle status and home directory
-/// for `~` path display. Flattens `PlanView` so all standard plan fields stay
-/// at the top level.
-#[derive(Debug, Clone, Serialize)]
-pub struct DesktopPlanView {
-    #[serde(flatten)]
-    pub plan: PlanView,
-    pub status: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub home_dir: Option<String>,
-}
-
-fn render_desktop_plan(
-    engine: &Engine,
-    plan: &Plan,
-    status: PlanStatus,
-    lang: Lang,
-) -> DesktopPlanView {
-    DesktopPlanView {
-        plan: PlanView::render(plan, None, lang),
-        status: status.as_str(),
-        home_dir: home_dir_of(engine),
-    }
+fn render_desktop_plan(engine: &Engine, plan: &Plan, status: PlanStatus, lang: Lang) -> PlanView {
+    PlanView::render(plan, None, lang).with_status(status, home_dir_of(engine))
 }
 
 /// Shared desktop application state managed by Tauri.
@@ -272,10 +252,7 @@ pub(crate) fn create_plan_inner(
     Ok(PlanView::render(&outcome.plan, outcome.shortfall, lang))
 }
 
-pub(crate) fn list_plans_inner(
-    engine: &Engine,
-    lang: Lang,
-) -> Result<Vec<DesktopPlanView>, ErrorView> {
+pub(crate) fn list_plans_inner(engine: &Engine, lang: Lang) -> Result<Vec<PlanView>, ErrorView> {
     let summaries = engine
         .list_plans()
         .map_err(|e| map_engine_error(lang, &e))?;
@@ -292,7 +269,7 @@ pub(crate) fn get_plan_inner(
     engine: &Engine,
     lang: Lang,
     hash: &str,
-) -> Result<DesktopPlanView, ErrorView> {
+) -> Result<PlanView, ErrorView> {
     let plan_hash = PlanHash(hash.to_owned());
     let plan = engine
         .load_plan(&plan_hash)
@@ -346,149 +323,9 @@ pub(crate) fn apply_inner(
         .map_err(|e| map_engine_error(lang, &e))
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct RunSummaryView {
-    pub id: RunId,
-    pub started_at: Timestamp,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub finished_at: Option<Timestamp>,
-    pub plan_hash: PlanHash,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub approved_by: Option<ApprovedBy>,
-    pub items: u64,
-    pub freed: u64,
-    pub pending_trash: u64,
-    pub status: RunStatus,
-    pub undone: bool,
-}
-
-impl From<RunSummary> for RunSummaryView {
-    fn from(s: RunSummary) -> Self {
-        Self {
-            id: s.id,
-            started_at: s.started_at,
-            finished_at: s.finished_at,
-            plan_hash: s.plan_hash,
-            approved_by: s.approved_by,
-            items: s.items,
-            freed: s.freed,
-            pending_trash: s.pending_trash,
-            status: s.status,
-            undone: s.undone,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct RunDetailView {
-    pub schema: String,
-    #[serde(flatten)]
-    pub summary: RunSummaryView,
-    pub entries: Vec<RunEntry>,
-}
-
-impl From<RunDetail> for RunDetailView {
-    fn from(d: RunDetail) -> Self {
-        Self {
-            schema: schema_tag("run-detail"),
-            summary: RunSummaryView::from(d.summary),
-            entries: d.entries,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(tag = "outcome", rename_all = "kebab-case")]
-pub enum UndoOutcomeView {
-    Restored,
-    AlreadyRestored,
-    Gone,
-    NotUndoable,
-    NothingToUndo,
-    Skipped { reason: TicketSkipReason },
-    Failed { detail: String },
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct UndoEntryView {
-    pub item_id: ItemId,
-    pub path: String,
-    #[serde(flatten)]
-    pub outcome: UndoOutcomeView,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct UndoReportView {
-    pub schema: String,
-    pub run_id: RunId,
-    pub status: RunStatus,
-    pub restored_count: u64,
-    pub gone_count: u64,
-    pub not_undoable_count: u64,
-    pub skipped_count: u64,
-    pub failed_count: u64,
-    pub entries: Vec<UndoEntryView>,
-}
-
-impl From<UndoReport> for UndoReportView {
-    fn from(report: UndoReport) -> Self {
-        let entries = report
-            .entries
-            .into_iter()
-            .map(|e| UndoEntryView {
-                item_id: e.item_id,
-                path: e.path,
-                outcome: match e.outcome {
-                    UndoOutcome::Restored => UndoOutcomeView::Restored,
-                    UndoOutcome::AlreadyRestored => UndoOutcomeView::AlreadyRestored,
-                    UndoOutcome::Skipped { reason } => UndoOutcomeView::Skipped { reason },
-                    UndoOutcome::Gone => UndoOutcomeView::Gone,
-                    UndoOutcome::NotUndoable => UndoOutcomeView::NotUndoable,
-                    UndoOutcome::NothingToUndo => UndoOutcomeView::NothingToUndo,
-                    UndoOutcome::Failed { detail } => UndoOutcomeView::Failed { detail },
-                },
-            })
-            .collect();
-        Self {
-            schema: schema_tag("undo"),
-            run_id: report.run_id,
-            status: report.status,
-            restored_count: report.restored_count,
-            gone_count: report.gone_count,
-            not_undoable_count: report.not_undoable_count,
-            skipped_count: report.skipped_count,
-            failed_count: report.failed_count,
-            entries,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct PurgeReportView {
-    pub schema: String,
-    pub purged_items: u64,
-    pub freed_bytes: u64,
-    pub skipped_young: u64,
-    pub skipped_identity: u64,
-    pub gone: u64,
-}
-
-impl From<PurgeReport> for PurgeReportView {
-    fn from(r: PurgeReport) -> Self {
-        Self {
-            schema: schema_tag("purge"),
-            purged_items: r.purged_items,
-            freed_bytes: r.freed_bytes,
-            skipped_young: r.skipped_young,
-            skipped_identity: r.skipped_identity,
-            gone: r.gone,
-        }
-    }
-}
-
-pub(crate) fn runs_inner(engine: &Engine, lang: Lang) -> Result<Vec<RunSummaryView>, ErrorView> {
+pub(crate) fn runs_inner(engine: &Engine, lang: Lang) -> Result<RunsView, ErrorView> {
     let summaries = engine.list_runs().map_err(|e| map_engine_error(lang, &e))?;
-    Ok(summaries.into_iter().map(RunSummaryView::from).collect())
+    Ok(RunsView::new(summaries))
 }
 
 pub(crate) fn run_detail_inner(
@@ -496,10 +333,9 @@ pub(crate) fn run_detail_inner(
     lang: Lang,
     run_id: &str,
 ) -> Result<RunDetailView, ErrorView> {
-    let detail = engine
+    engine
         .show_run(&RunId(run_id.to_owned()))
-        .map_err(|e| map_engine_error(lang, &e))?;
-    Ok(RunDetailView::from(detail))
+        .map_err(|e| map_engine_error(lang, &e))
 }
 
 pub(crate) fn undo_inner(
@@ -510,14 +346,14 @@ pub(crate) fn undo_inner(
     let report = engine
         .undo(&RunId(run_id.to_owned()))
         .map_err(|e| map_engine_error(lang, &e))?;
-    Ok(UndoReportView::from(report))
+    Ok(report)
 }
 
 pub(crate) fn purge_inner(engine: &Engine, lang: Lang) -> Result<PurgeReportView, ErrorView> {
     let report = engine
         .purge(&PurgeRequest::default())
         .map_err(|e| map_engine_error(lang, &e))?;
-    Ok(PurgeReportView::from(report))
+    Ok(report)
 }
 
 #[tauri::command]
@@ -577,7 +413,7 @@ pub async fn create_plan(
 }
 
 #[tauri::command]
-pub async fn list_plans(state: State<'_, AppState>) -> Result<Vec<DesktopPlanView>, ErrorView> {
+pub async fn list_plans(state: State<'_, AppState>) -> Result<Vec<PlanView>, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
     tauri::async_runtime::spawn_blocking(move || list_plans_inner(&engine, lang))
@@ -586,10 +422,7 @@ pub async fn list_plans(state: State<'_, AppState>) -> Result<Vec<DesktopPlanVie
 }
 
 #[tauri::command]
-pub async fn get_plan(
-    state: State<'_, AppState>,
-    hash: String,
-) -> Result<DesktopPlanView, ErrorView> {
+pub async fn get_plan(state: State<'_, AppState>, hash: String) -> Result<PlanView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
     tauri::async_runtime::spawn_blocking(move || get_plan_inner(&engine, lang, &hash))
@@ -638,7 +471,7 @@ pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyRepo
 }
 
 #[tauri::command]
-pub async fn runs(state: State<'_, AppState>) -> Result<Vec<RunSummaryView>, ErrorView> {
+pub async fn runs(state: State<'_, AppState>) -> Result<RunsView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang;
     tauri::async_runtime::spawn_blocking(move || runs_inner(&engine, lang))
@@ -695,6 +528,7 @@ mod tests {
     use kitx9_sweep_rules::{PathVars, RuleSet, Var};
 
     use super::*;
+    use kitx9_sweep_core::RunStatus;
 
     fn test_rules() -> RuleSet {
         let src = r#"
@@ -712,7 +546,7 @@ paths.windows = ["{cache}/go-build"]
 [[rule]]
 id = "downloads.old"
 category = "downloads"
-risk = "user-data"
+risk = "user_data"
 scope = "global"
 reason_key = "rule.downloads.old.reason"
 cost_key = "rule.downloads.old.cost"
@@ -828,14 +662,14 @@ paths.windows = ["{home}/Downloads/archive"]
         assert_eq!(plan.confirmation_code.len(), 4);
 
         let fetched = get_plan_inner(&engine, Lang::En, plan.plan_hash.as_str()).expect("get plan");
-        assert_eq!(fetched.plan.plan_hash, plan.plan_hash);
-        assert_eq!(fetched.status, "pending");
+        assert_eq!(fetched.plan_hash, plan.plan_hash);
+        assert_eq!(fetched.status, Some(PlanStatus::Pending));
         assert_eq!(fetched.home_dir.as_deref(), Some("/home/u"));
 
         let listed = list_plans_inner(&engine, Lang::En).expect("list plans");
         assert_eq!(listed.len(), 1);
-        assert_eq!(listed[0].plan.plan_hash, plan.plan_hash);
-        assert_eq!(listed[0].status, "pending");
+        assert_eq!(listed[0].plan_hash, plan.plan_hash);
+        assert_eq!(listed[0].status, Some(PlanStatus::Pending));
     }
 
     #[test]
@@ -864,7 +698,7 @@ paths.windows = ["{home}/Downloads/archive"]
             get_plan_inner(&engine, Lang::En, p1.plan_hash.as_str())
                 .unwrap()
                 .status,
-            "pending"
+            Some(PlanStatus::Pending)
         );
         let attempts = ApprovalAttempts::default();
         approve_inner(
@@ -879,14 +713,14 @@ paths.windows = ["{home}/Downloads/archive"]
             get_plan_inner(&engine, Lang::En, p1.plan_hash.as_str())
                 .unwrap()
                 .status,
-            "approved"
+            Some(PlanStatus::Approved)
         );
         apply_inner(&engine, Lang::En, p1.plan_hash.as_str()).unwrap();
         assert_eq!(
             get_plan_inner(&engine, Lang::En, p1.plan_hash.as_str())
                 .unwrap()
                 .status,
-            "applied"
+            Some(PlanStatus::Applied)
         );
 
         // Create a second plan and let it expire.
@@ -896,10 +730,10 @@ paths.windows = ["{home}/Downloads/archive"]
 
         let listed = list_plans_inner(&engine, Lang::En).unwrap();
         assert_eq!(listed.len(), 2);
-        assert_eq!(listed[0].plan.plan_hash, p2.plan_hash);
-        assert_eq!(listed[0].status, "expired");
-        assert_eq!(listed[1].plan.plan_hash, p1.plan_hash);
-        assert_eq!(listed[1].status, "applied");
+        assert_eq!(listed[0].plan_hash, p2.plan_hash);
+        assert_eq!(listed[0].status, Some(PlanStatus::Expired));
+        assert_eq!(listed[1].plan_hash, p1.plan_hash);
+        assert_eq!(listed[1].status, Some(PlanStatus::Applied));
     }
 
     #[test]
@@ -938,7 +772,7 @@ paths.windows = ["{home}/Downloads/archive"]
         let report = apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).expect("apply");
         assert!(!report.run_id.0.is_empty());
 
-        let all_runs = runs_inner(&engine, Lang::En).expect("runs");
+        let all_runs = runs_inner(&engine, Lang::En).expect("runs").runs;
         assert_eq!(all_runs.len(), 1);
         assert_eq!(all_runs[0].id, report.run_id);
     }
@@ -1092,7 +926,7 @@ paths.windows = ["{home}/Downloads/archive"]
         .unwrap();
         let report = apply_inner(&engine, Lang::En, plan.plan_hash.as_str()).unwrap();
 
-        let runs = runs_inner(&engine, Lang::En).expect("runs");
+        let runs = runs_inner(&engine, Lang::En).expect("runs").runs;
         assert_eq!(runs.len(), 1);
         assert_eq!(runs[0].id, report.run_id);
         assert_eq!(runs[0].approved_by, Some(ApprovedBy::Gui));
@@ -1116,7 +950,7 @@ paths.windows = ["{home}/Downloads/archive"]
         assert_eq!(undo_report.failed_count, 0);
         assert_eq!(undo_report.entries.len(), 1);
 
-        let runs_after = runs_inner(&engine, Lang::En).expect("runs after undo");
+        let runs_after = runs_inner(&engine, Lang::En).expect("runs after undo").runs;
         assert!(runs_after[0].undone);
         assert_eq!(runs_after[0].pending_trash, 0);
 
@@ -1323,7 +1157,7 @@ paths.windows = ["{home}/Downloads/archive"]
             ])
         );
 
-        let run_list = runs_inner(&engine, Lang::En).unwrap();
+        let run_list = runs_inner(&engine, Lang::En).unwrap().runs;
         let run_json = serde_json::to_value(&run_list[0]).unwrap();
         assert_eq!(
             json_keys(&run_json),

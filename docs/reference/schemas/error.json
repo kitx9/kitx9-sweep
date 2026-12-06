@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ErrorView",
-  "description": "`kitx9-sweep/error@1`: printed on stdout for every failed command.",
+  "description": "`kitx9-sweep/error@2`: printed on stdout for every failed command.",
   "type": "object",
   "properties": {
     "code": {
@@ -36,7 +36,7 @@
         "empty_selection",
         "plan_expired",
         "plan_hash_mismatch",
-        "approval_required",
+        "pending_approval",
         "approval_needs_tty",
         "approval_denied",
         "audit_unavailable",

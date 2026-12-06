@@ -31,7 +31,7 @@ const expiredHash = 'f6e5d4c3b2a1' + '1'.repeat(52);
 const appliedHash = '112233445566' + '2'.repeat(52);
 
 const pendingPlan: DesktopPlanView = {
-  schema: 'kitx9-sweep/plan-view@1',
+  schema: 'kitx9-sweep/plan-view@2',
   plan_hash: pendingHash,
   confirmation_code: 'A1B2',
   created_at: NOW - HOUR_MS,
@@ -46,7 +46,7 @@ const pendingPlan: DesktopPlanView = {
   },
   items: [
     {
-      schema: 'kitx9-sweep/item@1',
+      schema: 'kitx9-sweep/item@2',
       id: 'trash-1',
       path: '/home/alice/.cache/go-build',
       category: 'go',
@@ -63,7 +63,7 @@ const pendingPlan: DesktopPlanView = {
       undoable: true,
     },
     {
-      schema: 'kitx9-sweep/item@1',
+      schema: 'kitx9-sweep/item@2',
       id: 'native-1',
       path: '/home/alice/.local/share/pnpm/store',
       category: 'node',
@@ -76,14 +76,14 @@ const pendingPlan: DesktopPlanView = {
       rule: 'node.pnpm-store',
       held_by: [],
       selected: true,
-      action: { kind: 'native-command', program: 'pnpm', args: ['store', 'prune'] },
+      action: { kind: 'native_command', program: 'pnpm', args: ['store', 'prune'] },
       undoable: false,
     },
   ],
 };
 
 const expiredPlan: DesktopPlanView = {
-  schema: 'kitx9-sweep/plan-view@1',
+  schema: 'kitx9-sweep/plan-view@2',
   plan_hash: expiredHash,
   confirmation_code: 'F6E5',
   created_at: NOW - 26 * HOUR_MS,
@@ -98,11 +98,11 @@ const expiredPlan: DesktopPlanView = {
   },
   items: [
     {
-      schema: 'kitx9-sweep/item@1',
+      schema: 'kitx9-sweep/item@2',
       id: 'dl-1',
       path: '/home/alice/Downloads/old.zip',
       category: 'downloads',
-      risk: 'user-data',
+      risk: 'user_data',
       bytes_logical: 2048,
       bytes_reclaimable: 2048,
       estimate: false,
@@ -118,7 +118,7 @@ const expiredPlan: DesktopPlanView = {
 };
 
 const appliedPlan: DesktopPlanView = {
-  schema: 'kitx9-sweep/plan-view@1',
+  schema: 'kitx9-sweep/plan-view@2',
   plan_hash: appliedHash,
   confirmation_code: '1122',
   created_at: NOW - 30 * HOUR_MS,
@@ -300,7 +300,7 @@ describe('PlanPage', () => {
     expect(emptyWrapper.text()).toContain('No saved plans yet.');
 
     vi.mocked(listPlans).mockRejectedValue({
-      schema: 'kitx9-sweep/error@1',
+      schema: 'kitx9-sweep/error@2',
       code: 'internal',
       exit_code: 1,
       message: 'State directory unavailable',

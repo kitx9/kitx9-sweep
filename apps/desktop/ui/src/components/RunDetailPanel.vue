@@ -21,7 +21,7 @@ function outcomeLabel(entry: RunEntry): string {
       return t('runs.detail.outcomeTrashed', {
         size: formatBytes(entry.ticket.bytes_reclaimable),
       });
-    case 'native-command-ran':
+    case 'native_command_ran':
       return t('runs.detail.outcomeNative', { code: entry.exit_status });
     case 'skipped':
       return t('runs.detail.outcomeSkipped', {
@@ -36,7 +36,7 @@ function outcomeBadgeClass(outcome: RunEntry['outcome']): string {
   switch (outcome) {
     case 'trashed':
       return 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300';
-    case 'native-command-ran':
+    case 'native_command_ran':
       return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
     case 'skipped':
       return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';

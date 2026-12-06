@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::{ApprovedBy, PlanHash, RunId, RunOutcome, Timestamp};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "event", rename_all = "kebab-case")]
+#[serde(tag = "event", rename_all = "snake_case")]
 pub enum AuditEvent {
     PlanApproved {
         plan_hash: PlanHash,

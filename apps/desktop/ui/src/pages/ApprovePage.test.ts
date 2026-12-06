@@ -40,7 +40,7 @@ function plan(overrides: Partial<DesktopPlanView> = {}): DesktopPlanView {
     totals: { items: 2, bytes_logical: 200, bytes_reclaimable: 200, estimate: false },
     items: [
       { ...item, id: 'a', path: '/safe', risk: 'regenerable', undoable: true },
-      { ...item, id: 'b', path: '/risky', risk: 'user-data', undoable: false },
+      { ...item, id: 'b', path: '/risky', risk: 'user_data', undoable: false },
     ],
     ...overrides,
   };
@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 
 describe('ApprovePage', () => {
-  it('shows the plan with not-undoable items first and a warning', async () => {
+  it('shows the plan with not_undoable items first and a warning', async () => {
     const w = await mountPage();
     expect(w.get('[data-testid="short-hash"]').text()).toBe(HASH.slice(0, 12));
     expect(w.find('[data-testid="irreversible-warning"]').exists()).toBe(true);

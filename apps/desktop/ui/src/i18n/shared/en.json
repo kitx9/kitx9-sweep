@@ -2,7 +2,7 @@
   "risk": {
     "regenerable": "Regenerable",
     "redownload": "Re-download",
-    "user-data": "User data",
+    "user_data": "User data",
     "protected": "Protected"
   },
   "category": {
@@ -12,17 +12,17 @@
     "go": "Go",
     "python": "Python",
     "java": "Java",
-    "package-manager": "Package managers",
+    "package_manager": "Package managers",
     "containers": "Containers",
     "simulators": "Simulators",
     "browser": "Browsers",
-    "app-cache": "App caches",
-    "system-cache": "System caches",
+    "app_cache": "App caches",
+    "system_cache": "System caches",
     "logs": "Logs",
     "temp": "Temporary files",
-    "project-build": "Project build output",
+    "project_build": "Project build output",
     "downloads": "Downloads",
-    "large-old": "Large and old files",
+    "large_old": "Large and old files",
     "other": "Other"
   },
   "plan": {

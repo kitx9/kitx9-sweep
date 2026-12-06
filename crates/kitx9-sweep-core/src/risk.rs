@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
 )]
-#[serde(rename_all = "kebab-case")]
+#[serde(rename_all = "snake_case")]
 pub enum Risk {
     /// Rebuilt automatically by the owning tool (build caches, web caches).
     Regenerable,
@@ -35,7 +35,7 @@ impl Risk {
         match self {
             Risk::Regenerable => "regenerable",
             Risk::Redownload => "redownload",
-            Risk::UserData => "user-data",
+            Risk::UserData => "user_data",
             Risk::Protected => "protected",
         }
     }

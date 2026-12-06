@@ -53,7 +53,7 @@ impl std::fmt::Display for PlanHash {
 
 /// What applying a plan item does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "kebab-case")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PlanAction {
     /// Move the path to the OS trash. Undoable until purged.
     Trash,
@@ -194,7 +194,7 @@ mod tests {
         assert_eq!(sample().plan_hash.as_str(), GOLDEN_HASH);
     }
 
-    const GOLDEN_HASH: &str = "ed65e0dd025385f5f65e6bd0994b7bdd01ba3a5a5367c5f86c2a82237d194988";
+    const GOLDEN_HASH: &str = "c526d6313c7221bdb2b8ce9f2ba63e28d7835092efa28afcd29c4e84edece193";
 
     #[test]
     fn hash_ignores_key_order_and_whitespace() {

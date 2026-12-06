@@ -1,100 +1,24 @@
 //! `kitx9-sweep undo <run-id>` handler and formatting.
 
-use kitx9_sweep_core::i18n::format;
-use kitx9_sweep_core::{ExitCode, ItemId, Lang, RunId, RunStatus, TicketSkipReason, schema_tag};
+use kitx9_sweep_core::i18n::{format, text};
+use kitx9_sweep_core::{ExitCode, Lang, RunId};
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::usecases::undo::{UndoEntry, UndoOutcome, UndoReport};
-use serde::Serialize;
 
 use crate::commands::engine_error;
 use crate::output;
-
-#[derive(Debug, Serialize)]
-#[serde(tag = "outcome", rename_all = "kebab-case")]
-enum UndoOutcomeView<'a> {
-    Restored,
-    AlreadyRestored,
-    Gone,
-    NotUndoable,
-    NothingToUndo,
-    Skipped { reason: TicketSkipReason },
-    Failed { detail: &'a str },
-}
-
-#[derive(Debug, Serialize)]
-struct UndoEntryView<'a> {
-    item_id: &'a ItemId,
-    path: &'a str,
-    #[serde(flatten)]
-    outcome: UndoOutcomeView<'a>,
-}
-
-#[derive(Debug, Serialize)]
-struct UndoReportView<'a> {
-    schema: String,
-    run_id: &'a RunId,
-    status: RunStatus,
-    restored_count: u64,
-    gone_count: u64,
-    not_undoable_count: u64,
-    skipped_count: u64,
-    failed_count: u64,
-    entries: Vec<UndoEntryView<'a>>,
-}
-
-impl<'a> From<&'a UndoReport> for UndoReportView<'a> {
-    fn from(report: &'a UndoReport) -> Self {
-        let entries = report
-            .entries
-            .iter()
-            .map(|e| UndoEntryView {
-                item_id: &e.item_id,
-                path: &e.path,
-                outcome: match &e.outcome {
-                    UndoOutcome::Restored => UndoOutcomeView::Restored,
-                    UndoOutcome::AlreadyRestored => UndoOutcomeView::AlreadyRestored,
-                    UndoOutcome::Skipped { reason } => UndoOutcomeView::Skipped { reason: *reason },
-                    UndoOutcome::Gone => UndoOutcomeView::Gone,
-                    UndoOutcome::NotUndoable => UndoOutcomeView::NotUndoable,
-                    UndoOutcome::NothingToUndo => UndoOutcomeView::NothingToUndo,
-                    UndoOutcome::Failed { detail } => UndoOutcomeView::Failed { detail },
-                },
-            })
-            .collect();
-        Self {
-            schema: schema_tag("undo"),
-            run_id: &report.run_id,
-            status: report.status,
-            restored_count: report.restored_count,
-            gone_count: report.gone_count,
-            not_undoable_count: report.not_undoable_count,
-            skipped_count: report.skipped_count,
-            failed_count: report.failed_count,
-            entries,
-        }
-    }
-}
 
 pub fn run(engine: &Engine, run_id: &str, lang: Lang, json: bool) -> ExitCode {
     match engine.undo(&RunId(run_id.to_owned())) {
         Ok(report) => {
             if json {
-                output::print_json(&UndoReportView::from(&report));
+                output::print_json(&report);
             } else {
                 print!("{}", render_undo(&report, lang));
             }
             report.exit_code()
         }
         Err(e) => engine_error(lang, &e),
-    }
-}
-
-fn status_str(status: RunStatus) -> &'static str {
-    match status {
-        RunStatus::Completed => "completed",
-        RunStatus::Partial => "partial",
-        RunStatus::Failed => "failed",
-        RunStatus::Undone => "undone",
     }
 }
 
@@ -105,7 +29,7 @@ pub fn render_undo(report: &UndoReport, lang: Lang) -> String {
         "undo.heading",
         &[
             ("run_id", &report.run_id.0),
-            ("status", status_str(report.status)),
+            ("status", &text(lang, report.status.label_key())),
         ],
     ));
     out.push('\n');
@@ -160,10 +84,12 @@ fn render_entry(entry: &UndoEntry, lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kitx9_sweep_core::{ItemId, RunStatus, TicketSkipReason};
 
     #[test]
     fn renders_human_and_json_views() {
         let report = UndoReport {
+            schema: kitx9_sweep_core::schema_tag("undo"),
             run_id: RunId("run-1".into()),
             status: RunStatus::Partial,
             restored_count: 1,
@@ -209,13 +135,23 @@ mod tests {
         );
         assert!(text.contains("left in the trash: 1"), "{text}");
 
-        let json = serde_json::to_value(UndoReportView::from(&report)).unwrap();
+        let vi = render_undo(&report, Lang::Vi);
+        assert!(
+            vi.contains(&kitx9_sweep_core::i18n::text(
+                Lang::Vi,
+                "run_status.partial"
+            )),
+            "{vi}"
+        );
+        assert!(!vi.contains("partial"), "{vi}");
+
+        let json = serde_json::to_value(&report).unwrap();
         assert_eq!(json["schema"], "kitx9-sweep/undo@1");
         assert_eq!(json["status"], "partial");
         assert_eq!(json["entries"][1]["outcome"], "gone");
-        assert_eq!(json["entries"][2]["outcome"], "not-undoable");
+        assert_eq!(json["entries"][2]["outcome"], "not_undoable");
         assert_eq!(json["entries"][3]["outcome"], "skipped");
-        assert_eq!(json["entries"][3]["reason"], "identity-mismatch");
+        assert_eq!(json["entries"][3]["reason"], "identity_mismatch");
         assert_eq!(json["skipped_count"], 1);
     }
 }

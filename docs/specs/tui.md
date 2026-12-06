@@ -18,7 +18,7 @@ Plans that an agent created appear on the Plan screen too, since the state direc
 ## Rules
 
 * The TUI calls engine use cases; it holds no cleaning logic.
-* `user-data` items are never selected by default; `protected` items never appear.
+* `user_data` items are never selected by default; `protected` items never appear.
 * All text through the message catalogs (en and vi).
 * Works at 80x24; colors degrade to plain text when `NO_COLOR` is set.
 

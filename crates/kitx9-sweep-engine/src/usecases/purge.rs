@@ -31,17 +31,8 @@ impl Default for PurgeRequest {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PurgeReport {
-    pub purged_items: u64,
-    pub freed_bytes: u64,
-    pub skipped_young: u64,
-    /// Entries left alone because the object at the trash path is not
-    /// provably the one this tool trashed.
-    pub skipped_identity: u64,
-    /// Entries no longer in the trash (emptied or restored by hand).
-    pub gone: u64,
-}
+/// Result of a purge: the core JSON view.
+pub use kitx9_sweep_core::output::PurgeReportView as PurgeReport;
 
 impl Engine {
     /// Deletes only trash tickets recorded in runs, older than retention.

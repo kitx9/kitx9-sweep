@@ -4,7 +4,7 @@
 //! [[rule]]
 //! id = "go.build-cache"          # <group>.<name>
 //! category = "go"                # kitx9_sweep_core::Category code
-//! risk = "regenerable"           # regenerable | redownload | user-data
+//! risk = "regenerable"           # regenerable | redownload | user_data
 //! scope = "global"               # global | projects
 //! reason_key = "rule.go.build-cache.reason"   # message key (i18n)
 //! cost_key = "rule.go.build-cache.cost"       # optional message key
@@ -239,7 +239,7 @@ mod tests {
         for (file, src) in EMBEDDED_RULES {
             let file_set = RuleSet::from_sources([(*file, *src)]).unwrap();
             for rule in file_set.all() {
-                let expected = format!("{}.toml", rule.category.code());
+                let expected = format!("{}.toml", rule.category.code().replace('_', "-"));
                 // Browser rules are split into downloaded automation browsers and web caches.
                 let is_browser_split =
                     matches!(*file, "browser-automation.toml" | "web-cache.toml")

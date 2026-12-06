@@ -18,7 +18,7 @@ type SortDir = 'asc' | 'desc';
 const RISK_ORDER: Record<Risk, number> = {
   regenerable: 0,
   redownload: 1,
-  'user-data': 2,
+  'user_data': 2,
   protected: 3,
 };
 
@@ -148,7 +148,7 @@ async function runScan() {
     // User-data is never preselected; held items cannot be selected.
     const initial = new Set<string>();
     for (const item of safeItems) {
-      if (item.selected && item.risk !== 'user-data' && item.held_by.length === 0) {
+      if (item.selected && item.risk !== 'user_data' && item.held_by.length === 0) {
         initial.add(item.id);
       }
     }
@@ -292,7 +292,7 @@ onMounted(() => {
               <option value="all">{{ t('scan.allRisks') }}</option>
               <option value="regenerable">{{ t('risk.regenerable') }}</option>
               <option value="redownload">{{ t('risk.redownload') }}</option>
-              <option value="user-data">{{ t('risk.user-data') }}</option>
+              <option value="user_data">{{ t('risk.user_data') }}</option>
             </select>
           </div>
           <div class="text-xs text-slate-600 tabular-nums dark:text-slate-400">

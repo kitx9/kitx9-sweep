@@ -15,7 +15,7 @@ pub enum EngineError {
     #[error("plan content does not match its hash")]
     PlanHashMismatch,
     #[error("plan {0} is waiting for approval")]
-    ApprovalRequired(PlanHash),
+    PendingApproval(PlanHash),
     #[error("approval requires an interactive terminal")]
     ApprovalNeedsTty,
     #[error("the plan was not approved")]
@@ -35,7 +35,7 @@ impl EngineError {
             EngineError::InvalidPlan(_) => ErrorCode::InvalidPlan,
             EngineError::PlanExpired => ErrorCode::PlanExpired,
             EngineError::PlanHashMismatch => ErrorCode::PlanHashMismatch,
-            EngineError::ApprovalRequired(_) => ErrorCode::ApprovalRequired,
+            EngineError::PendingApproval(_) => ErrorCode::PendingApproval,
             EngineError::ApprovalNeedsTty => ErrorCode::ApprovalNeedsTty,
             EngineError::ApprovalDenied => ErrorCode::ApprovalDenied,
             EngineError::AuditUnavailable(_) => ErrorCode::AuditUnavailable,
@@ -54,7 +54,7 @@ impl EngineError {
 
 impl From<PendingApproval> for EngineError {
     fn from(p: PendingApproval) -> Self {
-        EngineError::ApprovalRequired(p.plan_hash)
+        EngineError::PendingApproval(p.plan_hash)
     }
 }
 
@@ -66,7 +66,7 @@ mod tests {
     fn maps_to_exit_codes() {
         assert_eq!(EngineError::NotImplemented("scan").exit_code().code(), 1);
         assert_eq!(
-            EngineError::ApprovalRequired(PlanHash("a".into()))
+            EngineError::PendingApproval(PlanHash("a".into()))
                 .exit_code()
                 .code(),
             75

@@ -38,17 +38,30 @@ pub use run::{
 };
 pub use time::Timestamp;
 
-/// Version of the JSON schemas emitted by this build. Every top-level JSON
-/// document carries a `schema` field of the form `kitx9-sweep/<kind>@<version>`.
+/// Baseline version of the JSON documents that never changed shape (`status`,
+/// `doctor`, `approval`, the generated references). See [`schema_version`].
 pub const SCHEMA_VERSION: u32 = 1;
 
 /// Version of the `run` document. Version 2 added the file identity and the
-/// per-entry state to trash tickets.
-pub const RUN_SCHEMA_VERSION: u32 = 2;
+/// per-entry state to trash tickets; version 3 made every enum value
+/// snake_case.
+pub const RUN_SCHEMA_VERSION: u32 = 3;
+
+/// Version of one top-level document kind. Version 2 made every code and
+/// enum value snake_case (`user_data`, `native_command`, `in_trash`) and
+/// renamed the error code `approval_required` to `pending_approval`.
+pub fn schema_version(kind: &str) -> u32 {
+    match kind {
+        "run" => RUN_SCHEMA_VERSION,
+        "item" | "scan" | "plan" | "plan-view" | "explain" | "scan-record" | "apply" | "audit"
+        | "error" => 2,
+        _ => SCHEMA_VERSION,
+    }
+}
 
 /// Builds the `schema` tag for a top-level JSON document kind.
 pub fn schema_tag(kind: &str) -> String {
-    schema_tag_version(kind, SCHEMA_VERSION)
+    schema_tag_version(kind, schema_version(kind))
 }
 
 /// Builds the `schema` tag for a document kind versioned on its own.

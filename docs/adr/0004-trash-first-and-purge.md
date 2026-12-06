@@ -38,11 +38,11 @@ kitx9-sweep never touched. So:
   On a mismatch they skip the entry with a reason and never restore or
   delete it. They fail closed: a ticket with no recorded identity, or an
   identity that cannot be read now, is never acted on.
-* Each trashed entry carries a state in the run: `in-trash`, `restored`,
+* Each trashed entry carries a state in the run: `in_trash`, `restored`,
   `purged`, `gone` or `skipped` (with a reason). `undo` and `purge` save it
   after every entry; restored, purged, gone and skipped entries are not
   touched again. An unreadable identity is retried next time. `runs` reports
-  as `pending_trash` only entries still `in-trash`.
+  as `pending_trash` only entries still `in_trash`.
 * `purge` writes its audit record only after the identity check passes,
   right before the delete; nothing is logged for entries that are gone or
   skipped.
@@ -52,7 +52,8 @@ kitx9-sweep never touched. So:
   applies in the same millisecond never share a run file.
 * These fields are in `run@2`. Runs written before (`run@1`) still load, but
   their tickets have no identity, so `undo` and `purge` skip them; restore
-  those items from the OS trash by hand.
+  those items from the OS trash by hand. `run@3` only renamed the kebab-case
+  enum values to snake_case (`in_trash`); `run@2` files still load.
 
 ## Consequences
 

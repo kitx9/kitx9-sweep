@@ -70,7 +70,7 @@ export function formatRelativeExpiry(expiresAtMs: number, nowMs: number = Date.n
 }
 
 export function formatNativeCommand(action: PlanAction): string | null {
-  if (action.kind !== 'native-command') {
+  if (action.kind !== 'native_command') {
     return null;
   }
   return [action.program, ...action.args].join(' ');
@@ -84,7 +84,7 @@ export function sortPlanItems(items: PlanItemView[]): PlanItemView[] {
   const notUndoable: PlanItemView[] = [];
   const undoable: PlanItemView[] = [];
   for (const item of items) {
-    if (!item.undoable || item.action.kind === 'native-command') {
+    if (!item.undoable || item.action.kind === 'native_command') {
       notUndoable.push(item);
     } else {
       undoable.push(item);

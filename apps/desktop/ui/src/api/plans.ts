@@ -1,12 +1,10 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { ApplyReport, Approval, PlanView } from './types.gen';
+import type { ApplyReport, Approval, PlanStatus, PlanView } from './types.gen';
 
-export type PlanStatus = 'pending' | 'approved' | 'expired' | 'applied';
+export type { PlanStatus };
 
-export interface DesktopPlanView extends PlanView {
-  status: PlanStatus;
-  home_dir?: string | null;
-}
+/** A stored plan: `plan-view` with the lifecycle status always present. */
+export type DesktopPlanView = PlanView & { status: PlanStatus };
 
 export function createPlan(itemIds: string[]): Promise<PlanView> {
   return invoke<PlanView>('create_plan', { itemIds });

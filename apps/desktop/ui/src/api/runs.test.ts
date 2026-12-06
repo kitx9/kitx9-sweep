@@ -16,7 +16,7 @@ import {
 beforeEach(() => vi.mocked(invoke).mockReset());
 
 it('listRuns invokes runs', async () => {
-  vi.mocked(invoke).mockResolvedValue([]);
+  vi.mocked(invoke).mockResolvedValue({ schema: 'kitx9-sweep/runs@1', runs: [] });
   expect(await listRuns()).toEqual([]);
   expect(invoke).toHaveBeenCalledWith('runs');
 });

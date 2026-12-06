@@ -30,7 +30,7 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 | Credentials, cookies, keychains, browser logins | Protected list | Never planned, even on request; user rules can only add entries |
 | Directories held by live processes | `ProcessProbe` | Skipped at scan and again at apply |
 | The state directory | Protected list (added at runtime) | Never planned |
-| User data (downloads, large old files) | Risk `user-data` | Listed only, never auto-selected, never touched by policy |
+| User data (downloads, large old files) | Risk `user_data` | Listed only, never auto-selected, never touched by policy |
 
 ## Controls
 
@@ -74,7 +74,7 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    ([ADR 0004](adr/0004-trash-first-and-purge.md)).
 8. **Policies are approved by hash.** Editing `policy.toml` invalidates the
    approval; the next unattended run exits 75. Policies never touch
-   `user-data` or `protected`, and `redownload` only when allowed explicitly.
+   `user_data` or `protected`, and `redownload` only when allowed explicitly.
 9. **Untrusted input** (plan files, rule files, policy files) is parsed with
    strict schemas (`deny_unknown_fields`) and is a fuzzing target.
 10. **Native-only rules (`native_only = true`)** measure paths only; the engine must run the native command and never move or delete those paths itself.

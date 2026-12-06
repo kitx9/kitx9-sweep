@@ -12,7 +12,9 @@ use std::cell::Cell;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use kitx9_sweep_core::i18n::{format, text};
 use kitx9_sweep_core::run::SkipReason;
-use kitx9_sweep_core::{ApprovedBy, Lang, RunEntry, RunId, RunOutcome, RunStatus, Timestamp};
+use kitx9_sweep_core::{
+    ApprovedBy, Lang, RunEntry, RunId, RunOutcome, RunStatus, TicketState, Timestamp,
+};
 use kitx9_sweep_engine::usecases::purge::{DEFAULT_RETENTION_HOURS, PurgeReport, PurgeRequest};
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::undo::UndoReport;
@@ -810,11 +812,25 @@ fn entry_row(
 ) -> Line<'static> {
     let shown_path = widgets::shorten_path(&entry.path, home, path_w);
     let (outcome_text, outcome_style, size_text) = match &entry.outcome {
-        RunOutcome::Trashed { ticket } => (
-            text(lang, "tui.runs.outcome_trashed"),
-            theme.ok(),
-            widgets::human_size(ticket.bytes_reclaimable),
-        ),
+        RunOutcome::Trashed { ticket } => {
+            let (label, style) = match &ticket.state {
+                TicketState::InTrash => (text(lang, "tui.runs.outcome_trashed"), theme.ok()),
+                TicketState::Restored { .. } => {
+                    (text(lang, "tui.runs.outcome_restored"), theme.ok())
+                }
+                TicketState::Purged { .. } => (text(lang, "tui.runs.outcome_purged"), theme.dim()),
+                TicketState::Gone { .. } => (text(lang, "tui.runs.outcome_gone"), theme.dim()),
+                TicketState::Skipped { reason, .. } => (
+                    format(
+                        lang,
+                        "tui.runs.outcome_left",
+                        &[("reason", &text(lang, reason.message_key()))],
+                    ),
+                    theme.warn(),
+                ),
+            };
+            (label, style, widgets::human_size(ticket.bytes_reclaimable))
+        }
         RunOutcome::NativeCommandRan { exit_status } => (
             format(
                 lang,
@@ -887,22 +903,9 @@ fn approved_by_full(by: Option<&ApprovedBy>, lang: Lang) -> String {
 }
 
 fn status_label(lang: Lang, status: RunStatus) -> String {
-    let key = match status {
-        RunStatus::Completed => "tui.runs.status_completed",
-        RunStatus::Partial => "tui.runs.status_partial",
-        RunStatus::Failed => "tui.runs.status_failed",
-        RunStatus::Undone => "tui.runs.status_undone",
-    };
-    text(lang, key)
+    text(lang, status.label_key())
 }
 
 fn skip_reason_label(lang: Lang, reason: &SkipReason) -> String {
-    let key = match reason {
-        SkipReason::Missing => "apply.reason.missing",
-        SkipReason::Changed => "apply.reason.changed",
-        SkipReason::Held => "apply.reason.held",
-        SkipReason::Protected => "apply.reason.protected",
-        SkipReason::Link => "apply.reason.link",
-    };
-    text(lang, key)
+    text(lang, reason.message_key())
 }

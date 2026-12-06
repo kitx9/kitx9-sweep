@@ -74,14 +74,19 @@ impl Approval {
     }
 }
 
-/// The `code` of every [`PendingApproval`] body.
+/// The `code` of every [`PendingApproval`] body, and the [`ErrorCode`] value
+/// for the same condition: the one signal for "waiting for a human".
+///
+/// [`ErrorCode`]: crate::ErrorCode
 pub const PENDING_APPROVAL_CODE: &str = "pending_approval";
 
-/// Why `apply` exits 75: the plan has no valid human approval yet. Printed as
-/// JSON so an agent knows what to tell the human:
-/// `{code: "pending_approval", plan_hash, confirmation_code, how}`.
+/// `kitx9-sweep/pending@1`: why a command exits 75. The plan has no valid
+/// human approval yet; an agent tells the human to run `how` and retries
+/// later. Every surface (CLI, MCP, TUI, desktop) uses this one document.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PendingApproval {
+    pub schema: String,
+    /// Always `pending_approval`.
     pub code: String,
     pub plan_hash: PlanHash,
     pub confirmation_code: String,
@@ -92,6 +97,7 @@ pub struct PendingApproval {
 impl PendingApproval {
     pub fn new(plan_hash: PlanHash) -> Self {
         Self {
+            schema: schema_tag("pending"),
             code: PENDING_APPROVAL_CODE.to_owned(),
             confirmation_code: plan_hash.confirmation_code(),
             how: format!("kitx9-sweep approve {plan_hash}"),
@@ -145,6 +151,7 @@ mod tests {
         assert_eq!(json["plan_hash"], h.as_str());
         assert_eq!(json["confirmation_code"], "AB12");
         assert_eq!(json["how"], format!("kitx9-sweep approve {h}"));
-        assert_eq!(json.as_object().unwrap().len(), 4);
+        assert_eq!(json["schema"], "kitx9-sweep/pending@1");
+        assert_eq!(json.as_object().unwrap().len(), 5);
     }
 }

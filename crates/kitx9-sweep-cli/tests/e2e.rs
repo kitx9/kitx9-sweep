@@ -167,7 +167,7 @@ fn scan_plan_approve_apply_runs_undo_purge() {
     let out = fx.run(&["agent", "plan"]);
     assert_eq!(out.status.code(), Some(0));
     let plan = json(&out);
-    assert_eq!(plan["schema"], "kitx9-sweep/plan-view@1");
+    assert_eq!(plan["schema"], "kitx9-sweep/plan-view@2");
     assert_eq!(plan["totals"]["items"], 1);
     let hash = plan["plan_hash"].as_str().unwrap().to_owned();
     let code = plan["confirmation_code"].as_str().unwrap().to_owned();
@@ -176,7 +176,9 @@ fn scan_plan_approve_apply_runs_undo_purge() {
     let out = fx.run(&["agent", "apply", "--plan", &hash]);
     assert_eq!(out.status.code(), Some(75));
     let pending = json(&out);
+    assert_eq!(pending["schema"], "kitx9-sweep/pending@1");
     assert_eq!(pending["code"], "pending_approval");
+    assert_eq!(pending["how"], format!("kitx9-sweep approve {hash}"));
     assert_eq!(pending["plan_hash"], hash);
     assert_eq!(pending["confirmation_code"], code);
     assert!(fx.target.exists(), "nothing is touched before approval");
@@ -232,7 +234,7 @@ fn scan_plan_approve_apply_runs_undo_purge() {
         entries[0]["ticket"]["identity"]["inode"].is_u64(),
         "{detail}"
     );
-    assert_eq!(entries[0]["ticket"]["state"]["kind"], "in-trash");
+    assert_eq!(entries[0]["ticket"]["state"]["kind"], "in_trash");
 
     // undo: restores the files from the trash.
     let out = fx.run(&["undo", &run_id, "--json"]);

@@ -27,7 +27,10 @@ reviewed, and the agent needs an unambiguous "wait" signal.
   confirmation code: the first four hex characters of the hash, uppercased.
 * **Exit code 75** (`EX_TEMPFAIL`) from `apply` and `policy run` means
   "waiting for approval, retry later". Agents poll or ask the human; they do
-  not treat it as a failure.
+  not treat it as a failure. The body is one document, `kitx9-sweep/pending@1`
+  (`code: "pending_approval"`, the plan hash, the confirmation code and the
+  command the human must run); the same code is the `ErrorCode` value on
+  every other surface.
 * All exit codes (0, 1, 2, 3, 75, 77) are defined once, in
   `kitx9_sweep_core::ExitCode`.
 * A golden test pins the hash of a sample plan. Changing the canonical form

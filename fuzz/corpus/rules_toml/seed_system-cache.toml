@@ -2,7 +2,7 @@
 
 [[rule]]
 id = "system-cache.thumbnails"
-category = "system-cache"
+category = "system_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.system-cache.thumbnails.reason"
@@ -17,7 +17,7 @@ linux = ["{cache}/thumbnails"]
 
 [[rule]]
 id = "system-cache.shader-cache"
-category = "system-cache"
+category = "system_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.system-cache.shader-cache.reason"
@@ -37,7 +37,7 @@ linux = [
 
 [[rule]]
 id = "system-cache.fontconfig"
-category = "system-cache"
+category = "system_cache"
 risk = "regenerable"
 scope = "global"
 reason_key = "rule.system-cache.fontconfig.reason"

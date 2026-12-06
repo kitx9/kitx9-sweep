@@ -38,7 +38,7 @@
         "selected": true
       },
       "action": {
-        "kind": "native-command",
+        "kind": "native_command",
         "program": "pnpm",
         "args": [
           "store",

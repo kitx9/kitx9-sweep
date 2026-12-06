@@ -15,7 +15,7 @@ pub enum ErrorCode {
     EmptySelection,
     PlanExpired,
     PlanHashMismatch,
-    ApprovalRequired,
+    PendingApproval,
     ApprovalNeedsTty,
     ApprovalDenied,
     AuditUnavailable,
@@ -33,7 +33,7 @@ impl ErrorCode {
         ErrorCode::EmptySelection,
         ErrorCode::PlanExpired,
         ErrorCode::PlanHashMismatch,
-        ErrorCode::ApprovalRequired,
+        ErrorCode::PendingApproval,
         ErrorCode::ApprovalNeedsTty,
         ErrorCode::ApprovalDenied,
         ErrorCode::AuditUnavailable,
@@ -58,7 +58,7 @@ impl ErrorCode {
     pub const fn exit_code(self) -> ExitCode {
         match self {
             ErrorCode::InvalidArguments => ExitCode::Usage,
-            ErrorCode::ApprovalRequired => ExitCode::ApprovalPending,
+            ErrorCode::PendingApproval => ExitCode::ApprovalPending,
             ErrorCode::PermissionDenied => ExitCode::NoPermission,
             ErrorCode::PartialRun => ExitCode::Partial,
             _ => ExitCode::Error,

@@ -70,10 +70,11 @@ impl TrashTicket {
 
 /// Lifecycle of a trash ticket after `apply`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "kebab-case")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TicketState {
     /// Still in the trash, as far as this tool knows.
     #[default]
+    #[serde(alias = "in-trash")]
     InTrash,
     /// Moved back to `original_path` by `undo`.
     Restored { at: Timestamp },
@@ -92,22 +93,36 @@ pub enum TicketState {
 
 /// Why undo or purge left a trashed entry alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
+#[serde(rename_all = "snake_case")]
 pub enum TicketSkipReason {
     /// The object at `trash_path` is not the one that was trashed (the name
     /// was reused, or the item was replaced or changed).
+    #[serde(alias = "identity-mismatch")]
     IdentityMismatch,
     /// The ticket records no identity (written before identities were
     /// recorded, or unreadable at trash time).
+    #[serde(alias = "identity-unknown")]
     IdentityUnknown,
     /// The identity at `trash_path` could not be read now. Not final: the
     /// entry stays in the trash and is tried again next time.
+    #[serde(alias = "identity-unreadable")]
     IdentityUnreadable,
+}
+
+impl TicketSkipReason {
+    /// Message key of the human wording.
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            TicketSkipReason::IdentityMismatch => "ticket_skip.identity_mismatch",
+            TicketSkipReason::IdentityUnknown => "ticket_skip.identity_unknown",
+            TicketSkipReason::IdentityUnreadable => "ticket_skip.identity_unreadable",
+        }
+    }
 }
 
 /// Why an item was skipped at apply time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
+#[serde(rename_all = "snake_case")]
 pub enum SkipReason {
     /// Path no longer exists.
     Missing,
@@ -121,13 +136,35 @@ pub enum SkipReason {
     Link,
 }
 
+impl SkipReason {
+    /// Message key of the human wording.
+    pub const fn message_key(&self) -> &'static str {
+        match self {
+            SkipReason::Missing => "apply.reason.missing",
+            SkipReason::Changed => "apply.reason.changed",
+            SkipReason::Held => "apply.reason.held",
+            SkipReason::Protected => "apply.reason.protected",
+            SkipReason::Link => "apply.reason.link",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "outcome", rename_all = "kebab-case")]
+#[serde(tag = "outcome", rename_all = "snake_case")]
 pub enum RunOutcome {
-    Trashed { ticket: TrashTicket },
-    NativeCommandRan { exit_status: i32 },
-    Skipped { reason: SkipReason },
-    Failed { code: String },
+    Trashed {
+        ticket: TrashTicket,
+    },
+    #[serde(alias = "native-command-ran")]
+    NativeCommandRan {
+        exit_status: i32,
+    },
+    Skipped {
+        reason: SkipReason,
+    },
+    Failed {
+        code: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -138,8 +175,20 @@ pub struct RunEntry {
     pub outcome: RunOutcome,
 }
 
+impl RunStatus {
+    /// Message key of the human wording.
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            RunStatus::Completed => "run_status.completed",
+            RunStatus::Partial => "run_status.partial",
+            RunStatus::Failed => "run_status.failed",
+            RunStatus::Undone => "run_status.undone",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
+#[serde(rename_all = "snake_case")]
 pub enum RunStatus {
     Completed,
     /// Some items were skipped or failed (exit code 3).

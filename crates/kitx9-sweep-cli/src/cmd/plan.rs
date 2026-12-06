@@ -287,7 +287,7 @@ mod tests {
     fn builds_requests_from_args() {
         let args = PlanArgs {
             free: Some("1GB".into()),
-            risks: vec!["regenerable,user-data".into(), "redownload".into()],
+            risks: vec!["regenerable,user_data".into(), "redownload".into()],
             min_size: Some("10MB".into()),
             older_than: Some("7d".into()),
             output: None,

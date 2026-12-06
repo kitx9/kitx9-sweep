@@ -124,7 +124,7 @@
             },
             "outcome": {
               "type": "string",
-              "const": "native-command-ran"
+              "const": "native_command_ran"
             }
           },
           "required": [
@@ -231,17 +231,17 @@
         {
           "description": "The object at `trash_path` is not the one that was trashed (the name\nwas reused, or the item was replaced or changed).",
           "type": "string",
-          "const": "identity-mismatch"
+          "const": "identity_mismatch"
         },
         {
           "description": "The ticket records no identity (written before identities were\nrecorded, or unreadable at trash time).",
           "type": "string",
-          "const": "identity-unknown"
+          "const": "identity_unknown"
         },
         {
           "description": "The identity at `trash_path` could not be read now. Not final: the\nentry stays in the trash and is tried again next time.",
           "type": "string",
-          "const": "identity-unreadable"
+          "const": "identity_unreadable"
         }
       ]
     },
@@ -254,7 +254,7 @@
           "properties": {
             "kind": {
               "type": "string",
-              "const": "in-trash"
+              "const": "in_trash"
             }
           },
           "required": [
@@ -372,7 +372,7 @@
           "description": "What undo and purge have done with this ticket since.",
           "$ref": "#/$defs/TicketState",
           "default": {
-            "kind": "in-trash"
+            "kind": "in_trash"
           }
         },
         "trash_path": {

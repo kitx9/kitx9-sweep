@@ -1,32 +1,14 @@
 //! `runs`: list past runs and inspect a single run's entries.
 
-use kitx9_sweep_core::{
-    ApprovedBy, PlanHash, Run, RunEntry, RunId, RunOutcome, RunStatus, Timestamp,
-};
+use kitx9_sweep_core::{Run, RunId, RunOutcome, RunStatus};
 
 use crate::{Engine, EngineError};
 
-/// Summary of a single run, as shown by `runs`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RunSummary {
-    pub id: RunId,
-    pub started_at: Timestamp,
-    pub finished_at: Option<Timestamp>,
-    pub plan_hash: PlanHash,
-    pub approved_by: Option<ApprovedBy>,
-    pub items: u64,
-    pub freed: u64,
-    pub pending_trash: u64,
-    pub status: RunStatus,
-    pub undone: bool,
-}
+/// Summary of a single run, as shown by `runs`: the core JSON view.
+pub use kitx9_sweep_core::output::RunSummaryView as RunSummary;
 
 /// Detailed view of a single run, as shown by `runs show <id>`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RunDetail {
-    pub summary: RunSummary,
-    pub entries: Vec<RunEntry>,
-}
+pub use kitx9_sweep_core::output::RunDetailView as RunDetail;
 
 impl Engine {
     /// Lists all recorded runs, newest first.
@@ -49,10 +31,7 @@ impl Engine {
     pub fn show_run(&self, run_id: &RunId) -> Result<RunDetail, EngineError> {
         let run = self.ports().state.load_run(run_id)?;
         let summary = self.summarize_run(&run);
-        Ok(RunDetail {
-            summary,
-            entries: run.entries,
-        })
+        Ok(RunDetail::new(summary, run.entries))
     }
 
     pub(crate) fn summarize_run(&self, run: &Run) -> RunSummary {

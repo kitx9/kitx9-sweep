@@ -23,6 +23,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
+use crate::output;
 use crate::tui::app::{Action, App, AppEvent, Ctx, Screen, ScreenView};
 use crate::tui::backend::{PlanStatus, PlanView};
 use crate::tui::widgets::{self, Hint};
@@ -244,12 +245,6 @@ fn short(hash: &PlanHash) -> &str {
     &hash.as_str()[..SHORT_HASH.min(hash.as_str().len())]
 }
 
-/// `until - now` as `H h M min`.
-fn duration(now: Timestamp, until: Timestamp) -> String {
-    let minutes = (until.unix_ms() - now.unix_ms()).max(0) / 60_000;
-    format!("{} h {} min", minutes / 60, minutes % 60)
-}
-
 /// `2026-12-06 14:05 UTC`.
 fn utc(t: Timestamp) -> String {
     let minutes = t.unix_ms().div_euclid(60_000);
@@ -318,7 +313,10 @@ impl ApproveScreen {
                         "size",
                         &widgets::human_size(v.plan.totals.bytes.bytes_reclaimable),
                     ),
-                    ("duration", &duration(v.now, v.plan.expires_at)),
+                    (
+                        "duration",
+                        &output::duration(lang, v.now, v.plan.expires_at),
+                    ),
                     ("state", &state),
                 ],
             );
@@ -355,7 +353,10 @@ impl ApproveScreen {
                     "logical",
                     &widgets::human_size(plan.totals.bytes.bytes_logical),
                 ),
-                ("duration", &duration(view.now, plan.expires_at)),
+                (
+                    "duration",
+                    &output::duration(lang, view.now, plan.expires_at),
+                ),
             ],
         );
         frame.render_widget(
@@ -490,7 +491,7 @@ impl ApproveScreen {
                             &[
                                 ("by", &String::from(a.by.clone())),
                                 ("at", &utc(a.at)),
-                                ("duration", &duration(view.now, a.expires_at)),
+                                ("duration", &output::duration(lang, view.now, a.expires_at)),
                             ],
                         ),
                         theme.ok(),
@@ -803,7 +804,13 @@ mod tests {
     fn formats_dates_and_durations() {
         assert_eq!(utc(NOW), "2026-12-06 00:00 UTC");
         assert_eq!(utc(Timestamp::from_unix_ms(0)), "1970-01-01 00:00 UTC");
-        assert_eq!(duration(NOW, NOW.plus_hours(24)), "24 h 0 min");
-        assert_eq!(duration(NOW.plus_hours(2), NOW), "0 h 0 min");
+        assert_eq!(
+            output::duration(kitx9_sweep_core::Lang::En, NOW, NOW.plus_hours(24)),
+            "24 h 0 min"
+        );
+        assert_eq!(
+            output::duration(kitx9_sweep_core::Lang::En, NOW.plus_hours(2), NOW),
+            "<1 min"
+        );
     }
 }

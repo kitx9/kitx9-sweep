@@ -99,7 +99,7 @@
             "global": false,
             "positional": false,
             "takes_value": true,
-            "help": "Risk levels to include (repeatable): regenerable, redownload, user-data"
+            "help": "Risk levels to include (repeatable): regenerable, redownload, user_data"
           },
           {
             "id": "min_size",
@@ -364,7 +364,7 @@
                 "global": false,
                 "positional": false,
                 "takes_value": true,
-                "help": "Risk levels to include (repeatable): regenerable, redownload, user-data"
+                "help": "Risk levels to include (repeatable): regenerable, redownload, user_data"
               },
               {
                 "id": "min_size",

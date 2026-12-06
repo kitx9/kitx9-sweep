@@ -79,6 +79,9 @@ fn scan_request(args: &ScanArgs) -> ScanRequest {
 }
 
 pub(crate) fn engine_error(lang: Lang, e: &EngineError) -> ExitCode {
+    if let EngineError::PendingApproval(hash) = e {
+        return output::pending_approval(hash.clone());
+    }
     let detail = e.to_string();
     let command = match e {
         EngineError::NotImplemented(name) => *name,
