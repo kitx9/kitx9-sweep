@@ -141,22 +141,9 @@ fn io_err(path: &Path, e: std::io::Error) -> PortError {
 }
 
 /// Creates `dir` (and parents) if missing, `0700` on Unix. An existing
-/// directory that is a link is refused.
+/// directory that is a link is refused (see the OS `create_private_dir`).
 fn ensure_dir(dir: &Path) -> PortResult<()> {
-    match fs::symlink_metadata(dir) {
-        Ok(m) if m.file_type().is_symlink() => {
-            return Err(PortError::IsLink(dir.display().to_string()));
-        }
-        Ok(m) if m.is_dir() => return Ok(()),
-        Ok(_) => return Err(PortError::Io(format!("not a directory: {}", dir.display()))),
-        Err(e) if e.kind() == ErrorKind::NotFound => {}
-        Err(e) => return Err(io_err(dir, e)),
-    }
-    let mut builder = fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(dir).map_err(|e| io_err(dir, e))
+    crate::native::fs::create_private_dir(dir)
 }
 
 fn create_private(path: &Path) -> std::io::Result<File> {

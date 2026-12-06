@@ -237,9 +237,6 @@ mod tests {
         for s in LangSource::ALL {
             assert!(en.contains_key(&s.label_key()), "{}", s.label_key());
         }
-        for l in Lang::ALL {
-            assert!(en.contains_key(&format!("lang.{}", l.code())));
-        }
         for e in ErrorCode::ALL {
             assert!(en.contains_key(&e.message_key()), "{}", e.message_key());
         }
@@ -263,6 +260,91 @@ mod tests {
         );
         assert_eq!(resolve(None, Some(""), Some("xx")), Ok((Lang::En, Default)));
         assert_eq!(resolve(Some(" VI "), None, None), Ok((Lang::Vi, Flag)));
+    }
+
+    /// Keys the code builds with `format!` at run time, so no source line
+    /// holds the whole key. Keys from `Risk`, `Category`, `LangSource`,
+    /// `ErrorCode` and `Lang` are derived from their `ALL` lists instead, so
+    /// only these remain. Add a key here only when it is built in code, and
+    /// name the builder.
+    const BUILT_AT_RUNTIME: &[&str] = &[
+        // `format!("status.next.{}")` in core/src/output.rs (PlanState::next_key).
+        "status.next.pending_approval",
+        "status.next.approved",
+        "status.next.expired",
+        "status.next.applied",
+        "status.next.partly_applied",
+        "status.next.undone",
+        // `format!("doctor.status.{}")` in core/src/output.rs (DoctorCheckStatus::label_key).
+        "doctor.status.ok",
+        "doctor.status.warn",
+        "doctor.status.fail",
+        // `format!("time.{}_{unit}")` in kitx9-sweep-cli/src/output.rs (relative time).
+        "time.in_minutes",
+        "time.in_hours",
+        "time.in_days",
+        "time.ago_minutes",
+        "time.ago_hours",
+        "time.ago_days",
+    ];
+
+    /// Every `.rs` and rule `.toml` source under `crates/` and the desktop
+    /// backend, concatenated. Catalogs are excluded because they hold the
+    /// keys, not their uses.
+    fn code_sources() -> String {
+        fn walk(dir: &std::path::Path, out: &mut String) {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let name = entry.file_name();
+                if path.is_dir() {
+                    if name != "target" && name != "i18n" {
+                        walk(&path, out);
+                    }
+                } else if matches!(
+                    path.extension().and_then(|e| e.to_str()),
+                    Some("rs" | "toml")
+                ) && let Ok(text) = std::fs::read_to_string(&path)
+                {
+                    out.push_str(&text);
+                    out.push('\n');
+                }
+            }
+        }
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let crates = manifest.parent().expect("crates directory");
+        let mut out = String::new();
+        walk(crates, &mut out);
+        walk(&manifest.join("../../apps/desktop/src-tauri/src"), &mut out);
+        out
+    }
+
+    #[test]
+    fn every_en_key_is_used_in_code() {
+        let mut used: Vec<String> = BUILT_AT_RUNTIME.iter().map(|k| k.to_string()).collect();
+        for r in Risk::ALL {
+            used.push(r.label_key());
+        }
+        for c in Category::ALL {
+            used.push(c.label_key());
+        }
+        for s in LangSource::ALL {
+            used.push(s.label_key());
+        }
+        for e in ErrorCode::ALL {
+            used.push(e.message_key());
+        }
+        let sources = code_sources();
+        let unused: Vec<_> = catalog(Lang::En)
+            .keys()
+            .filter(|k| !used.contains(k) && !sources.contains(&format!("\"{k}\"")))
+            .collect();
+        assert!(
+            unused.is_empty(),
+            "catalog keys never used in code (remove them, or add a runtime-built key to BUILT_AT_RUNTIME): {unused:?}"
+        );
     }
 
     #[test]

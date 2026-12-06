@@ -69,10 +69,17 @@ fn usage_errors_exit_two() {
 #[test]
 fn tui_refuses_to_start_without_a_terminal() {
     let out = run(&["tui"], &[]);
-    assert_eq!(out.status.code(), Some(1));
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains(&i18n::text(Lang::En, "tui.not_tty")), "{err}");
-    assert!(out.stdout.is_empty());
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        out.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v = json(&out);
+    assert_eq!(v["schema"], "kitx9-sweep/error@1");
+    assert_eq!(v["code"], "invalid_arguments");
+    let detail = i18n::text(Lang::En, "tui.not_tty");
+    assert!(v["message"].as_str().unwrap().contains(&detail), "{v}");
 }
 
 #[test]

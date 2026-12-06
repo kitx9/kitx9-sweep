@@ -1,10 +1,11 @@
-use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use kitx9_sweep_core::audit::AuditRecord;
 use kitx9_sweep_engine::ports::{AuditLog, PortError, PortResult};
+
+use crate::native;
 
 /// `audit.jsonl` in the state directory: one JSON record per line, appended
 /// and synced before `append` returns. A failed write is an error, so the
@@ -34,16 +35,14 @@ impl AuditLog for JsonlAuditLog {
             .map_err(|e| PortError::Io(format!("audit record: {e}")))?;
         line.push('\n');
         let _guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
-        let io = |e: std::io::Error| PortError::Io(format!("{}: {e}", self.path.display()));
         if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir).map_err(io)?;
+            native::fs::create_private_dir(dir)?;
         }
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.path)
-            .map_err(io)?;
+        // Links are refused and new files are private (0600 on Unix); see the
+        // OS `open_private_append`.
+        let mut file = native::fs::open_private_append(&self.path)?;
         // One write call per record keeps lines whole across processes.
+        let io = |e: std::io::Error| PortError::Io(format!("{}: {e}", self.path.display()));
         file.write_all(line.as_bytes()).map_err(io)?;
         file.sync_all().map_err(io)
     }
@@ -94,5 +93,52 @@ mod tests {
         let log = JsonlAuditLog::new(dir.clone());
         assert!(matches!(log.append(&record(1)), Err(PortError::Io(_))));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_symlinked_audit_file_is_refused_and_its_target_untouched() {
+        let dir = scratch("link");
+        let state = dir.join("state");
+        std::fs::create_dir_all(&state).unwrap();
+        let target = dir.join("elsewhere.txt");
+        std::fs::write(&target, "keep me\n").unwrap();
+        let link = state.join("audit.jsonl");
+        if !make_link(&target, &link) {
+            // Windows without symlink privilege: nothing to test here.
+            let _ = std::fs::remove_dir_all(dir);
+            return;
+        }
+        let log = JsonlAuditLog::new(link);
+        assert!(matches!(log.append(&record(1)), Err(PortError::IsLink(_))));
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "keep me\n");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn new_state_directory_and_audit_file_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("modes");
+        let state = dir.join("state");
+        let log = JsonlAuditLog::new(state.join("audit.jsonl"));
+        log.append(&record(1)).unwrap();
+        let dir_mode = std::fs::metadata(&state).unwrap().permissions().mode();
+        let file_mode = std::fs::metadata(log.path()).unwrap().permissions().mode();
+        assert_eq!(dir_mode & 0o777, 0o700);
+        assert_eq!(file_mode & 0o777, 0o600);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Makes `link` a symlink to `target`. Returns false where the OS
+    /// refuses to create one (Windows without developer mode or privilege).
+    fn make_link(target: &Path, link: &Path) -> bool {
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(target, link).is_ok()
+        }
+        #[cfg(windows)]
+        {
+            std::os::windows::fs::symlink_file(target, link).is_ok()
+        }
     }
 }

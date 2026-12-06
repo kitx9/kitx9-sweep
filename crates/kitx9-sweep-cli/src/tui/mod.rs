@@ -34,7 +34,7 @@ use std::time::Duration;
 
 use crossterm::event::{self, Event};
 use kitx9_sweep_core::i18n::text;
-use kitx9_sweep_core::{ExitCode, Lang};
+use kitx9_sweep_core::{ErrorCode, ExitCode, Lang};
 use kitx9_sweep_engine::Engine;
 use ratatui::DefaultTerminal;
 
@@ -57,8 +57,8 @@ impl Drop for Restore {
 /// Runs the TUI on the real engine until the user quits.
 pub fn run(engine: Engine, lang: Lang) -> ExitCode {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
-        eprintln!("{}", text(lang, "tui.not_tty"));
-        return ExitCode::Error;
+        let detail = text(lang, "tui.not_tty");
+        return crate::output::error(lang, ErrorCode::InvalidArguments, &[("detail", &detail)]);
     }
     let (tx, rx) = mpsc::channel();
     let mut app = App::new(

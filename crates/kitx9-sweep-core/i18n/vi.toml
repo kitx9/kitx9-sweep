@@ -3,10 +3,6 @@
 # Placeholder copy of en.toml: every value marked TODO(vi) is still English
 # and waits for a translator. Keep keys and {placeholders} identical to en.toml.
 
-[lang]
-en = "English"  # TODO(vi)
-vi = "Vietnamese"  # TODO(vi)
-
 [cli]
 about = "Agent-first disk cleaner: scan, plan, approve, apply, undo."  # TODO(vi)
 
@@ -19,7 +15,7 @@ apply = "Apply an approved plan"  # TODO(vi)
 runs = "List past runs"  # TODO(vi)
 runs_show = "Show details of a single run"  # TODO(vi)
 undo = "Restore the items of a run from the trash"  # TODO(vi)
-purge = "Permanently delete items this tool moved to the trash"  # TODO(vi)
+purge = "Xóa vĩnh viễn các mục do công cụ này chuyển vào thùng rác"
 policy = "Manage unattended cleaning by an approved policy"  # TODO(vi)
 doctor = "Check permissions, snapshots and the state directory"  # TODO(vi)
 emergency = "Free the reserve file when the disk is full, then clean"  # TODO(vi)
@@ -98,7 +94,7 @@ min_age = "Not selected: modified more recently than the rule's minimum age."  #
 
 [apply]
 freed_now = "Freed now: {size}"  # TODO(vi)
-pending_trash = "Moved to the trash (freed after purge): {size}"  # TODO(vi)
+pending_trash = "Đã chuyển vào thùng rác (sẽ giải phóng khi xóa vĩnh viễn): {size}"
 skipped = "Skipped or failed: {count}"  # TODO(vi)
 skipped_item = "  {path}: {reason}"  # TODO(vi)
 run_id = "Run: {id}"  # TODO(vi)
@@ -128,7 +124,6 @@ expires = "Hết hạn: {at}"
 hash = "Plan hash: {hash}"  # TODO(vi)
 confirm = "Duyệt bằng: {command}, rồi nhập mã {code}"
 file = "Tệp kế hoạch: {path}"
-free_met = "Target of {size} is met."  # TODO(vi)
 
 [time]
 now = "bây giờ"
@@ -160,7 +155,6 @@ unknown_path = "No scan item matches this id or path."  # TODO(vi)
 
 [explain.reason]
 held = "In use by a running process, so it is never planned."  # TODO(vi)
-protected = "On the protected list, so it is never planned."  # TODO(vi)
 min_age = "Modified more recently than the rule's minimum age."  # TODO(vi)
 risk_filter = "Its risk level is not among the selected risks; pass --risk to include it."  # TODO(vi)
 protected_risk = "Protected risk: never part of a plan."  # TODO(vi)
@@ -208,9 +202,9 @@ entry_left = "  [để lại trong thùng rác: {reason}] {path}"
 summary = "Đã khôi phục: {restored}, không còn: {gone}, không hoàn tác được: {not_undoable}, để lại trong thùng rác: {skipped}, thất bại: {failed}"
 
 [purge]
-summary = "Purged {items} item(s), freed {bytes}."  # TODO(vi)
-skipped_young = "Skipped {count} item(s) still within the retention period."  # TODO(vi)
-nothing = "No trashed items are eligible to purge."  # TODO(vi)
+summary = "Đã xóa vĩnh viễn {items} mục, giải phóng {bytes}."
+skipped_young = "Bỏ qua {count} mục còn trong thời hạn lưu giữ."
+nothing = "Không có mục nào trong thùng rác đủ điều kiện xóa vĩnh viễn."
 skipped_identity = "Để lại {count} mục trong thùng rác: không chắc đó là những mục kitx9-sweep đã chuyển vào."
 gone = "{count} mục không còn trong thùng rác."
 
@@ -670,7 +664,7 @@ undo_result_not_undoable = "Không hoàn tác:    {count}"
 undo_result_failed = "Thất bại:          {count}"
 undo_result_close = "Nhấn Esc hoặc Enter để đóng."
 undo_failed = "Hoàn tác thất bại: {detail}"
-purge_title = "Xóa vĩnh viễn thùng rác"
+purge_title = "Xóa vĩnh viễn các mục đã chuyển vào thùng rác"
 purge_rule = "Xóa vĩnh viễn các mục do kitx9-sweep chuyển vào thùng rác cũ hơn {hours} giờ."
 purge_scope = "Các mục khác trong thùng rác của bạn không bao giờ bị đụng tới. Hành động này không thể hoàn tác."
 purge_prompt = "Nhập \"purge\" rồi nhấn Enter để xác nhận, hoặc Esc để hủy:"

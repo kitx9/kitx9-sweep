@@ -1,6 +1,9 @@
 use std::ffi::OsString;
+use std::fs::{self, File, OpenOptions};
+use std::io::ErrorKind;
 use std::mem::{MaybeUninit, size_of};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::path::Path;
 use std::ptr::{null, null_mut};
 
@@ -54,6 +57,52 @@ impl Drop for OwnedFindHandle {
                 FindClose(self.0);
             }
         }
+    }
+}
+
+/// Creates `dir` and missing parents for private state. An existing `dir`
+/// that is a symlink, junction or other reparse point is refused.
+pub fn create_private_dir(dir: &Path) -> PortResult<()> {
+    match fs::symlink_metadata(dir) {
+        Ok(m) if is_reparse_point(&m) => {
+            return Err(PortError::IsLink(dir.display().to_string()));
+        }
+        Ok(m) if m.is_dir() => return Ok(()),
+        Ok(_) => return Err(PortError::Io(format!("not a directory: {}", dir.display()))),
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(std_err(dir, e)),
+    }
+    fs::create_dir_all(dir).map_err(|e| std_err(dir, e))
+}
+
+/// Opens `path` for appending, creating it if missing. The file is opened
+/// with `FILE_FLAG_OPEN_REPARSE_POINT`, so a symlink, junction or other
+/// reparse point at `path` is never followed; the handle then names the
+/// link itself, and that is refused.
+pub fn open_private_append(path: &Path) -> PortResult<File> {
+    let file = OpenOptions::new()
+        .append(true)
+        .create(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .map_err(|e| std_err(path, e))?;
+    let meta = file.metadata().map_err(|e| std_err(path, e))?;
+    if is_reparse_point(&meta) {
+        return Err(PortError::IsLink(path.display().to_string()));
+    }
+    Ok(file)
+}
+
+fn is_reparse_point(meta: &fs::Metadata) -> bool {
+    meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
+fn std_err(path: &Path, e: std::io::Error) -> PortError {
+    let p = path.display().to_string();
+    match e.kind() {
+        ErrorKind::NotFound => PortError::NotFound(p),
+        ErrorKind::PermissionDenied => PortError::PermissionDenied(p),
+        _ => PortError::Io(format!("{p}: {e}")),
     }
 }
 
