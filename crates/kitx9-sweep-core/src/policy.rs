@@ -160,6 +160,37 @@ impl Policy {
         PolicyHash(blake3::hash(canonical.as_bytes()).to_hex().to_string())
     }
 
+    /// The 4-character code a human types to turn on or widen this policy.
+    /// It is the first four hex characters of a BLAKE3 hash over the
+    /// settings the human agrees to (`enabled`, `allow_user_data`,
+    /// `allow_native_commands`, `max_bytes`, `expires_at`), not over
+    /// `created_at` or `approved_by`. So every surface shows the same code
+    /// for the same settings, and a code shown before a save is still right
+    /// when the saved document is stamped later. Surfaces use this, never
+    /// [`PolicyHash`], for the prompt.
+    pub fn confirmation_code(&self) -> String {
+        self.code_hash().confirmation_code()
+    }
+
+    /// Whether `typed` is [`Policy::confirmation_code`] (whitespace and
+    /// letter case ignored).
+    pub fn matches_code(&self, typed: &str) -> bool {
+        self.code_hash().matches_code(typed)
+    }
+
+    fn code_hash(&self) -> PolicyHash {
+        let v = serde_json::json!({
+            "schema": "kitx9-sweep/policy-code@1",
+            "enabled": self.enabled,
+            "allow_user_data": self.allow_user_data,
+            "allow_native_commands": self.allow_native_commands,
+            "max_bytes": self.max_bytes,
+            "expires_at": self.expires_at,
+        });
+        let canonical = canonical::to_canonical_string(&v);
+        PolicyHash(blake3::hash(canonical.as_bytes()).to_hex().to_string())
+    }
+
     /// Whether this is a document this version understands.
     pub fn is_known_schema(&self) -> bool {
         self.schema == schema_tag("policy")
@@ -450,6 +481,41 @@ mod tests {
         assert!(h.matches_code(" ab12\n"));
         assert!(!h.matches_code("ab1"));
         assert!(!h.matches_code(h.as_str()));
+    }
+
+    #[test]
+    fn code_follows_the_settings_not_the_stamp() {
+        let base = policy(on());
+        let code = base.confirmation_code();
+        assert_eq!(code.len(), 4);
+        assert!(base.matches_code(&code.to_lowercase()));
+
+        let mut later = base.clone();
+        later.created_at = Timestamp(base.created_at.0 + 5_000);
+        later.approved_by = HumanSurface::Gui;
+        assert_eq!(later.confirmation_code(), code);
+        assert_ne!(later.hash(), base.hash());
+
+        let mut changed = Vec::new();
+        let mut p = base.clone();
+        p.enabled = false;
+        changed.push(p);
+        let mut p = base.clone();
+        p.allow_user_data = !p.allow_user_data;
+        changed.push(p);
+        let mut p = base.clone();
+        p.allow_native_commands = !p.allow_native_commands;
+        changed.push(p);
+        let mut p = base.clone();
+        p.max_bytes = Some(p.max_bytes.unwrap_or(0) + 1);
+        changed.push(p);
+        let mut p = base.clone();
+        p.expires_at = Some(Timestamp(p.expires_at.map_or(1, |t| t.0 + 1)));
+        changed.push(p);
+        for p in changed {
+            // A 4-character code can collide by chance; the hashes cannot.
+            assert_ne!(p.code_hash(), base.code_hash(), "{p:?}");
+        }
     }
 
     #[test]

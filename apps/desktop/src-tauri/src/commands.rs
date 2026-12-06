@@ -142,16 +142,6 @@ pub struct PolicyProposalView {
     pub code: String,
 }
 
-/// The code a human types for `policy`: the first four hex characters of the
-/// hash of the document with `created_at` zeroed. The document stored by a
-/// later save is stamped with a later time, so the whole-document hash would
-/// differ from the one the page showed; every other field is bound by the code.
-fn policy_code_hash(policy: &Policy) -> kitx9_sweep_core::PolicyHash {
-    let mut p = policy.clone();
-    p.created_at = Timestamp::from_unix_ms(0);
-    p.hash()
-}
-
 /// Human GUI approver for turning on or widening auto-approve: requires the
 /// code shown by `propose_policy` for exactly this document.
 struct GuiPolicyApprover {
@@ -169,7 +159,7 @@ impl Approver for GuiPolicyApprover {
         _current: Option<&Policy>,
         _now: Timestamp,
     ) -> PortResult<PolicyDecision> {
-        if policy_code_hash(policy).matches_code(&self.code) {
+        if policy.matches_code(&self.code) {
             Ok(PolicyDecision::Approved(policy.hash()))
         } else {
             Ok(PolicyDecision::Denied)
@@ -294,7 +284,7 @@ pub(crate) fn propose_policy_inner(
         .propose_policy(&settings.into(), HumanSurface::Gui)
         .map_err(|e| map_engine_error(lang, &e))?;
     Ok(PolicyProposalView {
-        code: policy_code_hash(&proposal.policy).confirmation_code(),
+        code: proposal.policy.confirmation_code(),
         policy: proposal.policy,
         current: proposal.current,
         widens: proposal.widens,

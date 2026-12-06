@@ -33,8 +33,14 @@ read or parsed, or has another schema version, is `invalid` and treated as
 off: it covers nothing (fail closed).
 
 The **policy hash** is BLAKE3 over the canonical JSON of the whole document
-(the same canonical form as plans). The **confirmation code** is its first
-four hex characters, uppercased.
+(the same canonical form as plans). The **confirmation code** is different: the
+first four hex characters, uppercased, of a BLAKE3 hash over the settings the
+human agrees to (`enabled`, `allow_user_data`, `allow_native_commands`,
+`max_bytes`, `expires_at`), in canonical JSON. It does not cover `created_at`
+or `approved_by`, so every surface shows the same code for the same settings
+(`Policy::confirmation_code`), and a code shown before a save is still right
+when the saved document is stamped later. The policy hash identifies the
+stored document in the audit log and on runs.
 
 ### Who may change it
 

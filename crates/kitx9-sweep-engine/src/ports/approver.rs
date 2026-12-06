@@ -27,8 +27,10 @@ pub trait Approver: Send + Sync {
 
     /// Shows the proposed auto-approve `policy` (and the `current` one, if
     /// any) and asks the human to type its code: the first four hex
-    /// characters of [`Policy::hash`], checked with
-    /// [`PolicyHash::matches_code`]. Only called for a change that turns
+    /// characters of a hash over its settings, [`Policy::confirmation_code`],
+    /// checked with [`Policy::matches_code`]. It does not change with
+    /// `created_at`, so every surface shows the same code for the same
+    /// settings. Only called for a change that turns
     /// auto-approve on or widens it. Surfaces that do not offer this keep
     /// the default, which refuses.
     fn request_policy(
