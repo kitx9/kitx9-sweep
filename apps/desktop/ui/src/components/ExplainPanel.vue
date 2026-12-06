@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ExplainView } from '../api/types.gen';
+import { formatPath } from '../format';
 import { formatBytes, t } from '../i18n';
 import RiskBadge from './RiskBadge.vue';
 
@@ -49,7 +50,7 @@ const emit = defineEmits<{
           {{ t('explain.path') }}
         </div>
         <div class="mt-1 break-all font-mono text-xs text-slate-900 dark:text-slate-100">
-          {{ explanation.path }}
+          {{ formatPath(explanation.path) }}
         </div>
       </div>
 

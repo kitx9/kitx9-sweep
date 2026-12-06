@@ -7,7 +7,9 @@ import { explain, scan } from '../api/scan';
 import type { Category, ExplainView, ItemView, Risk } from '../api/types.gen';
 import CategorySummary from '../components/CategorySummary.vue';
 import ExplainPanel from '../components/ExplainPanel.vue';
+import StateBlock from '../components/StateBlock.vue';
 import RiskBadge from '../components/RiskBadge.vue';
+import { formatPath } from '../format';
 import { formatBytes, t } from '../i18n';
 
 type SortKey = 'path' | 'category' | 'risk' | 'size';
@@ -244,37 +246,18 @@ onMounted(() => {
         {{ planError }}
       </div>
 
-      <div
-        v-if="loading && visibleItems.length === 0"
-        class="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-      >
-        {{ t('scan.loading') }}
-      </div>
+      <StateBlock v-if="loading && visibleItems.length === 0" kind="loading" :message="t('scan.loading')" />
 
-      <div
-        v-else-if="scanError"
-        role="alert"
-        class="flex flex-col items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-5 dark:border-rose-900 dark:bg-rose-950/50"
-      >
-        <div class="text-sm font-semibold text-rose-900 dark:text-rose-100">
-          {{ t('scan.errorTitle') }}
-        </div>
-        <p class="text-sm text-rose-800 dark:text-rose-200">{{ scanError }}</p>
-        <button
-          type="button"
-          class="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-800 dark:bg-rose-600 dark:hover:bg-rose-500"
-          @click="runScan"
-        >
-          {{ t('scan.retry') }}
-        </button>
-      </div>
+      <StateBlock
+  v-else-if="scanError"
+  kind="error"
+  :title="t('scan.errorTitle')"
+  :message="scanError"
+  :retry-label="t('scan.retry')"
+  @retry="runScan"
+/>
 
-      <div
-        v-else-if="visibleItems.length === 0"
-        class="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-      >
-        {{ t('scan.empty') }}
-      </div>
+      <StateBlock v-else-if="visibleItems.length === 0" kind="empty" :message="t('scan.empty')" />
 
       <template v-else>
         <CategorySummary
@@ -385,7 +368,7 @@ onMounted(() => {
                     {{ itemName(item.path) }}
                   </div>
                   <div class="truncate font-mono text-xs text-slate-500 dark:text-slate-400" :title="item.path">
-                    {{ item.path }}
+                    {{ formatPath(item.path) }}
                   </div>
                   <div
                     v-if="item.contains_protected"

@@ -45,7 +45,6 @@
     "loading": "Loading explanation...",
     "path": "Path",
     "rule": "Rule",
-    "risk": "Risk",
     "reclaimable": "Reclaimable",
     "logical": "Logical size",
     "reason": "Why it matched",
@@ -82,15 +81,6 @@
     "downloads": "Downloads",
     "large-old": "Large & old",
     "other": "Other"
-  },
-  "placeholder": {
-    "planTitle": "Plan",
-    "planBody": "The Plan view will be added in a follow-up task.",
-    "planHashLabel": "Created plan hash",
-    "approveTitle": "Approve",
-    "approveBody": "The Approve view will be added in a follow-up task.",
-    "runsTitle": "Runs",
-    "runsBody": "The Runs view will be added in a follow-up task."
   },
   "error": {
     "unknown": "An unexpected error occurred."
@@ -133,7 +123,8 @@
     "pendingTrash": "Moved to trash (pending)",
     "skipped": "Skipped items",
     "runId": "Run",
-    "viewRuns": "View runs"
+    "viewRuns": "View runs",
+    "status": "Status"
   },
   "runs": {
     "title": "Runs",
@@ -179,10 +170,8 @@
       "planHash": "Plan hash",
       "approvedBy": "Approved by",
       "status": "Status",
-      "items": "Items",
       "freed": "Freed now",
       "pendingTrash": "Pending in trash",
-      "undone": "Undone",
       "entriesTitle": "Item results",
       "noEntries": "No item entries recorded for this run.",
       "outcomeTrashed": "Trashed ({size})",

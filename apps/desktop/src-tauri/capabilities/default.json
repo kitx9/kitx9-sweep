@@ -6,6 +6,7 @@
   "permissions": [
     "core:default",
     "allow-get-language",
+    "allow-get-home-dir",
     "allow-scan",
     "allow-explain",
     "allow-create-plan",

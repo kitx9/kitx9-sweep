@@ -15,6 +15,8 @@ import {
 import PurgeConfirmDialog from '../components/PurgeConfirmDialog.vue';
 import RunDetailPanel from '../components/RunDetailPanel.vue';
 import UndoConfirmDialog from '../components/UndoConfirmDialog.vue';
+import StateBlock from '../components/StateBlock.vue';
+import { formatPath, formatTime } from '../format';
 import { formatBytes, t } from '../i18n';
 
 const runs = ref<RunSummary[]>([]);
@@ -35,10 +37,6 @@ const undoResult = ref<UndoReport | null>(null);
 const purgeDialogOpen = ref(false);
 const purging = ref(false);
 const purgeResult = ref<PurgeReport | null>(null);
-
-function formatLocalDateTime(ts: number): string {
-  return new Date(ts).toLocaleString();
-}
 
 function undoEntryLabel(entry: UndoEntry): string {
   switch (entry.outcome) {
@@ -244,7 +242,7 @@ onMounted(() => {
             class="flex items-center justify-between gap-3 rounded bg-white/80 px-2.5 py-1.5 dark:bg-slate-900/70"
           >
             <span class="truncate font-mono text-slate-800 dark:text-slate-200" :title="entry.path">
-              {{ entry.path }}
+              {{ formatPath(entry.path) }}
             </span>
             <span class="shrink-0 font-medium text-slate-600 dark:text-slate-300">
               {{ undoEntryLabel(entry) }}
@@ -288,37 +286,18 @@ onMounted(() => {
         </p>
       </section>
 
-      <div
-        v-if="loading && runs.length === 0"
-        class="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-      >
-        {{ t('runs.loading') }}
-      </div>
+      <StateBlock v-if="loading && runs.length === 0" kind="loading" :message="t('runs.loading')" />
 
-      <div
-        v-else-if="loadError"
-        role="alert"
-        class="flex flex-col items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-5 dark:border-rose-900 dark:bg-rose-950/50"
-      >
-        <div class="text-sm font-semibold text-rose-900 dark:text-rose-100">
-          {{ t('runs.errorTitle') }}
-        </div>
-        <p class="text-sm text-rose-800 dark:text-rose-200">{{ loadError }}</p>
-        <button
-          type="button"
-          class="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-800 dark:bg-rose-600 dark:hover:bg-rose-500"
-          @click="fetchRuns"
-        >
-          {{ t('runs.retry') }}
-        </button>
-      </div>
+      <StateBlock
+  v-else-if="loadError"
+  kind="error"
+  :title="t('runs.errorTitle')"
+  :message="loadError"
+  :retry-label="t('runs.retry')"
+  @retry="fetchRuns"
+/>
 
-      <div
-        v-else-if="runs.length === 0"
-        class="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-      >
-        {{ t('runs.empty') }}
-      </div>
+      <StateBlock v-else-if="runs.length === 0" kind="empty" :message="t('runs.empty')" />
 
       <div
         v-else
@@ -352,7 +331,7 @@ onMounted(() => {
                 {{ run.id }}
               </td>
               <td class="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-slate-700 dark:text-slate-300">
-                {{ formatLocalDateTime(run.started_at) }}
+                {{ formatTime(run.started_at) }}
               </td>
               <td
                 class="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-400"

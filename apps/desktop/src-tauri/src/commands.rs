@@ -44,11 +44,7 @@ fn render_desktop_plan(
     DesktopPlanView {
         plan: PlanView::render(plan, None, lang),
         status: status.as_str(),
-        home_dir: engine
-            .vars()
-            .get(Var::Home)
-            .and_then(|p| p.to_str())
-            .map(str::to_owned),
+        home_dir: home_dir_of(engine),
     }
 }
 
@@ -520,6 +516,20 @@ pub(crate) fn purge_inner(engine: &Engine, lang: Lang) -> Result<PurgeReportView
 #[tauri::command]
 pub fn get_language(state: State<'_, AppState>) -> Lang {
     state.lang
+}
+
+/// The user's home directory, for `~` path display. `None` when unknown.
+fn home_dir_of(engine: &Engine) -> Option<String> {
+    engine
+        .vars()
+        .get(Var::Home)
+        .and_then(|p| p.to_str())
+        .map(str::to_owned)
+}
+
+#[tauri::command]
+pub fn get_home_dir(state: State<'_, AppState>) -> Option<String> {
+    home_dir_of(&state.engine)
 }
 
 #[tauri::command]

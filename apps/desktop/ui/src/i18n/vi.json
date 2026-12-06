@@ -45,7 +45,6 @@
     "loading": "Đang tải giải thích...",
     "path": "Đường dẫn",
     "rule": "Quy tắc",
-    "risk": "Rủi ro",
     "reclaimable": "Có thể thu hồi",
     "logical": "Dung lượng logic",
     "reason": "Lý do khớp",
@@ -82,15 +81,6 @@
     "downloads": "Tải xuống",
     "large-old": "Lớn & cũ",
     "other": "Khác"
-  },
-  "placeholder": {
-    "planTitle": "Kế hoạch",
-    "planBody": "Chế độ xem Kế hoạch sẽ được bổ sung ở tác vụ tiếp theo.",
-    "planHashLabel": "Mã băm kế hoạch vừa tạo",
-    "approveTitle": "Phê duyệt",
-    "approveBody": "Chế độ xem Phê duyệt sẽ được bổ sung ở tác vụ tiếp theo.",
-    "runsTitle": "Lịch sử",
-    "runsBody": "Chế độ xem Lịch sử sẽ được bổ sung ở tác vụ tiếp theo."
   },
   "error": {
     "unknown": "Đã xảy ra lỗi không mong muốn."
@@ -133,7 +123,8 @@
     "pendingTrash": "Đã chuyển vào thùng rác (chờ xử lý)",
     "skipped": "Mục bị bỏ qua",
     "runId": "Lượt chạy",
-    "viewRuns": "Xem các lượt chạy"
+    "viewRuns": "Xem các lượt chạy",
+    "status": "Trạng thái"
   },
   "runs": {
     "title": "Lịch sử",
@@ -179,10 +170,8 @@
       "planHash": "Mã băm kế hoạch",
       "approvedBy": "Phê duyệt bởi",
       "status": "Trạng thái",
-      "items": "Số mục",
       "freed": "Đã giải phóng",
       "pendingTrash": "Đang trong thùng rác",
-      "undone": "Đã hoàn tác",
       "entriesTitle": "Kết quả từng mục",
       "noEntries": "Không có mục nào được ghi nhận cho lượt chạy này.",
       "outcomeTrashed": "Đã chuyển vào thùng rác ({size})",

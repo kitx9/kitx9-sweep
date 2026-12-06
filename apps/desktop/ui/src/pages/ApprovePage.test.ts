@@ -10,11 +10,9 @@ vi.mock('../api/plans', () => ({
   applyPlan: vi.fn(),
 }));
 vi.mock('../api/approval', () => ({ approvalStatus: vi.fn() }));
-vi.mock('../api/runs', () => ({ listRuns: vi.fn() }));
 
 import { approvalStatus } from '../api/approval';
 import { applyPlan, approvePlan, getPlan, listPlans, type DesktopPlanView } from '../api/plans';
-import { listRuns } from '../api/runs';
 import ApprovePage from './ApprovePage.vue';
 
 const HASH = 'abcd1234ef567890'.repeat(4);
@@ -75,7 +73,6 @@ beforeEach(() => {
   vi.mocked(listPlans).mockReset().mockResolvedValue([plan()]);
   vi.mocked(approvePlan).mockReset();
   vi.mocked(applyPlan).mockReset();
-  vi.mocked(listRuns).mockReset().mockResolvedValue([]);
   vi.mocked(approvalStatus).mockReset().mockResolvedValue({ attempts_left: 3, locked: false });
 });
 
@@ -127,16 +124,14 @@ describe('ApprovePage', () => {
   });
 
   it('cannot approve an expired plan', async () => {
-    vi.mocked(getPlan).mockResolvedValue(plan({ expires_at: Date.now() - 1000 }));
+    vi.mocked(getPlan).mockResolvedValue(plan({ status: 'expired', expires_at: Date.now() - 1000 }));
     const w = await mountPage();
     expect(w.get('[data-testid="blocked"]').text()).toMatch(/expired/i);
     expect(w.find('[data-testid="code-input"]').exists()).toBe(false);
   });
 
   it('cannot approve an already applied plan', async () => {
-    vi.mocked(listRuns).mockResolvedValue([
-      { id: 'run-1', plan_hash: HASH, started_at: 1, items: 1, freed: 0, pending_trash: 0, status: 'completed', undone: false },
-    ]);
+    vi.mocked(getPlan).mockResolvedValue(plan({ status: 'applied' }));
     const w = await mountPage();
     expect(w.get('[data-testid="blocked"]').text()).toMatch(/already been applied/i);
   });
@@ -191,5 +186,39 @@ describe('ApprovePage', () => {
     vi.mocked(listPlans).mockResolvedValue([]);
     const empty = await mountPage(null);
     expect(empty.find('[data-testid="approve-empty"]').exists()).toBe(true);
+  });
+
+  it('applies an already-approved plan directly, without a code form or a new approval', async () => {
+    vi.mocked(getPlan).mockResolvedValue(plan({ status: 'approved' }));
+    vi.mocked(applyPlan).mockResolvedValue({
+      schema: 's',
+      run_id: 'run-7',
+      status: 'completed',
+      freed_now: 1,
+      pending_trash: 0,
+      skipped: [],
+    });
+    const w = await mountPage();
+    expect(w.find('[data-testid="code-input"]').exists()).toBe(false);
+    expect(w.find('[data-testid="blocked"]').exists()).toBe(false);
+    await w.get('[data-testid="approved"] button').trigger('click');
+    await flushPromises();
+    expect(applyPlan).toHaveBeenCalledWith(HASH);
+    expect(approvePlan).not.toHaveBeenCalled();
+    expect(w.get('[data-testid="report"]').text()).toContain('run-7');
+  });
+
+  it('lists only pending plans in the picker', async () => {
+    vi.mocked(listPlans).mockResolvedValue([
+      plan({ plan_hash: 'a'.repeat(64), status: 'pending' }),
+      plan({ plan_hash: 'b'.repeat(64), status: 'approved' }),
+      plan({ plan_hash: 'c'.repeat(64), status: 'expired' }),
+      plan({ plan_hash: 'd'.repeat(64), status: 'applied' }),
+    ]);
+    const w = await mountPage(null);
+    expect(w.text()).toContain('a'.repeat(12));
+    expect(w.text()).not.toContain('b'.repeat(12));
+    expect(w.text()).not.toContain('c'.repeat(12));
+    expect(w.text()).not.toContain('d'.repeat(12));
   });
 });

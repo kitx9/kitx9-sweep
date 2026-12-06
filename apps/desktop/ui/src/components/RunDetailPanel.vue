@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RunDetail } from '../api/runs';
 import type { RunEntry } from '../api/types.gen';
+import { formatPath, formatTime } from '../format';
 import { formatBytes, t } from '../i18n';
 
 defineProps<{
@@ -13,10 +14,6 @@ const emit = defineEmits<{
   close: [];
   undo: [detail: RunDetail];
 }>();
-
-function formatDateTime(ts: number): string {
-  return new Date(ts).toLocaleString();
-}
 
 function outcomeLabel(entry: RunEntry): string {
   switch (entry.outcome) {
@@ -130,11 +127,11 @@ function outcomeBadgeClass(outcome: RunEntry['outcome']): string {
       <div class="space-y-2 text-xs">
         <div>
           <span class="font-medium text-slate-500 dark:text-slate-400">{{ t('runs.detail.startedAt') }}: </span>
-          <span class="text-slate-800 dark:text-slate-200">{{ formatDateTime(detail.started_at) }}</span>
+          <span class="text-slate-800 dark:text-slate-200">{{ formatTime(detail.started_at) }}</span>
         </div>
         <div v-if="detail.finished_at">
           <span class="font-medium text-slate-500 dark:text-slate-400">{{ t('runs.detail.finishedAt') }}: </span>
-          <span class="text-slate-800 dark:text-slate-200">{{ formatDateTime(detail.finished_at) }}</span>
+          <span class="text-slate-800 dark:text-slate-200">{{ formatTime(detail.finished_at) }}</span>
         </div>
         <div>
           <div class="font-medium text-slate-500 dark:text-slate-400">{{ t('runs.detail.planHash') }}</div>
@@ -161,7 +158,7 @@ function outcomeBadgeClass(outcome: RunEntry['outcome']): string {
             class="rounded-md border border-slate-200 p-2.5 text-xs dark:border-slate-800"
           >
             <div class="break-all font-mono text-slate-900 dark:text-slate-100">
-              {{ entry.path }}
+              {{ formatPath(entry.path) }}
             </div>
             <div class="mt-1.5">
               <span

@@ -4,17 +4,18 @@ import { useRoute, useRouter } from 'vue-router';
 import { formatApiError } from '../api/errors';
 import { getPlan, listPlans, type DesktopPlanView } from '../api/plans';
 import PlanStatusChip from '../components/PlanStatusChip.vue';
+import StateBlock from '../components/StateBlock.vue';
 import RiskBadge from '../components/RiskBadge.vue';
 import {
-  formatLocalTime,
+  formatTime,
   formatNativeCommand,
-  formatPathWithTilde,
+  formatPath,
   formatRelativeExpiry,
   shortHash,
   sortPlanItems,
-} from '../components/planFormat';
+} from '../format';
 import { useCurrentPlan } from '../composables/useCurrentPlan';
-import { currentLang, formatBytes, t } from '../i18n';
+import { formatBytes, t } from '../i18n';
 
 const route = useRoute();
 const router = useRouter();
@@ -174,37 +175,19 @@ onMounted(() => {
       </div>
     </header>
 
-    <div
-      v-if="listLoading && plans.length === 0"
-      class="m-6 flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-    >
-      {{ t('plan.loadingList') }}
-    </div>
+    <StateBlock v-if="listLoading && plans.length === 0" class="m-6" kind="loading" :message="t('plan.loadingList')" />
 
-    <div
-      v-else-if="listError && plans.length === 0"
-      role="alert"
-      class="m-6 flex flex-col items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-5 dark:border-rose-900 dark:bg-rose-950/50"
-    >
-      <div class="text-sm font-semibold text-rose-900 dark:text-rose-100">
-        {{ t('plan.errorListTitle') }}
-      </div>
-      <p class="text-sm text-rose-800 dark:text-rose-200">{{ listError }}</p>
-      <button
-        type="button"
-        class="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-800 dark:bg-rose-600 dark:hover:bg-rose-500"
-        @click="handleRefresh"
-      >
-        {{ t('plan.retry') }}
-      </button>
-    </div>
+    <StateBlock
+  v-else-if="listError && plans.length === 0"
+  class="m-6"
+  kind="error"
+  :title="t('plan.errorListTitle')"
+  :message="listError"
+  :retry-label="t('plan.retry')"
+  @retry="handleRefresh"
+/>
 
-    <div
-      v-else-if="plans.length === 0"
-      class="m-6 flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-    >
-      {{ t('plan.emptyList') }}
-    </div>
+    <StateBlock v-else-if="plans.length === 0" class="m-6" kind="empty" :message="t('plan.emptyList')" />
 
     <div v-else class="flex min-h-0 flex-1">
       <aside
@@ -251,10 +234,10 @@ onMounted(() => {
               </div>
               <div class="text-xs text-slate-500 dark:text-slate-400">
                 <div>
-                  {{ t('plan.created') }}: {{ formatLocalTime(plan.created_at, currentLang) }}
+                  {{ t('plan.created') }}: {{ formatTime(plan.created_at) }}
                 </div>
                 <div>
-                  {{ t('plan.expires') }}: {{ formatLocalTime(plan.expires_at, currentLang) }}
+                  {{ t('plan.expires') }}: {{ formatTime(plan.expires_at) }}
                   ({{ formatRelativeExpiry(plan.expires_at) }})
                 </div>
               </div>
@@ -264,31 +247,16 @@ onMounted(() => {
       </aside>
 
       <section class="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
-        <div
-          v-if="detailLoading"
-          class="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 py-16 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-        >
-          {{ t('plan.loadingDetail') }}
-        </div>
+        <StateBlock v-if="detailLoading" kind="loading" :message="t('plan.loadingDetail')" />
 
-        <div
-          v-else-if="detailError"
-          role="alert"
-          class="flex flex-col items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-5 dark:border-rose-900 dark:bg-rose-950/50"
-        >
-          <div class="text-sm font-semibold text-rose-900 dark:text-rose-100">
-            {{ t('plan.errorDetailTitle') }}
-          </div>
-          <p class="text-sm text-rose-800 dark:text-rose-200">{{ detailError }}</p>
-          <button
-            v-if="selectedHash"
-            type="button"
-            class="rounded-md bg-rose-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-800 dark:bg-rose-600 dark:hover:bg-rose-500"
-            @click="loadPlanDetail(selectedHash)"
-          >
-            {{ t('plan.retry') }}
-          </button>
-        </div>
+        <StateBlock
+  v-else-if="detailError"
+  kind="error"
+  :title="t('plan.errorDetailTitle')"
+  :message="detailError"
+  :retry-label="selectedHash ? t('plan.retry') : undefined"
+  @retry="selectedHash && loadPlanDetail(selectedHash)"
+/>
 
         <div
           v-else-if="!selectedPlan"
@@ -315,11 +283,11 @@ onMounted(() => {
               <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
                 <span>
                   {{ t('plan.created') }}:
-                  {{ formatLocalTime(selectedPlan.created_at, currentLang) }}
+                  {{ formatTime(selectedPlan.created_at) }}
                 </span>
                 <span>
                   {{ t('plan.expires') }}:
-                  {{ formatLocalTime(selectedPlan.expires_at, currentLang) }}
+                  {{ formatTime(selectedPlan.expires_at) }}
                   ({{ formatRelativeExpiry(selectedPlan.expires_at) }})
                 </span>
               </div>
@@ -413,7 +381,7 @@ onMounted(() => {
                         class="break-all font-mono text-xs font-medium text-slate-900 dark:text-slate-100"
                         :title="item.path"
                       >
-                        {{ formatPathWithTilde(item.path, selectedPlan.home_dir) }}
+                        {{ formatPath(item.path, selectedPlan.home_dir) }}
                       </span>
                       <span
                         v-if="!item.undoable || item.action.kind === 'native-command'"

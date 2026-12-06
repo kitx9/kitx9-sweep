@@ -2,6 +2,7 @@
 // as `allow-<name-with-dashes>`.
 const COMMANDS: &[&str] = &[
     "get_language",
+    "get_home_dir",
     "scan",
     "explain",
     "create_plan",
