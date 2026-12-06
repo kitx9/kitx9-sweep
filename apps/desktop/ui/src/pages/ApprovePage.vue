@@ -12,11 +12,14 @@ import {
   type PlanStatus,
 } from '../api/plans';
 import type { ApplyReport, Approval, PendingApproval } from '../api/types.gen';
+import ApprovedPanel from '../components/approve/ApprovedPanel.vue';
+import CodeEntry from '../components/approve/CodeEntry.vue';
+import PlanPicker from '../components/approve/PlanPicker.vue';
+import PlanSummary from '../components/approve/PlanSummary.vue';
 import StateBlock from '../components/StateBlock.vue';
-import PlanStatusChip from '../components/PlanStatusChip.vue';
-import RiskBadge from '../components/RiskBadge.vue';
-import { formatPath, formatTime, shortHash, sortPlanItems } from '../format';
-import { formatBytes, t } from '../i18n';
+import Card from '../components/ui/Card.vue';
+import { sortPlanItems } from '../format';
+import { t } from '../i18n';
 
 const route = useRoute();
 const router = useRouter();
@@ -161,272 +164,92 @@ async function apply() {
     applying.value = false;
   }
 }
-
-function onInput(e: Event) {
-  const el = e.target as HTMLInputElement;
-  code.value = el.value.replace(/[^0-9a-zA-Z]/g, '').toUpperCase().slice(0, 4);
-  el.value = code.value;
-}
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-5 overflow-y-auto p-6">
-    <header>
-      <h1 class="text-xl font-semibold text-text">
-        {{ t('approve.title') }}
-      </h1>
-      <p class="mt-1 text-sm text-muted">{{ t('approve.subtitle') }}</p>
-    </header>
+  <div class="h-full min-h-0 overflow-y-auto bg-bg p-6">
+    <div class="mx-auto flex max-w-[720px] flex-col gap-5">
+      <header>
+        <h1 class="text-xl font-semibold text-text">{{ t('approve.title') }}</h1>
+        <p class="mt-1 text-sm text-muted">{{ t('approve.subtitle') }}</p>
+      </header>
 
-    <StateBlock v-if="loading" kind="loading" :message="t('approve.loading')" />
+      <StateBlock v-if="loading" kind="loading" :message="t('approve.loading')" />
 
-    <StateBlock
-  v-else-if="loadError"
-  kind="error"
-  :title="t('approve.errorTitle')"
-  :message="loadError"
-  :retry-label="t('approve.retry')"
-  @retry="refresh"
-/>
+      <StateBlock
+        v-else-if="loadError"
+        kind="error"
+        :title="t('approve.errorTitle')"
+        :message="loadError"
+        :retry-label="t('approve.retry')"
+        @retry="refresh"
+      />
 
-    <!-- Picker -->
-    <template v-else-if="!hash">
-      <StateBlock v-if="pending.length === 0" kind="empty" data-testid="approve-empty" :message="t('approve.empty')" />
-      <ul v-else class="flex flex-col gap-2">
-        <li v-for="p in pending" :key="p.plan_hash">
-          <button
-            type="button"
-            class="flex w-full items-center justify-between gap-4 rounded-lg border border-line bg-surface px-4 py-3 text-left text-sm hover:bg-surface-2"
-            @click="pick(p)"
-          >
-            <span class="font-mono text-text">{{ shortHash(p.plan_hash) }}</span>
-            <span class="text-xs text-muted tabular-nums">
-              {{ t('approve.itemCount', { count: p.totals.items }) }} ·
-              {{ formatBytes(p.totals.bytes_reclaimable) }} ·
-              {{ t('approve.expiresAt', { when: formatTime(p.expires_at) }) }}
-            </span>
-          </button>
-        </li>
-      </ul>
-    </template>
+      <!-- Picker -->
+      <template v-else-if="!hash">
+        <StateBlock
+          v-if="pending.length === 0"
+          kind="empty"
+          data-testid="approve-empty"
+          :message="t('approve.empty')"
+        />
+        <PlanPicker v-else :plans="pending" @pick="pick" />
+      </template>
 
-    <!-- Plan -->
-    <template v-else-if="plan">
-      <section
-        class="rounded-lg border border-line bg-surface p-4"
-      >
-        <dl class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
-          <div>
-            <dt class="text-xs text-subtle">{{ t('approve.hash') }}</dt>
-            <dd class="font-mono text-text" data-testid="short-hash">
-              {{ shortHash(plan.plan_hash) }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs text-subtle">{{ t('approve.items') }}</dt>
-            <dd class="tabular-nums text-text">{{ plan.totals.items }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-subtle">{{ t('approve.total') }}</dt>
-            <dd class="tabular-nums text-text">
-              {{ plan.totals.estimate ? '~' : '' }}{{ formatBytes(plan.totals.bytes_reclaimable) }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs text-subtle">{{ t('approve.status') }}</dt>
-            <dd><PlanStatusChip :status="status" /></dd>
-          </div>
-          <div>
-            <dt class="text-xs text-subtle">{{ t('approve.expires') }}</dt>
-            <dd class="text-text">{{ formatTime(plan.expires_at) }}</dd>
-          </div>
-        </dl>
-      </section>
+      <!-- Plan -->
+      <template v-else-if="plan">
+        <PlanSummary
+          :plan="plan"
+          :items="sortedItems"
+          :status="status"
+          :irreversible-count="irreversibleCount"
+        />
 
-      <div
-        v-if="irreversibleCount > 0"
-        role="alert"
-        data-testid="irreversible-warning"
-        class="rounded-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger"
-      >
-        <div class="font-semibold">{{ t('approve.irreversibleTitle', { count: irreversibleCount }) }}</div>
-        <p class="mt-1">{{ t('approve.irreversibleBody') }}</p>
-      </div>
-
-      <ul
-        class="divide-y divide-line rounded-lg border border-line bg-surface text-sm"
-      >
-        <li
-          v-for="item in sortedItems"
-          :key="item.id"
-          class="flex items-center justify-between gap-3 px-4 py-2.5"
-          :data-undoable="item.undoable"
+        <!-- Blocked -->
+        <div
+          v-if="blockedReason && !showApproved"
+          role="alert"
+          data-testid="blocked"
+          class="rounded-card border border-line bg-surface-2 px-4 py-3 text-sm text-text"
         >
-          <div class="min-w-0">
-            <div class="truncate font-mono text-xs text-text" :title="item.path">
-              {{ formatPath(item.path, plan.home_dir) }}
-            </div>
-            <div v-if="!item.undoable" class="text-xs font-medium text-danger">
-              {{ t('approve.notUndoable') }}
-            </div>
-          </div>
-          <div class="flex shrink-0 items-center gap-3">
-            <RiskBadge :risk="item.risk" />
-            <span class="w-20 text-right text-xs tabular-nums text-muted">
-              {{ formatBytes(item.bytes_reclaimable) }}
-            </span>
-          </div>
-        </li>
-      </ul>
-
-      <!-- Blocked -->
-      <div
-        v-if="blockedReason && !showApproved"
-        role="alert"
-        data-testid="blocked"
-        class="rounded-md border border-line-strong bg-surface-2 px-4 py-3 text-sm text-text"
-      >
-        {{ blockedReason }}
-      </div>
-
-      <!-- Approved -->
-      <section
-        v-else-if="showApproved"
-        data-testid="approved"
-        class="flex flex-col gap-3 rounded-lg border border-ok-line bg-ok-soft p-4 text-sm"
-      >
-        <div class="font-semibold text-ok">
-          {{ t('approve.approvedTitle') }}
+          {{ blockedReason }}
         </div>
-        <p v-if="approval" class="text-ok">
-          {{ t('approve.approvedBy', { by: approval.by, when: formatTime(approval.at) }) }}
-        </p>
-        <p class="text-ok">{{ t('approve.agentCanApply') }}</p>
 
-        <div v-if="report" data-testid="report" class="rounded-md bg-surface p-3">
-          <div class="font-semibold text-text">{{ t('approve.reportTitle') }}</div>
-          <dl class="mt-2 grid grid-cols-2 gap-2 text-text sm:grid-cols-4">
-            <div>
-              <dt class="text-xs text-subtle">{{ t('approve.freedNow') }}</dt>
-              <dd class="tabular-nums">{{ formatBytes(report.freed_now) }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-subtle">{{ t('approve.pendingTrash') }}</dt>
-              <dd class="tabular-nums">{{ formatBytes(report.pending_trash) }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-subtle">{{ t('approve.skipped') }}</dt>
-              <dd class="tabular-nums">{{ report.skipped.length }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-subtle">{{ t('approve.runId') }}</dt>
-              <dd class="font-mono">{{ report.run_id }}</dd>
-            </div>
-          </dl>
-          <router-link
-            to="/runs"
-            class="mt-3 inline-block text-accent underline"
-          >
-            {{ t('approve.viewRuns') }}
-          </router-link>
-        </div>
-        <template v-else>
+        <!-- Approved, then applied -->
+        <ApprovedPanel
+          v-else-if="showApproved"
+          :approval="approval"
+          :report="report"
+          :applying="applying"
+          :apply-error="applyError"
+          @apply="apply"
+        />
+
+        <!-- Confirm -->
+        <Card v-else>
           <div
-            v-if="applyError"
-            role="alert"
-            class="rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-danger"
+            v-if="waiting"
+            role="status"
+            data-testid="waiting"
+            class="mb-5 rounded-control border border-pending bg-pending-soft px-4 py-3 text-sm text-text"
           >
-            {{ applyError }}
+            <div class="font-semibold">{{ t('approve.waitingTitle') }}</div>
+            <p class="mt-1 text-muted">
+              {{ t('approve.waitingBody', { code: waiting.confirmation_code, how: waiting.how }) }}
+            </p>
           </div>
-          <div>
-            <button
-              type="button"
-              class="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-              :disabled="applying"
-              @click="apply"
-            >
-              {{ applying ? t('approve.applying') : t('approve.applyNow') }}
-            </button>
-          </div>
-        </template>
-      </section>
-
-      <!-- Confirm -->
-      <form
-        v-else
-        class="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4"
-        @submit.prevent="submit"
-      >
-        <div
-          v-if="waiting"
-          role="status"
-          data-testid="waiting"
-          class="rounded-md border border-pending-line bg-pending-soft px-4 py-3 text-sm text-pending"
-        >
-          <div class="font-semibold">{{ t('approve.waitingTitle') }}</div>
-          <p class="mt-1">
-            {{ t('approve.waitingBody', { code: waiting.confirmation_code, how: waiting.how }) }}
-          </p>
-        </div>
-        <div
-          class="inline-flex w-fit flex-col gap-1 rounded-md border border-line-strong bg-surface-2 px-4 py-2"
-        >
-          <span class="text-xs text-subtle">{{ t('approve.codeShown') }}</span>
-          <span
-            data-testid="shown-code"
-            class="select-none font-mono text-2xl font-semibold tracking-[0.3em] text-text"
-          >
-            {{ plan.confirmation_code }}
-          </span>
-        </div>
-        <p class="text-sm text-muted">{{ t('approve.codeHelp') }}</p>
-        <div class="flex flex-wrap items-center gap-3">
-          <label class="text-sm font-medium text-text" for="approve-code">
-            {{ t('approve.codeLabel') }}
-          </label>
-          <input
-            id="approve-code"
-            data-testid="code-input"
-            type="text"
-            :value="code"
-            maxlength="4"
-            size="4"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="characters"
-            spellcheck="false"
+          <CodeEntry
+            v-model="code"
+            :shown-code="plan.confirmation_code"
             :disabled="!canType"
-            class="w-28 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-center font-mono text-lg uppercase tracking-[0.3em] text-text focus:border-accent focus:outline-none disabled:opacity-50"
-            @input="onInput"
-            @paste.prevent
-            @drop.prevent
-            @dragover.prevent
+            :submitting="submitting"
+            :attempts-left="attemptsLeft"
+            :locked="locked"
+            :error="codeError"
+            @submit="submit"
           />
-          <button
-            type="submit"
-            class="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="!canType || code.length !== 4"
-          >
-            {{ submitting ? t('approve.approving') : t('approve.approve') }}
-          </button>
-        </div>
-        <p
-          v-if="codeError"
-          role="alert"
-          data-testid="code-error"
-          class="text-sm text-danger"
-        >
-          {{ codeError }}
-        </p>
-        <p
-          v-if="locked && !codeError"
-          role="alert"
-          data-testid="locked"
-          class="text-sm text-danger"
-        >
-          {{ t('approve.locked') }}
-        </p>
-      </form>
-    </template>
+        </Card>
+      </template>
+    </div>
   </div>
 </template>

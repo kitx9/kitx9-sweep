@@ -62,9 +62,16 @@ async function mountPage(hash: string | null = HASH) {
   return wrapper;
 }
 
+function cellValues(w: Awaited<ReturnType<typeof mountPage>>): string {
+  return [0, 1, 2, 3]
+    .map((i) => (w.get(`[data-testid="code-input-${i}"]`).element as HTMLInputElement).value)
+    .join('');
+}
+
 async function typeCode(wrapper: Awaited<ReturnType<typeof mountPage>>, value: string) {
-  const input = wrapper.get('[data-testid="code-input"]');
-  await input.setValue(value);
+  for (let i = 0; i < value.length; i++) {
+    await wrapper.get(`[data-testid="code-input-${i}"]`).setValue(value[i]);
+  }
   await wrapper.get('form').trigger('submit');
   await flushPromises();
 }
@@ -85,7 +92,7 @@ describe('ApprovePage', () => {
     const rows = w.findAll('li[data-undoable]');
     expect(rows[0].attributes('data-undoable')).toBe('false');
     expect(w.get('[data-testid="shown-code"]').text()).toBe('ABCD');
-    expect((w.get('[data-testid="code-input"]').element as HTMLInputElement).value).toBe('');
+    expect(cellValues(w)).toBe('');
   });
 
   it('wrong code clears the input and shows an inline error', async () => {
@@ -97,7 +104,7 @@ describe('ApprovePage', () => {
     await typeCode(w, 'zzzz');
     expect(approvePlan).toHaveBeenCalledWith(HASH, 'ZZZZ');
     expect(w.get('[data-testid="code-error"]').text()).toContain('2');
-    expect((w.get('[data-testid="code-input"]').element as HTMLInputElement).value).toBe('');
+    expect(cellValues(w)).toBe('');
     expect(w.find('[data-testid="approved"]').exists()).toBe(false);
   });
 
@@ -113,14 +120,14 @@ describe('ApprovePage', () => {
     await typeCode(w, 'BBBB');
     await typeCode(w, 'CCCC');
     expect(approvePlan).toHaveBeenCalledTimes(3);
-    expect(w.get('[data-testid="code-input"]').attributes('disabled')).toBeDefined();
+    expect(w.get('[data-testid="code-input-0"]').attributes('disabled')).toBeDefined();
     expect(w.get('[data-testid="code-error"]').text()).toMatch(/lock/i);
   });
 
   it('starts locked after a reload when the backend says so', async () => {
     vi.mocked(approvalStatus).mockResolvedValue({ attempts_left: 0, locked: true });
     const w = await mountPage();
-    expect(w.get('[data-testid="code-input"]').attributes('disabled')).toBeDefined();
+    expect(w.get('[data-testid="code-input-0"]').attributes('disabled')).toBeDefined();
     expect(w.find('[data-testid="locked"]').exists()).toBe(true);
   });
 
@@ -128,7 +135,7 @@ describe('ApprovePage', () => {
     vi.mocked(getPlan).mockResolvedValue(plan({ status: 'expired', expires_at: Date.now() - 1000 }));
     const w = await mountPage();
     expect(w.get('[data-testid="blocked"]').text()).toMatch(/expired/i);
-    expect(w.find('[data-testid="code-input"]').exists()).toBe(false);
+    expect(w.find('[data-testid="code-input-0"]').exists()).toBe(false);
   });
 
   it('cannot approve an already applied plan', async () => {
@@ -188,19 +195,77 @@ describe('ApprovePage', () => {
     expect(w.text()).not.toContain('pending_approval');
     expect(w.find('[data-testid="report"]').exists()).toBe(false);
     // The code form is back, so the human can approve again.
-    expect(w.find('[data-testid="code-input"]').exists()).toBe(true);
+    expect(w.find('[data-testid="code-input-0"]').exists()).toBe(true);
   });
 
-  it('blocks paste and drop into the code input', async () => {
+  it('blocks paste and drop into every code input', async () => {
     const w = await mountPage();
-    const input = w.get('[data-testid="code-input"]');
-    const paste = new Event('paste', { bubbles: true, cancelable: true });
-    input.element.dispatchEvent(paste);
-    expect(paste.defaultPrevented).toBe(true);
-    const drop = new Event('drop', { bubbles: true, cancelable: true });
-    input.element.dispatchEvent(drop);
-    expect(drop.defaultPrevented).toBe(true);
-    expect(input.attributes('autocomplete')).toBe('off');
+    for (let i = 0; i < 4; i++) {
+      const input = w.get(`[data-testid="code-input-${i}"]`);
+      const paste = new Event('paste', { bubbles: true, cancelable: true });
+      input.element.dispatchEvent(paste);
+      expect(paste.defaultPrevented).toBe(true);
+      const drop = new Event('drop', { bubbles: true, cancelable: true });
+      input.element.dispatchEvent(drop);
+      expect(drop.defaultPrevented).toBe(true);
+      expect(input.attributes('autocomplete')).toBe('off');
+    }
+    expect(cellValues(w)).toBe('');
+  });
+
+  it('keeps one uppercase character per box and enables Approve only at four', async () => {
+    const w = await mountPage();
+    const submit = () => w.get('form button[type="submit"]');
+    expect(submit().attributes('disabled')).toBeDefined();
+    await w.get('[data-testid="code-input-0"]').setValue('a');
+    await w.get('[data-testid="code-input-1"]').setValue('b');
+    await w.get('[data-testid="code-input-2"]').setValue('c');
+    expect(cellValues(w)).toBe('ABC');
+    expect(submit().attributes('disabled')).toBeDefined();
+    await w.get('[data-testid="code-input-3"]').setValue('d');
+    expect(cellValues(w)).toBe('ABCD');
+    expect(submit().attributes('disabled')).toBeUndefined();
+    // Symbols are dropped; a second character replaces the first.
+    await w.get('[data-testid="code-input-3"]').setValue('!');
+    expect(cellValues(w)).toBe('ABC');
+    await w.get('[data-testid="code-input-0"]').setValue('xy');
+    expect(cellValues(w).charAt(0)).toBe('Y');
+  });
+
+  it('moves focus forward after a character and back on Backspace', async () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/approve', name: 'approve', component: ApprovePage }],
+    });
+    await router.push({ name: 'approve', query: { hash: HASH } });
+    await router.isReady();
+    const w = mount(ApprovePage, { global: { plugins: [router] }, attachTo: root });
+    await flushPromises();
+    const cell = (i: number) => w.get(`[data-testid="code-input-${i}"]`);
+    (cell(0).element as HTMLElement).focus();
+    await cell(0).setValue('a');
+    await flushPromises();
+    expect(document.activeElement).toBe(cell(1).element);
+    await cell(1).setValue('b');
+    await flushPromises();
+    expect(document.activeElement).toBe(cell(2).element);
+    await cell(2).trigger('keydown', { key: 'Backspace' });
+    await flushPromises();
+    expect(document.activeElement).toBe(cell(1).element);
+    expect(cellValues(w)).toBe('A');
+    w.unmount();
+    root.remove();
+  });
+
+  it('shows the attempts left and a danger state with the next step when locked', async () => {
+    const w = await mountPage();
+    expect(w.get('[data-testid="attempts-left"]').text()).toContain('3');
+    vi.mocked(approvalStatus).mockResolvedValue({ attempts_left: 0, locked: true });
+    const locked = await mountPage();
+    expect(locked.find('[data-testid="attempts-left"]').exists()).toBe(false);
+    expect(locked.get('[data-testid="locked"]').text()).toMatch(/restart|new plan/i);
   });
 
   it('lists pending plans when no hash is given', async () => {
@@ -222,7 +287,7 @@ describe('ApprovePage', () => {
       skipped: [],
     });
     const w = await mountPage();
-    expect(w.find('[data-testid="code-input"]').exists()).toBe(false);
+    expect(w.find('[data-testid="code-input-0"]').exists()).toBe(false);
     expect(w.find('[data-testid="blocked"]').exists()).toBe(false);
     await w.get('[data-testid="approved"] button').trigger('click');
     await flushPromises();
@@ -243,5 +308,28 @@ describe('ApprovePage', () => {
     expect(w.text()).not.toContain('b'.repeat(12));
     expect(w.text()).not.toContain('c'.repeat(12));
     expect(w.text()).not.toContain('d'.repeat(12));
+  });
+});
+
+describe('ApprovePage picker', () => {
+  it('shows pending plans as cards and opens the chosen plan', async () => {
+    vi.mocked(listPlans).mockResolvedValue([
+      plan({ plan_hash: 'a'.repeat(64) }),
+      plan({ plan_hash: 'b'.repeat(64) }),
+    ]);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/approve', name: 'approve', component: ApprovePage }],
+    });
+    await router.push({ name: 'approve' });
+    await router.isReady();
+    const w = mount(ApprovePage, { global: { plugins: [router] } });
+    await flushPromises();
+    const cards = w.findAll('[data-testid="picker-card"]');
+    expect(cards).toHaveLength(2);
+    expect(w.find('select').exists()).toBe(false);
+    await cards[1].trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.hash).toBe('b'.repeat(64));
   });
 });
