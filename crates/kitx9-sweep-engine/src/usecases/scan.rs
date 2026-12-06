@@ -36,7 +36,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kitx9_sweep_core::{Bytes, HeldBy, Item, ItemId, Os, Timestamp};
+use kitx9_sweep_core::{Bytes, HeldBy, Item, ItemId, Os, RuleId, Timestamp};
 use kitx9_sweep_rules::{RuleDef, Scope, glob};
 
 use crate::ports::{EntryKind, FileSystem, PortError, ProcessProbe, ToolInvocation};
@@ -233,8 +233,85 @@ impl Engine {
         });
         let mut items = found.into_inner().unwrap();
         items.sort_by_key(|(i, _)| *i);
-        Ok(items.into_iter().map(|(_, item)| item).collect())
+        let items: Vec<Item> = items.into_iter().map(|(_, item)| item).collect();
+        Ok(dedup_nested(self.os(), items, |rule| {
+            self.rules()
+                .get(rule)
+                .is_some_and(|r| r.native.as_ref().is_some_and(|n| n.native_only))
+        }))
     }
+}
+
+/// Path components used to compare paths: separators are `/` (and `\\` on
+/// Windows), empty and `.` parts are dropped, and case is folded on Windows
+/// and macOS. Never a plain string prefix test.
+fn components(os: Os, path: &str) -> Vec<String> {
+    let ci = matches!(os, Os::Macos | Os::Windows);
+    path.split(|c| c == '/' || (os == Os::Windows && c == '\\'))
+        .filter(|p| !p.is_empty() && *p != ".")
+        .map(|p| if ci { p.to_lowercase() } else { p.to_owned() })
+        .collect()
+}
+
+/// True when `descendant` lies strictly inside `ancestor`, compared by
+/// component (`/a/bc` is not inside `/a/b`).
+pub(crate) fn is_inside(os: Os, ancestor: &str, descendant: &str) -> bool {
+    let a = components(os, ancestor);
+    let d = components(os, descendant);
+    d.len() > a.len() && d[..a.len()] == a[..]
+}
+
+/// Resolves overlapping items so each byte is counted once.
+///
+/// When one item's path is an ancestor of another's, the descendant (the more
+/// specific rule's item) is kept as is and the ancestor shrinks by the
+/// descendant's bytes. Only the outermost descendants are subtracted, so a
+/// chain `A > B > C` takes `B`'s original bytes (which include `C`) out of `A`
+/// once. An ancestor with no file data left, that is neither held nor a
+/// native-only item, is dropped. Held ancestors are never walked, so they
+/// have nothing to subtract. For a native-only ancestor (`is_native`), only
+/// `bytes_logical` shrinks: its reclaimable figure is the tool's own.
+pub(crate) fn dedup_nested(
+    os: Os,
+    items: Vec<Item>,
+    is_native: impl Fn(&RuleId) -> bool,
+) -> Vec<Item> {
+    let originals: Vec<Bytes> = items.iter().map(|i| i.bytes).collect();
+    let comps: Vec<Vec<String>> = items.iter().map(|i| components(os, &i.path)).collect();
+    let inside = |a: usize, d: usize| {
+        comps[d].len() > comps[a].len() && comps[d][..comps[a].len()] == comps[a][..]
+    };
+    let mut out = Vec::with_capacity(items.len());
+    for (a, mut item) in items.into_iter().enumerate() {
+        let nested: Vec<usize> = (0..comps.len()).filter(|&d| inside(a, d)).collect();
+        if !nested.is_empty() && item.held_by.is_empty() {
+            let native = is_native(&item.rule);
+            for &d in &nested {
+                // Skip descendants that sit inside another descendant.
+                if nested.iter().any(|&m| m != d && inside(m, d)) {
+                    continue;
+                }
+                let b = originals[d];
+                item.bytes.bytes_logical = item.bytes.bytes_logical.saturating_sub(b.bytes_logical);
+                if !native {
+                    item.bytes.bytes_reclaimable = item
+                        .bytes
+                        .bytes_reclaimable
+                        .saturating_sub(b.bytes_reclaimable);
+                }
+            }
+            if item.bytes.bytes_logical == 0 && !native {
+                continue;
+            }
+        }
+        debug_assert!(
+            item.bytes.bytes_logical <= originals[a].bytes_logical
+                && item.bytes.bytes_reclaimable <= originals[a].bytes_reclaimable,
+            "dedup must never grow an item"
+        );
+        out.push(item);
+    }
+    out
 }
 
 struct Ctx<'a> {
@@ -716,5 +793,145 @@ native_only = true
         };
         let items = w.engine.scan_with(&global(), budget).unwrap();
         assert!(items[0].bytes.estimate);
+    }
+
+    fn nested_world(with_sibling: bool) -> FakeWorld {
+        use kitx9_sweep_rules::RuleSet;
+        let rules = RuleSet::from_sources([(
+            "t.toml",
+            r#"
+[[rule]]
+id = "test.app-cache"
+category = "other"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.test.reason"
+[rule.paths]
+linux = ["/c/*"]
+
+[[rule]]
+id = "test.chrome"
+category = "browser"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.test.reason"
+[rule.paths]
+linux = ["/c/Google/Chrome/Cache"]
+"#,
+        )])
+        .unwrap();
+        let w = FakeWorld::with(FakeWorld::new().engine.vars().clone(), rules);
+        if with_sibling {
+            w.fs.add_file("/c/Google/other", 4096);
+        }
+        w.fs.add_file("/c/Google/Chrome/Cache/a", 8192);
+        w.fs.add_file("/c/Google/Chrome/Cache/b", 4096);
+        w
+    }
+
+    #[test]
+    fn nested_items_count_each_byte_once() {
+        let w = nested_world(true);
+        let items = w.engine.scan(&global()).unwrap();
+        assert_eq!(items.len(), 2);
+        let google = items.iter().find(|i| i.path == "/c/Google").unwrap();
+        let chrome = items
+            .iter()
+            .find(|i| i.rule.as_str() == "test.chrome")
+            .unwrap();
+        assert_eq!(chrome.bytes.bytes_logical, 12288);
+        assert_eq!(
+            google.bytes.bytes_logical, 4096,
+            "only the file outside Chrome"
+        );
+        let total: Bytes = items.iter().map(|i| i.bytes).sum();
+        assert_eq!(total.bytes_logical, 16384);
+        // The ancestor keeps its own directory blocks plus the sibling file;
+        // together the pair equals the whole tree measured once.
+        assert_eq!(
+            total.bytes_reclaimable,
+            google.bytes.bytes_reclaimable + chrome.bytes.bytes_reclaimable
+        );
+        assert!(google.bytes.bytes_reclaimable < 5 * 4096);
+    }
+
+    #[test]
+    fn ancestor_with_nothing_left_is_dropped() {
+        let w = nested_world(false);
+        let items = w.engine.scan(&global()).unwrap();
+        assert!(items.iter().all(|i| i.path != "/c/Google"), "{items:?}");
+        assert_eq!(items.len(), 1);
+    }
+
+    #[test]
+    fn nesting_compares_components_not_strings() {
+        assert!(is_inside(Os::Linux, "/a/b", "/a/b/c"));
+        assert!(!is_inside(Os::Linux, "/a/b", "/a/bc"));
+        assert!(!is_inside(Os::Linux, "/a/b", "/a/b"));
+        assert!(!is_inside(Os::Linux, "/a/b", "/a/B/c"));
+        assert!(is_inside(
+            Os::Macos,
+            "/Users/U/Library",
+            "/users/u/library/Caches"
+        ));
+        assert!(is_inside(Os::Windows, r"C:\Users\U", "c:/users/u/AppData"));
+        assert!(!is_inside(Os::Windows, r"C:\Users\U", r"C:\Users\Ux"));
+    }
+
+    fn bare(path: &str, logical: u64, reclaimable: u64) -> Item {
+        use kitx9_sweep_core::{Category, Risk};
+        Item {
+            id: ItemId::from_path(path),
+            path: path.to_owned(),
+            category: Category::Other,
+            risk: Risk::Regenerable,
+            rule: RuleId::new("test.x").unwrap(),
+            bytes: Bytes {
+                bytes_logical: logical,
+                bytes_reclaimable: reclaimable,
+                estimate: false,
+            },
+            reason_key: "r".into(),
+            cost_key: None,
+            held_by: vec![],
+            identity: None,
+            selected: true,
+        }
+    }
+
+    #[test]
+    fn dedup_keeps_siblings_and_never_matches_string_prefixes() {
+        let items = vec![bare("/a/b", 100, 4096), bare("/a/bc", 50, 4096)];
+        let out = dedup_nested(Os::Linux, items.clone(), |_| false);
+        assert_eq!(out, items);
+    }
+
+    #[test]
+    fn dedup_chain_subtracts_the_outermost_descendant_once() {
+        let items = vec![
+            bare("/a", 1000, 8192),
+            bare("/a/b", 600, 4096),
+            bare("/a/b/c", 200, 4096),
+        ];
+        let out = dedup_nested(Os::Linux, items, |_| false);
+        // `/a/b` was measured with `/a/b/c` inside it, so the chain keeps
+        // /a: 1000 - 600, /a/b: 600 - 200, /a/b/c: 200. Total 1000.
+        assert_eq!(out.iter().map(|i| i.bytes.bytes_logical).sum::<u64>(), 1000);
+        assert_eq!(out[0].bytes.bytes_logical, 400);
+        assert_eq!(out[1].bytes.bytes_logical, 400);
+        assert_eq!(out[2].bytes.bytes_logical, 200);
+    }
+
+    #[test]
+    fn dedup_never_grows_an_item_and_totals_do_not_exceed_the_sum() {
+        let items = vec![bare("/a", 100, 4096), bare("/a/b", 300, 8192)];
+        let before: Bytes = items.iter().map(|i| i.bytes).sum();
+        let out = dedup_nested(Os::Linux, items, |_| false);
+        let after: Bytes = out.iter().map(|i| i.bytes).sum();
+        assert!(after.bytes_logical <= before.bytes_logical);
+        assert!(after.bytes_reclaimable <= before.bytes_reclaimable);
+        // Saturates instead of underflowing; the emptied ancestor is dropped.
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].path, "/a/b");
     }
 }

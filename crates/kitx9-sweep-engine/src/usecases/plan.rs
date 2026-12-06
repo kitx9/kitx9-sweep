@@ -272,6 +272,15 @@ impl Engine {
             .iter()
             .filter(|i| self.exclusions(&guard, i, request, now).is_empty())
             .collect();
+        // A plan never holds an item and one of its descendants: trashing the
+        // ancestor would also trash the descendant's more specific item, and
+        // its bytes would count twice. Keep the descendant, drop the ancestor.
+        let os = self.os();
+        let all = eligible.clone();
+        eligible.retain(|a| {
+            !all.iter()
+                .any(|d| crate::usecases::scan::is_inside(os, &a.path, &d.path))
+        });
 
         let mut shortfall = None;
         if let Some(target) = request.free_bytes {
@@ -308,6 +317,13 @@ impl Engine {
             })
             .collect::<Vec<_>>();
         let plan = Plan::new(self.os(), now, plan_items);
+        debug_assert!(
+            plan.items.iter().all(|a| plan
+                .items
+                .iter()
+                .all(|d| !crate::usecases::scan::is_inside(os, &a.item.path, &d.item.path))),
+            "a plan never holds an ancestor and its descendant"
+        );
         let saved = !plan.items.is_empty();
         if saved {
             ports.state.save_plan(&plan)?;
@@ -701,6 +717,29 @@ mod tests {
             e.reasons,
             [Exclusion::Held, Exclusion::MinAge, Exclusion::RiskFilter]
         );
+    }
+
+    #[test]
+    fn plan_never_holds_an_ancestor_and_its_descendant() {
+        let w = FakeWorld::new();
+        let items = [
+            item("/home/u/.cache/Google", Risk::Regenerable, 4096),
+            item(
+                "/home/u/.cache/Google/Chrome/Cache",
+                Risk::Regenerable,
+                12288,
+            ),
+            item("/home/u/.cache/Googles", Risk::Regenerable, 100),
+        ];
+        let out = w.engine.plan_from(&items, &PlanRequest::default()).unwrap();
+        assert_eq!(
+            paths(&out.plan),
+            [
+                "/home/u/.cache/Google/Chrome/Cache",
+                "/home/u/.cache/Googles"
+            ]
+        );
+        assert_eq!(out.plan.totals.bytes.bytes_logical, 12388);
     }
 
     #[test]

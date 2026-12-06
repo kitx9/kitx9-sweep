@@ -6,6 +6,8 @@ Four defects found while running 0.0.1 against a demo home directory.
 
 ## 1. Nested paths are counted twice
 
+Status: done. See [ADR 0006](../adr/0006-overlapping-rules.md).
+
 **Seen:** the app-cache rule (`{cache}/*`) matches `Library/Caches/Google`, and the Chrome rule matches a
 directory inside it. Both items appear in `scan`, and both are counted in the totals.
 
@@ -22,6 +24,12 @@ directory inside it. Both items appear in `scan`, and both are counted in the to
 counted once in the scan totals and once in the plan.
 
 ## 2. Reclaimable is larger than "on disk"
+
+Status: done. Cause: the label. The figure printed as "on disk" was `bytes_logical` (sum of file sizes), while
+`bytes_reclaimable` counts allocated blocks, so it is normally the larger one (block rounding, directory
+blocks). The text now says "of file data". The invariant as first written (`bytes_reclaimable <=
+bytes_logical`) does not hold for allocated blocks, so the enforced invariant is: de-duplication never grows
+an item or the totals (debug assertion plus unit tests), and a plan never nests items.
 
 **Seen:** `approve` printed "853.3 MiB reclaimable (840.0 MiB on disk)".
 
