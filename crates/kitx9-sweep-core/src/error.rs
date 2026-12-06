@@ -12,6 +12,7 @@ pub enum ErrorCode {
     NotImplemented,
     InvalidArguments,
     InvalidPlan,
+    EmptySelection,
     PlanExpired,
     PlanHashMismatch,
     ApprovalRequired,
@@ -25,10 +26,11 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 13] = [
+    pub const ALL: [ErrorCode; 14] = [
         ErrorCode::NotImplemented,
         ErrorCode::InvalidArguments,
         ErrorCode::InvalidPlan,
+        ErrorCode::EmptySelection,
         ErrorCode::PlanExpired,
         ErrorCode::PlanHashMismatch,
         ErrorCode::ApprovalRequired,

@@ -1,0 +1,44 @@
+{
+  "risk": {
+    "regenerable": "Tái tạo được",
+    "redownload": "Tải lại được",
+    "user-data": "Dữ liệu người dùng",
+    "protected": "Được bảo vệ"
+  },
+  "category": {
+    "xcode": "Xcode",
+    "node": "Node.js",
+    "rust": "Rust",
+    "go": "Go",
+    "python": "Python",
+    "java": "Java",
+    "package-manager": "Trình quản lý gói",
+    "containers": "Container",
+    "simulators": "Trình mô phỏng",
+    "browser": "Trình duyệt",
+    "app-cache": "Bộ đệm ứng dụng",
+    "system-cache": "Bộ đệm hệ thống",
+    "logs": "Nhật ký",
+    "temp": "Tệp tạm",
+    "project-build": "Đầu ra build dự án",
+    "downloads": "Tải xuống",
+    "large-old": "Tệp lớn và cũ",
+    "other": "Khác"
+  },
+  "plan": {
+    "status": {
+      "pending": "Chờ phê duyệt",
+      "approved": "Đã phê duyệt",
+      "expired": "Đã hết hạn",
+      "applied": "Đã áp dụng"
+    }
+  },
+  "runs": {
+    "status": {
+      "completed": "Hoàn tất",
+      "partial": "Một phần",
+      "failed": "Thất bại",
+      "undone": "Đã hoàn tác"
+    }
+  }
+}

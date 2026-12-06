@@ -49,7 +49,7 @@ function outcomeBadgeClass(outcome: RunEntry['outcome']): string {
 <template>
   <aside
     class="flex w-96 shrink-0 flex-col border-l border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-    aria-label="Run details"
+    :aria-label="t('runs.detail.title')"
   >
     <div class="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
       <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">

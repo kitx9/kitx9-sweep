@@ -19,6 +19,9 @@
     "selectedSummary": "{count} selected · {size}",
     "estimateNote": "Sizes marked with ~ are estimates (clones, snapshots, or unread entries may change the actual figure).",
     "searchPlaceholder": "Filter by path, rule, or reason...",
+    "filterByCategory": "Filter by category",
+    "filterByRisk": "Filter by risk",
+    "selectItem": "Select {path}",
     "allCategories": "All categories",
     "allRisks": "All risks",
     "loading": "Scanning disk for cleanable items...",
@@ -41,6 +44,7 @@
   },
   "explain": {
     "title": "Item details",
+    "panelLabel": "Item explanation",
     "close": "Close",
     "loading": "Loading explanation...",
     "path": "Path",
@@ -55,32 +59,6 @@
     "reasons": "Notes",
     "heldBy": "Held by running processes",
     "empty": "Select an item to inspect why it matched."
-  },
-  "risk": {
-    "regenerable": "Regenerable",
-    "redownload": "Redownload",
-    "user-data": "User data",
-    "protected": "Protected"
-  },
-  "category": {
-    "xcode": "Xcode",
-    "node": "Node.js",
-    "rust": "Rust",
-    "go": "Go",
-    "python": "Python",
-    "java": "Java",
-    "package-manager": "Package manager",
-    "containers": "Containers",
-    "simulators": "Simulators",
-    "browser": "Browser",
-    "app-cache": "App cache",
-    "system-cache": "System cache",
-    "logs": "Logs",
-    "temp": "Temp",
-    "project-build": "Project build",
-    "downloads": "Downloads",
-    "large-old": "Large & old",
-    "other": "Other"
   },
   "error": {
     "unknown": "An unexpected error occurred."
@@ -150,12 +128,6 @@
     "undoneYes": "Yes",
     "undoneNo": "No",
     "approvedUnknown": "Unknown",
-    "status": {
-      "completed": "Completed",
-      "partial": "Partial",
-      "failed": "Failed",
-      "undone": "Undone"
-    },
     "detailsButton": "Details",
     "undoButton": "Undo",
     "undoneDisabledTitle": "This run has already been undone.",
@@ -260,12 +232,6 @@
       "risk": "Risk",
       "size": "Reclaimable",
       "reason": "Reason & cost"
-    },
-    "status": {
-      "pending": "Pending approval",
-      "approved": "Approved",
-      "expired": "Expired",
-      "applied": "Applied"
     },
     "relative": {
       "inHours": "in {n} h",

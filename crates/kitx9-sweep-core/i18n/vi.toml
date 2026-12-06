@@ -112,7 +112,10 @@ link = "is a link"  # TODO(vi)
 failed = "failed ({code})"  # TODO(vi)
 
 [plan]
-empty = "Nothing to plan: no item matches the filters."  # TODO(vi)
+empty = "Không có gì để lập kế hoạch: không có mục nào khớp với bộ lọc."
+selection_empty = "Chưa chọn mục nào."
+no_scan = "Chưa có kết quả quét. Hãy chạy quét trước."
+selection_stale = "Không có mục nào đã chọn khớp với lần quét gần nhất. Hãy quét lại và thử lại."
 heading = "Plan {code}"  # TODO(vi)
 item = "  {size}  {risk}  {path}{marks}"  # TODO(vi)
 action_native = " [runs {command}]"  # TODO(vi)
@@ -238,6 +241,7 @@ approved = "Approved plan {hash}. The approval expires in {duration}."  # TODO(v
 not_implemented = "The \"{command}\" command is not implemented yet."  # TODO(vi)
 invalid_arguments = "Invalid arguments: {detail}"  # TODO(vi)
 invalid_plan = "The plan file is not valid: {detail}"  # TODO(vi)
+empty_selection = "Không thể tạo kế hoạch từ lựa chọn này: {detail}"
 plan_expired = "The plan has expired. Create a new plan."  # TODO(vi)
 plan_hash_mismatch = "The plan content does not match its hash. Create a new plan."  # TODO(vi)
 approval_required = "This plan is waiting for human approval. Run it again after it is approved."  # TODO(vi)
@@ -250,10 +254,10 @@ not_found = "Not found: {detail}"  # TODO(vi)
 internal = "Internal error: {detail}"  # TODO(vi)
 
 [risk]
-regenerable = "Regenerable"  # TODO(vi)
-redownload = "Re-download"  # TODO(vi)
-user-data = "User data"  # TODO(vi)
-protected = "Protected"  # TODO(vi)
+regenerable = "Tái tạo được"
+redownload = "Tải lại được"
+user-data = "Dữ liệu người dùng"
+protected = "Được bảo vệ"
 
 [protect]
 name = "Matches a protected name (credentials, cookies, keys or environment files)."  # TODO(vi)
@@ -263,24 +267,36 @@ held = "In use by a running process."  # TODO(vi)
 held_temp_dir = "Temporary directory of a running process."  # TODO(vi)
 
 [category]
-xcode = "Xcode"  # TODO(vi)
-node = "Node.js"  # TODO(vi)
-rust = "Rust"  # TODO(vi)
-go = "Go"  # TODO(vi)
-python = "Python"  # TODO(vi)
-java = "Java"  # TODO(vi)
-package-manager = "Package managers"  # TODO(vi)
-containers = "Containers"  # TODO(vi)
-simulators = "Simulators"  # TODO(vi)
-browser = "Browsers"  # TODO(vi)
-app-cache = "App caches"  # TODO(vi)
-system-cache = "System caches"  # TODO(vi)
-logs = "Logs"  # TODO(vi)
-temp = "Temporary files"  # TODO(vi)
-project-build = "Project build output"  # TODO(vi)
-downloads = "Downloads"  # TODO(vi)
-large-old = "Large and old files"  # TODO(vi)
-other = "Other"  # TODO(vi)
+xcode = "Xcode"
+node = "Node.js"
+rust = "Rust"
+go = "Go"
+python = "Python"
+java = "Java"
+package-manager = "Trình quản lý gói"
+containers = "Container"
+simulators = "Trình mô phỏng"
+browser = "Trình duyệt"
+app-cache = "Bộ đệm ứng dụng"
+system-cache = "Bộ đệm hệ thống"
+logs = "Nhật ký"
+temp = "Tệp tạm"
+project-build = "Đầu ra build dự án"
+downloads = "Tải xuống"
+large-old = "Tệp lớn và cũ"
+other = "Khác"
+
+[plan_status]
+pending = "Chờ phê duyệt"
+approved = "Đã phê duyệt"
+expired = "Đã hết hạn"
+applied = "Đã áp dụng"
+
+[run_status]
+completed = "Hoàn tất"
+partial = "Một phần"
+failed = "Thất bại"
+undone = "Đã hoàn tác"
 
 [rule.xcode.derived-data]
 reason = "Xcode build products and indexes; Xcode rebuilds them."  # TODO(vi)

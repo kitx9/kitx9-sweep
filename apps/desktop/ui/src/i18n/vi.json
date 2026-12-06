@@ -19,6 +19,9 @@
     "selectedSummary": "Đã chọn {count} · {size}",
     "estimateNote": "Dung lượng có dấu ~ là ước tính (bản sao, snapshot hoặc thư mục chưa đọc có thể làm thay đổi con số thực tế).",
     "searchPlaceholder": "Lọc theo đường dẫn, quy tắc hoặc lý do...",
+    "filterByCategory": "Lọc theo danh mục",
+    "filterByRisk": "Lọc theo mức rủi ro",
+    "selectItem": "Chọn {path}",
     "allCategories": "Tất cả danh mục",
     "allRisks": "Tất cả mức rủi ro",
     "loading": "Đang quét ổ đĩa để tìm mục có thể dọn dẹp...",
@@ -41,6 +44,7 @@
   },
   "explain": {
     "title": "Chi tiết mục",
+    "panelLabel": "Giải thích mục",
     "close": "Đóng",
     "loading": "Đang tải giải thích...",
     "path": "Đường dẫn",
@@ -55,32 +59,6 @@
     "reasons": "Ghi chú",
     "heldBy": "Đang được giữ bởi tiến trình",
     "empty": "Chọn một mục để xem lý do khớp."
-  },
-  "risk": {
-    "regenerable": "Tái tạo được",
-    "redownload": "Tải lại được",
-    "user-data": "Dữ liệu người dùng",
-    "protected": "Được bảo vệ"
-  },
-  "category": {
-    "xcode": "Xcode",
-    "node": "Node.js",
-    "rust": "Rust",
-    "go": "Go",
-    "python": "Python",
-    "java": "Java",
-    "package-manager": "Trình quản lý gói",
-    "containers": "Container",
-    "simulators": "Trình mô phỏng",
-    "browser": "Trình duyệt",
-    "app-cache": "Bộ đệm ứng dụng",
-    "system-cache": "Bộ đệm hệ thống",
-    "logs": "Nhật ký",
-    "temp": "Tệp tạm",
-    "project-build": "Build dự án",
-    "downloads": "Tải xuống",
-    "large-old": "Lớn & cũ",
-    "other": "Khác"
   },
   "error": {
     "unknown": "Đã xảy ra lỗi không mong muốn."
@@ -150,12 +128,6 @@
     "undoneYes": "Có",
     "undoneNo": "Không",
     "approvedUnknown": "Không rõ",
-    "status": {
-      "completed": "Hoàn tất",
-      "partial": "Một phần",
-      "failed": "Thất bại",
-      "undone": "Đã hoàn tác"
-    },
     "detailsButton": "Chi tiết",
     "undoButton": "Hoàn tác",
     "undoneDisabledTitle": "Lượt chạy này đã được hoàn tác.",
@@ -260,12 +232,6 @@
       "risk": "Rủi ro",
       "size": "Thu hồi",
       "reason": "Lý do & chi phí"
-    },
-    "status": {
-      "pending": "Chờ phê duyệt",
-      "approved": "Đã phê duyệt",
-      "expired": "Đã hết hạn",
-      "applied": "Đã áp dụng"
     },
     "relative": {
       "inHours": "còn {n} giờ",

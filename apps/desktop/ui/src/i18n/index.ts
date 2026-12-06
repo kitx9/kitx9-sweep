@@ -2,11 +2,14 @@ import { ref } from 'vue';
 import { getLanguage } from '../api/app';
 import type { Lang } from '../api/types.gen';
 import en from './en.json';
+import sharedEn from './shared/en.json';
+import sharedVi from './shared/vi.json';
 import vi from './vi.json';
 
 type Messages = Record<string, unknown>;
 
 const catalogs: Record<Lang, Messages> = { en, vi };
+const sharedCatalogs: Record<Lang, Messages> = { en: sharedEn, vi: sharedVi };
 
 export const currentLang = ref<Lang>('en');
 
@@ -32,7 +35,12 @@ function lookup(catalog: Messages, key: string): string | undefined {
 }
 
 export function t(key: string, params?: Record<string, string | number>): string {
-  let value = lookup(catalogs[currentLang.value], key) ?? lookup(catalogs.en, key) ?? key;
+  let value =
+    lookup(catalogs[currentLang.value], key) ??
+    lookup(sharedCatalogs[currentLang.value], key) ??
+    lookup(catalogs.en, key) ??
+    lookup(sharedCatalogs.en, key) ??
+    key;
   if (params) {
     for (const [name, replacement] of Object.entries(params)) {
       value = value.replaceAll(`{${name}}`, String(replacement));
