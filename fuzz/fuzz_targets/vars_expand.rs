@@ -1,7 +1,7 @@
 #![no_main]
 
-use kit9_sweep_core::Os;
-use kit9_sweep_rules::{PathVars, Var, vars};
+use kitx9_sweep_core::Os;
+use kitx9_sweep_rules::{PathVars, Var, vars};
 use libfuzzer_sys::fuzz_target;
 
 fn vars_for(os: Os, trailing_slash: bool) -> PathVars {

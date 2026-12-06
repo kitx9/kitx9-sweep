@@ -1,7 +1,7 @@
 {
-  "schema": "kit9-sweep/cli-reference@1",
+  "schema": "kitx9-sweep/cli-reference@1",
   "command": {
-    "name": "kit9-sweep",
+    "name": "kitx9-sweep",
     "version": "0.0.1",
     "about": "Agent-first disk cleaner: scan, plan, approve, apply, undo.",
     "args": [

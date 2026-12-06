@@ -1,0 +1,443 @@
+# English message catalog (source of truth).
+#
+# Nested tables flatten to dotted keys: [error] not_implemented -> error.not_implemented.
+# Placeholders are written {name}. Every key here must also exist in vi.toml
+# (enforced by a test in kitx9-sweep-core).
+
+[lang]
+en = "English"
+vi = "Vietnamese"
+
+[cli]
+about = "Agent-first disk cleaner: scan, plan, approve, apply, undo."
+
+[cli.cmd]
+scan = "Scan read-only for cleanable items"
+plan = "Build a plan from the latest scan"
+explain = "Explain why an item is or is not in a plan"
+approve = "Approve a plan (requires a TTY and the confirmation code)"
+apply = "Apply an approved plan"
+runs = "List past runs"
+runs_show = "Show details of a single run"
+undo = "Restore the items of a run from the trash"
+purge = "Permanently delete items this tool moved to the trash"
+policy = "Manage unattended cleaning by an approved policy"
+doctor = "Check permissions, snapshots and the state directory"
+emergency = "Free the reserve file when the disk is full, then clean"
+tui = "Open the terminal UI"
+mcp = "Run the MCP server on stdio"
+agent = "Agent subset: always JSON, cannot approve"
+agent_scan = "Scan (JSON)"
+agent_plan = "Build a plan (JSON)"
+agent_apply = "Apply an approved plan (JSON; exit 75 while unapproved)"
+agent_status = "Show pending plans and recent runs (JSON)"
+policy_check = "Validate the policy file"
+policy_approve = "Approve the current policy file"
+policy_run = "Run the approved policy once"
+policy_install = "Install the OS scheduled task for the policy"
+policy_uninstall = "Remove the OS scheduled task"
+
+[doctor]
+title = "kitx9-sweep doctor"
+version = "Version: {version}"
+os = "Operating system: {os}"
+lang = "Language: {lang} (from {source})"
+state_dir = "State directory: {path}"
+config_dir = "Config directory: {path}"
+checks_heading = "Checks:"
+check_line = "[{status}] {code}: {message}"
+check_remediation = "  -> {remediation}"
+
+[doctor.status]
+ok = "OK"
+warn = "WARN"
+fail = "FAIL"
+
+[doctor.check.full_disk_access]
+ok = "Full Disk Access is granted."
+missing = "Full Disk Access is not granted; protected caches and application directories cannot be scanned."
+unknown = "Could not verify Full Disk Access because none of the probe directories exist."
+howto = "Open System Settings > Privacy & Security > Full Disk Access, enable your terminal application, and restart it."
+
+[doctor.check.local_snapshots]
+none = "No local APFS snapshots present on /."
+present = "{count} local APFS snapshot(s) present on /; deleted files may not free disk space immediately."
+unavailable = "Could not check local APFS snapshots: {detail}"
+howto = "macOS reclaims local snapshots automatically when space is needed, or you can thin them with `tmutil thinlocalsnapshots /`."
+
+[doctor.check.state_dir_writable]
+ok = "State directory is writable: {path}"
+fail = "State directory is not writable ({path}): {detail}"
+symlink = "State directory is a symlink and will not be followed: {path}"
+not_dir = "State directory path is not a directory: {path}"
+howto = "Ensure {path} is a real directory owned by your user with write permission."
+
+[doctor.check.home_volume_space]
+ok = "Home volume has {free} free of {total} ({used_percent}% used)."
+low = "Home volume is {used_percent}% full ({free} free of {total}; warning threshold is 93%)."
+unavailable = "Could not check free space on the home volume: {detail}"
+howto = "Run `kitx9-sweep scan` to find reclaimable space on this volume."
+
+[scan]
+category = "{category} ({count})"
+item = "  {size}  {risk}  {path}{marks}"
+empty = "Nothing to clean was found."
+mark_selected = " [selected]"
+mark_not_selected = " [not selected]"
+mark_held = " [held by {name}, pid {pid}]"
+mark_estimate = " [estimate]"
+totals = "Items: {items}"
+total_logical = "Logical size: {size}"
+total_reclaimable = "Reclaimable: {size}"
+estimate_note = "Reclaimable sizes are estimates: clones, snapshots or unread parts may change the real figure."
+
+[scan.native_only]
+compaction = "Reclaimable is the tool's own figure inside the VM (0 if unknown); the disk image needs compaction to shrink on the host."
+
+[scan.not_selected]
+min_age = "Not selected: modified more recently than the rule's minimum age."
+
+[apply]
+freed_now = "Freed now: {size}"
+pending_trash = "Moved to the trash (freed after purge): {size}"
+skipped = "Skipped or failed: {count}"
+skipped_item = "  {path}: {reason}"
+run_id = "Run: {id}"
+
+[apply.reason]
+missing = "no longer exists"
+changed = "changed since the plan was made"
+held = "in use by a running process"
+protected = "protected"
+link = "is a link"
+failed = "failed ({code})"
+
+[plan]
+empty = "Nothing to plan: no item matches the filters."
+heading = "Plan {code}"
+item = "  {size}  {risk}  {path}{marks}"
+action_native = " [runs {command}]"
+action_trash = " [to trash]"
+not_undoable = " (cannot be undone)"
+totals = "Items: {items}"
+total_reclaimable = "Reclaimable: {size}"
+shortfall = "Shortfall: the plan frees {size} less than requested."
+expires = "Expires: {at} (unix ms)"
+hash = "Plan hash: {hash}"
+confirm = "Approve with: kitx9-sweep approve <plan file>, then type the code {code}"
+file = "Plan file: {path}"
+saved = "Saved in the state directory."
+free_met = "Target of {size} is met."
+
+[explain]
+rule = "Rule: {rule}"
+risk = "Risk: {risk}"
+path = "Path: {path}"
+size = "Reclaimable: {size}"
+in_plan = "In plan {hash}."
+not_in_plan = "Not in a plan:"
+reason_line = "  - {message}"
+unknown_path = "No scan item matches this id or path."
+
+[explain.reason]
+held = "In use by a running process, so it is never planned."
+protected = "On the protected list, so it is never planned."
+min_age = "Modified more recently than the rule's minimum age."
+risk_filter = "Its risk level is not among the selected risks; pass --risk to include it."
+protected_risk = "Protected risk: never part of a plan."
+not_selected = "Not selected by the scan: part of it is protected or its age could not be established."
+too_small = "Smaller than the minimum size."
+too_new = "Modified more recently than the age limit."
+not_in_plan = "It qualifies, but no saved plan contains it. Run plan."
+
+[runs]
+empty = "No runs recorded yet."
+row = "{id}  {time}  plan:{plan_hash}  by:{approved_by}  items:{items}  freed:{freed}  pending:{pending_trash}  undone:{undone}"
+approved_unknown = "-"
+undone_yes = "yes"
+undone_no = "no"
+detail_id = "Run: {id}"
+detail_time = "Started: {time}"
+detail_plan = "Plan: {plan_hash}"
+detail_approved_by = "Approved by: {approved_by}"
+detail_status = "Status: {status}"
+detail_undone = "Undone: {undone}"
+detail_items = "Items: {items}"
+detail_freed = "Freed: {freed}"
+detail_pending_trash = "Pending trash: {pending_trash}"
+detail_entries_heading = "Entries:"
+entry_trashed = "  [trashed] {path} ({size})"
+entry_native = "  [native exit={exit_status}] {path}"
+entry_skipped = "  [skipped: {reason}] {path}"
+entry_failed = "  [failed: {code}] {path}"
+
+[undo]
+heading = "Undo run {run_id}: {status}"
+entry_restored = "  [restored] {path}"
+entry_gone = "  [gone] {path}"
+entry_not_undoable = "  [not undoable] {path}"
+entry_nothing = "  [skipped] {path}"
+entry_failed = "  [failed: {detail}] {path}"
+summary = "Restored: {restored}, gone: {gone}, not undoable: {not_undoable}, failed: {failed}"
+
+[purge]
+summary = "Purged {items} item(s), freed {bytes}."
+skipped_young = "Skipped {count} item(s) still within the retention period."
+nothing = "No trashed items are eligible to purge."
+
+[lang_source]
+flag = "--lang flag"
+env = "KITX9_SWEEP_LANG"
+config = "config file"
+default = "default"
+
+[approve]
+title = "Plan {hash}"
+expires = "The plan expires in {duration}."
+item = "  {size}  {risk}  {path}  ({action})"
+action_trash = "move to trash"
+action_native = "run `{command}`, not undoable"
+totals = "{items} items, {reclaimable} reclaimable ({logical} on disk)"
+prompt = "Type {code} to approve this plan, or anything else to cancel: "
+wrong_code = "The code does not match. Nothing was approved."
+approved = "Approved plan {hash}. The approval expires in {duration}."
+
+[error]
+not_implemented = "The \"{command}\" command is not implemented yet."
+invalid_arguments = "Invalid arguments: {detail}"
+invalid_plan = "The plan file is not valid: {detail}"
+plan_expired = "The plan has expired. Create a new plan."
+plan_hash_mismatch = "The plan content does not match its hash. Create a new plan."
+approval_required = "This plan is waiting for human approval. Run it again after it is approved."
+approval_needs_tty = "Approval requires an interactive terminal."
+approval_denied = "The plan was not approved."
+audit_unavailable = "The audit log cannot be written, so no action was taken."
+permission_denied = "Permission denied: {detail}"
+partial_run = "Some items were skipped; see the report."
+not_found = "Not found: {detail}"
+internal = "Internal error: {detail}"
+
+[risk]
+regenerable = "Regenerable"
+redownload = "Re-download"
+user-data = "User data"
+protected = "Protected"
+
+[protect]
+name = "Matches a protected name (credentials, cookies, keys or environment files)."
+inside = "Inside a protected location."
+contains = "Contains a protected location."
+held = "In use by a running process."
+held_temp_dir = "Temporary directory of a running process."
+
+[category]
+xcode = "Xcode"
+node = "Node.js"
+rust = "Rust"
+go = "Go"
+python = "Python"
+java = "Java"
+package-manager = "Package managers"
+containers = "Containers"
+simulators = "Simulators"
+browser = "Browsers"
+app-cache = "App caches"
+system-cache = "System caches"
+logs = "Logs"
+temp = "Temporary files"
+project-build = "Project build output"
+downloads = "Downloads"
+large-old = "Large and old files"
+other = "Other"
+
+[rule.xcode.derived-data]
+reason = "Xcode build products and indexes; Xcode rebuilds them."
+cost = "The next Xcode build of each project starts from scratch."
+
+[rule.xcode.archives]
+reason = "Signed Xcode archive bundles (.xcarchive) from past releases."
+cost = "Archived builds and debug symbols (dSYMs) are moved to trash; rebuild from source if needed."
+
+[rule.xcode.device-support]
+reason = "Symbol caches extracted for connected iOS, watchOS, tvOS, and visionOS devices."
+cost = "Xcode re-extracts or downloads device symbols the next time a device connects."
+
+[rule.simulators.xcode-unavailable]
+reason = "Simulator devices whose runtime is no longer installed; removed via xcrun simctl."
+cost = "Unavailable simulator device state and data are permanently deleted."
+
+[rule.simulators.caches]
+reason = "CoreSimulator shared caches; Simulator rebuilds them on demand."
+cost = "The next simulator boot for each runtime takes longer while caches rebuild."
+
+[rule.package-manager.homebrew]
+reason = "Downloaded Homebrew formula and cask archives cleaned via brew cleanup."
+cost = "Outdated downloads and old formula versions are deleted and must be redownloaded if reinstalled."
+
+[rule.package-manager.cocoapods]
+reason = "CocoaPods downloaded pod archive and spec cache."
+cost = "The next pod install downloads cached pods again."
+
+[rule.package-manager.swiftpm]
+reason = "Swift Package Manager repository and manifest download cache."
+cost = "The next swift build or package resolve downloads dependencies again."
+
+[rule.package-manager.nuget]
+reason = ".NET NuGet global package cache and HTTP metadata caches."
+cost = "The next dotnet restore downloads NuGet packages again."
+
+[rule.node.npm-cache]
+reason = "npm content-addressable package download and npx cache."
+cost = "The next npm install or npx run downloads packages again."
+
+[rule.node.pnpm-store]
+reason = "pnpm content-addressable package store."
+cost = "The next pnpm install downloads packages again."
+
+[rule.node.yarn-cache]
+reason = "Yarn downloaded package cache."
+cost = "The next yarn install downloads packages again."
+
+[rule.node.bun-cache]
+reason = "Bun package install cache."
+cost = "The next bun install downloads packages again."
+
+[rule.python.pip-cache]
+reason = "pip wheel and HTTP package download cache."
+cost = "The next pip install downloads and builds uncached wheels again."
+
+[rule.python.uv-cache]
+reason = "uv package and wheel cache."
+cost = "The next uv install or sync downloads packages again."
+
+[rule.python.poetry-cache]
+reason = "Poetry HTTP and package artifact cache."
+cost = "The next poetry install downloads package artifacts again."
+
+[rule.go.build-cache]
+reason = "Go build cache; go rebuilds it on demand."
+cost = "The next go build recompiles every package."
+
+[rule.go.mod-cache]
+reason = "Go module download cache cleaned via go clean -modcache."
+cost = "The next go build or go mod download fetches Go modules again."
+
+[rule.rust.cargo-registry]
+reason = "Cargo downloaded crate archives and unpacked registry sources."
+cost = "The next cargo build downloads crates from the registry again."
+
+[rule.rust.cargo-git]
+reason = "Cargo cloned Git dependency repositories and checkouts."
+cost = "The next cargo build clones Git dependencies again."
+
+[rule.java.gradle-cache]
+reason = "Gradle dependency caches and downloaded wrapper distributions."
+cost = "The next Gradle build downloads dependencies and wrapper distributions again."
+
+[rule.java.maven-repository]
+reason = "Maven local repository cache of downloaded artifacts."
+cost = "The next Maven build downloads dependencies again."
+
+[rule.containers.docker-system]
+reason = "Stopped Docker containers, dangling images, unused networks, and build cache."
+cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Docker Desktop or WSL virtual disk images still need compaction to shrink on the host."
+
+[rule.containers.podman-system]
+reason = "Stopped Podman containers, dangling images, unused networks, and build cache."
+cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Podman machine disk images still need compaction to shrink on the host."
+
+[rule.browser.playwright]
+reason = "Downloaded browser binaries managed by Playwright."
+cost = "The next playwright install downloads browser binaries again."
+
+[rule.browser.puppeteer]
+reason = "Downloaded browser binaries managed by Puppeteer."
+cost = "The next puppeteer browsers install downloads browser binaries again."
+
+[rule.browser.chrome-cache]
+reason = "Google Chrome web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
+cost = "Chrome fetches cached web assets and recompiles script caches on next visit."
+
+[rule.browser.edge-cache]
+reason = "Microsoft Edge web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
+cost = "Edge fetches cached web assets and recompiles script caches on next visit."
+
+[rule.browser.brave-cache]
+reason = "Brave web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
+cost = "Brave fetches cached web assets and recompiles script caches on next visit."
+
+[rule.browser.firefox-cache]
+reason = "Firefox disk and startup cache directories; profiles, cookies, and logins are untouched."
+cost = "Firefox fetches cached web assets and rebuilds startup caches on next launch."
+
+[rule.browser.safari-cache]
+reason = "Safari WebKit cache directories; bookmarks, history, cookies, and logins are untouched."
+cost = "Safari fetches cached web assets again on next visit."
+
+[rule.app-cache.vscode]
+reason = "Visual Studio Code cache, cached extension packages, and GPU cache directories."
+cost = "VS Code rebuilds code caches and reloads cached assets on next launch."
+
+[rule.app-cache.cursor]
+reason = "Cursor cache, cached extension packages, and GPU cache directories."
+cost = "Cursor rebuilds code caches and reloads cached assets on next launch."
+
+[rule.app-cache.jetbrains]
+reason = "JetBrains IDE caches and indexes."
+cost = "JetBrains IDEs re-index projects on next open."
+
+[rule.app-cache.slack]
+reason = "Slack Electron web, code, and GPU cache directories."
+cost = "Slack re-downloads cached media and rebuilds script caches on next launch."
+
+[rule.app-cache.discord]
+reason = "Discord Electron web, code, and GPU cache directories."
+cost = "Discord re-downloads cached media and rebuilds script caches on next launch."
+
+[rule.app-cache.teams]
+reason = "Microsoft Teams web, code, and GPU cache directories."
+cost = "Teams re-downloads cached assets and rebuilds script caches on next launch."
+
+[rule.app-cache.user-apps]
+reason = "Per-application regenerable cache directory."
+cost = "The owning application regenerates its cache when needed."
+
+[rule.system-cache.thumbnails]
+reason = "Desktop thumbnail and icon cache files."
+cost = "The file manager regenerates thumbnails as folders are viewed."
+
+[rule.system-cache.shader-cache]
+reason = "User-level GPU shader cache files."
+cost = "Applications recompile graphics shaders on next run."
+
+[rule.system-cache.fontconfig]
+reason = "User-level font configuration cache."
+cost = "Applications rebuild the font cache on next launch."
+
+[rule.logs.vscode]
+reason = "Visual Studio Code diagnostic log files."
+cost = "Past VS Code session logs will no longer be available for troubleshooting."
+
+[rule.logs.cursor]
+reason = "Cursor diagnostic log files."
+cost = "Past Cursor session logs will no longer be available for troubleshooting."
+
+[rule.logs.jetbrains]
+reason = "JetBrains IDE diagnostic log files."
+cost = "Past JetBrains IDE session logs will no longer be available for troubleshooting."
+
+[rule.logs.user-apps]
+reason = "Per-application diagnostic log files."
+cost = "Past application logs will no longer be available for troubleshooting."
+
+[rule.logs.crash-reports]
+reason = "User-level application crash reports and dump files."
+cost = "Past crash reports will no longer be available for debugging."
+
+[rule.temp.windows-user-temp]
+reason = "Windows user temporary files (%TEMP%) older than 7 days."
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
+
+[rule.temp.windows-local-temp]
+reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."

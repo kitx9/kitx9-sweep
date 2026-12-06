@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ItemView",
-  "description": "`kit9-sweep/item@1`: an item as shown to agents and humans.",
+  "description": "`kitx9-sweep/item@1`: an item as shown to agents and humans.",
   "type": "object",
   "properties": {
     "bytes_logical": {

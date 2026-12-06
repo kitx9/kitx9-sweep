@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use kit9_sweep_core::{Lang, SCHEMA_VERSION};
+use kitx9_sweep_core::{Lang, SCHEMA_VERSION};
 use serde::Serialize;
 
 #[derive(Debug, Parser)]
-#[command(name = "xtask", about = "Workspace maintenance tasks for kit9-sweep.")]
+#[command(name = "xtask", about = "Workspace maintenance tasks for kitx9-sweep.")]
 struct XtaskCli {
     #[command(subcommand)]
     command: XtaskCommand,
@@ -133,18 +133,18 @@ fn generate_reference_files() -> Result<BTreeMap<PathBuf, String>, String> {
     let mut files = BTreeMap::new();
 
     let cli_ref = CliReference {
-        schema: format!("kit9-sweep/cli-reference@{SCHEMA_VERSION}"),
-        command: export_command(&kit9_sweep_cli::cli::command(Lang::En)),
+        schema: format!("kitx9-sweep/cli-reference@{SCHEMA_VERSION}"),
+        command: export_command(&kitx9_sweep_cli::cli::command(Lang::En)),
     };
     files.insert(PathBuf::from("cli.json"), to_pretty_json(&cli_ref)?);
 
-    for (name, schema) in kit9_sweep_core::schema::all() {
+    for (name, schema) in kitx9_sweep_core::schema::all() {
         let rel = PathBuf::from("schemas").join(format!("{name}.json"));
         files.insert(rel, to_pretty_json(&schema)?);
     }
 
     let mcp_ref = McpReference {
-        schema: format!("kit9-sweep/mcp-reference@{SCHEMA_VERSION}"),
+        schema: format!("kitx9-sweep/mcp-reference@{SCHEMA_VERSION}"),
         tools: Vec::new(),
     };
     files.insert(PathBuf::from("mcp.json"), to_pretty_json(&mcp_ref)?);
@@ -292,7 +292,7 @@ mod tests {
 
         let cli: serde_json::Value =
             serde_json::from_str(&files[Path::new("cli.json")]).expect("valid cli json");
-        assert_eq!(cli["command"]["name"], "kit9-sweep");
+        assert_eq!(cli["command"]["name"], "kitx9-sweep");
         let subs: Vec<&str> = cli["command"]["subcommands"]
             .as_array()
             .unwrap()
@@ -303,7 +303,7 @@ mod tests {
         assert!(subs.contains(&"scan"));
         assert!(subs.contains(&"agent"));
 
-        for (name, _) in kit9_sweep_core::schema::all() {
+        for (name, _) in kitx9_sweep_core::schema::all() {
             let rel = PathBuf::from("schemas").join(format!("{name}.json"));
             assert!(files.contains_key(&rel), "missing schema {name}");
         }
@@ -312,7 +312,7 @@ mod tests {
     #[test]
     fn write_and_check_round_trip_and_detect_drift() {
         let dir =
-            std::env::temp_dir().join(format!("kit9-sweep-xtask-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("kitx9-sweep-xtask-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let files = generate_reference_files().unwrap();
 

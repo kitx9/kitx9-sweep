@@ -3,8 +3,8 @@
 use std::path::Path;
 use std::sync::LazyLock;
 
-use kit9_sweep_core::Os;
-use kit9_sweep_rules::{PathVars, ProtectedList, Var};
+use kitx9_sweep_core::Os;
+use kitx9_sweep_rules::{PathVars, ProtectedList, Var};
 use libfuzzer_sys::fuzz_target;
 
 struct OsFixture {
@@ -21,7 +21,7 @@ static FIXTURES: LazyLock<[OsFixture; 3]> = LazyLock::new(|| {
         .with(Var::Data, "/Users/user/Library/Application Support")
         .with(Var::Temp, "/var/folders/xx/yy/T");
     let mut mac_list = ProtectedList::embedded(&mac_vars).expect("embedded protected list");
-    mac_list.add_path("/Users/user/Library/Application Support/kit9-sweep");
+    mac_list.add_path("/Users/user/Library/Application Support/kitx9-sweep");
 
     let win_vars = PathVars::new(Os::Windows)
         .with(Var::Home, "C:/Users/user")
@@ -32,7 +32,7 @@ static FIXTURES: LazyLock<[OsFixture; 3]> = LazyLock::new(|| {
         .with(Var::AppData, "C:/Users/user/AppData/Roaming")
         .with(Var::LocalAppData, "C:/Users/user/AppData/Local");
     let mut win_list = ProtectedList::embedded(&win_vars).expect("embedded protected list");
-    win_list.add_path("C:/Users/user/AppData/Local/kit9-sweep");
+    win_list.add_path("C:/Users/user/AppData/Local/kitx9-sweep");
 
     let lin_vars = PathVars::new(Os::Linux)
         .with(Var::Home, "/home/user")
@@ -41,7 +41,7 @@ static FIXTURES: LazyLock<[OsFixture; 3]> = LazyLock::new(|| {
         .with(Var::Data, "/home/user/.local/share")
         .with(Var::Temp, "/tmp");
     let mut lin_list = ProtectedList::embedded(&lin_vars).expect("embedded protected list");
-    lin_list.add_path("/home/user/.local/state/kit9-sweep");
+    lin_list.add_path("/home/user/.local/state/kitx9-sweep");
 
     [
         OsFixture {
@@ -55,13 +55,13 @@ static FIXTURES: LazyLock<[OsFixture; 3]> = LazyLock::new(|| {
                     vec!["Users", "user", "Library", "Keychains"],
                 ),
                 (
-                    "/Users/user/Library/Application Support/kit9-sweep",
+                    "/Users/user/Library/Application Support/kitx9-sweep",
                     vec![
                         "Users",
                         "user",
                         "Library",
                         "Application Support",
-                        "kit9-sweep",
+                        "kitx9-sweep",
                     ],
                 ),
             ],
@@ -84,8 +84,8 @@ static FIXTURES: LazyLock<[OsFixture; 3]> = LazyLock::new(|| {
                     ],
                 ),
                 (
-                    "C:/Users/user/AppData/Local/kit9-sweep",
-                    vec!["C:", "Users", "user", "AppData", "Local", "kit9-sweep"],
+                    "C:/Users/user/AppData/Local/kitx9-sweep",
+                    vec!["C:", "Users", "user", "AppData", "Local", "kitx9-sweep"],
                 ),
             ],
         },
@@ -99,8 +99,8 @@ static FIXTURES: LazyLock<[OsFixture; 3]> = LazyLock::new(|| {
                     vec!["home", "user", ".local", "share", "keyrings"],
                 ),
                 (
-                    "/home/user/.local/state/kit9-sweep",
-                    vec!["home", "user", ".local", "state", "kit9-sweep"],
+                    "/home/user/.local/state/kitx9-sweep",
+                    vec!["home", "user", ".local", "state", "kitx9-sweep"],
                 ),
             ],
         },

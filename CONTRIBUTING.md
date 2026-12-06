@@ -20,15 +20,15 @@ just ci                 # fmt check + clippy + test + all targets
 ## Rules for changes
 
 * **English only** in code, comments, docs and commit messages. User-facing
-  text goes through message keys in `crates/kit9-sweep-core/i18n/`; add every
+  text goes through message keys in `crates/kitx9-sweep-core/i18n/`; add every
   new key to both `en.toml` and `vi.toml` (mark untranslated values
   `# TODO(vi)`).
 * **Three platforms are first-class.** Engine, core and rules are
-  OS-agnostic. OS code goes only in `crates/kit9-sweep-platform/src/{macos,windows,linux}/`,
+  OS-agnostic. OS code goes only in `crates/kitx9-sweep-platform/src/{macos,windows,linux}/`,
   one file per port. A change to a port updates all three adapters.
 * **Never follow links.** Any code that walks or acts on the file system must
   not follow symlinks, junctions or reparse points.
-* **Test use cases with the fakes** in `kit9_sweep_engine::testing`
+* **Test use cases with the fakes** in `kitx9_sweep_engine::testing`
   (feature `testing`), not the real disk.
 * JSON field names and error codes are a public contract; changing them needs
   a schema version bump.

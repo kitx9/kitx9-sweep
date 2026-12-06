@@ -12,11 +12,11 @@ repository = "https://github.com/dongnguyenvie/kit9-sweep"
 publish = false
 
 [workspace.dependencies]
-kit9-sweep-core = { path = "crates/kit9-sweep-core" }
-kit9-sweep-engine = { path = "crates/kit9-sweep-engine" }
-kit9-sweep-platform = { path = "crates/kit9-sweep-platform" }
-kit9-sweep-rules = { path = "crates/kit9-sweep-rules" }
-kit9-sweep-mcp = { path = "crates/kit9-sweep-mcp" }
+kitx9-sweep-core = { path = "crates/kitx9-sweep-core" }
+kitx9-sweep-engine = { path = "crates/kitx9-sweep-engine" }
+kitx9-sweep-platform = { path = "crates/kitx9-sweep-platform" }
+kitx9-sweep-rules = { path = "crates/kitx9-sweep-rules" }
+kitx9-sweep-mcp = { path = "crates/kitx9-sweep-mcp" }
 
 # `pure` keeps blake3 free of C/assembly so every target builds and
 # cross-checks without a C toolchain. Plan files are small; speed is irrelevant.

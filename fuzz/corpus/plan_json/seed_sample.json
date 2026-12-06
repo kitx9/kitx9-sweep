@@ -1,6 +1,6 @@
 {
-  "schema": "kit9-sweep/plan@1",
-  "plan_hash": "8b9901ce2c6a98ed3a104a178f750aa55c7bd36c3d02b99b457a6cfb3930a963",
+  "schema": "kitx9-sweep/plan@1",
+  "plan_hash": "ed65e0dd025385f5f65e6bd0994b7bdd01ba3a5a5367c5f86c2a82237d194988",
   "os": "macos",
   "created_at": 1796000000000,
   "expires_at": 1796086400000,

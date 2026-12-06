@@ -29,7 +29,7 @@ reviewed, and the agent needs an unambiguous "wait" signal.
   "waiting for approval, retry later". Agents poll or ask the human; they do
   not treat it as a failure.
 * All exit codes (0, 1, 2, 3, 75, 77) are defined once, in
-  `kit9_sweep_core::ExitCode`.
+  `kitx9_sweep_core::ExitCode`.
 * A golden test pins the hash of a sample plan. Changing the canonical form
   or a plan field invalidates stored approvals and requires a schema version
   bump.
@@ -37,7 +37,7 @@ reviewed, and the agent needs an unambiguous "wait" signal.
 ## Consequences
 
 * Editing a plan file in any way invalidates its approval.
-* An agent can be given `Bash(kit9-sweep agent *)` permission safely with
+* An agent can be given `Bash(kitx9-sweep agent *)` permission safely with
   respect to approvals: no agent command can produce one.
 * A determined agent with a full shell can still fake a TTY; accepted in the
   threat model.

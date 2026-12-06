@@ -7,14 +7,14 @@
 
 Permanent deletion cannot be undone. Moving to the trash can, but frees no
 space until the trash is emptied, and emptying the user's whole trash would
-delete things kit9-sweep never touched.
+delete things kitx9-sweep never touched.
 
 ## Decision
 
 * `apply` moves items to the OS trash (`~/.Trash`, Recycle Bin, freedesktop
   trash) and records a `TrashTicket` per item in the run.
 * `undo <run-id>` restores a run's trashed items.
-* `purge` permanently deletes only items named by tickets in kit9-sweep runs,
+* `purge` permanently deletes only items named by tickets in kitx9-sweep runs,
   and only after a retention period (default 72 hours). It never empties the
   whole trash.
 * `purge --purge-now` skips retention and is for humans only (TTY required);

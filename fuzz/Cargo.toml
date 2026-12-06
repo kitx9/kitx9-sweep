@@ -1,5 +1,5 @@
 [package]
-name = "kit9-sweep-fuzz"
+name = "kitx9-sweep-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2024"
@@ -8,8 +8,8 @@ edition = "2024"
 cargo-fuzz = true
 
 [dependencies]
-kit9-sweep-core = { path = "../crates/kit9-sweep-core" }
-kit9-sweep-rules = { path = "../crates/kit9-sweep-rules" }
+kitx9-sweep-core = { path = "../crates/kitx9-sweep-core" }
+kitx9-sweep-rules = { path = "../crates/kitx9-sweep-rules" }
 libfuzzer-sys = "0.4"
 serde_json = "1"
 

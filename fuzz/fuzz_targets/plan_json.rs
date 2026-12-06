@@ -1,6 +1,6 @@
 #![no_main]
 
-use kit9_sweep_core::Plan;
+use kitx9_sweep_core::Plan;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

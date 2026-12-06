@@ -1,0 +1,442 @@
+# Vietnamese message catalog.
+#
+# Placeholder copy of en.toml: every value marked TODO(vi) is still English
+# and waits for a translator. Keep keys and {placeholders} identical to en.toml.
+
+[lang]
+en = "English"  # TODO(vi)
+vi = "Vietnamese"  # TODO(vi)
+
+[cli]
+about = "Agent-first disk cleaner: scan, plan, approve, apply, undo."  # TODO(vi)
+
+[cli.cmd]
+scan = "Scan read-only for cleanable items"  # TODO(vi)
+plan = "Build a plan from the latest scan"  # TODO(vi)
+explain = "Explain why an item is or is not in a plan"  # TODO(vi)
+approve = "Approve a plan (requires a TTY and the confirmation code)"  # TODO(vi)
+apply = "Apply an approved plan"  # TODO(vi)
+runs = "List past runs"  # TODO(vi)
+runs_show = "Show details of a single run"  # TODO(vi)
+undo = "Restore the items of a run from the trash"  # TODO(vi)
+purge = "Permanently delete items this tool moved to the trash"  # TODO(vi)
+policy = "Manage unattended cleaning by an approved policy"  # TODO(vi)
+doctor = "Check permissions, snapshots and the state directory"  # TODO(vi)
+emergency = "Free the reserve file when the disk is full, then clean"  # TODO(vi)
+tui = "Open the terminal UI"  # TODO(vi)
+mcp = "Run the MCP server on stdio"  # TODO(vi)
+agent = "Agent subset: always JSON, cannot approve"  # TODO(vi)
+agent_scan = "Scan (JSON)"  # TODO(vi)
+agent_plan = "Build a plan (JSON)"  # TODO(vi)
+agent_apply = "Apply an approved plan (JSON; exit 75 while unapproved)"  # TODO(vi)
+agent_status = "Show pending plans and recent runs (JSON)"  # TODO(vi)
+policy_check = "Validate the policy file"  # TODO(vi)
+policy_approve = "Approve the current policy file"  # TODO(vi)
+policy_run = "Run the approved policy once"  # TODO(vi)
+policy_install = "Install the OS scheduled task for the policy"  # TODO(vi)
+policy_uninstall = "Remove the OS scheduled task"  # TODO(vi)
+
+[doctor]
+title = "kitx9-sweep doctor"  # TODO(vi)
+version = "Version: {version}"  # TODO(vi)
+os = "Operating system: {os}"  # TODO(vi)
+lang = "Language: {lang} (from {source})"  # TODO(vi)
+state_dir = "State directory: {path}"  # TODO(vi)
+config_dir = "Config directory: {path}"  # TODO(vi)
+checks_heading = "Checks:"  # TODO(vi)
+check_line = "[{status}] {code}: {message}"  # TODO(vi)
+check_remediation = "  -> {remediation}"  # TODO(vi)
+
+[doctor.status]
+ok = "OK"  # TODO(vi)
+warn = "WARN"  # TODO(vi)
+fail = "FAIL"  # TODO(vi)
+
+[doctor.check.full_disk_access]
+ok = "Full Disk Access is granted."  # TODO(vi)
+missing = "Full Disk Access is not granted; protected caches and application directories cannot be scanned."  # TODO(vi)
+unknown = "Could not verify Full Disk Access because none of the probe directories exist."  # TODO(vi)
+howto = "Open System Settings > Privacy & Security > Full Disk Access, enable your terminal application, and restart it."  # TODO(vi)
+
+[doctor.check.local_snapshots]
+none = "No local APFS snapshots present on /."  # TODO(vi)
+present = "{count} local APFS snapshot(s) present on /; deleted files may not free disk space immediately."  # TODO(vi)
+unavailable = "Could not check local APFS snapshots: {detail}"  # TODO(vi)
+howto = "macOS reclaims local snapshots automatically when space is needed, or you can thin them with `tmutil thinlocalsnapshots /`."  # TODO(vi)
+
+[doctor.check.state_dir_writable]
+ok = "State directory is writable: {path}"  # TODO(vi)
+fail = "State directory is not writable ({path}): {detail}"  # TODO(vi)
+symlink = "State directory is a symlink and will not be followed: {path}"  # TODO(vi)
+not_dir = "State directory path is not a directory: {path}"  # TODO(vi)
+howto = "Ensure {path} is a real directory owned by your user with write permission."  # TODO(vi)
+
+[doctor.check.home_volume_space]
+ok = "Home volume has {free} free of {total} ({used_percent}% used)."  # TODO(vi)
+low = "Home volume is {used_percent}% full ({free} free of {total}; warning threshold is 93%)."  # TODO(vi)
+unavailable = "Could not check free space on the home volume: {detail}"  # TODO(vi)
+howto = "Run `kitx9-sweep scan` to find reclaimable space on this volume."  # TODO(vi)
+
+[scan]
+category = "{category} ({count})"  # TODO(vi)
+item = "  {size}  {risk}  {path}{marks}"  # TODO(vi)
+empty = "Nothing to clean was found."  # TODO(vi)
+mark_selected = " [selected]"  # TODO(vi)
+mark_not_selected = " [not selected]"  # TODO(vi)
+mark_held = " [held by {name}, pid {pid}]"  # TODO(vi)
+mark_estimate = " [estimate]"  # TODO(vi)
+totals = "Items: {items}"  # TODO(vi)
+total_logical = "Logical size: {size}"  # TODO(vi)
+total_reclaimable = "Reclaimable: {size}"  # TODO(vi)
+estimate_note = "Reclaimable sizes are estimates: clones, snapshots or unread parts may change the real figure."  # TODO(vi)
+
+[scan.native_only]
+compaction = "Reclaimable is the tool's own figure inside the VM (0 if unknown); the disk image needs compaction to shrink on the host."  # TODO(vi)
+
+[scan.not_selected]
+min_age = "Not selected: modified more recently than the rule's minimum age."  # TODO(vi)
+
+[apply]
+freed_now = "Freed now: {size}"  # TODO(vi)
+pending_trash = "Moved to the trash (freed after purge): {size}"  # TODO(vi)
+skipped = "Skipped or failed: {count}"  # TODO(vi)
+skipped_item = "  {path}: {reason}"  # TODO(vi)
+run_id = "Run: {id}"  # TODO(vi)
+
+[apply.reason]
+missing = "no longer exists"  # TODO(vi)
+changed = "changed since the plan was made"  # TODO(vi)
+held = "in use by a running process"  # TODO(vi)
+protected = "protected"  # TODO(vi)
+link = "is a link"  # TODO(vi)
+failed = "failed ({code})"  # TODO(vi)
+
+[plan]
+empty = "Nothing to plan: no item matches the filters."  # TODO(vi)
+heading = "Plan {code}"  # TODO(vi)
+item = "  {size}  {risk}  {path}{marks}"  # TODO(vi)
+action_native = " [runs {command}]"  # TODO(vi)
+action_trash = " [to trash]"  # TODO(vi)
+not_undoable = " (cannot be undone)"  # TODO(vi)
+totals = "Items: {items}"  # TODO(vi)
+total_reclaimable = "Reclaimable: {size}"  # TODO(vi)
+shortfall = "Shortfall: the plan frees {size} less than requested."  # TODO(vi)
+expires = "Expires: {at} (unix ms)"  # TODO(vi)
+hash = "Plan hash: {hash}"  # TODO(vi)
+confirm = "Approve with: kitx9-sweep approve <plan file>, then type the code {code}"  # TODO(vi)
+file = "Plan file: {path}"  # TODO(vi)
+saved = "Saved in the state directory."  # TODO(vi)
+free_met = "Target of {size} is met."  # TODO(vi)
+
+[explain]
+rule = "Rule: {rule}"  # TODO(vi)
+risk = "Risk: {risk}"  # TODO(vi)
+path = "Path: {path}"  # TODO(vi)
+size = "Reclaimable: {size}"  # TODO(vi)
+in_plan = "In plan {hash}."  # TODO(vi)
+not_in_plan = "Not in a plan:"  # TODO(vi)
+reason_line = "  - {message}"  # TODO(vi)
+unknown_path = "No scan item matches this id or path."  # TODO(vi)
+
+[explain.reason]
+held = "In use by a running process, so it is never planned."  # TODO(vi)
+protected = "On the protected list, so it is never planned."  # TODO(vi)
+min_age = "Modified more recently than the rule's minimum age."  # TODO(vi)
+risk_filter = "Its risk level is not among the selected risks; pass --risk to include it."  # TODO(vi)
+protected_risk = "Protected risk: never part of a plan."  # TODO(vi)
+not_selected = "Not selected by the scan: part of it is protected or its age could not be established."  # TODO(vi)
+too_small = "Smaller than the minimum size."  # TODO(vi)
+too_new = "Modified more recently than the age limit."  # TODO(vi)
+not_in_plan = "It qualifies, but no saved plan contains it. Run plan."  # TODO(vi)
+
+[runs]
+empty = "No runs recorded yet."  # TODO(vi)
+row = "{id}  {time}  plan:{plan_hash}  by:{approved_by}  items:{items}  freed:{freed}  pending:{pending_trash}  undone:{undone}"  # TODO(vi)
+approved_unknown = "-"  # TODO(vi)
+undone_yes = "yes"  # TODO(vi)
+undone_no = "no"  # TODO(vi)
+detail_id = "Run: {id}"  # TODO(vi)
+detail_time = "Started: {time}"  # TODO(vi)
+detail_plan = "Plan: {plan_hash}"  # TODO(vi)
+detail_approved_by = "Approved by: {approved_by}"  # TODO(vi)
+detail_status = "Status: {status}"  # TODO(vi)
+detail_undone = "Undone: {undone}"  # TODO(vi)
+detail_items = "Items: {items}"  # TODO(vi)
+detail_freed = "Freed: {freed}"  # TODO(vi)
+detail_pending_trash = "Pending trash: {pending_trash}"  # TODO(vi)
+detail_entries_heading = "Entries:"  # TODO(vi)
+entry_trashed = "  [trashed] {path} ({size})"  # TODO(vi)
+entry_native = "  [native exit={exit_status}] {path}"  # TODO(vi)
+entry_skipped = "  [skipped: {reason}] {path}"  # TODO(vi)
+entry_failed = "  [failed: {code}] {path}"  # TODO(vi)
+
+[undo]
+heading = "Undo run {run_id}: {status}"  # TODO(vi)
+entry_restored = "  [restored] {path}"  # TODO(vi)
+entry_gone = "  [gone] {path}"  # TODO(vi)
+entry_not_undoable = "  [not undoable] {path}"  # TODO(vi)
+entry_nothing = "  [skipped] {path}"  # TODO(vi)
+entry_failed = "  [failed: {detail}] {path}"  # TODO(vi)
+summary = "Restored: {restored}, gone: {gone}, not undoable: {not_undoable}, failed: {failed}"  # TODO(vi)
+
+[purge]
+summary = "Purged {items} item(s), freed {bytes}."  # TODO(vi)
+skipped_young = "Skipped {count} item(s) still within the retention period."  # TODO(vi)
+nothing = "No trashed items are eligible to purge."  # TODO(vi)
+
+[lang_source]
+flag = "--lang flag"  # TODO(vi)
+env = "KITX9_SWEEP_LANG"  # TODO(vi)
+config = "config file"  # TODO(vi)
+default = "default"  # TODO(vi)
+
+[approve]
+title = "Plan {hash}"  # TODO(vi)
+expires = "The plan expires in {duration}."  # TODO(vi)
+item = "  {size}  {risk}  {path}  ({action})"  # TODO(vi)
+action_trash = "move to trash"  # TODO(vi)
+action_native = "run `{command}`, not undoable"  # TODO(vi)
+totals = "{items} items, {reclaimable} reclaimable ({logical} on disk)"  # TODO(vi)
+prompt = "Type {code} to approve this plan, or anything else to cancel: "  # TODO(vi)
+wrong_code = "The code does not match. Nothing was approved."  # TODO(vi)
+approved = "Approved plan {hash}. The approval expires in {duration}."  # TODO(vi)
+
+[error]
+not_implemented = "The \"{command}\" command is not implemented yet."  # TODO(vi)
+invalid_arguments = "Invalid arguments: {detail}"  # TODO(vi)
+invalid_plan = "The plan file is not valid: {detail}"  # TODO(vi)
+plan_expired = "The plan has expired. Create a new plan."  # TODO(vi)
+plan_hash_mismatch = "The plan content does not match its hash. Create a new plan."  # TODO(vi)
+approval_required = "This plan is waiting for human approval. Run it again after it is approved."  # TODO(vi)
+approval_needs_tty = "Approval requires an interactive terminal."  # TODO(vi)
+approval_denied = "The plan was not approved."  # TODO(vi)
+audit_unavailable = "The audit log cannot be written, so no action was taken."  # TODO(vi)
+permission_denied = "Permission denied: {detail}"  # TODO(vi)
+partial_run = "Some items were skipped; see the report."  # TODO(vi)
+not_found = "Not found: {detail}"  # TODO(vi)
+internal = "Internal error: {detail}"  # TODO(vi)
+
+[risk]
+regenerable = "Regenerable"  # TODO(vi)
+redownload = "Re-download"  # TODO(vi)
+user-data = "User data"  # TODO(vi)
+protected = "Protected"  # TODO(vi)
+
+[protect]
+name = "Matches a protected name (credentials, cookies, keys or environment files)."  # TODO(vi)
+inside = "Inside a protected location."  # TODO(vi)
+contains = "Contains a protected location."  # TODO(vi)
+held = "In use by a running process."  # TODO(vi)
+held_temp_dir = "Temporary directory of a running process."  # TODO(vi)
+
+[category]
+xcode = "Xcode"  # TODO(vi)
+node = "Node.js"  # TODO(vi)
+rust = "Rust"  # TODO(vi)
+go = "Go"  # TODO(vi)
+python = "Python"  # TODO(vi)
+java = "Java"  # TODO(vi)
+package-manager = "Package managers"  # TODO(vi)
+containers = "Containers"  # TODO(vi)
+simulators = "Simulators"  # TODO(vi)
+browser = "Browsers"  # TODO(vi)
+app-cache = "App caches"  # TODO(vi)
+system-cache = "System caches"  # TODO(vi)
+logs = "Logs"  # TODO(vi)
+temp = "Temporary files"  # TODO(vi)
+project-build = "Project build output"  # TODO(vi)
+downloads = "Downloads"  # TODO(vi)
+large-old = "Large and old files"  # TODO(vi)
+other = "Other"  # TODO(vi)
+
+[rule.xcode.derived-data]
+reason = "Xcode build products and indexes; Xcode rebuilds them."  # TODO(vi)
+cost = "The next Xcode build of each project starts from scratch."  # TODO(vi)
+
+[rule.xcode.archives]
+reason = "Signed Xcode archive bundles (.xcarchive) from past releases."  # TODO(vi)
+cost = "Archived builds and debug symbols (dSYMs) are moved to trash; rebuild from source if needed."  # TODO(vi)
+
+[rule.xcode.device-support]
+reason = "Symbol caches extracted for connected iOS, watchOS, tvOS, and visionOS devices."  # TODO(vi)
+cost = "Xcode re-extracts or downloads device symbols the next time a device connects."  # TODO(vi)
+
+[rule.simulators.xcode-unavailable]
+reason = "Simulator devices whose runtime is no longer installed; removed via xcrun simctl."  # TODO(vi)
+cost = "Unavailable simulator device state and data are permanently deleted."  # TODO(vi)
+
+[rule.simulators.caches]
+reason = "CoreSimulator shared caches; Simulator rebuilds them on demand."  # TODO(vi)
+cost = "The next simulator boot for each runtime takes longer while caches rebuild."  # TODO(vi)
+
+[rule.package-manager.homebrew]
+reason = "Downloaded Homebrew formula and cask archives cleaned via brew cleanup."  # TODO(vi)
+cost = "Outdated downloads and old formula versions are deleted and must be redownloaded if reinstalled."  # TODO(vi)
+
+[rule.package-manager.cocoapods]
+reason = "CocoaPods downloaded pod archive and spec cache."  # TODO(vi)
+cost = "The next pod install downloads cached pods again."  # TODO(vi)
+
+[rule.package-manager.swiftpm]
+reason = "Swift Package Manager repository and manifest download cache."  # TODO(vi)
+cost = "The next swift build or package resolve downloads dependencies again."  # TODO(vi)
+
+[rule.package-manager.nuget]
+reason = ".NET NuGet global package cache and HTTP metadata caches."  # TODO(vi)
+cost = "The next dotnet restore downloads NuGet packages again."  # TODO(vi)
+
+[rule.node.npm-cache]
+reason = "npm content-addressable package download and npx cache."  # TODO(vi)
+cost = "The next npm install or npx run downloads packages again."  # TODO(vi)
+
+[rule.node.pnpm-store]
+reason = "pnpm content-addressable package store."  # TODO(vi)
+cost = "The next pnpm install downloads packages again."  # TODO(vi)
+
+[rule.node.yarn-cache]
+reason = "Yarn downloaded package cache."  # TODO(vi)
+cost = "The next yarn install downloads packages again."  # TODO(vi)
+
+[rule.node.bun-cache]
+reason = "Bun package install cache."  # TODO(vi)
+cost = "The next bun install downloads packages again."  # TODO(vi)
+
+[rule.python.pip-cache]
+reason = "pip wheel and HTTP package download cache."  # TODO(vi)
+cost = "The next pip install downloads and builds uncached wheels again."  # TODO(vi)
+
+[rule.python.uv-cache]
+reason = "uv package and wheel cache."  # TODO(vi)
+cost = "The next uv install or sync downloads packages again."  # TODO(vi)
+
+[rule.python.poetry-cache]
+reason = "Poetry HTTP and package artifact cache."  # TODO(vi)
+cost = "The next poetry install downloads package artifacts again."  # TODO(vi)
+
+[rule.go.build-cache]
+reason = "Go build cache; go rebuilds it on demand."  # TODO(vi)
+cost = "The next go build recompiles every package."  # TODO(vi)
+
+[rule.go.mod-cache]
+reason = "Go module download cache cleaned via go clean -modcache."  # TODO(vi)
+cost = "The next go build or go mod download fetches Go modules again."  # TODO(vi)
+
+[rule.rust.cargo-registry]
+reason = "Cargo downloaded crate archives and unpacked registry sources."  # TODO(vi)
+cost = "The next cargo build downloads crates from the registry again."  # TODO(vi)
+
+[rule.rust.cargo-git]
+reason = "Cargo cloned Git dependency repositories and checkouts."  # TODO(vi)
+cost = "The next cargo build clones Git dependencies again."  # TODO(vi)
+
+[rule.java.gradle-cache]
+reason = "Gradle dependency caches and downloaded wrapper distributions."  # TODO(vi)
+cost = "The next Gradle build downloads dependencies and wrapper distributions again."  # TODO(vi)
+
+[rule.java.maven-repository]
+reason = "Maven local repository cache of downloaded artifacts."  # TODO(vi)
+cost = "The next Maven build downloads dependencies again."  # TODO(vi)
+
+[rule.containers.docker-system]
+reason = "Stopped Docker containers, dangling images, unused networks, and build cache."  # TODO(vi)
+cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Docker Desktop or WSL virtual disk images still need compaction to shrink on the host."  # TODO(vi)
+
+[rule.containers.podman-system]
+reason = "Stopped Podman containers, dangling images, unused networks, and build cache."  # TODO(vi)
+cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Podman machine disk images still need compaction to shrink on the host."  # TODO(vi)
+
+[rule.browser.playwright]
+reason = "Downloaded browser binaries managed by Playwright."  # TODO(vi)
+cost = "The next playwright install downloads browser binaries again."  # TODO(vi)
+
+[rule.browser.puppeteer]
+reason = "Downloaded browser binaries managed by Puppeteer."  # TODO(vi)
+cost = "The next puppeteer browsers install downloads browser binaries again."  # TODO(vi)
+
+[rule.browser.chrome-cache]
+reason = "Google Chrome web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
+cost = "Chrome fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
+
+[rule.browser.edge-cache]
+reason = "Microsoft Edge web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
+cost = "Edge fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
+
+[rule.browser.brave-cache]
+reason = "Brave web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
+cost = "Brave fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
+
+[rule.browser.firefox-cache]
+reason = "Firefox disk and startup cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
+cost = "Firefox fetches cached web assets and rebuilds startup caches on next launch."  # TODO(vi)
+
+[rule.browser.safari-cache]
+reason = "Safari WebKit cache directories; bookmarks, history, cookies, and logins are untouched."  # TODO(vi)
+cost = "Safari fetches cached web assets again on next visit."  # TODO(vi)
+
+[rule.app-cache.vscode]
+reason = "Visual Studio Code cache, cached extension packages, and GPU cache directories."  # TODO(vi)
+cost = "VS Code rebuilds code caches and reloads cached assets on next launch."  # TODO(vi)
+
+[rule.app-cache.cursor]
+reason = "Cursor cache, cached extension packages, and GPU cache directories."  # TODO(vi)
+cost = "Cursor rebuilds code caches and reloads cached assets on next launch."  # TODO(vi)
+
+[rule.app-cache.jetbrains]
+reason = "JetBrains IDE caches and indexes."  # TODO(vi)
+cost = "JetBrains IDEs re-index projects on next open."  # TODO(vi)
+
+[rule.app-cache.slack]
+reason = "Slack Electron web, code, and GPU cache directories."  # TODO(vi)
+cost = "Slack re-downloads cached media and rebuilds script caches on next launch."  # TODO(vi)
+
+[rule.app-cache.discord]
+reason = "Discord Electron web, code, and GPU cache directories."  # TODO(vi)
+cost = "Discord re-downloads cached media and rebuilds script caches on next launch."  # TODO(vi)
+
+[rule.app-cache.teams]
+reason = "Microsoft Teams web, code, and GPU cache directories."  # TODO(vi)
+cost = "Teams re-downloads cached assets and rebuilds script caches on next launch."  # TODO(vi)
+
+[rule.app-cache.user-apps]
+reason = "Per-application regenerable cache directory."  # TODO(vi)
+cost = "The owning application regenerates its cache when needed."  # TODO(vi)
+
+[rule.system-cache.thumbnails]
+reason = "Desktop thumbnail and icon cache files."  # TODO(vi)
+cost = "The file manager regenerates thumbnails as folders are viewed."  # TODO(vi)
+
+[rule.system-cache.shader-cache]
+reason = "User-level GPU shader cache files."  # TODO(vi)
+cost = "Applications recompile graphics shaders on next run."  # TODO(vi)
+
+[rule.system-cache.fontconfig]
+reason = "User-level font configuration cache."  # TODO(vi)
+cost = "Applications rebuild the font cache on next launch."  # TODO(vi)
+
+[rule.logs.vscode]
+reason = "Visual Studio Code diagnostic log files."  # TODO(vi)
+cost = "Past VS Code session logs will no longer be available for troubleshooting."  # TODO(vi)
+
+[rule.logs.cursor]
+reason = "Cursor diagnostic log files."  # TODO(vi)
+cost = "Past Cursor session logs will no longer be available for troubleshooting."  # TODO(vi)
+
+[rule.logs.jetbrains]
+reason = "JetBrains IDE diagnostic log files."  # TODO(vi)
+cost = "Past JetBrains IDE session logs will no longer be available for troubleshooting."  # TODO(vi)
+
+[rule.logs.user-apps]
+reason = "Per-application diagnostic log files."  # TODO(vi)
+cost = "Past application logs will no longer be available for troubleshooting."  # TODO(vi)
+
+[rule.logs.crash-reports]
+reason = "User-level application crash reports and dump files."  # TODO(vi)
+cost = "Past crash reports will no longer be available for debugging."  # TODO(vi)
+
+[rule.temp.windows-user-temp]
+reason = "Windows user temporary files (%TEMP%) older than 7 days."  # TODO(vi)
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)
+
+[rule.temp.windows-local-temp]
+reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."  # TODO(vi)
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ExplainView",
-  "description": "`kit9-sweep/explain@1`: why an item is or is not in a plan.",
+  "description": "`kitx9-sweep/explain@1`: why an item is or is not in a plan.",
   "type": "object",
   "properties": {
     "in_plan": {
@@ -116,7 +116,7 @@
       "type": "string"
     },
     "ItemView": {
-      "description": "`kit9-sweep/item@1`: an item as shown to agents and humans.",
+      "description": "`kitx9-sweep/item@1`: an item as shown to agents and humans.",
       "type": "object",
       "properties": {
         "bytes_logical": {

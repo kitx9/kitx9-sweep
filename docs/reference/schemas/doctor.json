@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DoctorView",
-  "description": "`kit9-sweep/doctor@1`: environment report.",
+  "description": "`kitx9-sweep/doctor@1`: environment report.",
   "type": "object",
   "properties": {
     "checks": {

@@ -1,0 +1,264 @@
+//! End to end on a fixture home: scan -> plan -> apply (exit 75, not
+//! approved) -> approve on a real pseudo-terminal -> apply -> runs -> undo ->
+//! purge. Everything lives in a temp HOME, so no real file or state directory
+//! is touched.
+
+#![cfg(unix)]
+
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::sync::mpsc;
+use std::time::Duration;
+
+use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+
+const BIN: &str = env!("CARGO_BIN_EXE_kitx9-sweep");
+
+struct Fixture {
+    home: PathBuf,
+    /// The cache directory the scan must find and apply must trash.
+    target: PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let home = std::env::temp_dir().join(format!("kitx9-sweep-e2e-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let cache_root = if cfg!(target_os = "macos") {
+            home.join("Library/Caches")
+        } else {
+            home.join(".cache")
+        };
+        let target = cache_root.join(format!("kitx9-e2e-app-{}", std::process::id()));
+        std::fs::create_dir_all(target.join("sub")).unwrap();
+        std::fs::write(target.join("data.bin"), vec![7u8; 64 * 1024]).unwrap();
+        std::fs::write(target.join("sub/more.bin"), vec![9u8; 1024]).unwrap();
+        std::fs::create_dir_all(home.join("tmp")).unwrap();
+        Self { home, target }
+    }
+
+    fn env(&self) -> Vec<(&'static str, String)> {
+        let h = self.home.display().to_string();
+        vec![
+            ("HOME", h.clone()),
+            ("XDG_CACHE_HOME", format!("{h}/.cache")),
+            ("XDG_STATE_HOME", format!("{h}/.local/state")),
+            ("XDG_CONFIG_HOME", format!("{h}/.config")),
+            ("XDG_DATA_HOME", format!("{h}/.local/share")),
+            ("TMPDIR", format!("{h}/tmp")),
+            ("KITX9_SWEEP_CONFIG", format!("{h}/no-config.toml")),
+        ]
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        let mut cmd = Command::new(BIN);
+        cmd.args(args).env_remove("KITX9_SWEEP_LANG");
+        for (k, v) in self.env() {
+            cmd.env(k, v);
+        }
+        cmd.output().expect("binary runs")
+    }
+
+    /// Runs `approve <hash>` on a pseudo-terminal and types `answer`.
+    /// Returns (exit code, terminal output).
+    fn approve_on_pty(&self, hash: &str, answer: &str) -> (u32, String) {
+        let pair = native_pty_system()
+            .openpty(PtySize {
+                rows: 40,
+                cols: 200,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .expect("pty");
+        let mut cmd = CommandBuilder::new(BIN);
+        cmd.args(["--lang", "en", "approve", hash]);
+        cmd.env_remove("KITX9_SWEEP_LANG");
+        for (k, v) in self.env() {
+            cmd.env(k, v);
+        }
+        let mut child = pair.slave.spawn_command(cmd).expect("spawn on pty");
+        drop(pair.slave);
+        let mut reader = pair.master.try_clone_reader().unwrap();
+        let mut writer = pair.master.take_writer().unwrap();
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 4096];
+            while let Ok(n) = reader.read(&mut buf) {
+                if n == 0 || tx.send(buf[..n].to_vec()).is_err() {
+                    break;
+                }
+            }
+        });
+        let mut seen = String::new();
+        let mut typed = false;
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        let status = loop {
+            while let Ok(chunk) = rx.try_recv() {
+                seen.push_str(&String::from_utf8_lossy(&chunk));
+            }
+            // The prompt is the last thing written before the program reads.
+            if !typed && seen.contains("to approve") && seen.trim_end().ends_with(':') {
+                writer.write_all(format!("{answer}\r").as_bytes()).unwrap();
+                writer.flush().unwrap();
+                typed = true;
+            }
+            if let Some(status) = child.try_wait().unwrap() {
+                break status;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "approve timed out; saw: {seen}"
+            );
+            std::thread::sleep(Duration::from_millis(25));
+        };
+        while let Ok(chunk) = rx.recv_timeout(Duration::from_millis(200)) {
+            seen.push_str(&String::from_utf8_lossy(&chunk));
+        }
+        (status.exit_code(), seen)
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        // macOS moves the trashed directory to the user's Trash.
+        if let Some(name) = self.target.file_name()
+            && let Some(real_home) = std::env::var_os("HOME")
+        {
+            let _ = std::fs::remove_dir_all(Path::new(&real_home).join(".Trash").join(name));
+        }
+        let _ = std::fs::remove_dir_all(&self.home);
+    }
+}
+
+fn json(out: &Output) -> serde_json::Value {
+    serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+        panic!(
+            "stdout is not JSON ({e}): {}\nstderr: {}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        )
+    })
+}
+
+#[test]
+fn scan_plan_approve_apply_runs_undo_purge() {
+    let fx = Fixture::new();
+    let target = fx.target.to_str().unwrap();
+
+    // scan: lists the fixture directory and saves the scan for `plan`.
+    let out = fx.run(&["agent", "scan"]);
+    assert_eq!(out.status.code(), Some(0));
+    let scan = json(&out);
+    let item = scan["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["path"] == target)
+        .expect("fixture listed by scan");
+    assert_eq!(item["rule"], "app-cache.user-apps");
+    assert_eq!(item["selected"], true);
+
+    // plan: reuses the saved scan and stores the plan.
+    let out = fx.run(&["agent", "plan"]);
+    assert_eq!(out.status.code(), Some(0));
+    let plan = json(&out);
+    assert_eq!(plan["schema"], "kitx9-sweep/plan-view@1");
+    assert_eq!(plan["totals"]["items"], 1);
+    let hash = plan["plan_hash"].as_str().unwrap().to_owned();
+    let code = plan["confirmation_code"].as_str().unwrap().to_owned();
+
+    // apply before approval: exit 75 with the pending-approval body.
+    let out = fx.run(&["agent", "apply", "--plan", &hash]);
+    assert_eq!(out.status.code(), Some(75));
+    let pending = json(&out);
+    assert_eq!(pending["code"], "pending_approval");
+    assert_eq!(pending["plan_hash"], hash);
+    assert_eq!(pending["confirmation_code"], code);
+    assert!(fx.target.exists(), "nothing is touched before approval");
+
+    // approve: a wrong code is a denial and does not unlock apply.
+    let (exit, _) = fx.approve_on_pty(&hash, "ZZZZ");
+    assert_ne!(exit, 0);
+    let out = fx.run(&["agent", "apply", "--plan", &hash]);
+    assert_eq!(out.status.code(), Some(75));
+
+    // approve: the right code on a real terminal.
+    let (exit, seen) = fx.approve_on_pty(&hash, &code);
+    assert_eq!(exit, 0, "approve failed; terminal output: {seen}");
+    assert!(seen.contains(target), "summary lists the path: {seen}");
+
+    // apply: runs and trashes the directory.
+    let out = fx.run(&["agent", "apply", "--plan", &hash]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let report = json(&out);
+    assert_eq!(report["status"], "completed");
+    assert_eq!(report["skipped"].as_array().unwrap().len(), 0);
+    assert!(!fx.target.exists(), "directory moved to the trash");
+    let run_id = report["run_id"].as_str().unwrap().to_owned();
+
+    // runs: the run is listed and shows its entry.
+    let out = fx.run(&["runs", "--json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let runs = json(&out);
+    assert!(
+        runs["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == run_id && r["plan_hash"] == hash),
+        "{runs}"
+    );
+    let out = fx.run(&["runs", "show", &run_id, "--json"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(json(&out)["entries"].as_array().unwrap().len(), 1);
+
+    // undo: restores the files from the trash.
+    let out = fx.run(&["undo", &run_id, "--json"]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    assert_eq!(json(&out)["restored_count"], 1);
+    assert_eq!(
+        std::fs::read(fx.target.join("data.bin")).unwrap().len(),
+        64 * 1024
+    );
+    assert_eq!(
+        std::fs::read(fx.target.join("sub/more.bin")).unwrap().len(),
+        1024
+    );
+
+    // A second round (new plan, new approval), then purge with retention 0
+    // frees what the trash holds.
+    assert_eq!(fx.run(&["agent", "scan"]).status.code(), Some(0));
+    let plan = json(&fx.run(&["agent", "plan"]));
+    let hash = plan["plan_hash"].as_str().unwrap().to_owned();
+    let code = plan["confirmation_code"].as_str().unwrap().to_owned();
+    let (exit, seen) = fx.approve_on_pty(&hash, &code);
+    assert_eq!(exit, 0, "{seen}");
+    let out = fx.run(&["agent", "apply", "--plan", &hash]);
+    assert_eq!(out.status.code(), Some(0));
+    assert!(!fx.target.exists());
+
+    std::fs::write(
+        fx.home.join("no-config.toml"),
+        "[purge]\nretention_hours = 0\n",
+    )
+    .unwrap();
+    let out = fx.run(&["purge", "--json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let purge = json(&out);
+    assert!(purge["purged_items"].as_u64().unwrap() >= 1, "{purge}");
+    assert!(
+        purge["freed_bytes"].as_u64().unwrap() >= 64 * 1024,
+        "{purge}"
+    );
+}

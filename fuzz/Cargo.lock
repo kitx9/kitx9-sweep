@@ -125,7 +125,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "kit9-sweep-core"
+name = "kitx9-sweep-core"
 version = "0.0.1"
 dependencies = [
  "blake3",
@@ -137,20 +137,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "kit9-sweep-fuzz"
+name = "kitx9-sweep-fuzz"
 version = "0.0.0"
 dependencies = [
- "kit9-sweep-core",
- "kit9-sweep-rules",
+ "kitx9-sweep-core",
+ "kitx9-sweep-rules",
  "libfuzzer-sys",
  "serde_json",
 ]
 
 [[package]]
-name = "kit9-sweep-rules"
+name = "kitx9-sweep-rules"
 version = "0.0.1"
 dependencies = [
- "kit9-sweep-core",
+ "kitx9-sweep-core",
  "serde",
  "thiserror",
  "toml",

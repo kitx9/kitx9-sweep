@@ -12,7 +12,7 @@ accounts on three operating systems.
 
 ## Decision
 
-Ship one binary, `kit9-sweep`, that runs as the invoking user and exits when
+Ship one binary, `kitx9-sweep`, that runs as the invoking user and exits when
 done:
 
 * human commands, the `agent …` subset, `mcp`, `tui` and `policy run` are all

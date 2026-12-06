@@ -1,6 +1,6 @@
 # Architecture
 
-kit9-sweep is a disk cleaner built for AI agents and humans alike. One Rust
+kitx9-sweep is a disk cleaner built for AI agents and humans alike. One Rust
 engine does all scanning, planning, approval and execution; every surface is
 a thin shell around it and gives the same result for the same input.
 
@@ -9,27 +9,27 @@ a thin shell around it and gives the same result for the same input.
 Dependencies point inward only (see [ADR 0001](adr/0001-layering.md)).
 
 ```text
-  entry points     kit9-sweep-cli (bin)      kit9-sweep-mcp      apps/desktop (later)
+  entry points     kitx9-sweep-cli (bin)      kitx9-sweep-mcp      apps/desktop (later)
                           │                        │                    │
                           └──────────────┬─────────┴────────────────────┘
                                          ▼
-  adapters         kit9-sweep-platform ──► kit9-sweep-engine    use cases + port traits
+  adapters         kitx9-sweep-platform ──► kitx9-sweep-engine    use cases + port traits
                    (macos/ windows/ linux/)        │
                                                    ▼
-  pure data                                kit9-sweep-rules     rule TOML + protected list
+  pure data                                kitx9-sweep-rules     rule TOML + protected list
                                                    │
                                                    ▼
-                                           kit9-sweep-core      domain + JSON types, i18n
+                                           kitx9-sweep-core      domain + JSON types, i18n
 ```
 
 | Crate | Role | I/O |
 |---|---|---|
-| `kit9-sweep-core` | Domain types (`Item`, `Risk`, `Category`, `RuleId`, `Plan`, `PlanHash`, `Approval`, `Run`), JSON output types with `serde` + `schemars`, exit codes, error codes, message catalogs | none |
-| `kit9-sweep-rules` | Rule file format, embedded rules, path templates, the hard protected list | none |
-| `kit9-sweep-engine` | Use cases (`scan`, `plan`, `approve`, `apply`, `undo`, `purge`, `policy`) and the port traits; in-memory fakes behind the `testing` feature | only through ports |
-| `kit9-sweep-platform` | Adapters implementing the ports, one module per OS, one file per port per OS | yes |
-| `kit9-sweep-mcp` | MCP server on stdio (agent subset) | stdio |
-| `kit9-sweep-cli` | The `kit9-sweep` binary: human commands, `agent …`, `policy run`, TUI (feature `tui`) | yes |
+| `kitx9-sweep-core` | Domain types (`Item`, `Risk`, `Category`, `RuleId`, `Plan`, `PlanHash`, `Approval`, `Run`), JSON output types with `serde` + `schemars`, exit codes, error codes, message catalogs | none |
+| `kitx9-sweep-rules` | Rule file format, embedded rules, path templates, the hard protected list | none |
+| `kitx9-sweep-engine` | Use cases (`scan`, `plan`, `approve`, `apply`, `undo`, `purge`, `policy`) and the port traits; in-memory fakes behind the `testing` feature | only through ports |
+| `kitx9-sweep-platform` | Adapters implementing the ports, one module per OS, one file per port per OS | yes |
+| `kitx9-sweep-mcp` | MCP server on stdio (agent subset) | stdio |
+| `kitx9-sweep-cli` | The `kitx9-sweep` binary: human commands, `agent …`, `policy run`, TUI (feature `tui`) | yes |
 
 ## Ports
 
@@ -45,7 +45,7 @@ Dependencies point inward only (see [ADR 0001](adr/0001-layering.md)).
 | `Clock` | Wall-clock time | common | common | common |
 | `ToolRunner` | A tool's own cleanup and path-query commands, no shell | common | common | common |
 
-Port contracts (in `crates/kit9-sweep-engine/src/ports/`) are the source of
+Port contracts (in `crates/kitx9-sweep-engine/src/ports/`) are the source of
 truth. The most important one: **no adapter ever follows a symlink, junction
 or reparse point**, neither while scanning nor while acting.
 
@@ -60,7 +60,7 @@ cannot approve by construction.
   `{temp}`, and on Windows `{app_data}`, `{local_app_data}`).
 * Rules declare paths per OS: `paths.macos`, `paths.windows`, `paths.linux`.
   Templates always use `/`; expansion joins components natively.
-* OS code lives only in `kit9-sweep-platform/src/{macos,windows,linux}/`,
+* OS code lives only in `kitx9-sweep-platform/src/{macos,windows,linux}/`,
   selected with `cfg(target_os)`. Other targets fail with `compile_error!`.
 * CI checks all three OSes ([workflow](../.github/workflows/ci.yml)); locally,
   `just check-all-targets` cross-checks Windows and Linux from any host.
@@ -94,13 +94,13 @@ scan ──► plan (plan.json + plan_hash) ──► approve ──► apply --
 
 ## State
 
-Per-user state directory (`kit9_sweep_platform::state_dir()`):
+Per-user state directory (`kitx9_sweep_platform::state_dir()`):
 
 | OS | Location |
 |---|---|
-| macOS | `~/Library/Application Support/kit9-sweep/` |
-| Windows | `%LOCALAPPDATA%\kit9-sweep\` |
-| Linux | `$XDG_STATE_HOME/kit9-sweep/` (default `~/.local/state/kit9-sweep/`) |
+| macOS | `~/Library/Application Support/kitx9-sweep/` |
+| Windows | `%LOCALAPPDATA%\kitx9-sweep\` |
+| Linux | `$XDG_STATE_HOME/kitx9-sweep/` (default `~/.local/state/kitx9-sweep/`) |
 
 It holds `plans/`, `approvals/`, `runs/` and `audit.jsonl`, and is itself on
 the protected list. The CLI, MCP server and desktop app share it, so a plan an
@@ -108,7 +108,7 @@ agent creates is visible to every approval surface at once.
 
 ## Exit codes
 
-Defined once in `kit9_sweep_core::ExitCode`:
+Defined once in `kitx9_sweep_core::ExitCode`:
 
 | Code | Meaning |
 |---|---|
@@ -119,5 +119,5 @@ Defined once in `kit9_sweep_core::ExitCode`:
 | 75 | Waiting for human approval; retry later (`EX_TEMPFAIL`) |
 | 77 | Missing permission, usually Full Disk Access (`EX_NOPERM`) |
 
-Every failure prints a `kit9-sweep/error@1` JSON document on stdout with a
+Every failure prints a `kitx9-sweep/error@1` JSON document on stdout with a
 stable `code` and a localized `message`.

@@ -2,7 +2,7 @@
 
 ## What we protect against
 
-kit9-sweep defends against **mistakes**, by humans, scripts and AI agents:
+kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 
 * deleting data the user cannot get back (credentials, cookies, keys,
   browser profiles, `.env` files);
@@ -14,13 +14,13 @@ kit9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 
 ## What we do not protect against
 
-* **A deliberately hostile agent or user with a full shell.** kit9-sweep has
+* **A deliberately hostile agent or user with a full shell.** kitx9-sweep has
   no daemon and runs as the user, so there is no privilege boundary between
   an agent and the human it works for. An agent with a shell can fake a TTY,
   edit the state directory or simply call `rm`. This is an accepted risk; the
   mitigations below limit the damage of *mistakes*, and the trash, `undo` and
   the protected list limit the damage of the rest.
-* Malware, system hardening, root-owned files. kit9-sweep never runs as root
+* Malware, system hardening, root-owned files. kitx9-sweep never runs as root
   or admin.
 
 ## Assets
@@ -39,7 +39,7 @@ kit9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 2. **Approval needs a human surface.** `approve` requires a TTY *and* typing
    a 4-character code derived from the hash, so `yes |` or a careless command
    cannot approve. The TUI and desktop app approve by direct interaction.
-   `kit9-sweep agent …` and the MCP server have no approval path, and their
+   `kitx9-sweep agent …` and the MCP server have no approval path, and their
    code never receives an `Approver`.
 3. **Exit 75** tells an agent to wait for a human instead of retrying in a
    tight loop or looking for workarounds.
@@ -51,7 +51,7 @@ kit9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 6. **Audit first.** An audit record is written durably before each
    destructive step; if the write fails, nothing happens.
 7. **Trash first.** Items go to the OS trash and can be restored with
-   `undo`. `purge` deletes only items kit9-sweep trashed itself, after a
+   `undo`. `purge` deletes only items kitx9-sweep trashed itself, after a
    retention period (72 hours by default). Immediate purge is human-only.
 8. **Policies are approved by hash.** Editing `policy.toml` invalidates the
    approval; the next unattended run exits 75. Policies never touch

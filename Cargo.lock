@@ -245,15 +245,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
-name = "kit9-sweep-cli"
+name = "kitx9-sweep-cli"
 version = "0.0.1"
 dependencies = [
  "clap",
- "kit9-sweep-core",
- "kit9-sweep-engine",
- "kit9-sweep-mcp",
- "kit9-sweep-platform",
- "kit9-sweep-rules",
+ "kitx9-sweep-core",
+ "kitx9-sweep-engine",
+ "kitx9-sweep-mcp",
+ "kitx9-sweep-platform",
+ "kitx9-sweep-rules",
  "portable-pty",
  "serde",
  "serde_json",
@@ -261,7 +261,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "kit9-sweep-core"
+name = "kitx9-sweep-core"
 version = "0.0.1"
 dependencies = [
  "blake3",
@@ -273,31 +273,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "kit9-sweep-engine"
+name = "kitx9-sweep-engine"
 version = "0.0.1"
 dependencies = [
- "kit9-sweep-core",
- "kit9-sweep-engine",
- "kit9-sweep-rules",
+ "kitx9-sweep-core",
+ "kitx9-sweep-engine",
+ "kitx9-sweep-rules",
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "kit9-sweep-mcp"
+name = "kitx9-sweep-mcp"
 version = "0.0.1"
 dependencies = [
- "kit9-sweep-core",
- "kit9-sweep-engine",
+ "kitx9-sweep-core",
+ "kitx9-sweep-engine",
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "kit9-sweep-platform"
+name = "kitx9-sweep-platform"
 version = "0.0.1"
 dependencies = [
- "kit9-sweep-core",
- "kit9-sweep-engine",
- "kit9-sweep-rules",
+ "kitx9-sweep-core",
+ "kitx9-sweep-engine",
+ "kitx9-sweep-rules",
  "libc",
  "objc2",
  "objc2-foundation",
@@ -308,10 +308,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "kit9-sweep-rules"
+name = "kitx9-sweep-rules"
 version = "0.0.1"
 dependencies = [
- "kit9-sweep-core",
+ "kitx9-sweep-core",
  "serde",
  "thiserror 2.0.21",
  "toml",
@@ -891,8 +891,8 @@ name = "xtask"
 version = "0.0.1"
 dependencies = [
  "clap",
- "kit9-sweep-cli",
- "kit9-sweep-core",
+ "kitx9-sweep-cli",
+ "kitx9-sweep-core",
  "serde",
  "serde_json",
 ]

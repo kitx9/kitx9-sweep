@@ -1,4 +1,4 @@
-<h1 align="center">kit9-sweep</h1>
+<h1 align="center">kitx9-sweep</h1>
 
 <p align="center">
   A disk cleaner for macOS, Windows and Linux that coding agents can drive, and only a human can approve.<br>
@@ -18,21 +18,21 @@
 ---
 
 <p align="center">
-  <img alt="kit9-sweep scan: cleanable items grouped by tool, with risk, size and why each one is or is not selected" src=".github/assets/scan.png" width="800">
+  <img alt="kitx9-sweep scan: cleanable items grouped by tool, with risk, size and why each one is or is not selected" src=".github/assets/scan.png" width="800">
 </p>
 
 ## Quick start
 
 There are no release builds yet; build from source (Rust 1.85+, see [Build from source](#build-from-source)).
 
-1. **Check the machine**: `kit9-sweep doctor` reports permissions (Full Disk Access on macOS), local snapshots,
+1. **Check the machine**: `kitx9-sweep doctor` reports permissions (Full Disk Access on macOS), local snapshots,
    the state directory and free space.
-2. **Scan** (read-only): `kit9-sweep scan` lists what can be cleaned, grouped by tool, with its risk and size.
-3. **Plan**: `kit9-sweep plan` picks the selected items, says why each is there and what it costs you to lose it,
+2. **Scan** (read-only): `kitx9-sweep scan` lists what can be cleaned, grouped by tool, with its risk and size.
+3. **Plan**: `kitx9-sweep plan` picks the selected items, says why each is there and what it costs you to lose it,
    and prints a confirmation code.
-4. **Approve** in your own terminal: `kit9-sweep approve <plan hash>`, then type the code.
-5. **Apply**: `kit9-sweep apply --plan <plan file>` moves the items to the OS trash.
-6. **Undo or purge**: `kit9-sweep undo <run id>` puts everything back; `kit9-sweep purge` empties what this tool
+4. **Approve** in your own terminal: `kitx9-sweep approve <plan hash>`, then type the code.
+5. **Apply**: `kitx9-sweep apply --plan <plan file>` moves the items to the OS trash.
+6. **Undo or purge**: `kitx9-sweep undo <run id>` puts everything back; `kitx9-sweep purge` empties what this tool
    trashed once it is old enough.
 
 ## How it works
@@ -40,14 +40,14 @@ There are no release builds yet; build from source (Rust 1.85+, see [Build from 
 ### Plan, then a human approves
 
 <p align="center">
-  <img alt="kit9-sweep plan: each item with its reason and cost, the plan hash and the confirmation code" src=".github/assets/plan.png" width="800">
+  <img alt="kitx9-sweep plan: each item with its reason and cost, the plan hash and the confirmation code" src=".github/assets/plan.png" width="800">
 </p>
 
 A plan is a fixed list of paths, hashed with BLAKE3. Approval binds to that hash: change one item and the old
 approval no longer applies. Approving needs a terminal and the code typed by hand.
 
 <p align="center">
-  <img alt="kit9-sweep approve: the plan is shown again and the code must be typed to approve it" src=".github/assets/approve.png" width="800">
+  <img alt="kitx9-sweep approve: the plan is shown again and the code must be typed to approve it" src=".github/assets/approve.png" width="800">
 </p>
 
 ### Trash first, undo always
@@ -56,7 +56,7 @@ approval no longer applies. Approving needs a terminal and the code typed by han
 audit log before each move. Trashed bytes are reported as *pending*, not freed, until `purge`.
 
 <p align="center">
-  <img alt="kit9-sweep apply, runs and undo: 842 MiB moved to the trash, then all six items restored" src=".github/assets/apply-undo.png" width="800">
+  <img alt="kitx9-sweep apply, runs and undo: 842 MiB moved to the trash, then all six items restored" src=".github/assets/apply-undo.png" width="800">
 </p>
 
 ### Honest numbers, hard limits
@@ -71,16 +71,16 @@ audit log before each move. Trashed bytes are reported as *pending*, not freed, 
 - Symlinks, junctions and reparse points are never followed.
 
 <p align="center">
-  <img alt="kit9-sweep doctor: Full Disk Access, local snapshots, state directory and free space" src=".github/assets/doctor.png" width="800">
+  <img alt="kitx9-sweep doctor: Full Disk Access, local snapshots, state directory and free space" src=".github/assets/doctor.png" width="800">
 </p>
 
 ## For agents
 
-`kit9-sweep agent …` always speaks JSON and has no way to approve. When a plan is not approved yet, `agent apply`
+`kitx9-sweep agent …` always speaks JSON and has no way to approve. When a plan is not approved yet, `agent apply`
 stops with exit code **75** and says what the human must run:
 
 <p align="center">
-  <img alt="kit9-sweep agent apply on an unapproved plan: JSON pending_approval and exit code 75" src=".github/assets/agent-pending.png" width="800">
+  <img alt="kitx9-sweep agent apply on an unapproved plan: JSON pending_approval and exit code 75" src=".github/assets/agent-pending.png" width="800">
 </p>
 
 | Exit code | Meaning |
@@ -92,13 +92,13 @@ stops with exit code **75** and says what the human must run:
 | 75 | Waiting for human approval |
 | 77 | A permission is missing (see `doctor`) |
 
-JSON output is versioned (`kit9-sweep/scan@1`, `kit9-sweep/item@1`…) with schemas in
+JSON output is versioned (`kitx9-sweep/scan@1`, `kitx9-sweep/item@1`…) with schemas in
 [docs/reference/schemas](docs/reference/schemas) and the command list in [docs/reference/cli.json](docs/reference/cli.json).
 Field names and codes stay in English whatever the language; text fields follow `--lang`.
 
 ## What it cleans
 
-48 rules in [crates/kit9-sweep-rules/rules](crates/kit9-sweep-rules/rules), each with paths per OS, a risk, a reason and a
+48 rules in [crates/kitx9-sweep-rules/rules](crates/kitx9-sweep-rules/rules), each with paths per OS, a risk, a reason and a
 cost:
 
 | Group | Examples |
@@ -120,7 +120,7 @@ Early development (0.0.1). Working on macOS, Windows and Linux: `scan`, `plan`, 
 `runs`, `undo`, `purge`, `doctor`, and `agent scan|plan|apply`. Not yet: the MCP server, `policy`, `emergency`,
 `tui`, `agent status` and a desktop app; these print a `not_implemented` JSON error.
 
-The interface speaks English and Vietnamese (`--lang en|vi`, or `KIT9_SWEEP_LANG`; default English). The Vietnamese
+The interface speaks English and Vietnamese (`--lang en|vi`, or `KITX9_SWEEP_LANG`; default English). The Vietnamese
 catalog is still being translated.
 
 ## Build from source
@@ -128,8 +128,8 @@ catalog is still being translated.
 Requires Rust 1.85 or later. [`just`](https://just.systems) is optional.
 
 ```sh
-cargo build --release -p kit9-sweep-cli
-./target/release/kit9-sweep --help
+cargo build --release -p kitx9-sweep-cli
+./target/release/kitx9-sweep --help
 ```
 
 ## Verify

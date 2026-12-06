@@ -1,0 +1,337 @@
+//! `approve`: record a human approval for exactly one plan hash, and
+//! [`Engine::require_approval`], the check `apply` runs before acting.
+//!
+//! Only human surfaces call [`Engine::approve`]: it needs an [`Approver`],
+//! which agent surfaces (`kitx9-sweep agent …`, MCP) never construct.
+
+use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
+use kitx9_sweep_core::{Approval, PendingApproval, Plan, PlanHash, Timestamp};
+
+use crate::ports::{ApprovalDecision, Approver};
+use crate::{Engine, EngineError};
+
+impl Engine {
+    /// Approves the stored plan `hash`. The stored plan must still match the
+    /// hash it is filed under; see [`Engine::approve_plan`] for the rest.
+    pub fn approve(
+        &self,
+        hash: &PlanHash,
+        approver: &dyn Approver,
+    ) -> Result<Approval, EngineError> {
+        let plan = self.ports().state.load_plan(hash)?;
+        if &plan.plan_hash != hash {
+            return Err(EngineError::PlanHashMismatch);
+        }
+        self.approve_plan(&plan, approver)
+    }
+
+    /// Approves `plan`, e.g. one read from a plan file.
+    ///
+    /// Refuses a plan whose content does not match its `plan_hash` and an
+    /// expired plan, before the approver is asked. On approval it stores the
+    /// plan (so `apply` can find it by hash), writes the audit record, then
+    /// stores the [`Approval`]. The record covers only `plan.plan_hash` and
+    /// never outlives the plan.
+    pub fn approve_plan(
+        &self,
+        plan: &Plan,
+        approver: &dyn Approver,
+    ) -> Result<Approval, EngineError> {
+        if !plan.verify_hash() {
+            return Err(EngineError::PlanHashMismatch);
+        }
+        let now = self.ports().clock.now();
+        if plan.is_expired(now) {
+            return Err(EngineError::PlanExpired);
+        }
+        let given = match approver.request(plan, now)? {
+            ApprovalDecision::Approved(a) => a,
+            ApprovalDecision::Denied => return Err(EngineError::ApprovalDenied),
+        };
+        // Never trust the approver's record blindly: it must be for this
+        // exact hash, and it is re-stamped with the engine's clock.
+        if given.plan_hash != plan.plan_hash {
+            return Err(EngineError::ApprovalDenied);
+        }
+        let expires_at = given.expires_at.min(plan.expires_at);
+        if expires_at <= now {
+            return Err(EngineError::PlanExpired);
+        }
+        let approval = Approval::new(plan.plan_hash.clone(), given.by, now, expires_at);
+
+        let state = &self.ports().state;
+        state.save_plan(plan)?;
+        self.ports()
+            .audit
+            .append(&AuditRecord {
+                at: now,
+                event: AuditEvent::PlanApproved {
+                    plan_hash: approval.plan_hash.clone(),
+                    by: approval.by.clone(),
+                },
+            })
+            .map_err(|e| EngineError::AuditUnavailable(e.to_string()))?;
+        state.save_approval(&approval)?;
+        Ok(approval)
+    }
+
+    /// Returns the approval that lets `plan` run at `now`, or the
+    /// [`PendingApproval`] body `apply` prints with exit 75.
+    ///
+    /// Fails closed: a plan whose content does not match its hash, an expired
+    /// plan, a missing or unreadable approval, or one for another hash or past
+    /// its expiry all yield `PendingApproval`. Callers that want a precise
+    /// error for tampered or expired plans check those first.
+    pub fn require_approval(
+        &self,
+        plan: &Plan,
+        now: Timestamp,
+    ) -> Result<Approval, PendingApproval> {
+        let pending = || PendingApproval::new(plan.plan_hash.clone());
+        if !plan.verify_hash() || plan.is_expired(now) {
+            return Err(pending());
+        }
+        match self.ports().state.load_approval(&plan.plan_hash) {
+            Ok(Some(a)) if a.covers(&plan.plan_hash, now) => Ok(a),
+            _ => Err(pending()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kitx9_sweep_core::audit::AuditEvent;
+    use kitx9_sweep_core::{
+        ApprovedBy, Bytes, Category, Item, ItemId, Os, PlanAction, PlanItem, Risk, RuleId,
+    };
+
+    use super::*;
+    use crate::ports::{PortResult, StateStore};
+    use crate::testing::{FAKE_EPOCH, FakeApprover, FakeWorld};
+
+    fn plan_at(created: Timestamp, path: &str) -> Plan {
+        let item = Item {
+            id: ItemId::from_path(path),
+            path: path.to_owned(),
+            category: Category::Go,
+            risk: Risk::Regenerable,
+            rule: RuleId::new("go.build-cache").unwrap(),
+            bytes: Bytes {
+                bytes_logical: 4096,
+                bytes_reclaimable: 4096,
+                estimate: false,
+            },
+            reason_key: "rule.go.build-cache.reason".into(),
+            cost_key: None,
+            held_by: vec![],
+            identity: None,
+            selected: true,
+        };
+        Plan::new(
+            Os::Linux,
+            created,
+            vec![PlanItem {
+                item,
+                action: PlanAction::Trash,
+            }],
+        )
+    }
+
+    fn plan() -> Plan {
+        plan_at(FAKE_EPOCH, "/home/u/.cache/go-build")
+    }
+
+    fn approved_events(w: &FakeWorld) -> usize {
+        w.audit
+            .records()
+            .iter()
+            .filter(|r| matches!(r.event, AuditEvent::PlanApproved { .. }))
+            .count()
+    }
+
+    #[test]
+    fn approves_a_stored_plan_by_hash() {
+        let w = FakeWorld::new();
+        let p = plan();
+        w.state.save_plan(&p).unwrap();
+        let approver = FakeApprover::approving(ApprovedBy::Tty);
+        let a = w.engine.approve(&p.plan_hash, &approver).unwrap();
+        assert_eq!(a.plan_hash, p.plan_hash);
+        assert_eq!(a.by, ApprovedBy::Tty);
+        assert_eq!(a.at, FAKE_EPOCH);
+        assert!(
+            a.expires_at <= p.expires_at,
+            "approval never outlives the plan"
+        );
+        assert_eq!(w.state.load_approval(&p.plan_hash).unwrap(), Some(a));
+        assert_eq!(approved_events(&w), 1);
+        assert_eq!(approver.requests(), 1);
+    }
+
+    #[test]
+    fn approving_a_plan_file_stores_the_plan() {
+        let w = FakeWorld::new();
+        let p = plan();
+        let a = w
+            .engine
+            .approve_plan(&p, &FakeApprover::approving(ApprovedBy::Tty))
+            .unwrap();
+        assert_eq!(w.state.load_plan(&p.plan_hash).unwrap(), p);
+        assert!(w.engine.require_approval(&p, FAKE_EPOCH).is_ok());
+        assert_eq!(a.plan_hash, p.plan_hash);
+    }
+
+    #[test]
+    fn tampered_plan_is_refused_before_asking() {
+        let w = FakeWorld::new();
+        let mut p = plan();
+        p.items[0].item.path = "/home/u/Documents".into();
+        let approver = FakeApprover::approving(ApprovedBy::Tty);
+        let err = w.engine.approve_plan(&p, &approver).unwrap_err();
+        assert!(matches!(err, EngineError::PlanHashMismatch), "{err:?}");
+        assert_eq!(approver.requests(), 0);
+        assert_eq!(w.state.load_approval(&p.plan_hash).unwrap(), None);
+        assert_eq!(approved_events(&w), 0);
+    }
+
+    #[test]
+    fn stored_plan_filed_under_another_hash_is_refused() {
+        let w = FakeWorld::new();
+        let p = plan();
+        w.state.save_plan(&p).unwrap();
+        let other = plan_at(FAKE_EPOCH, "/home/u/.cache/other");
+        // The store returns a valid plan, but not the one that was asked for.
+        struct Swapped(Plan);
+        impl StateStore for Swapped {
+            fn state_dir(&self) -> std::path::PathBuf {
+                "/s".into()
+            }
+            fn save_plan(&self, _: &Plan) -> PortResult<()> {
+                Ok(())
+            }
+            fn load_plan(&self, _: &PlanHash) -> PortResult<Plan> {
+                Ok(self.0.clone())
+            }
+            fn list_plans(&self) -> PortResult<Vec<PlanHash>> {
+                Ok(vec![])
+            }
+            fn save_scan(&self, _: &kitx9_sweep_core::ScanRecord) -> PortResult<()> {
+                Ok(())
+            }
+            fn load_latest_scan(&self) -> PortResult<Option<kitx9_sweep_core::ScanRecord>> {
+                Ok(None)
+            }
+            fn save_approval(&self, _: &Approval) -> PortResult<()> {
+                panic!("must not save")
+            }
+            fn load_approval(&self, _: &PlanHash) -> PortResult<Option<Approval>> {
+                Ok(None)
+            }
+            fn save_run(&self, _: &kitx9_sweep_core::Run) -> PortResult<()> {
+                Ok(())
+            }
+            fn load_run(&self, id: &kitx9_sweep_core::RunId) -> PortResult<kitx9_sweep_core::Run> {
+                Err(crate::PortError::NotFound(id.to_string()))
+            }
+            fn list_runs(&self) -> PortResult<Vec<kitx9_sweep_core::RunId>> {
+                Ok(vec![])
+            }
+        }
+        let mut ports = w.engine.ports().clone();
+        ports.state = std::sync::Arc::new(Swapped(other));
+        let engine = Engine::new(ports, w.engine.rules().clone(), w.engine.vars().clone());
+        let err = engine
+            .approve(&p.plan_hash, &FakeApprover::approving(ApprovedBy::Tty))
+            .unwrap_err();
+        assert!(matches!(err, EngineError::PlanHashMismatch), "{err:?}");
+    }
+
+    #[test]
+    fn expired_plan_is_refused() {
+        let w = FakeWorld::new();
+        let p = plan_at(FAKE_EPOCH.plus_hours(-25), "/home/u/.cache/go-build");
+        let approver = FakeApprover::approving(ApprovedBy::Tty);
+        let err = w.engine.approve_plan(&p, &approver).unwrap_err();
+        assert!(matches!(err, EngineError::PlanExpired), "{err:?}");
+        assert_eq!(approver.requests(), 0);
+        assert_eq!(w.state.load_approval(&p.plan_hash).unwrap(), None);
+    }
+
+    #[test]
+    fn denial_writes_nothing() {
+        let w = FakeWorld::new();
+        let p = plan();
+        let err = w
+            .engine
+            .approve_plan(&p, &FakeApprover::denying())
+            .unwrap_err();
+        assert!(matches!(err, EngineError::ApprovalDenied), "{err:?}");
+        assert_eq!(err.exit_code().code(), 1);
+        assert_eq!(w.state.load_approval(&p.plan_hash).unwrap(), None);
+        assert_eq!(approved_events(&w), 0);
+    }
+
+    #[test]
+    fn approver_record_for_another_hash_is_rejected() {
+        struct Wrong;
+        impl Approver for Wrong {
+            fn request(&self, _: &Plan, now: Timestamp) -> PortResult<ApprovalDecision> {
+                Ok(ApprovalDecision::Approved(Approval::new(
+                    PlanHash("f".repeat(64)),
+                    ApprovedBy::Tty,
+                    now,
+                    now.plus_hours(1),
+                )))
+            }
+        }
+        let w = FakeWorld::new();
+        let p = plan();
+        let err = w.engine.approve_plan(&p, &Wrong).unwrap_err();
+        assert!(matches!(err, EngineError::ApprovalDenied), "{err:?}");
+        assert_eq!(w.state.load_approval(&p.plan_hash).unwrap(), None);
+    }
+
+    #[test]
+    fn approval_covers_only_its_exact_hash() {
+        let w = FakeWorld::new();
+        let p = plan();
+        let q = plan_at(FAKE_EPOCH, "/home/u/.cache/other");
+        assert_ne!(p.plan_hash, q.plan_hash);
+        w.engine
+            .approve_plan(&p, &FakeApprover::approving(ApprovedBy::Tty))
+            .unwrap();
+        assert!(w.engine.require_approval(&p, FAKE_EPOCH).is_ok());
+
+        let pending = w.engine.require_approval(&q, FAKE_EPOCH).unwrap_err();
+        assert_eq!(pending.plan_hash, q.plan_hash);
+        assert_eq!(pending.code, "pending_approval");
+        assert_eq!(pending.confirmation_code, q.plan_hash.confirmation_code());
+        assert_eq!(pending.how, format!("kitx9-sweep approve {}", q.plan_hash));
+        let err: EngineError = pending.into();
+        assert_eq!(err.exit_code().code(), 75);
+
+        // Editing the approved plan while keeping its hash field does not
+        // inherit the approval.
+        let mut edited = p.clone();
+        edited.items[0].item.path = "/home/u/Documents".into();
+        assert!(w.engine.require_approval(&edited, FAKE_EPOCH).is_err());
+    }
+
+    #[test]
+    fn require_approval_is_pending_without_or_after_expiry() {
+        let w = FakeWorld::new();
+        let p = plan();
+        assert!(w.engine.require_approval(&p, FAKE_EPOCH).is_err());
+        let a = w
+            .engine
+            .approve_plan(&p, &FakeApprover::approving(ApprovedBy::Tty))
+            .unwrap();
+        assert!(
+            w.engine
+                .require_approval(&p, a.expires_at.plus_ms(-1))
+                .is_ok()
+        );
+        assert!(w.engine.require_approval(&p, a.expires_at).is_err());
+        assert!(w.engine.require_approval(&p, p.expires_at).is_err());
+    }
+}

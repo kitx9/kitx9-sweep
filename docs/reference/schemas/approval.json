@@ -28,7 +28,7 @@
   ],
   "$defs": {
     "ApprovedBy": {
-      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kit9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
+      "description": "The channel that produced an approval. Serialized as a string:\n`tty`, `tui`, `gui` or `policy:<policy_hash>`.\n\nAgent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:\nthey cannot approve.",
       "type": "string"
     },
     "PlanHash": {
