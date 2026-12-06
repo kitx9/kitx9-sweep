@@ -7,6 +7,7 @@ Status: partly done · Priority: P2
 * `CODE_OF_CONDUCT.md`, `TRADEMARKS.md`, `.editorconfig`
 * `.github/ISSUE_TEMPLATE/` (bug report, feature request, config) and `.github/pull_request_template.md`
 * `docs/development/` and `docs/releases/`
+* `scripts/`: install (sh and PowerShell), demo home, screenshots, English-only text check (`just check-text`, part of `just ci`)
 
 ## Still to do
 
