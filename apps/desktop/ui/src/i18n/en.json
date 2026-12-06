@@ -7,7 +7,8 @@
       "approve": "Approve",
       "runs": "Runs",
       "home": "Home",
-      "doctor": "Doctor"
+      "doctor": "Doctor",
+      "settings": "Settings"
     },
     "navLabel": "Main navigation",
     "navGroups": {
@@ -97,6 +98,16 @@
       "items_one": "{n} item",
       "items_other": "{n} items",
       "pending": "{size} pending in trash"
+    },
+    "autoApprove": {
+      "label": "Auto-approve",
+      "on": "On",
+      "off": "Off",
+      "expired": "Expired",
+      "invalid": "Unreadable",
+      "hintOn": "Safe plans run without a code.",
+      "hintOff": "Every plan waits for your code.",
+      "action": "Settings"
     }
   },
   "doctor": {
@@ -267,7 +278,8 @@
     "attemptsLeft_other": "{left} attempts left",
     "lockedTitle": "This plan is locked",
     "lockedNext": "Restart the app to try again, or create a new plan. Nothing was changed on your disk.",
-    "applyWhat": "Apply moves each item to the trash, so you can undo it from Runs. Items marked as not undoable are removed for good."
+    "applyWhat": "Apply moves each item to the trash, so you can undo it from Runs. Items marked as not undoable are removed for good.",
+    "policyGapsTitle": "Auto-approve is on, but this plan still needs your code"
   },
   "runs": {
     "title": "Runs",
@@ -376,7 +388,10 @@
       "undoable": "Runs you can still undo",
       "undoableHint_one": "of {total} run",
       "undoableHint_other": "of {total} runs"
-    }
+    },
+    "autoBadge": "auto",
+    "autoBadgeTitle": "Approved by the auto-approve policy",
+    "approvedByPolicy": "Approved by policy"
   },
   "plan": {
     "title": "Plan",
@@ -431,5 +446,66 @@
     "goToScan": "Go to Scan",
     "viewRun": "View in Runs",
     "expiredNotice": "This plan has expired and can no longer be approved. A new plan is needed: create one from Scan."
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Choose how much kitx9-sweep may do without asking.",
+    "loading": "Loading settings…",
+    "errorTitle": "Could not load the settings",
+    "retry": "Retry",
+    "autoApprove": {
+      "title": "Auto-approve",
+      "subtitle": "Let safe cleanups run without typing a code each time.",
+      "switchLabel": "Auto-approve",
+      "state": {
+        "off": "Off",
+        "on": "On",
+        "expired": "Expired",
+        "invalid": "Unreadable"
+      },
+      "loadFailed": "Could not load the auto-approve settings.",
+      "failed": "Could not change auto-approve.",
+      "userData": {
+        "label": "Allow user data items",
+        "hint": "Items such as old downloads. Off by default: these always ask."
+      },
+      "native": {
+        "label": "Allow cleanup commands that cannot be undone",
+        "hint": "Items cleaned by a tool's own command, not moved to the trash. Off by default."
+      },
+      "size": {
+        "label": "Largest cleanup per run",
+        "hint": "A bigger plan still asks for a code.",
+        "none": "No limit"
+      },
+      "expiry": {
+        "label": "Turns itself off",
+        "hint": "After this time every plan asks again.",
+        "never": "Never",
+        "until": "Keep: until {when}",
+        "days_one": "After {n} day",
+        "days_other": "After {n} days"
+      },
+      "code": {
+        "shown": "Confirmation code for these settings",
+        "help": "Type the code above into the boxes below to confirm you want these limits. Pasting is disabled.",
+        "submit": "Turn on",
+        "submitting": "Turning on…",
+        "cancel": "Cancel",
+        "locked": "Too many wrong codes. Turning on or widening auto-approve is locked until the app restarts.",
+        "lockedTitle": "Auto-approve is locked",
+        "lockedNext": "Restart the app to try again. Nothing was changed."
+      },
+      "explain": {
+        "doesTitle": "What it does",
+        "does": "When auto-approve is on, a plan made only of cache and build output that fits the limits runs when you or an agent applies it, without a code. Everything still goes to the trash first, so you can undo it from Runs, and each run is marked as approved by policy.",
+        "asksTitle": "What still asks for a code",
+        "asksUserData": "Items that hold your own files, unless you allow them above.",
+        "asksNative": "Cleanup commands that cannot be undone, unless you allow them above.",
+        "asksSize": "Plans larger than the limit above.",
+        "asksProtected": "Protected items, always.",
+        "safety": "Turning auto-approve on or giving it more room needs the code shown here. Turning it off or narrowing it applies at once."
+      }
+    }
   }
 }

@@ -121,6 +121,18 @@ function installMock(d) {
     runs: () => d.runs,
     doctor: () => d.doctor,
     overview: () => d.overview,
+    // Auto-approve starts off; the Settings scene turns it on and stops at the code.
+    get_policy: () => ({
+      state: 'off',
+      message: 'Auto-approve is off: every plan waits for a human to type its code.',
+    }),
+    propose_policy: (a) => ({
+      policy: { ...a.settings, schema: 'kitx9-sweep/policy@1', created_at: Date.now(), approved_by: 'gui' },
+      current: null,
+      widens: true,
+      code: '7C2F',
+    }),
+    policy_gaps: () => [],
     run_detail: () => d.run,
     undo: () => d.undo,
     purge: () => ({ schema: 'kitx9-sweep/purge@1', purged: [], freed: 0, skipped: [] }),
@@ -184,6 +196,18 @@ const scenes = [
     },
   },
   { name: 'doctor', url: `${base}#/doctor`, wait: '[data-testid="doctor-check"]' },
+  {
+    name: 'settings',
+    url: `${base}#/settings`,
+    wait: '[data-testid="policy-switch"]',
+    act: async (page) => {
+      await page.click('[data-testid="policy-switch"]');
+      await page.waitForSelector('[data-testid="policy-code-panel"]');
+      for (const [i, ch] of [...'7K2'].entries()) {
+        await page.fill(`[data-testid="code-input-${i}"]`, ch);
+      }
+    },
+  },
 ];
 
 try {

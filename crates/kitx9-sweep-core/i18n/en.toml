@@ -241,6 +241,7 @@ default = "default"
 
 [approve]
 gui_locked = "Too many wrong codes. This plan is locked until the app restarts."
+gui_policy_locked = "Too many wrong codes. Turning on or widening auto-approve is locked until the app restarts."
 title = "Plan {hash}"
 expires = "The plan expires in {duration}."
 item = "  {size}  {risk}  {path}  ({action})"

@@ -7,14 +7,14 @@ use kitx9_sweep_core::i18n::{LangSource, text};
 
 use crate::lang::{DesktopSettings, SharedLang};
 use kitx9_sweep_core::output::{
-    DoctorView, ErrorView, Excluded, ExplainView, OverviewView, PlanView, PurgeReportView,
-    RunDetailView, RunsView, ScanView, UndoReportView,
+    DoctorView, ErrorView, Excluded, ExplainView, OverviewView, PlanView, PolicyStateView,
+    PurgeReportView, RunDetailView, RunsView, ScanView, UndoReportView,
 };
 use kitx9_sweep_core::{
-    ApplyReport, Approval, ApprovedBy, ErrorCode, ItemId, Lang, PendingApproval, Plan, PlanHash,
-    RunId, Timestamp,
+    ApplyReport, Approval, ApprovedBy, ErrorCode, HumanSurface, ItemId, Lang, PendingApproval,
+    Plan, PlanHash, Policy, PolicyGapView, PolicySettings, RunId, Timestamp,
 };
-use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
+use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PolicyDecision, PortResult};
 use kitx9_sweep_engine::usecases::apply::ApplyOutcome;
 use kitx9_sweep_engine::usecases::attempts::ApprovalAttempts;
 use kitx9_sweep_engine::usecases::plan::PlanStatus;
@@ -22,7 +22,7 @@ use kitx9_sweep_engine::usecases::purge::PurgeRequest;
 use kitx9_sweep_engine::usecases::scan::ScanRequest;
 use kitx9_sweep_engine::{Config, Engine, EngineError, PortError};
 use kitx9_sweep_rules::Var;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
 fn render_desktop_plan(engine: &Engine, plan: &Plan, status: &PlanStatus, lang: Lang) -> PlanView {
@@ -101,6 +101,69 @@ impl Approver for GuiApprover {
             now,
             plan.expires_at,
         )))
+    }
+}
+
+/// What the Settings page asks the policy to allow. Times are Unix
+/// milliseconds; the page computes an expiry once and sends the same value for
+/// the preview and for the save.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct PolicySettingsInput {
+    pub enabled: bool,
+    #[serde(default)]
+    pub allow_user_data: bool,
+    #[serde(default)]
+    pub allow_native_commands: bool,
+    #[serde(default)]
+    pub max_bytes: Option<u64>,
+    #[serde(default)]
+    pub expires_at: Option<i64>,
+}
+
+impl From<PolicySettingsInput> for PolicySettings {
+    fn from(i: PolicySettingsInput) -> Self {
+        PolicySettings {
+            enabled: i.enabled,
+            expires_at: i.expires_at.map(Timestamp::from_unix_ms),
+            allow_user_data: i.allow_user_data,
+            allow_native_commands: i.allow_native_commands,
+            max_bytes: i.max_bytes,
+        }
+    }
+}
+
+/// A policy change computed but not made: the document, the one it replaces,
+/// whether it widens (so needs the code) and the 4-character code to type.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PolicyProposalView {
+    pub policy: Policy,
+    pub current: Option<Policy>,
+    pub widens: bool,
+    pub code: String,
+}
+
+/// Human GUI approver for turning on or widening auto-approve: requires the
+/// code shown by `propose_policy` for exactly this document.
+struct GuiPolicyApprover {
+    code: String,
+}
+
+impl Approver for GuiPolicyApprover {
+    fn request(&self, _plan: &Plan, _now: Timestamp) -> PortResult<ApprovalDecision> {
+        Ok(ApprovalDecision::Denied)
+    }
+
+    fn request_policy(
+        &self,
+        policy: &Policy,
+        _current: Option<&Policy>,
+        _now: Timestamp,
+    ) -> PortResult<PolicyDecision> {
+        if policy.matches_code(&self.code) {
+            Ok(PolicyDecision::Approved(policy.hash()))
+        } else {
+            Ok(PolicyDecision::Denied)
+        }
     }
 }
 
@@ -206,6 +269,83 @@ pub(crate) fn approve_inner(
         }
         Err(err) => Err(map_engine_error(lang, &err)),
     }
+}
+
+pub(crate) fn get_policy_inner(engine: &Engine, lang: Lang) -> PolicyStateView {
+    engine.policy_status().view(lang)
+}
+
+pub(crate) fn propose_policy_inner(
+    engine: &Engine,
+    lang: Lang,
+    settings: PolicySettingsInput,
+) -> Result<PolicyProposalView, ErrorView> {
+    let proposal = engine
+        .propose_policy(&settings.into(), HumanSurface::Gui)
+        .map_err(|e| map_engine_error(lang, &e))?;
+    Ok(PolicyProposalView {
+        code: proposal.policy.confirmation_code(),
+        policy: proposal.policy,
+        current: proposal.current,
+        widens: proposal.widens,
+    })
+}
+
+/// Stores the settings. Turning on or widening needs `code`; narrowing and
+/// turning off never look at it.
+pub(crate) fn set_policy_inner(
+    engine: &Engine,
+    lang: Lang,
+    attempts: &ApprovalAttempts,
+    settings: PolicySettingsInput,
+    code: &str,
+) -> Result<PolicyStateView, ErrorView> {
+    let approver = GuiPolicyApprover {
+        code: code.to_owned(),
+    };
+    match engine.set_policy_with_attempts(attempts, &settings.into(), HumanSurface::Gui, &approver)
+    {
+        Ok(_) => Ok(engine.policy_status().view(lang)),
+        Err(EngineError::ApprovalLocked) => {
+            let mut view = map_engine_error(lang, &EngineError::ApprovalLocked);
+            view.message = text(lang, "approve.gui_policy_locked");
+            Err(view)
+        }
+        Err(err) => Err(map_engine_error(lang, &err)),
+    }
+}
+
+/// Why the policy would not run this stored plan now, in `lang`; empty when it
+/// would, or when auto-approve is off (then there is nothing to explain).
+/// Read-only: it never applies anything.
+pub(crate) fn policy_gaps_inner(
+    engine: &Engine,
+    lang: Lang,
+    hash: &str,
+) -> Result<Vec<PolicyGapView>, ErrorView> {
+    let stored = engine
+        .stored_plan(&PlanHash(hash.to_owned()))
+        .map_err(|e| map_engine_error(lang, &e))?;
+    if engine.policy_status().state == kitx9_sweep_core::PolicyState::Off {
+        return Ok(Vec::new());
+    }
+    Ok(match engine.policy_coverage(&stored.plan) {
+        Ok(_) => Vec::new(),
+        Err(gaps) => gaps
+            .into_iter()
+            .map(|g| PolicyGapView::render(g, lang))
+            .collect(),
+    })
+}
+
+pub(crate) fn turn_off_policy_inner(
+    engine: &Engine,
+    lang: Lang,
+) -> Result<PolicyStateView, ErrorView> {
+    engine
+        .turn_off_policy(HumanSurface::Gui)
+        .map_err(|e| map_engine_error(lang, &e))?;
+    Ok(engine.policy_status().view(lang))
 }
 
 pub(crate) fn apply_inner(
@@ -418,6 +558,56 @@ pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyResu
         tray.refresh();
     }
     result
+}
+
+#[tauri::command]
+pub fn get_policy(state: State<'_, AppState>) -> PolicyStateView {
+    get_policy_inner(&state.engine, state.lang.get())
+}
+
+#[tauri::command]
+pub fn propose_policy(
+    state: State<'_, AppState>,
+    settings: PolicySettingsInput,
+) -> Result<PolicyProposalView, ErrorView> {
+    propose_policy_inner(&state.engine, state.lang.get(), settings)
+}
+
+#[tauri::command]
+pub async fn set_policy(
+    state: State<'_, AppState>,
+    settings: PolicySettingsInput,
+    code: String,
+) -> Result<PolicyStateView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    let attempts = state.attempts.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        set_policy_inner(&engine, lang, &attempts, settings, &code)
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?
+}
+
+#[tauri::command]
+pub async fn policy_gaps(
+    state: State<'_, AppState>,
+    hash: String,
+) -> Result<Vec<PolicyGapView>, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || policy_gaps_inner(&engine, lang, &hash))
+        .await
+        .map_err(|e| spawn_err(lang, e))?
+}
+
+#[tauri::command]
+pub async fn turn_off_policy(state: State<'_, AppState>) -> Result<PolicyStateView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || turn_off_policy_inner(&engine, lang))
+        .await
+        .map_err(|e| spawn_err(lang, e))?
 }
 
 #[tauri::command]
@@ -747,6 +937,155 @@ paths.windows = ["{home}/Downloads/archive"]
         assert_eq!(scan.totals.items, scanned.items.len() as u64);
         assert_eq!(scan.totals.bytes, scanned.totals.bytes);
         assert_eq!(overview.plans_waiting_for_approval, 0);
+    }
+
+    fn on_settings() -> PolicySettingsInput {
+        PolicySettingsInput {
+            enabled: true,
+            allow_user_data: false,
+            allow_native_commands: false,
+            max_bytes: None,
+            expires_at: None,
+        }
+    }
+
+    #[test]
+    fn policy_is_off_until_a_human_turns_it_on() {
+        let (_world, engine) = test_world();
+        let view = get_policy_inner(&engine, Lang::En);
+        assert_eq!(view.state, kitx9_sweep_core::PolicyState::Off);
+        assert!(view.policy.is_none());
+    }
+
+    #[test]
+    fn turning_on_needs_the_code_of_the_proposal_and_off_does_not() {
+        let (_world, engine) = test_world();
+        let attempts = ApprovalAttempts::default();
+        let proposal = propose_policy_inner(&engine, Lang::En, on_settings()).unwrap();
+        assert!(proposal.widens);
+        assert_eq!(proposal.code.len(), 4);
+
+        let empty = set_policy_inner(&engine, Lang::En, &attempts, on_settings(), "").unwrap_err();
+        assert_eq!(empty.code, ErrorCode::ApprovalDenied);
+        let wrong =
+            set_policy_inner(&engine, Lang::En, &attempts, on_settings(), "ZZZZ").unwrap_err();
+        assert_eq!(wrong.code, ErrorCode::ApprovalDenied);
+        assert_eq!(
+            get_policy_inner(&engine, Lang::En).state,
+            kitx9_sweep_core::PolicyState::Off
+        );
+        assert_eq!(attempts.status("policy").attempts_left, MAX_WRONG_CODES - 2);
+
+        // The code shown before is still right when the save is stamped later.
+        let view = set_policy_inner(
+            &engine,
+            Lang::En,
+            &attempts,
+            on_settings(),
+            &proposal.code.to_lowercase(),
+        )
+        .expect("turn on with the code");
+        assert_eq!(view.state, kitx9_sweep_core::PolicyState::On);
+        assert_eq!(
+            view.policy.as_ref().map(|p| p.approved_by),
+            Some(HumanSurface::Gui)
+        );
+        assert_eq!(attempts.status("policy").attempts_left, MAX_WRONG_CODES);
+
+        let off = turn_off_policy_inner(&engine, Lang::En).expect("off needs no code");
+        assert_eq!(off.state, kitx9_sweep_core::PolicyState::Off);
+    }
+
+    #[test]
+    fn a_code_for_other_settings_does_not_turn_it_on() {
+        let (_world, engine) = test_world();
+        let attempts = ApprovalAttempts::default();
+        let narrow = propose_policy_inner(&engine, Lang::En, on_settings()).unwrap();
+        let wide = PolicySettingsInput {
+            allow_user_data: true,
+            ..on_settings()
+        };
+        let err = set_policy_inner(&engine, Lang::En, &attempts, wide, &narrow.code).unwrap_err();
+        assert_eq!(err.code, ErrorCode::ApprovalDenied);
+        assert_eq!(
+            get_policy_inner(&engine, Lang::En).state,
+            kitx9_sweep_core::PolicyState::Off
+        );
+    }
+
+    #[test]
+    fn three_wrong_policy_codes_lock_widening_but_not_narrowing() {
+        let (_world, engine) = test_world();
+        let attempts = ApprovalAttempts::default();
+        let code = propose_policy_inner(&engine, Lang::En, on_settings())
+            .unwrap()
+            .code;
+        set_policy_inner(&engine, Lang::En, &attempts, on_settings(), &code).unwrap();
+        let wide = PolicySettingsInput {
+            allow_user_data: true,
+            ..on_settings()
+        };
+        for _ in 0..MAX_WRONG_CODES {
+            set_policy_inner(&engine, Lang::En, &attempts, wide, "ZZZZ").unwrap_err();
+        }
+        let right = propose_policy_inner(&engine, Lang::En, wide).unwrap().code;
+        let locked = set_policy_inner(&engine, Lang::En, &attempts, wide, &right).unwrap_err();
+        assert_eq!(locked.message, text(Lang::En, "approve.gui_policy_locked"));
+        assert!(attempts.status("policy").locked);
+        // Narrowing (here: a size limit) is never locked.
+        let narrow = PolicySettingsInput {
+            max_bytes: Some(1024),
+            ..on_settings()
+        };
+        let view = set_policy_inner(&engine, Lang::En, &attempts, narrow, "").unwrap();
+        assert_eq!(view.state, kitx9_sweep_core::PolicyState::On);
+        assert!(turn_off_policy_inner(&engine, Lang::En).is_ok());
+    }
+
+    #[test]
+    fn policy_gaps_explain_why_a_plan_still_waits() {
+        let (world, engine) = test_world();
+        let attempts = ApprovalAttempts::default();
+        let scanned = scan_inner(&engine, Lang::En).unwrap();
+        let ids: Vec<String> = scanned.items.iter().map(|i| i.id.0.clone()).collect();
+        let plan = create_plan_inner(&engine, Lang::En, &ids).unwrap();
+        let hash = plan.plan_hash.as_str();
+
+        // Off: nothing to explain.
+        assert!(
+            policy_gaps_inner(&engine, Lang::En, hash)
+                .unwrap()
+                .is_empty()
+        );
+
+        let code = propose_policy_inner(&engine, Lang::En, on_settings())
+            .unwrap()
+            .code;
+        set_policy_inner(&engine, Lang::En, &attempts, on_settings(), &code).unwrap();
+        let gaps = policy_gaps_inner(&engine, Lang::Vi, hash).unwrap();
+        let codes: Vec<_> = gaps.iter().map(|g| g.code).collect();
+        assert_eq!(codes, vec![kitx9_sweep_core::PolicyGap::UserDataItem]);
+        assert_eq!(gaps[0].message, text(Lang::Vi, "policy.gap.user_data_item"));
+        // Reading the gaps applied nothing.
+        assert!(
+            world
+                .state
+                .load_approval(&plan.plan_hash)
+                .ok()
+                .flatten()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn an_expiry_in_the_past_is_refused() {
+        let (_world, engine) = test_world();
+        let past = PolicySettingsInput {
+            expires_at: Some(1),
+            ..on_settings()
+        };
+        let err = propose_policy_inner(&engine, Lang::En, past).unwrap_err();
+        assert_eq!(err.code, ErrorCode::InvalidPolicy);
     }
 
     #[test]

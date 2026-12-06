@@ -157,7 +157,7 @@ impl<R: BufRead + Send, W: Write + Send> Approver for TtyApprover<R, W> {
             format(
                 lang,
                 "policy.prompt",
-                &[("code", &hash.confirmation_code())]
+                &[("code", &policy.confirmation_code())]
             )
         )
         .map_err(io_err)?;
@@ -165,7 +165,7 @@ impl<R: BufRead + Send, W: Write + Send> Approver for TtyApprover<R, W> {
 
         let mut line = String::new();
         let read = input.read_line(&mut line).map_err(io_err)?;
-        if read == 0 || !hash.matches_code(&line) {
+        if read == 0 || !policy.matches_code(&line) {
             if read == 0 {
                 writeln!(out).map_err(io_err)?;
             }
@@ -336,7 +336,7 @@ mod tests {
             HumanSurface::Tty,
         );
         let hash = policy.hash();
-        let code = hash.confirmation_code();
+        let code = policy.confirmation_code();
         let ask = |typed: &str| {
             let approver = TtyApprover::new(Lang::En, Cursor::new(typed.to_owned()), Vec::new());
             let decision = approver.request_policy(&policy, None, NOW).unwrap();

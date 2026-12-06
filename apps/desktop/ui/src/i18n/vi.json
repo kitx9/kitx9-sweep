@@ -7,7 +7,8 @@
       "approve": "Phê duyệt",
       "runs": "Lượt chạy",
       "home": "Trang chủ",
-      "doctor": "Kiểm tra"
+      "doctor": "Kiểm tra",
+      "settings": "Cài đặt"
     },
     "navLabel": "Điều hướng chính",
     "navGroups": {
@@ -97,6 +98,16 @@
       "items_one": "{n} mục",
       "items_other": "{n} mục",
       "pending": "{size} chờ trong thùng rác"
+    },
+    "autoApprove": {
+      "label": "Tự động duyệt",
+      "on": "Bật",
+      "off": "Tắt",
+      "expired": "Đã hết hạn",
+      "invalid": "Không đọc được",
+      "hintOn": "Kế hoạch an toàn chạy không cần mã.",
+      "hintOff": "Mọi kế hoạch đều chờ mã của bạn.",
+      "action": "Cài đặt"
     }
   },
   "doctor": {
@@ -267,7 +278,8 @@
     "attemptsLeft_other": "Còn {left} lần thử",
     "lockedTitle": "Kế hoạch này đã bị khóa",
     "lockedNext": "Hãy khởi động lại ứng dụng để thử lại, hoặc tạo kế hoạch mới. Không có gì trên ổ đĩa của bạn bị thay đổi.",
-    "applyWhat": "Áp dụng sẽ chuyển từng mục vào thùng rác, nên bạn có thể hoàn tác trong Lịch sử. Các mục đánh dấu không thể hoàn tác sẽ bị xóa vĩnh viễn."
+    "applyWhat": "Áp dụng sẽ chuyển từng mục vào thùng rác, nên bạn có thể hoàn tác trong Lịch sử. Các mục đánh dấu không thể hoàn tác sẽ bị xóa vĩnh viễn.",
+    "policyGapsTitle": "Tự động duyệt đang bật, nhưng kế hoạch này vẫn cần mã của bạn"
   },
   "runs": {
     "title": "Lịch sử",
@@ -376,7 +388,10 @@
       "undoable": "Lượt chạy còn hoàn tác được",
       "undoableHint_one": "trên {total} lượt chạy",
       "undoableHint_other": "trên {total} lượt chạy"
-    }
+    },
+    "autoBadge": "tự động",
+    "autoBadgeTitle": "Được duyệt theo chính sách tự động duyệt",
+    "approvedByPolicy": "Duyệt theo chính sách"
   },
   "plan": {
     "title": "Kế hoạch",
@@ -431,5 +446,66 @@
     "goToScan": "Đi tới Quét",
     "viewRun": "Xem trong Lịch sử",
     "expiredNotice": "Kế hoạch này đã hết hạn và không thể duyệt nữa. Cần tạo kế hoạch mới từ trang Quét."
+  },
+  "settings": {
+    "title": "Cài đặt",
+    "subtitle": "Chọn mức độ kitx9-sweep được tự làm mà không cần hỏi.",
+    "loading": "Đang tải cài đặt…",
+    "errorTitle": "Không thể tải cài đặt",
+    "retry": "Thử lại",
+    "autoApprove": {
+      "title": "Tự động duyệt",
+      "subtitle": "Cho phép các lần dọn dẹp an toàn chạy mà không cần nhập mã mỗi lần.",
+      "switchLabel": "Tự động duyệt",
+      "state": {
+        "off": "Tắt",
+        "on": "Bật",
+        "expired": "Đã hết hạn",
+        "invalid": "Không đọc được"
+      },
+      "loadFailed": "Không thể tải cài đặt tự động duyệt.",
+      "failed": "Không thể thay đổi tự động duyệt.",
+      "userData": {
+        "label": "Cho phép mục dữ liệu người dùng",
+        "hint": "Các mục như tệp tải xuống cũ. Mặc định tắt: các mục này luôn hỏi."
+      },
+      "native": {
+        "label": "Cho phép lệnh dọn dẹp không hoàn tác được",
+        "hint": "Các mục được dọn bằng lệnh riêng của công cụ, không chuyển vào thùng rác. Mặc định tắt."
+      },
+      "size": {
+        "label": "Dung lượng dọn tối đa mỗi lần",
+        "hint": "Kế hoạch lớn hơn vẫn yêu cầu nhập mã.",
+        "none": "Không giới hạn"
+      },
+      "expiry": {
+        "label": "Tự tắt sau",
+        "hint": "Sau thời điểm này mọi kế hoạch lại phải hỏi.",
+        "never": "Không bao giờ",
+        "until": "Giữ nguyên: đến {when}",
+        "days_one": "Sau {n} ngày",
+        "days_other": "Sau {n} ngày"
+      },
+      "code": {
+        "shown": "Mã xác nhận cho các cài đặt này",
+        "help": "Nhập mã ở trên vào các ô bên dưới để xác nhận bạn muốn các giới hạn này. Không thể dán.",
+        "submit": "Bật",
+        "submitting": "Đang bật…",
+        "cancel": "Hủy",
+        "locked": "Nhập sai mã quá nhiều lần. Việc bật hoặc mở rộng tự động duyệt bị khóa cho đến khi khởi động lại ứng dụng.",
+        "lockedTitle": "Tự động duyệt đang bị khóa",
+        "lockedNext": "Hãy khởi động lại ứng dụng để thử lại. Chưa có gì bị thay đổi."
+      },
+      "explain": {
+        "doesTitle": "Tính năng này làm gì",
+        "does": "Khi bật tự động duyệt, một kế hoạch chỉ gồm bộ nhớ đệm và kết quả build, nằm trong giới hạn, sẽ chạy khi bạn hoặc một agent áp dụng nó mà không cần mã. Mọi thứ vẫn được chuyển vào thùng rác trước, nên bạn có thể hoàn tác trong Lượt chạy, và mỗi lượt chạy được đánh dấu là duyệt theo chính sách.",
+        "asksTitle": "Những gì vẫn yêu cầu nhập mã",
+        "asksUserData": "Các mục chứa tệp của chính bạn, trừ khi bạn cho phép ở trên.",
+        "asksNative": "Lệnh dọn dẹp không hoàn tác được, trừ khi bạn cho phép ở trên.",
+        "asksSize": "Kế hoạch lớn hơn giới hạn ở trên.",
+        "asksProtected": "Các mục được bảo vệ, luôn luôn.",
+        "safety": "Bật tự động duyệt hoặc nới rộng giới hạn cần mã hiển thị ở đây. Tắt hoặc thu hẹp thì có hiệu lực ngay."
+      }
+    }
   }
 }
