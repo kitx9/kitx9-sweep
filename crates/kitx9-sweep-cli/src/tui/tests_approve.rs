@@ -138,10 +138,8 @@ fn snapshot_already_applied() {
     h.wait_event();
     // A fresh view of the same plan, as after restarting the TUI.
     h.app.screens.approve = Default::default();
-    h.press(KeyCode::Tab);
-    h.press(KeyCode::Tab);
-    h.press(KeyCode::Tab);
-    h.press(KeyCode::Tab);
+    h.press(KeyCode::Char('4'));
+    h.press(KeyCode::Char('3'));
     assert_eq!(h.app.active, Screen::Approve);
     assert_snapshot("approve_already_applied", &h.screen(80, 24));
 }

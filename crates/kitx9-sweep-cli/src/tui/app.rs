@@ -152,6 +152,12 @@ pub trait ScreenView {
     fn hints(&self) -> Vec<Hint> {
         Vec::new()
     }
+
+    /// Screen-specific key entries for the `?` help overlay. When empty, the
+    /// default global + Scan help table is shown.
+    fn help_keys(&self) -> Vec<Hint> {
+        Vec::new()
+    }
 }
 
 #[derive(Debug)]
@@ -321,7 +327,7 @@ impl App {
     }
 
     fn render_help(&self, frame: &mut Frame, area: Rect) {
-        const KEYS: &[(&str, &str)] = &[
+        const DEFAULT_KEYS: &[(&str, &str)] = &[
             ("1-4 / Tab", "tui.help.screens"),
             ("Up Down j k", "tui.help.move"),
             ("Space", "tui.help.toggle"),
@@ -336,9 +342,19 @@ impl App {
             ("?", "tui.help.help"),
             ("q / Esc", "tui.help.quit"),
         ];
-        let rect = widgets::centered(area, 64, KEYS.len() as u16 + 4);
+        let screen_keys = self.screens.get(self.active).help_keys();
+        let keys: Vec<(&str, &str)> = if screen_keys.is_empty() {
+            DEFAULT_KEYS.to_vec()
+        } else {
+            let mut out = vec![("1-4", "tui.help.screens")];
+            out.extend(screen_keys);
+            out.push(("?", "tui.help.help"));
+            out.push(("q / Esc", "tui.help.quit"));
+            out
+        };
+        let rect = widgets::centered(area, 64, keys.len() as u16 + 4);
         let inner = widgets::popup(frame, rect, &self.theme, &text(self.lang, "tui.help.title"));
-        let mut lines: Vec<Line> = KEYS
+        let mut lines: Vec<Line> = keys
             .iter()
             .map(|(k, d)| {
                 Line::from(vec![

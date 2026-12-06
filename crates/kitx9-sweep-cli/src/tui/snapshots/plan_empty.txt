@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+
+
+
+
+
+
+
+
+
+
+          No saved plans. Select items on the Scan screen and press p.
+
+
+
+
+
+
+
+
+
+
+
+r reload  ? help  q quit

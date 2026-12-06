@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+┌ Plans (1) ────────────┐┌ Plan 703729ffc964 ──────────────────────────────────┐
+│703729ff        Pending││Hash:    703729ffc964                                │
+│  2 items      ~2.3 GiB││Created: 2026-12-06 00:00                            │
+│                       ││Expires: 2026-12-07 00:00 (in 23 h)                  │
+│                       ││Status:  Pending approval                            │
+│                       ││Totals:  2 items, ~2.3 GiB reclaimable (~ = estimate)│
+│                       ││─────────────────────────────────────────────────────│
+│                       ││  ~/.npm/_cacache             Regenerable     1.5 GiB│
+│                       ││    npm content-addressable package download and npx…│
+│                       ││    Cost: The next npm install or npx run downloads …│
+│                       ││  ~/.cargo/registry           Re-download  ~800.0 MiB│
+│                       ││    Cargo downloaded crate archives and unpacked reg…│
+│                       ││    Cost: The next cargo build downloads crates from…│
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└───────────────────────┘└─────────────────────────────────────────────────────┘
+Tab pane  Enter approve  r reload  d hide expired  ? help  q quit

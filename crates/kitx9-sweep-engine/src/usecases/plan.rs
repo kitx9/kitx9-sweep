@@ -69,6 +69,18 @@ pub struct PlanOutcome {
     pub saved: bool,
 }
 
+/// Summary of a saved plan, returned newest first by [`Engine::list_plans`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanSummary {
+    pub plan_hash: PlanHash,
+    pub created_at: Timestamp,
+    pub expires_at: Timestamp,
+    pub items: u64,
+    pub bytes_reclaimable: u64,
+    pub estimate: bool,
+    pub approved: bool,
+}
+
 /// Why an item is not in a plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Exclusion {
@@ -340,6 +352,46 @@ impl Engine {
             reasons,
         })
     }
+
+    /// Lists all saved plans in the state store, newest first.
+    ///
+    /// Unreadable or corrupt plan files are skipped so one bad file does not
+    /// hide valid plans. `approved` is true only when a stored approval covers
+    /// the plan hash at the current clock time.
+    pub fn list_plans(&self) -> Result<Vec<PlanSummary>, EngineError> {
+        let now = self.ports().clock.now();
+        let hashes = self.ports().state.list_plans()?;
+        let mut summaries = Vec::with_capacity(hashes.len());
+        for hash in hashes {
+            let Ok(plan) = self.ports().state.load_plan(&hash) else {
+                continue;
+            };
+            let approved = matches!(
+                self.ports().state.load_approval(&plan.plan_hash),
+                Ok(Some(a)) if a.covers(&plan.plan_hash, now)
+            );
+            summaries.push(PlanSummary {
+                plan_hash: plan.plan_hash,
+                created_at: plan.created_at,
+                expires_at: plan.expires_at,
+                items: plan.totals.items,
+                bytes_reclaimable: plan.totals.bytes.bytes_reclaimable,
+                estimate: plan.totals.bytes.estimate,
+                approved,
+            });
+        }
+        summaries.sort_by(|a, b| {
+            b.created_at
+                .cmp(&a.created_at)
+                .then_with(|| a.plan_hash.cmp(&b.plan_hash))
+        });
+        Ok(summaries)
+    }
+
+    /// Loads one saved plan by its hash.
+    pub fn load_plan(&self, hash: &PlanHash) -> Result<Plan, EngineError> {
+        Ok(self.ports().state.load_plan(hash)?)
+    }
 }
 
 fn same_path(os: Os, a: &str, b: &str) -> bool {
@@ -602,5 +654,71 @@ mod tests {
             "/home/u/.cache/go-build",
             "/home/u/.cache/Go-Build",
         ));
+    }
+
+    #[test]
+    fn list_plans_sorts_newest_first_and_tracks_approval() {
+        let w = FakeWorld::new();
+        let t0 = w.clock.now();
+
+        let p1 = Plan::new(
+            Os::Linux,
+            t0,
+            vec![PlanItem {
+                item: item("/home/u/.cache/a", Risk::Regenerable, 1024),
+                action: PlanAction::Trash,
+            }],
+        );
+        w.state.save_plan(&p1).unwrap();
+
+        w.clock.advance_hours(2);
+        let t1 = w.clock.now();
+        let mut est_item = item("/home/u/.cache/b", Risk::Redownload, 4096);
+        est_item.bytes.estimate = true;
+        let p2 = Plan::new(
+            Os::Linux,
+            t1,
+            vec![PlanItem {
+                item: est_item,
+                action: PlanAction::Trash,
+            }],
+        );
+        w.state.save_plan(&p2).unwrap();
+
+        let approval = kitx9_sweep_core::Approval::new(
+            p1.plan_hash.clone(),
+            kitx9_sweep_core::ApprovedBy::Tui,
+            t1,
+            p1.expires_at,
+        );
+        w.state.save_approval(&approval).unwrap();
+
+        let list = w.engine.list_plans().unwrap();
+        assert_eq!(list.len(), 2);
+        // Newest first.
+        assert_eq!(list[0].plan_hash, p2.plan_hash);
+        assert_eq!(list[0].created_at, t1);
+        assert_eq!(list[0].expires_at, p2.expires_at);
+        assert_eq!(list[0].items, 1);
+        assert_eq!(list[0].bytes_reclaimable, 4096);
+        assert!(list[0].estimate);
+        assert!(!list[0].approved);
+
+        assert_eq!(list[1].plan_hash, p1.plan_hash);
+        assert_eq!(list[1].items, 1);
+        assert_eq!(list[1].bytes_reclaimable, 1024);
+        assert!(!list[1].estimate);
+        assert!(list[1].approved);
+
+        assert_eq!(w.engine.load_plan(&p1.plan_hash).unwrap(), p1);
+        assert!(matches!(
+            w.engine.load_plan(&PlanHash("0".repeat(64))),
+            Err(EngineError::Port(crate::PortError::NotFound(_)))
+        ));
+
+        // Once the approval expires, `approved` becomes false.
+        w.clock.advance_hours(24);
+        let expired_list = w.engine.list_plans().unwrap();
+        assert!(expired_list.iter().all(|s| !s.approved));
     }
 }

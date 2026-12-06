@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+┌ Plans (1) ────────────┐┌ Plan c3003b9a7f15 ──────────────────────────────────┐
+│c3003b9a        Pending││Hash:    c3003b9a7f15                                │
+│  2 items      ~4.5 GiB││Created: 2026-12-06 00:00                            │
+│                       ││Expires: 2026-12-07 00:00 (in 23 h)                  │
+│                       ││Status:  Pending approval                            │
+│                       ││Totals:  2 items, ~4.5 GiB reclaimable (~ = estimate)│
+│                       ││─────────────────────────────────────────────────────│
+│                       ││  ~/.npm/_cacache             Regenerable     1.5 GiB│
+│                       ││    npm content-addressable package download and npx…│
+│                       ││    Cost: The next npm install or npx run downloads …│
+│                       ││! ~/.local/share/pnpm/store   Re-download    ~3.0 GiB│
+│                       ││    [Not undoable: pnpm store prune]                 │
+│                       ││    pnpm content-addressable package store.          │
+│                       ││    Cost: The next pnpm install downloads packages a…│
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└───────────────────────┘└─────────────────────────────────────────────────────┘
+Tab pane  Enter approve  r reload  d hide expired  ? help  q quit

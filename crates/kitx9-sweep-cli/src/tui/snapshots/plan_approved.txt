@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+┌ Plans (1) ────────────┐┌ Plan 1444ec77164c ──────────────────────────────────┐
+│1444ec77       Approved││Hash:    1444ec77164c                                │
+│  1 item        1.5 GiB││Created: 2026-12-06 00:00                            │
+│                       ││Expires: 2026-12-07 00:00 (in 23 h)                  │
+│                       ││Status:  Approved                                    │
+│                       ││Totals:  1 item, 1.5 GiB reclaimable                 │
+│                       ││─────────────────────────────────────────────────────│
+│                       ││  ~/.npm/_cacache             Regenerable     1.5 GiB│
+│                       ││    npm content-addressable package download and npx…│
+│                       ││    Cost: The next npm install or npx run downloads …│
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└───────────────────────┘└─────────────────────────────────────────────────────┘
+Tab pane  Enter approve  r reload  d hide expired  ? help  q quit

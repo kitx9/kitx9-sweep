@@ -210,7 +210,10 @@ fn p_plans_exactly_the_selection() {
     let mut h = Harness::new(sample_items());
     h.type_str("p");
     let calls = h.backend.calls();
-    let Some(Call::Plan(items)) = calls.last() else {
+    let Some(items) = calls.iter().rev().find_map(|c| match c {
+        Call::Plan(items) => Some(items),
+        _ => None,
+    }) else {
         panic!("no plan call: {calls:?}");
     };
     let paths: Vec<&str> = items.iter().map(|i| i.path.as_str()).collect();
@@ -226,7 +229,7 @@ fn p_plans_exactly_the_selection() {
     assert_eq!(h.app.active, Screen::Plan);
     let hash = h.app.plan_hash.clone().expect("plan hash stored");
     assert_eq!(hash.as_str().len(), 64);
-    assert!(h.screen(80, 24).contains(hash.as_str()));
+    assert!(h.screen(80, 24).contains(&hash.as_str()[..12]));
 }
 
 #[test]
@@ -238,8 +241,12 @@ fn p_with_user_data_ticked_plans_it_too() {
     h.press(KeyCode::Char(' '));
     h.press(KeyCode::Esc); // clear the filter
     h.type_str("p");
-    let Some(Call::Plan(items)) = h.backend.calls().last().cloned() else {
-        panic!("no plan call");
+    let calls = h.backend.calls();
+    let Some(items) = calls.iter().rev().find_map(|c| match c {
+        Call::Plan(items) => Some(items),
+        _ => None,
+    }) else {
+        panic!("no plan call: {calls:?}");
     };
     assert!(items.iter().any(|i| i.risk == Risk::UserData));
     assert_eq!(h.app.active, Screen::Plan);

@@ -25,6 +25,8 @@ mod tests;
 #[cfg(test)]
 mod tests_approve;
 #[cfg(test)]
+mod tests_plan;
+#[cfg(test)]
 mod tests_runs;
 
 use std::io::{self, IsTerminal};
