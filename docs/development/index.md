@@ -6,4 +6,5 @@
 * [Conventions](conventions.md): rules every change follows
 * [Releasing](releasing.md): how a version is cut
 
+The desktop app has its own guide in [apps/desktop/README.md](../../apps/desktop/README.md).
 Planned work is specified in [docs/specs](../specs/). Decisions are in [docs/adr](../adr/).

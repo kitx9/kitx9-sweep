@@ -8,8 +8,6 @@
 //! * `widgets.rs`, `theme.rs`: shared drawing helpers and colors.
 //! * `backend.rs`: the engine seam (real and, in tests, fake).
 
-// The foundation exposes API (backend methods, widgets, `Ctx` fields) that the
-// Plan, Approve and Runs screens will use; it is not dead, only not used yet.
 #![allow(dead_code)]
 
 pub mod app;

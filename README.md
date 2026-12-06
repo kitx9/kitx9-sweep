@@ -117,8 +117,9 @@ command instead of deleting files, and marks the item as not undoable.
 ## Status
 
 Early development (0.0.1). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
-`runs`, `undo`, `purge`, `doctor`, and `agent scan|plan|apply`. Not yet: the MCP server, `policy`, `emergency`,
-`tui` and a desktop app; these print a `not_implemented` JSON error.
+`runs`, `undo`, `purge`, `doctor`, `tui` (Scan, Plan, Approve and Runs screens), `agent scan|plan|apply|status`,
+and the desktop app (`apps/desktop/`, with Scan, Plan, Approve and Runs views and a tray icon). Not yet:
+the MCP server, `policy` and `emergency`; these print a `not_implemented` JSON error.
 
 The interface speaks English and Vietnamese (`--lang en|vi`, or `KITX9_SWEEP_LANG`; default English). The Vietnamese
 catalog is still being translated.
@@ -132,13 +133,24 @@ cargo build --release -p kitx9-sweep-cli
 ./target/release/kitx9-sweep --help
 ```
 
+### Desktop app
+
+The desktop app (`apps/desktop/`) is outside the Cargo workspace and requires Node.js 24 (see `apps/desktop/.nvmrc`),
+`pnpm`, and Tauri v2 OS prerequisites. See [apps/desktop/README.md](apps/desktop/README.md) for details.
+
+```sh
+just desktop-dev     # run in development mode
+just desktop-build   # build a debug bundle
+just desktop-check   # UI typecheck + tests, Rust tests + clippy, debug bundle
+```
+
 ## Verify
 
 ```sh
 just test               # cargo test --workspace
 just clippy             # clippy, warnings as errors
-just check-all-targets  # cargo check for macOS, Windows and Linux targets
-just ci                 # fmt, clippy, tests, reference check, all targets
+just check-all-targets  # clippy for macOS, Windows and Linux targets
+just ci                 # fmt, clippy, tests, reference check, check-text, all targets
 ```
 
 Tests use in-memory adapters and temporary directories; they never touch your real caches or trash. The GitHub

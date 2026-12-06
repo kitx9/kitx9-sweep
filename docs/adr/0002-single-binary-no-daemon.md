@@ -28,3 +28,13 @@ done:
   model targets mistakes, not a hostile agent with a shell
   (see [threat model](../threat-model.md)).
 * Surfaces coordinate only through the shared state directory.
+
+## Amendment: desktop app and tray
+
+The CLI, `agent …`, `mcp`, `tui` and `policy run` remain in the single
+`kitx9-sweep` binary. The desktop app (`apps/desktop/`, see
+[ADR 0008](0008-desktop-app.md)) ships as a separate GUI binary for users who
+do not use a terminal, and its planned menu-bar tray runs as a resident
+user-session process to surface pending agent plans. Neither is a privileged
+daemon or system service, and both coordinate with the CLI through the same
+shared state directory.

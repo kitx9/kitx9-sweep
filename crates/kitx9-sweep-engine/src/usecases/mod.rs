@@ -1,6 +1,5 @@
 //! Use cases, one file each. Every use case is a method on
-//! [`crate::Engine`]; in M0 they are stubs returning
-//! [`crate::EngineError::NotImplemented`].
+//! [`crate::Engine`].
 
 pub mod apply;
 pub mod approve;

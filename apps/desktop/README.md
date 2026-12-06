@@ -9,17 +9,34 @@ Desktop application for `kitx9-sweep`, built with Tauri v2, Vue 3, TypeScript, T
 
 ## Development
 
+From the repository root:
+
 ```sh
-cd apps/desktop/ui
-pnpm install
-pnpm tauri dev
+just desktop-dev
+```
+
+Or directly from `apps/desktop/`:
+
+```sh
+cd apps/desktop
+pnpm --dir ui install
+ui/node_modules/.bin/tauri dev
 ```
 
 ## Build
 
+From the repository root:
+
 ```sh
-cd apps/desktop/ui
-pnpm tauri build --debug
+just desktop-build
+```
+
+Or directly from `apps/desktop/`:
+
+```sh
+cd apps/desktop
+pnpm --dir ui install
+ui/node_modules/.bin/tauri build --debug
 ```
 
 ## Type generation
