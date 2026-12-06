@@ -1,6 +1,6 @@
 # TUI
 
-Status: planned · Priority: P2
+Status: in progress (foundation and Scan done) · Priority: P2
 
 `kitx9-sweep tui`: a full-screen terminal interface built into the binary with `ratatui`, behind the `tui`
 feature (on by default). It works over SSH and on all three OSes.

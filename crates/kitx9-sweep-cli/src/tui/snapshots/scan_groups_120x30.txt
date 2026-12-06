@@ -1,0 +1,30 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+    Item                                                        Risk               Size Reason
+[x] v Node.js (2)                                                              ~4.5 GiB
+[x]   ~/.npm/_cacache                                           Regenerable     1.5 GiB npm content-addressable package…
+[x]   ~/.local/share/pnpm/store                                 Re-download    ~3.0 GiB pnpm content-addressable packag…
+[x] v Rust (1)                                                                800.0 MiB
+[x]   ~/.cargo/registry                                         Re-download   800.0 MiB Cargo downloaded crate archives…
+[ ] v Browsers (1)                                                            512.0 MiB
+[-]   ~/.cache/mozilla/firefox                                  Regenerable   512.0 MiB In use by firefox (pid 4242)
+[ ] v Downloads (1)                                                             4.0 GiB
+[ ]   ~/Downloads/old.iso                                       User data       4.0 GiB npm content-addressable package…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+3 selected  Reclaimable: ~5.3 GiB  (~ = estimate)
+Space toggle  a group  / filter  e explain  r rescan  p plan  ? help  q quit

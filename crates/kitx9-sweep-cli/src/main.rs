@@ -8,6 +8,8 @@ mod commands;
 mod doctor;
 mod lang;
 mod output;
+#[cfg(feature = "tui")]
+mod tui;
 
 use std::ffi::OsString;
 use std::process::ExitCode as ProcessExit;

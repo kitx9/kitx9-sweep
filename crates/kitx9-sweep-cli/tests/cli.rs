@@ -65,12 +65,21 @@ fn usage_errors_exit_two() {
     assert_eq!(run(&[], &[]).status.code(), Some(2), "no command");
 }
 
+#[cfg(feature = "tui")]
+#[test]
+fn tui_refuses_to_start_without_a_terminal() {
+    let out = run(&["tui"], &[]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains(&i18n::text(Lang::En, "tui.not_tty")), "{err}");
+    assert!(out.stdout.is_empty());
+}
+
 #[test]
 fn unimplemented_commands_print_json_error_and_exit_one() {
     let cases: &[(&[&str], &str)] = &[
         (&["policy", "run"], "policy run"),
         (&["emergency"], "emergency"),
-        (&["tui"], "tui"),
         (&["mcp"], "mcp"),
         (&["agent", "status"], "agent status"),
     ];
