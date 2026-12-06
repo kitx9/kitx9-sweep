@@ -134,7 +134,11 @@
     "heldBy": "Đang được giữ bởi {processes}",
     "containsProtected": "Có tệp được bảo vệ, không được lập kế hoạch",
     "explainButton": "Giải thích",
-    "userDataNote": "Dữ liệu người dùng không bao giờ được chọn sẵn."
+    "userDataNote": "Dữ liệu người dùng không bao giờ được chọn sẵn.",
+    "foundSummary": "Tìm thấy {count} mục · {size} có thể thu hồi",
+    "selectGroup": "Chọn mọi mục có thể lập kế hoạch trong {name}",
+    "groupShare": "{percent}% tổng số đã tìm thấy",
+    "locked": "Đã khóa"
   },
   "explain": {
     "title": "Chi tiết mục",

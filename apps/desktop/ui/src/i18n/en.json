@@ -134,7 +134,11 @@
     "heldBy": "Held by {processes}",
     "containsProtected": "Has protected files, never planned",
     "explainButton": "Explain",
-    "userDataNote": "User data is never preselected."
+    "userDataNote": "User data is never preselected.",
+    "foundSummary": "{count} found · {size} reclaimable",
+    "selectGroup": "Select all plannable items in {name}",
+    "groupShare": "{percent}% of everything found",
+    "locked": "Locked"
   },
   "explain": {
     "title": "Item details",
