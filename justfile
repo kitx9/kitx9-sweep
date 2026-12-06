@@ -58,6 +58,16 @@ screenshots:
 check-text:
     scripts/check-text.sh
 
+# Run the desktop app in development mode.
+desktop-dev:
+    pnpm --dir apps/desktop/ui install --frozen-lockfile
+    cd apps/desktop && ui/node_modules/.bin/tauri dev
+
+# Build a debug bundle of the desktop app.
+desktop-build:
+    pnpm --dir apps/desktop/ui install --frozen-lockfile
+    cd apps/desktop && ui/node_modules/.bin/tauri build --debug
+
 # Check the desktop app (excluded from `just ci` so CLI builds do not need Tauri).
 desktop-check:
     pnpm --dir apps/desktop/ui install --frozen-lockfile

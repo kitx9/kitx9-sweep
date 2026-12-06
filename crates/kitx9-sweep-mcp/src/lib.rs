@@ -1,7 +1,5 @@
 //! MCP server over stdio. Exposes the agent subset only: `scan`, `plan`,
 //! `explain`, `apply`, `status`. There is no approval tool, by design.
-//!
-//! M0 is an empty stub; the server lands in M3.
 
 use kitx9_sweep_engine::Engine;
 

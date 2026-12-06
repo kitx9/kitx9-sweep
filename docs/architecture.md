@@ -9,7 +9,7 @@ a thin shell around it and gives the same result for the same input.
 Dependencies point inward only (see [ADR 0001](adr/0001-layering.md)).
 
 ```text
-  entry points     kitx9-sweep-cli (bin)      kitx9-sweep-mcp      apps/desktop (later)
+  entry points     kitx9-sweep-cli (bin)      kitx9-sweep-mcp      apps/desktop (Tauri)
                           │                        │                    │
                           └──────────────┬─────────┴────────────────────┘
                                          ▼
@@ -60,8 +60,9 @@ cannot approve by construction.
   `{temp}`, and on Windows `{app_data}`, `{local_app_data}`).
 * Rules declare paths per OS: `paths.macos`, `paths.windows`, `paths.linux`.
   Templates always use `/`; expansion joins components natively.
-* OS code lives only in `kitx9-sweep-platform/src/{macos,windows,linux}/`,
-  selected with `cfg(target_os)`. Other targets fail with `compile_error!`.
+* OS code lives only in `kitx9-sweep-platform/src/{macos,windows,linux,unix}/`,
+  selected with `cfg(target_os)` (or `cfg(any(target_os = "macos", target_os = "linux"))`
+  for `unix/`). Other targets fail with `compile_error!`.
 * CI checks all three OSes ([workflow](../.github/workflows/ci.yml)); locally,
   `just check-all-targets` cross-checks Windows and Linux from any host.
 

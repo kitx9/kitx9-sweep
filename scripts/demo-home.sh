@@ -4,22 +4,30 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/demo-home.sh [<dir>] [--small]
+Usage: scripts/demo-home.sh [<dir>] [--small] [--env]
 
 Creates <dir> (default: a new temporary directory) laid out like a home
-directory with sample developer caches, and prints its path. Files are
-filled with zeros so they take real disk space: about 1 GB, or about
-20 MB with --small. The directory must not exist yet.
+directory with sample developer caches, and prints its path (or export
+lines for a safe environment with --env). Files are filled with zeros so
+they take real disk space: about 1 GB, or about 20 MB with --small. The
+directory must not exist yet.
 
-Use it with:  HOME=<dir> XDG_CACHE_HOME=<dir>/.cache kitx9-sweep scan
+Use it with:
+  HOME=<dir> XDG_CACHE_HOME=<dir>/.cache XDG_STATE_HOME=<dir>/.local/state \
+    XDG_DATA_HOME=<dir>/.local/share XDG_CONFIG_HOME=<dir>/.config \
+    KITX9_SWEEP_CONFIG=<dir>/.config/kitx9-sweep/config.toml kitx9-sweep scan
+Or:
+  eval "$(scripts/demo-home.sh --small --env)"
 USAGE
 }
 
 dir=""
 scale=1
+env_out=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --small) scale=50; shift ;;
+    --env) env_out=1; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) usage >&2; exit 2 ;;
     *) dir="$1"; shift ;;
@@ -63,4 +71,9 @@ mk "$old_log" 2
 touch -t 202609010000 "$dir/$old_log"
 mkdir -p "$dir/Desktop" "$dir/Documents"
 
-echo "$dir"
+if [ "$env_out" -eq 1 ]; then
+  printf 'export HOME=%q XDG_CACHE_HOME=%q XDG_STATE_HOME=%q XDG_DATA_HOME=%q XDG_CONFIG_HOME=%q KITX9_SWEEP_CONFIG=%q\n' \
+    "$dir" "$dir/.cache" "$dir/.local/state" "$dir/.local/share" "$dir/.config" "$dir/.config/kitx9-sweep/config.toml"
+else
+  echo "$dir"
+fi

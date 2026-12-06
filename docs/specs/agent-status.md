@@ -1,6 +1,6 @@
 # Agent status
 
-Status: planned · Priority: P0
+Status: done · Priority: P0
 
 `kitx9-sweep agent status` exists in `docs/reference/cli.json` but prints a `not_implemented` error. An agent
 that got exit code 75 needs a cheap way to learn whether the human has approved yet, without calling `apply`

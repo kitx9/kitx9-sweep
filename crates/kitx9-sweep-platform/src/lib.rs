@@ -5,9 +5,6 @@
 //! port has its own file per OS so adapters can be developed in parallel.
 //! Portable adapters (audit log, state store, clock, tool runner) live in
 //! `common/`.
-//!
-//! M0 adapters are stubs that return `PortError::NotImplemented`, except the
-//! system clock and the path variables.
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 compile_error!("kitx9-sweep supports macOS, Windows and Linux only");

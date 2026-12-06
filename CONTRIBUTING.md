@@ -3,6 +3,7 @@
 ## Setup
 
 * Rust stable (edition 2024, MSRV 1.85) and `just`.
+* Node.js 24 (`apps/desktop/.nvmrc`), `pnpm`, and Tauri v2 OS prerequisites if working on `apps/desktop/`.
 * Optional, to cross-check other OSes from your machine:
   `rustup target add x86_64-pc-windows-msvc x86_64-unknown-linux-gnu aarch64-apple-darwin`.
 
@@ -13,8 +14,9 @@ just build              # build the workspace
 just test               # run all tests
 just fmt                # format
 just clippy             # lint with warnings as errors
-just check-all-targets  # cargo check for macOS, Windows and Linux targets
-just ci                 # fmt check + clippy + test + all targets
+just check-all-targets  # clippy for macOS, Windows and Linux targets
+just ci                 # fmt check + clippy + test + reference-check + check-text + all targets
+just desktop-check      # check the desktop app (outside the Cargo workspace)
 ```
 
 ## Rules for changes
@@ -24,7 +26,7 @@ just ci                 # fmt check + clippy + test + all targets
   new key to both `en.toml` and `vi.toml` (mark untranslated values
   `# TODO(vi)`).
 * **Three platforms are first-class.** Engine, core and rules are
-  OS-agnostic. OS code goes only in `crates/kitx9-sweep-platform/src/{macos,windows,linux}/`,
+  OS-agnostic. OS code goes only in `crates/kitx9-sweep-platform/src/{macos,windows,linux,unix}/`,
   one file per port. A change to a port updates all three adapters.
 * **Never follow links.** Any code that walks or acts on the file system must
   not follow symlinks, junctions or reparse points.

@@ -1,6 +1,6 @@
 # Desktop app
 
-Status: in progress (scaffold and Scan view done) · Priority: P3
+Status: in progress (Scan, Plan, Approve and Runs views done; tray in progress) · Priority: P3
 
 A desktop app for people who do not use a terminal, in `apps/desktop/`, built with Tauri v2 so one code base
 serves macOS, Windows and Linux.
@@ -16,8 +16,8 @@ serves macOS, Windows and Linux.
 
 ## Workspace
 
-`apps/desktop/src-tauri` joins the Cargo workspace only when this work starts, so the CLI build does not need
-the Tauri toolchain until then.
+`apps/desktop/src-tauri` is excluded from the root Cargo workspace (`exclude = ["fuzz", "apps/desktop/src-tauri"]`
+in `Cargo.toml`) and keeps its own `Cargo.lock`, so CLI builds do not need the Tauri or Node toolchains.
 
 ## Done when
 
