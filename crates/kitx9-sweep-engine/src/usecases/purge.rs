@@ -74,11 +74,15 @@ impl Engine {
 
         let now = self.ports().clock.now();
         let retention_hours = request.retention_hours.max(0);
-        let run_ids = self.ports().state.list_runs()?;
-        let mut report = PurgeReport::default();
+        // A run file that cannot be read is skipped and reported: nothing is
+        // deleted for a run this code could not read.
+        let scan = self.scan_runs()?;
+        let mut report = PurgeReport {
+            skipped_runs: scan.skipped,
+            ..PurgeReport::default()
+        };
 
-        for run_id in run_ids {
-            let mut run = self.ports().state.load_run(&run_id)?;
+        for mut run in scan.runs {
             if run.status == RunStatus::Undone {
                 continue;
             }
@@ -567,5 +571,18 @@ mod tests {
             .unwrap();
         assert_eq!(ready.purged_items, 1);
         assert_eq!(ready.freed_bytes, 256);
+    }
+
+    #[test]
+    fn an_unreadable_run_is_reported_and_nothing_is_deleted_for_it() {
+        let w = FakeWorld::new();
+        seed_run_with_ticket(&w, "run-1", "/home/u/.cache/a", 300);
+        w.state.add_unreadable_run("run-bad");
+        w.clock.advance_hours(80);
+        let report = w.engine.purge(&PurgeRequest::default()).unwrap();
+        assert_eq!(report.purged_items, 1, "the readable run is still purged");
+        assert_eq!(report.skipped_runs.len(), 1);
+        assert_eq!(report.skipped_runs[0].id.0, "run-bad");
+        assert_eq!(w.trash.purged().len(), 1);
     }
 }

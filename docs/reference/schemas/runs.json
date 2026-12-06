@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "RunsView",
-  "description": "`kitx9-sweep/runs@1`: recorded runs, newest first.",
+  "description": "`kitx9-sweep/runs@2`: recorded runs, newest first, and the run files that\ncould not be read.",
   "type": "object",
   "properties": {
     "runs": {
@@ -12,11 +12,18 @@
     },
     "schema": {
       "type": "string"
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SkippedRunView"
+      }
     }
   },
   "required": [
     "schema",
-    "runs"
+    "runs",
+    "skipped"
   ],
   "$defs": {
     "ApprovedBy": {
@@ -117,6 +124,23 @@
         "pending_trash",
         "status",
         "undone"
+      ]
+    },
+    "SkippedRunView": {
+      "description": "A run file that could not be read and was left out of a listing.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The run file, as the state store names it.",
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/RunId"
+        }
+      },
+      "required": [
+        "id",
+        "file"
       ]
     },
     "Timestamp": {

@@ -58,12 +58,16 @@ pub const PLAN_SCHEMA_VERSION: u32 = 3;
 /// renamed the error code `approval_required` to `pending_approval`.
 /// Version 3 of `plan` and `scan-record` rejects unknown fields in items;
 /// version 3 of `error` added the codes `plan_already_applied` and
-/// `purge_needs_tty`.
+/// `purge_needs_tty`; version 4 added `run_unreadable` and
+/// `plan_apply_in_progress`. Version 2 of `runs` and `purge` added the list of
+/// run files that could not be read (`skipped`, `skipped_runs`).
 pub fn schema_version(kind: &str) -> u32 {
     match kind {
         "run" => RUN_SCHEMA_VERSION,
         "plan" => PLAN_SCHEMA_VERSION,
-        "scan-record" | "error" => 3,
+        "error" => 4,
+        "scan-record" => 3,
+        "runs" | "purge" => 2,
         "item" | "scan" | "plan-view" | "explain" | "apply" | "audit" => 2,
         _ => SCHEMA_VERSION,
     }

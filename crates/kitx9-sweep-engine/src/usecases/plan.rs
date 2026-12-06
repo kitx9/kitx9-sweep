@@ -444,12 +444,10 @@ impl Engine {
     /// The newest run that used up the approval of plan `hash`, if any.
     /// See [`run_uses_approval`] for which runs count.
     pub fn applied_run(&self, hash: &PlanHash) -> Result<Option<RunId>, EngineError> {
-        let state = &self.ports().state;
         let mut newest: Option<(Timestamp, RunId)> = None;
-        for run_id in state.list_runs()? {
-            let Ok(run) = state.load_run(&run_id) else {
-                continue;
-            };
+        // Unreadable run files are skipped here (this feeds displays);
+        // `ensure_not_applied` is the check that refuses on them.
+        for run in self.scan_runs()?.runs {
             if &run.plan_hash == hash
                 && run_uses_approval(&run)
                 && newest.as_ref().is_none_or(|(at, _)| run.started_at >= *at)
@@ -462,9 +460,22 @@ impl Engine {
 
     /// Refuses `plan` when a run already used its approval up: an approval
     /// is good for one apply. Undoing that run does not give it back.
+    ///
+    /// Fails closed: when any run file cannot be read, the plan may have been
+    /// applied in it, so this refuses with [`EngineError::RunUnreadable`]
+    /// naming the file.
     pub(crate) fn ensure_not_applied(&self, plan: &Plan) -> Result<(), EngineError> {
-        match self.applied_run(&plan.plan_hash)? {
-            Some(run_id) => Err(EngineError::PlanAlreadyApplied(run_id)),
+        let scan = self.scan_runs()?;
+        if let Some(bad) = scan.skipped.into_iter().next() {
+            return Err(EngineError::RunUnreadable(bad.file));
+        }
+        let newest = scan
+            .runs
+            .iter()
+            .filter(|r| r.plan_hash == plan.plan_hash && run_uses_approval(r))
+            .max_by_key(|r| r.started_at);
+        match newest {
+            Some(run) => Err(EngineError::PlanAlreadyApplied(run.id.clone())),
             None => Ok(()),
         }
     }
@@ -506,16 +517,13 @@ impl Engine {
     }
 
     fn applied_plan_hashes(&self) -> Result<HashSet<PlanHash>, EngineError> {
-        let state = &self.ports().state;
-        let mut applied = HashSet::new();
-        for run_id in state.list_runs()? {
-            if let Ok(run) = state.load_run(&run_id)
-                && run_uses_approval(&run)
-            {
-                applied.insert(run.plan_hash);
-            }
-        }
-        Ok(applied)
+        Ok(self
+            .scan_runs()?
+            .runs
+            .into_iter()
+            .filter(run_uses_approval)
+            .map(|run| run.plan_hash)
+            .collect())
     }
 
     fn plan_status_at(

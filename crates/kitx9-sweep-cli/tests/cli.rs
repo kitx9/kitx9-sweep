@@ -76,7 +76,7 @@ fn tui_refuses_to_start_without_a_terminal() {
         String::from_utf8_lossy(&out.stderr)
     );
     let v = json(&out);
-    assert_eq!(v["schema"], "kitx9-sweep/error@3");
+    assert_eq!(v["schema"], "kitx9-sweep/error@4");
     assert_eq!(v["code"], "invalid_arguments");
     let detail = i18n::text(Lang::En, "tui.not_tty");
     assert!(v["message"].as_str().unwrap().contains(&detail), "{v}");
@@ -93,7 +93,7 @@ fn unimplemented_commands_print_json_error_and_exit_one() {
         let out = run(args, &[]);
         assert_eq!(out.status.code(), Some(1), "{args:?}");
         let v = json(&out);
-        assert_eq!(v["schema"], "kitx9-sweep/error@3", "{args:?}");
+        assert_eq!(v["schema"], "kitx9-sweep/error@4", "{args:?}");
         assert_eq!(v["code"], "not_implemented", "{args:?}");
         assert_eq!(v["exit_code"], 1);
         let expected = i18n::format(Lang::En, "error.not_implemented", &[("command", name)]);
@@ -237,7 +237,7 @@ fn purge_now_without_tty_is_refused() {
     let out = run(&["purge", "--purge-now"], &[]);
     assert_eq!(out.status.code(), Some(1));
     let v = json(&out);
-    assert_eq!(v["schema"], "kitx9-sweep/error@3");
+    assert_eq!(v["schema"], "kitx9-sweep/error@4");
     assert_eq!(v["code"], "purge_needs_tty");
     assert_eq!(v["exit_code"], 1);
     assert!(v["message"].as_str().unwrap().contains("72 hours"), "{v}");

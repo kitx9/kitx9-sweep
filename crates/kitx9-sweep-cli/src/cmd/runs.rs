@@ -6,7 +6,7 @@ use kitx9_sweep_core::{
     ApprovedBy, ExitCode, Lang, RunId, RunOutcome, TicketSkipReason, TicketState, Timestamp,
 };
 use kitx9_sweep_engine::Engine;
-use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
+use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary, SkippedRun};
 
 use crate::cli::RunsCommand;
 use crate::commands::engine_error;
@@ -14,12 +14,13 @@ use crate::output;
 
 pub fn run(engine: &Engine, action: Option<&RunsCommand>, lang: Lang, json: bool) -> ExitCode {
     match action {
-        None => match engine.list_runs() {
-            Ok(runs) => {
+        None => match engine.list_runs_report() {
+            Ok(listing) => {
                 if json {
-                    output::print_json(&RunsView::new(runs));
+                    output::print_json(&RunsView::new(listing.runs, listing.skipped));
                 } else {
-                    print!("{}", render_list(&runs, lang));
+                    print!("{}", render_list(&listing.runs, lang));
+                    print!("{}", render_skipped(&listing.skipped, lang));
                 }
                 ExitCode::Success
             }
@@ -37,6 +38,14 @@ pub fn run(engine: &Engine, action: Option<&RunsCommand>, lang: Lang, json: bool
             Err(e) => engine_error(lang, &e),
         },
     }
+}
+
+/// One line per run file that could not be read.
+pub fn render_skipped(skipped: &[SkippedRun], lang: Lang) -> String {
+    skipped
+        .iter()
+        .map(|s| format!("{}\n", format(lang, "runs.skipped", &[("file", &s.file)])))
+        .collect()
 }
 
 pub fn render_list(runs: &[RunSummary], lang: Lang) -> String {
@@ -256,6 +265,15 @@ mod tests {
             status: RunStatus::Completed,
             undone: false,
         };
+        let skipped = [SkippedRun {
+            id: RunId("run-bad".into()),
+            file: "/state/runs/run-bad.json".into(),
+        }];
+        assert_eq!(
+            render_skipped(&skipped, Lang::En),
+            "Skipped a run file that cannot be read: /state/runs/run-bad.json\n"
+        );
+        assert!(!render_skipped(&skipped, Lang::Vi).contains("Skipped"));
         let list = render_list(std::slice::from_ref(&summary), Lang::En);
         assert!(list.contains("run-1"));
         assert!(list.contains("2026-12-06T00:00:00Z"));

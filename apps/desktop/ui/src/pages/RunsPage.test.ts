@@ -179,12 +179,13 @@ describe('RunsPage', () => {
   it('requires typing purge to confirm purge and never purges without it', async () => {
     vi.mocked(listRuns).mockResolvedValue(sampleRuns);
     const purgeReport: PurgeReport = {
-      schema: 'kitx9-sweep/purge@1',
+      schema: 'kitx9-sweep/purge@2',
       purged_items: 1,
       freed_bytes: 2048,
       skipped_young: 1,
       skipped_identity: 0,
       gone: 0,
+      skipped_runs: [],
     };
     vi.mocked(purgeTrash).mockResolvedValue(purgeReport);
 

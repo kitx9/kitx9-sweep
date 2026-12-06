@@ -93,6 +93,62 @@ pub fn open_private_append(path: &Path) -> PortResult<File> {
     Ok(file)
 }
 
+/// Opens (creating it if missing) the lock file at `path` and takes an
+/// exclusive `LockFileEx` lock on it without waiting. The file is opened with
+/// `FILE_FLAG_OPEN_REPARSE_POINT`, so a link at `path` is refused rather than
+/// followed. The lock belongs to the returned handle: dropping it, or the
+/// process dying, releases it. Returns [`PortError::Locked`] when another
+/// handle holds the lock.
+pub fn lock_exclusive(path: &Path) -> PortResult<File> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::ERROR_LOCK_VIOLATION;
+    use windows_sys::Win32::Storage::FileSystem::{
+        LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, LockFileEx,
+    };
+    use windows_sys::Win32::System::IO::OVERLAPPED;
+
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .map_err(|e| std_err(path, e))?;
+    let meta = file.metadata().map_err(|e| std_err(path, e))?;
+    if is_reparse_point(&meta) {
+        return Err(PortError::IsLink(path.display().to_string()));
+    }
+    // SAFETY: an all-zero OVERLAPPED is valid (offset 0, no event).
+    let mut overlapped: OVERLAPPED = unsafe { std::mem::zeroed() };
+    // SAFETY: the handle is valid for the lifetime of `file`; `overlapped`
+    // outlives the call, which completes synchronously with
+    // LOCKFILE_FAIL_IMMEDIATELY.
+    let ok = unsafe {
+        LockFileEx(
+            file.as_raw_handle(),
+            LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+            0,
+            1,
+            0,
+            &mut overlapped,
+        )
+    };
+    if ok != 0 {
+        return Ok(file);
+    }
+    // SAFETY: plain thread-local error read.
+    let code = unsafe { GetLastError() };
+    if code == ERROR_LOCK_VIOLATION {
+        Err(PortError::Locked(path.display().to_string()))
+    } else {
+        Err(std_err(
+            path,
+            std::io::Error::from_raw_os_error(code as i32),
+        ))
+    }
+}
+
 fn is_reparse_point(meta: &fs::Metadata) -> bool {
     meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
 }

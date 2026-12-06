@@ -70,6 +70,7 @@ pub fn render_purge(report: &PurgeReport, lang: Lang) -> String {
         ));
         out.push('\n');
     }
+    out.push_str(&super::runs::render_skipped(&report.skipped_runs, lang));
     out
 }
 

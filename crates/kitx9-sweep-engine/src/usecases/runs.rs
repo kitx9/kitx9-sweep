@@ -2,7 +2,7 @@
 
 use kitx9_sweep_core::{Run, RunId, RunOutcome, RunStatus};
 
-use crate::{Engine, EngineError};
+use crate::{Engine, EngineError, PortError};
 
 /// Summary of a single run, as shown by `runs`: the core JSON view.
 pub use kitx9_sweep_core::output::RunSummaryView as RunSummary;
@@ -10,21 +10,67 @@ pub use kitx9_sweep_core::output::RunSummaryView as RunSummary;
 /// Detailed view of a single run, as shown by `runs show <id>`.
 pub use kitx9_sweep_core::output::RunDetailView as RunDetail;
 
+/// A run file that could not be read and was left out.
+pub use kitx9_sweep_core::output::SkippedRunView as SkippedRun;
+
+/// Recorded runs, newest first, and the run files that could not be read.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RunListing {
+    pub runs: Vec<RunSummary>,
+    pub skipped: Vec<SkippedRun>,
+}
+
+/// Every run that could be read, and the ones that could not.
+pub(crate) struct RunScan {
+    pub runs: Vec<Run>,
+    pub skipped: Vec<SkippedRun>,
+}
+
 impl Engine {
-    /// Lists all recorded runs, newest first.
-    pub fn list_runs(&self) -> Result<Vec<RunSummary>, EngineError> {
-        let ids = self.ports().state.list_runs()?;
-        let mut summaries = Vec::with_capacity(ids.len());
-        for id in ids {
-            let run = self.ports().state.load_run(&id)?;
-            summaries.push(self.summarize_run(&run));
+    /// Reads every run file. A file that cannot be read (corrupt, a link,
+    /// unreadable) goes in `skipped`; a run that vanished between listing and
+    /// reading is ignored. Only a store that cannot be listed is an error.
+    pub(crate) fn scan_runs(&self) -> Result<RunScan, EngineError> {
+        let state = &self.ports().state;
+        let mut scan = RunScan {
+            runs: Vec::new(),
+            skipped: Vec::new(),
+        };
+        for id in state.list_runs()? {
+            match state.load_run(&id) {
+                Ok(run) => scan.runs.push(run),
+                Err(PortError::NotFound(_)) => {}
+                Err(_) => {
+                    let file = state
+                        .run_path(&id)
+                        .map_or_else(|| id.0.clone(), |p| p.display().to_string());
+                    scan.skipped.push(SkippedRun { id, file });
+                }
+            }
         }
-        summaries.sort_by(|a, b| {
+        Ok(scan)
+    }
+
+    /// Lists all recorded runs, newest first. Run files that cannot be read
+    /// are left out; [`Engine::list_runs_report`] also names them.
+    pub fn list_runs(&self) -> Result<Vec<RunSummary>, EngineError> {
+        Ok(self.list_runs_report()?.runs)
+    }
+
+    /// Like [`Engine::list_runs`], and also returns the run files that could
+    /// not be read.
+    pub fn list_runs_report(&self) -> Result<RunListing, EngineError> {
+        let scan = self.scan_runs()?;
+        let mut runs: Vec<RunSummary> = scan.runs.iter().map(|r| self.summarize_run(r)).collect();
+        runs.sort_by(|a, b| {
             b.started_at
                 .cmp(&a.started_at)
                 .then_with(|| b.id.cmp(&a.id))
         });
-        Ok(summaries)
+        Ok(RunListing {
+            runs,
+            skipped: scan.skipped,
+        })
     }
 
     /// Loads one run and its per-entry outcomes.
@@ -188,5 +234,29 @@ mod tests {
             err,
             crate::EngineError::Port(PortError::NotFound(_))
         ));
+    }
+
+    #[test]
+    fn unreadable_runs_are_skipped_and_reported() {
+        let w = FakeWorld::new();
+        w.state
+            .save_run(&Run::new(
+                RunId("run-ok".into()),
+                PlanHash("a".repeat(64)),
+                w.clock.now(),
+            ))
+            .unwrap();
+        w.state.add_unreadable_run("run-bad");
+        let listing = w.engine.list_runs_report().unwrap();
+        assert_eq!(listing.runs.len(), 1);
+        assert_eq!(listing.runs[0].id.0, "run-ok");
+        assert_eq!(
+            listing.skipped,
+            vec![super::SkippedRun {
+                id: RunId("run-bad".into()),
+                file: "run-bad".into()
+            }]
+        );
+        assert_eq!(w.engine.list_runs().unwrap().len(), 1);
     }
 }

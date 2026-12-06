@@ -286,6 +286,9 @@ mod tests {
             fn list_runs(&self) -> PortResult<Vec<kitx9_sweep_core::RunId>> {
                 Ok(vec![])
             }
+            fn lock_plan(&self, _: &PlanHash) -> PortResult<crate::ports::PlanLock> {
+                panic!("must not lock")
+            }
         }
         let mut ports = w.engine.ports().clone();
         ports.state = std::sync::Arc::new(Swapped(other));
@@ -383,5 +386,23 @@ mod tests {
         );
         assert!(w.engine.require_approval(&p, a.expires_at).is_err());
         assert!(w.engine.require_approval(&p, p.expires_at).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_run_file_makes_approve_fail_closed() {
+        let w = FakeWorld::new();
+        let p = plan();
+        w.fs.add_file("/home/u/.cache/go-build/f", 10);
+        w.state.add_unreadable_run("run-bad");
+        let approver = FakeApprover::approving(ApprovedBy::Tty);
+        let err = w.engine.approve_plan(&p, &approver).unwrap_err();
+        assert!(
+            matches!(&err, EngineError::RunUnreadable(f) if f == "run-bad"),
+            "{err:?}"
+        );
+        assert_eq!(err.code().code(), "run_unreadable");
+        assert!(err.message_args().contains(&("file", "run-bad".to_owned())));
+        assert_eq!(approver.requests(), 0);
+        assert_eq!(approved_events(&w), 0);
     }
 }

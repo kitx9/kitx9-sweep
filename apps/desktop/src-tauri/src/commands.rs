@@ -317,8 +317,10 @@ pub(crate) fn apply_inner(
 }
 
 pub(crate) fn runs_inner(engine: &Engine, lang: Lang) -> Result<RunsView, ErrorView> {
-    let summaries = engine.list_runs().map_err(|e| map_engine_error(lang, &e))?;
-    Ok(RunsView::new(summaries))
+    let listing = engine
+        .list_runs_report()
+        .map_err(|e| map_engine_error(lang, &e))?;
+    Ok(RunsView::new(listing.runs, listing.skipped))
 }
 
 pub(crate) fn run_detail_inner(
@@ -1277,6 +1279,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "freed_bytes".into(),
                 "skipped_young".into(),
                 "skipped_identity".into(),
+                "skipped_runs".into(),
                 "gone".into(),
             ])
         );

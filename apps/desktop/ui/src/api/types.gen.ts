@@ -204,6 +204,8 @@ export type ErrorCode =
   | "approval_needs_tty"
   | "approval_denied"
   | "plan_already_applied"
+  | "run_unreadable"
+  | "plan_apply_in_progress"
   | "purge_needs_tty"
   | "audit_unavailable"
   | "permission_denied"
@@ -483,7 +485,7 @@ export interface DoctorCheckView {
   status: DoctorCheckStatus;
 }
 /**
- * `kitx9-sweep/error@3`: printed on stdout for every failed command.
+ * `kitx9-sweep/error@4`: printed on stdout for every failed command.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ErrorView".
@@ -737,7 +739,7 @@ export interface Item {
   selected: boolean;
 }
 /**
- * `kitx9-sweep/purge@1`: result of a purge.
+ * `kitx9-sweep/purge@2`: result of a purge.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "PurgeReportView".
@@ -755,7 +757,24 @@ export interface PurgeReportView {
    * provably the one this tool trashed.
    */
   skipped_identity: number;
+  /**
+   * Run files that could not be read. Nothing was deleted for them.
+   */
+  skipped_runs: SkippedRunView[];
   skipped_young: number;
+}
+/**
+ * A run file that could not be read and was left out of a listing.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "SkippedRunView".
+ */
+export interface SkippedRunView {
+  /**
+   * The run file, as the state store names it.
+   */
+  file: string;
+  id: RunId;
 }
 /**
  * `kitx9-sweep/run-detail@1`: one run with the outcome and trash state of
@@ -795,7 +814,8 @@ export interface Run {
   status: RunStatus;
 }
 /**
- * `kitx9-sweep/runs@1`: recorded runs, newest first.
+ * `kitx9-sweep/runs@2`: recorded runs, newest first, and the run files that
+ * could not be read.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "RunsView".
@@ -803,6 +823,7 @@ export interface Run {
 export interface RunsView {
   runs: RunSummaryView[];
   schema: string;
+  skipped: SkippedRunView[];
 }
 /**
  * One run in `runs` and `runs show`.
