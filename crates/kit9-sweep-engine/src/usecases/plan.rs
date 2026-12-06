@@ -19,7 +19,9 @@
 use std::cmp::Reverse;
 use std::path::Path;
 
-use kit9_sweep_core::{Item, Plan, PlanAction, PlanHash, PlanItem, Risk, ScanRecord, Timestamp};
+use kit9_sweep_core::{
+    Item, Os, Plan, PlanAction, PlanHash, PlanItem, Risk, ScanRecord, Timestamp,
+};
 
 use crate::usecases::guard::{Guard, GuardVerdict};
 use crate::usecases::scan::{MIN_AGE_KEY, ScanRequest};
@@ -291,10 +293,10 @@ impl Engine {
         let now = ports.clock.now();
         let guard = self.guard(&ports.state.state_dir(), &[])?;
         let items = self.latest_scan(&ScanRequest::default())?;
-        let wanted = target.trim_end_matches(['/', '\\']);
+        let os = self.os();
         let Some(item) = items
             .iter()
-            .find(|i| i.id.0 == target || i.path.trim_end_matches(['/', '\\']) == wanted)
+            .find(|i| i.id.0 == target || same_path(os, &i.path, target))
         else {
             return match self.guard_check(&guard, Path::new(target))? {
                 Some(GuardVerdict::Protected(m)) => Ok(Explanation {
@@ -338,6 +340,17 @@ impl Engine {
             reasons,
         })
     }
+}
+
+fn same_path(os: Os, a: &str, b: &str) -> bool {
+    if Path::new(a) == Path::new(b) {
+        return true;
+    }
+    if os == Os::Windows {
+        let norm = |s: &str| s.trim_end_matches(['/', '\\']).replace('/', "\\");
+        return norm(a).eq_ignore_ascii_case(&norm(b));
+    }
+    false
 }
 
 #[cfg(test)]
@@ -570,5 +583,24 @@ mod tests {
             e.reasons,
             [Exclusion::Held, Exclusion::MinAge, Exclusion::RiskFilter]
         );
+    }
+
+    #[test]
+    fn same_path_handles_windows_separators_and_case() {
+        assert!(same_path(
+            Os::Windows,
+            r"C:\Users\Nolan\AppData\Local\Temp\kit9",
+            "c:/users/nolan/appdata/local/temp/kit9/",
+        ));
+        assert!(same_path(
+            Os::Linux,
+            "/home/u/.cache/go-build",
+            "/home/u/.cache/go-build/",
+        ));
+        assert!(!same_path(
+            Os::Linux,
+            "/home/u/.cache/go-build",
+            "/home/u/.cache/Go-Build",
+        ));
     }
 }
