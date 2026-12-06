@@ -327,14 +327,19 @@ impl PlanScreen {
             return;
         }
 
+        let meta_lines = self.meta_lines(app, summary, now);
+        let meta_h = widgets::wrapped_height(&meta_lines, inner.width).min(inner.height);
         let [meta_area, sep_area, items_area] = Layout::vertical([
-            Constraint::Length(5),
+            Constraint::Length(meta_h),
             Constraint::Length(1),
             Constraint::Min(0),
         ])
         .areas(inner);
 
-        self.render_meta(frame, meta_area, app, summary, now);
+        frame.render_widget(
+            Paragraph::new(meta_lines).wrap(Wrap { trim: false }),
+            meta_area,
+        );
 
         if sep_area.height > 0 {
             let rule = "─".repeat(sep_area.width as usize);
@@ -357,14 +362,7 @@ impl PlanScreen {
         }
     }
 
-    fn render_meta(
-        &self,
-        frame: &mut Frame,
-        area: Rect,
-        app: &App,
-        summary: &PlanSummary,
-        now: Timestamp,
-    ) {
+    fn meta_lines(&self, app: &App, summary: &PlanSummary, now: Timestamp) -> Vec<Line<'static>> {
         let (theme, lang) = (&app.theme, app.lang);
         let short = short_hash(&summary.plan_hash, SHORT_HASH_DETAIL);
         let created = format_local_time(
@@ -429,7 +427,7 @@ impl PlanScreen {
                 theme.bold(),
             ),
         ];
-        frame.render_widget(Paragraph::new(lines), area);
+        lines
     }
 
     fn render_items(&self, frame: &mut Frame, area: Rect, app: &App, plan: &Plan) {
@@ -547,11 +545,12 @@ impl ScreenView for PlanScreen {
                 self.jump_cursor(true, ctx);
                 Action::None
             }
-            KeyCode::Tab | KeyCode::BackTab if !self.plans.is_empty() => {
-                self.focus = match self.focus {
-                    Focus::Plans => Focus::Items,
-                    Focus::Items => Focus::Plans,
-                };
+            KeyCode::Left | KeyCode::Char('h') if !self.plans.is_empty() => {
+                self.focus = Focus::Plans;
+                Action::None
+            }
+            KeyCode::Right | KeyCode::Char('l') if !self.plans.is_empty() => {
+                self.focus = Focus::Items;
                 Action::None
             }
             KeyCode::Enter if !self.plans.is_empty() => self.approve_selected(ctx),
@@ -572,7 +571,7 @@ impl ScreenView for PlanScreen {
             return vec![("r", "tui.plan.hint_reload")];
         }
         vec![
-            ("Tab", "tui.plan.hint_focus"),
+            ("Left/Right", "tui.plan.hint_focus"),
             ("Enter", "tui.plan.hint_approve"),
             ("r", "tui.plan.hint_reload"),
             ("d", "tui.plan.hint_hide"),
@@ -582,7 +581,7 @@ impl ScreenView for PlanScreen {
     fn help_keys(&self) -> Vec<Hint> {
         vec![
             ("Up Down j k", "tui.help.move"),
-            ("Tab / S-Tab", "tui.plan.help_focus"),
+            ("Left Right h l", "tui.plan.help_focus"),
             ("Enter", "tui.plan.help_approve"),
             ("r", "tui.plan.help_reload"),
             ("d", "tui.plan.help_hide"),

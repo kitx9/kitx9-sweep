@@ -130,6 +130,45 @@ pub fn popup(frame: &mut Frame, area: Rect, theme: &Theme, title: &str) -> Rect 
     inner
 }
 
+/// Estimates how many rows `lines` occupy when word-wrapped into `width` columns.
+pub fn wrapped_height(lines: &[Line<'_>], width: u16) -> u16 {
+    let w = width as usize;
+    if w == 0 {
+        return lines.len() as u16;
+    }
+    let mut total = 0usize;
+    for line in lines {
+        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        if text.is_empty() {
+            total += 1;
+            continue;
+        }
+        let mut rows = 1usize;
+        let mut col = 0usize;
+        for token in text.split_inclusive(' ') {
+            let trimmed = token.trim_end_matches(' ');
+            let word_w = Span::raw(trimmed).width();
+            let space_w = token.len() - trimmed.len();
+            if col > 0 && col + word_w > w {
+                rows += 1;
+                col = 0;
+            }
+            if word_w > w {
+                rows += (col + word_w - 1) / w;
+                let rem = (col + word_w) % w;
+                col = if rem == 0 { w } else { rem };
+            } else {
+                col += word_w;
+            }
+            if space_w > 0 {
+                col = (col + space_w).min(w);
+            }
+        }
+        total += rows;
+    }
+    total as u16
+}
+
 /// The "coming soon" panel of screens that are not built yet.
 pub fn coming_soon(frame: &mut Frame, area: Rect, theme: &Theme, lang: Lang, label_key: &str) {
     let msg = format(
@@ -191,5 +230,18 @@ mod tests {
     fn sizes_mark_estimates() {
         assert_eq!(size_label(2048, false), "2.0 KiB");
         assert_eq!(size_label(2048, true), "~2.0 KiB");
+    }
+
+    #[test]
+    fn wrapped_height_counts_long_and_word_wrapped_lines() {
+        let lines = vec![
+            Line::raw("short"),
+            Line::raw("1234567890"),
+            Line::raw("12345678901"),
+            Line::raw("hello world again"),
+            Line::default(),
+        ];
+        assert_eq!(wrapped_height(&lines, 10), 1 + 1 + 2 + 3 + 1);
+        assert_eq!(wrapped_height(&lines, 20), 5);
     }
 }

@@ -30,7 +30,9 @@ fn make_plan(h: &Harness) -> PlanHash {
 /// Opens the Approve screen on `hash`, as after making a plan on Scan.
 fn open(h: &mut Harness, hash: &PlanHash) {
     h.app.plan_hash = Some(hash.clone());
-    h.type_str("3");
+    h.press(KeyCode::Tab);
+    assert_eq!(h.app.active, Screen::Plan);
+    h.press(KeyCode::Tab);
     assert_eq!(h.app.active, Screen::Approve);
 }
 
@@ -138,8 +140,8 @@ fn snapshot_already_applied() {
     h.wait_event();
     // A fresh view of the same plan, as after restarting the TUI.
     h.app.screens.approve = Default::default();
-    h.press(KeyCode::Char('4'));
-    h.press(KeyCode::Char('3'));
+    h.press(KeyCode::Tab);
+    h.press(KeyCode::BackTab);
     assert_eq!(h.app.active, Screen::Approve);
     assert_snapshot("approve_already_applied", &h.screen(80, 24));
 }
@@ -198,12 +200,11 @@ fn three_wrong_codes_lock_the_plan_even_for_the_right_code() {
     assert!(h.screen(80, 24).contains("locked"));
     approve(&mut h, &hash);
     assert_eq!(stored_approval(&h, &hash), None);
-    // Leaving and coming back does not unlock it.
-    while h.app.active != Screen::Scan {
+    // Leaving and coming back via Tab does not unlock it.
+    for expected in [Screen::Runs, Screen::Scan, Screen::Plan, Screen::Approve] {
         h.press(KeyCode::Tab);
+        assert_eq!(h.app.active, expected);
     }
-    h.type_str("3");
-    assert_eq!(h.app.active, Screen::Approve);
     approve(&mut h, &hash);
     assert_eq!(stored_approval(&h, &hash), None);
 }
@@ -218,7 +219,9 @@ fn the_code_is_shown_but_the_input_starts_empty() {
     let screen = h.screen(80, 24);
     assert!(screen.contains("[ ____ ]"), "{screen}");
     assert!(
-        screen.contains(&format!("Type {code} to approve")),
+        screen.contains(&format!(
+            "Type {code} and press Enter to approve this plan. Esc cancels."
+        )),
         "{screen}"
     );
     assert!(!screen.contains(&format!("[ {code} ]")));

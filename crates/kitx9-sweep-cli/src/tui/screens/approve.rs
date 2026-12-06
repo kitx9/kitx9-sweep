@@ -2,8 +2,8 @@
 //! code to approve it, then may apply it.
 //!
 //! * The code (the first four hex characters of the plan hash, uppercased,
-//!   as in TTY approval) is shown next to the input with the TTY prompt's
-//!   wording; the input itself is never prefilled, so the human must type it.
+//!   as in TTY approval) is shown next to the input; the input itself is
+//!   never prefilled, so the human must type it.
 //! * Three wrong codes lock the plan until the TUI restarts.
 //! * [`TuiApprover`] is private to this module: nothing else in the TUI can
 //!   approve.
@@ -444,9 +444,7 @@ impl ApproveScreen {
             Phase::Entry => {
                 let code = view.plan.plan_hash.confirmation_code();
                 lines.push(Line::styled(
-                    format(lang, "approve.prompt", &[("code", &code)])
-                        .trim_end()
-                        .to_owned(),
+                    format(lang, "tui.approve.prompt", &[("code", &code)]),
                     theme.normal(),
                 ));
                 let mut boxed = self.input.clone();

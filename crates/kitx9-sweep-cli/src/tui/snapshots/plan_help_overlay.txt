@@ -5,14 +5,14 @@
 │                       ││Expires: 2026-12-07 00:00 (in 24 h)                  │
 │                       ││Status:  Pending approval                            │
 │       ┌ Keys ────────────────────────────────────────────────────────┐       │
-│       │1-4           switch screen                                   │───────│
-│       │Up Down j k   move the cursor                                 │1.5 GiB│
-│       │Tab / S-Tab   switch between plan list and items              │nd npx…│
-│       │Enter         approve the selected pending plan               │loads …│
-│       │r             reload saved plans                              │       │
-│       │d             hide an expired plan from the list              │       │
-│       │?             show this help                                  │       │
-│       │q / Esc       quit                                            │       │
+│       │1-4 / Tab       switch screen                                 │───────│
+│       │Up Down j k     move the cursor                               │1.5 GiB│
+│       │Left Right h l  switch between plan list and items            │nd npx…│
+│       │Enter           approve the selected pending plan             │loads …│
+│       │r               reload saved plans                            │       │
+│       │d               hide an expired plan from the list            │       │
+│       │?               show this help                                │       │
+│       │q / Esc         quit                                          │       │
 │       │                                                              │       │
 │       │Press Esc, ? or q to close.                                   │       │
 │       └──────────────────────────────────────────────────────────────┘       │
@@ -21,4 +21,4 @@
 │                       ││                                                     │
 │                       ││                                                     │
 └───────────────────────┘└─────────────────────────────────────────────────────┘
-Tab pane  Enter approve  r reload  d hide expired  ? help  q quit
+Left/Right pane  Enter approve  r reload  d hide expired  ? help  q quit

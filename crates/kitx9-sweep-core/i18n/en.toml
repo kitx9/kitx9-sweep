@@ -580,6 +580,7 @@ summary = "{items} items, {reclaimable} reclaimable ({logical} of file data). Ex
 not_undoable = "Not undoable ({count}): these run the owning tool's own cleanup command."
 undoable = "Moved to the trash ({count}):"
 code_label = "Code:"
+prompt = "Type {code} and press Enter to approve this plan. Esc cancels."
 incomplete = "Type all 4 characters of the code first."
 wrong = "Wrong code. Nothing was approved. {left} tries left."
 locked = "Too many wrong codes. This plan is locked until the TUI restarts."

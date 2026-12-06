@@ -291,6 +291,26 @@ fn e_explains_the_item_under_the_cursor() {
 }
 
 #[test]
+fn explain_popup_grows_when_lines_wrap() {
+    let mut long_item = item(
+        "/home/u/very/deeply/nested/workspace/directory/Library/Developer/Xcode/DerivedData/Atlas-long-project-name",
+        Category::Other,
+        "node.npm-cache",
+        Risk::UserData,
+        128,
+    );
+    long_item.selected = false;
+    let mut h = Harness::new(vec![long_item]);
+    h.press(KeyCode::Down);
+    h.type_str("e");
+    let screen = h.screen(80, 24);
+    assert!(
+        screen.contains("Press Esc to close."),
+        "close hint must not be pushed out by wrapped lines:\n{screen}"
+    );
+}
+
+#[test]
 fn r_rescans_in_the_background() {
     let mut h = Harness::new(sample_items());
     h.type_str("r");
