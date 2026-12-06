@@ -154,7 +154,12 @@
     "viewRuns": "Xem các lượt chạy",
     "status": "Trạng thái",
     "waitingTitle": "Đang chờ duyệt",
-    "waitingBody": "Kế hoạch này chưa được phê duyệt nên chưa có gì được thực hiện. Hãy nhập {code} bên dưới, hoặc chạy {how}."
+    "waitingBody": "Kế hoạch này chưa được phê duyệt nên chưa có gì được thực hiện. Hãy nhập {code} bên dưới, hoặc chạy {how}.",
+    "codeChar": "Ký tự {n} trên {total}",
+    "attemptsLeft": "Còn {left} lần thử",
+    "lockedTitle": "Kế hoạch này đã bị khóa",
+    "lockedNext": "Hãy khởi động lại ứng dụng để thử lại, hoặc tạo kế hoạch mới. Không có gì trên ổ đĩa của bạn bị thay đổi.",
+    "applyWhat": "Áp dụng sẽ chuyển từng mục vào thùng rác, nên bạn có thể hoàn tác trong Lịch sử. Các mục đánh dấu không thể hoàn tác sẽ bị xóa vĩnh viễn."
   },
   "runs": {
     "title": "Lịch sử",
