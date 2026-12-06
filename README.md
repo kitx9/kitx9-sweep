@@ -149,7 +149,10 @@ Actions workflow runs only when started by hand.
 - [Architecture](docs/architecture.md): crates, ports and adapters, one binary and no daemon
 - [Threat model](docs/threat-model.md): what approval protects against, and what it does not
 - [ADRs](docs/adr/): layering, single binary, approval model and exit code 75, trash first and purge, i18n
-- [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
+- [Development guide](docs/development/index.md): layout, building, testing, conventions, releasing
+- [Specs](docs/specs/): planned work (MCP server, Claude Code plugin, TUI, desktop app, releases)
+- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and
+  [TRADEMARKS.md](TRADEMARKS.md)
 
 The screenshots come from a demo home directory with sample caches, rendered from the real command output.
 
