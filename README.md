@@ -1,26 +1,158 @@
-# kit9-sweep
+<h1 align="center">kit9-sweep</h1>
 
-An agent-first disk cleaner for macOS, Windows and Linux, with a Rust core.
+<p align="center">
+  A disk cleaner for macOS, Windows and Linux that coding agents can drive, and only a human can approve.<br>
+  The agent scans and plans; you type a four-character code; every change goes to the trash and can be undone.
+</p>
 
-Status: early development (M0 skeleton). Commands exist but most report
-`not_implemented`.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#for-agents">For agents</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="docs/threat-model.md">Threat model</a> ·
+  <a href="docs/adr/">ADRs</a>
+</p>
 
-* **One engine, many surfaces**: CLI, an `agent` subset that always speaks
-  JSON, an MCP server, a TUI, and later a desktop app.
-* **Plan → human approval → apply**, reversible through the OS trash and
-  `undo`, with an audit log.
-* **Honest numbers**: reclaimable bytes exclude hardlinks still in use, and
-  trashed bytes are not counted as freed until `purge`.
-* **Hard protected list**: credentials, cookies, keys and directories held by
-  running processes never enter a plan.
-* English and Vietnamese (`--lang en|vi`, default English).
+---
+
+<p align="center">
+  <img alt="kit9-sweep scan: cleanable items grouped by tool, with risk, size and why each one is or is not selected" src=".github/assets/scan.png" width="800">
+</p>
+
+## Quick start
+
+There are no release builds yet; build from source (Rust 1.85+, see [Build from source](#build-from-source)).
+
+1. **Check the machine**: `kit9-sweep doctor` reports permissions (Full Disk Access on macOS), local snapshots,
+   the state directory and free space.
+2. **Scan** (read-only): `kit9-sweep scan` lists what can be cleaned, grouped by tool, with its risk and size.
+3. **Plan**: `kit9-sweep plan` picks the selected items, says why each is there and what it costs you to lose it,
+   and prints a confirmation code.
+4. **Approve** in your own terminal: `kit9-sweep approve <plan hash>`, then type the code.
+5. **Apply**: `kit9-sweep apply --plan <plan file>` moves the items to the OS trash.
+6. **Undo or purge**: `kit9-sweep undo <run id>` puts everything back; `kit9-sweep purge` empties what this tool
+   trashed once it is old enough.
+
+## How it works
+
+### Plan, then a human approves
+
+<p align="center">
+  <img alt="kit9-sweep plan: each item with its reason and cost, the plan hash and the confirmation code" src=".github/assets/plan.png" width="800">
+</p>
+
+A plan is a fixed list of paths, hashed with BLAKE3. Approval binds to that hash: change one item and the old
+approval no longer applies. Approving needs a terminal and the code typed by hand.
+
+<p align="center">
+  <img alt="kit9-sweep approve: the plan is shown again and the code must be typed to approve it" src=".github/assets/approve.png" width="800">
+</p>
+
+### Trash first, undo always
+
+`apply` moves items to the OS trash (Finder Trash, the Windows Recycle Bin, the freedesktop trash) and writes the
+audit log before each move. Trashed bytes are reported as *pending*, not freed, until `purge`.
+
+<p align="center">
+  <img alt="kit9-sweep apply, runs and undo: 842 MiB moved to the trash, then all six items restored" src=".github/assets/apply-undo.png" width="800">
+</p>
+
+### Honest numbers, hard limits
+
+- **Reclaimable** counts a hardlinked file only when every link to it is in the plan. Container tools report their
+  own figure (`podman system df`, `docker system df`), or 0 marked as an estimate.
+- **Risk levels**: `regenerable` (rebuilt on next use), `redownload` (fetched again), `user-data` (never selected
+  by default) and `protected` (never planned).
+- **Protected list**: credentials, cookies, keys, keychains and browser profiles never enter a plan, and neither
+  does a directory a running process holds open (Chrome, Slack, VS Code…).
+- **Age limits**: logs and crash reports are only picked after `min_age_days`.
+- Symlinks, junctions and reparse points are never followed.
+
+<p align="center">
+  <img alt="kit9-sweep doctor: Full Disk Access, local snapshots, state directory and free space" src=".github/assets/doctor.png" width="800">
+</p>
+
+## For agents
+
+`kit9-sweep agent …` always speaks JSON and has no way to approve. When a plan is not approved yet, `agent apply`
+stops with exit code **75** and says what the human must run:
+
+<p align="center">
+  <img alt="kit9-sweep agent apply on an unapproved plan: JSON pending_approval and exit code 75" src=".github/assets/agent-pending.png" width="800">
+</p>
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | Error |
+| 2 | Bad usage |
+| 3 | Partly done (some items were skipped when re-checked; see the run) |
+| 75 | Waiting for human approval |
+| 77 | A permission is missing (see `doctor`) |
+
+JSON output is versioned (`kit9-sweep/scan@1`, `kit9-sweep/item@1`…) with schemas in
+[docs/reference/schemas](docs/reference/schemas) and the command list in [docs/reference/cli.json](docs/reference/cli.json).
+Field names and codes stay in English whatever the language; text fields follow `--lang`.
+
+## What it cleans
+
+48 rules in [crates/kit9-sweep-rules/rules](crates/kit9-sweep-rules/rules), each with paths per OS, a risk, a reason and a
+cost:
+
+| Group | Examples |
+|---|---|
+| Xcode and simulators | DerivedData, device support, simulator caches (Archives are `user-data`) |
+| Node.js | npm, pnpm, Yarn and Bun caches |
+| Rust, Go, Python, Java | Cargo registry and git, Go build and module cache, pip and uv, Gradle and Maven |
+| Package managers | Homebrew, CocoaPods, SwiftPM, NuGet |
+| Containers | Docker and Podman, through their own prune commands only |
+| Browsers | Chrome, Edge, Brave, Firefox and Safari caches, and browser-automation downloads |
+| App caches, logs, temp | per-app caches, old logs and crash reports, temp files |
+
+Where a tool has its own cleanup (`brew cleanup`, `pnpm store prune`, `podman system prune`), the plan runs that
+command instead of deleting files, and marks the item as not undoable.
+
+## Status
+
+Early development (0.0.1). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
+`runs`, `undo`, `purge`, `doctor`, and `agent scan|plan|apply`. Not yet: the MCP server, `policy`, `emergency`,
+`tui`, `agent status` and a desktop app; these print a `not_implemented` JSON error.
+
+The interface speaks English and Vietnamese (`--lang en|vi`, or `KIT9_SWEEP_LANG`; default English). The Vietnamese
+catalog is still being translated.
+
+## Build from source
+
+Requires Rust 1.85 or later. [`just`](https://just.systems) is optional.
 
 ```sh
-cargo run -p kit9-sweep-cli -- --help
-cargo run -p kit9-sweep-cli -- doctor
+cargo build --release -p kit9-sweep-cli
+./target/release/kit9-sweep --help
 ```
 
-Docs: [architecture](docs/architecture.md), [threat model](docs/threat-model.md),
-[ADRs](docs/adr/), [contributing](CONTRIBUTING.md), [security](SECURITY.md).
+## Verify
 
-License: MIT.
+```sh
+just test               # cargo test --workspace
+just clippy             # clippy, warnings as errors
+just check-all-targets  # cargo check for macOS, Windows and Linux targets
+just ci                 # fmt, clippy, tests, reference check, all targets
+```
+
+Tests use in-memory adapters and temporary directories; they never touch your real caches or trash. The GitHub
+Actions workflow runs only when started by hand.
+
+## Documentation
+
+- [Architecture](docs/architecture.md): crates, ports and adapters, one binary and no daemon
+- [Threat model](docs/threat-model.md): what approval protects against, and what it does not
+- [ADRs](docs/adr/): layering, single binary, approval model and exit code 75, trash first and purge, i18n
+- [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
+
+The screenshots come from a demo home directory with sample caches, rendered from the real command output.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
