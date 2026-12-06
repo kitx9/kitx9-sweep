@@ -1,7 +1,7 @@
  kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
     Item                                                 Risk               Size
 [x] v Node.js (2)                                                       ~4.5 GiB
-[x]   ~/.npm/_cacache                                    Regenerable     1.5 GiB
+[x]   ~/.npm/_cacache                                    Re-download     1.5 GiB
 [x]   ~/┌ Keys ────────────────────────────────────────────────────────┐~3.0 GiB
 [x] v Ru│1-4 / Tab     switch screen                                   │00.0 MiB
 [x]   ~/│Up Down j k   move the cursor                                 │00.0 MiB

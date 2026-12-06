@@ -296,7 +296,8 @@ export type PolicyGap =
   | "user_data_item"
   | "protected_item"
   | "native_command_item"
-  | "over_max_bytes";
+  | "over_max_bytes"
+  | "item_not_from_rule";
 /**
  * What applying a plan item does.
  *

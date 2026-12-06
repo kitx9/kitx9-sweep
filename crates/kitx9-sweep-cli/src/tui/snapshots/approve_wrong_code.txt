@@ -1,10 +1,10 @@
  kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
-Plan a783cdc26475
+Plan a825c3db7116
 2 items, 4.5 GiB reclaimable (4.5 GiB of file data). Expires in 24 h 0 min.
 Not undoable (1): these run the owning tool's own cleanup command.
      3.0 GiB Re-download  pnpm store prune
 Moved to the trash (1):
-     1.5 GiB Regenerable  ~/.npm/_cacache
+     1.5 GiB Re-download  ~/.npm/_cacache
 
 
 
@@ -16,7 +16,7 @@ Moved to the trash (1):
 
 
 
-Type A783 and press Enter to approve this plan. Esc cancels.
+Type A825 and press Enter to approve this plan. Esc cancels.
 Code: [ ____ ]
 Wrong code. Nothing was approved. 2 tries left.
 

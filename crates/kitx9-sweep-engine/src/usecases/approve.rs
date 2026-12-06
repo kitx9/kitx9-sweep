@@ -118,15 +118,15 @@ mod tests {
         let item = Item {
             id: ItemId::from_path(path),
             path: path.to_owned(),
-            category: Category::Go,
+            category: Category::AppCache,
             risk: Risk::Regenerable,
-            rule: RuleId::new("python.pip-cache").unwrap(),
+            rule: RuleId::new("app-cache.user-apps").unwrap(),
             bytes: Bytes {
                 bytes_logical: 4096,
                 bytes_reclaimable: 4096,
                 estimate: false,
             },
-            reason_key: "rule.go.build-cache.reason".into(),
+            reason_key: "rule.app-cache.user-apps.reason".into(),
             cost_key: None,
             held_by: vec![],
             contains_protected: false,

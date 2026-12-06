@@ -79,6 +79,11 @@
           "description": "The plan is larger than `max_bytes`.",
           "type": "string",
           "const": "over_max_bytes"
+        },
+        {
+          "description": "An item is not what its rule finds on disk now (another path, risk,\ncategory, object or a larger size, or it is held, protected, too\nyoung or contains another item). Checked only when everything else\nis covered, by re-deriving every item through its rule.",
+          "type": "string",
+          "const": "item_not_from_rule"
         }
       ]
     },

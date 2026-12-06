@@ -73,7 +73,16 @@ The policy covers the plan when:
   allowed (`protected` never);
 * no item runs a native command, unless allowed;
 * the plan total (the larger of its logical and reclaimable bytes) is at
-  most `max_bytes`, when set.
+  most `max_bytes`, when set;
+* every item is what its rule finds on disk now. The engine derives each
+  item again through its rule, as a scan would: the rule must resolve to
+  the item's path (wildcards listed without following links), the fresh
+  measurement must not be held, protected, younger than the rule's minimum
+  age or contain another rule's path, it must name the same object (device,
+  inode, size, mtime), its sizes must be no larger than the plan says, and
+  category, risk and reason must be the rule's. No two items may be one
+  directory or one inside the other. Nobody reads a plan the policy
+  approves, so its file values are not trusted.
 
 If it covers the plan, `apply` runs as if approved. It writes an audit
 record `plan_approved` with `by: "policy"` and the `policy_hash` before the
@@ -84,7 +93,7 @@ policy is evaluated at every apply, so turning it off takes effect at once.
 If it does not, `apply` returns the existing `pending@1` document (exit 75)
 with a new list, `policy_gaps`, of `{code, message}`: `policy_off`,
 `policy_expired`, `policy_invalid`, `user_data_item`, `protected_item`,
-`native_command_item`, `over_max_bytes`. Messages follow `--lang` (en, vi).
+`native_command_item`, `over_max_bytes`, `item_not_from_rule`. Messages follow `--lang` (en, vi).
 `pending@1` keeps its version: the list is additive. Exit codes do not
 change.
 
@@ -92,7 +101,9 @@ change.
 
 Everything else in ADR 0003 and ADR 0004 still applies to policy runs:
 protected items and held paths never enter a plan and are re-checked before
-every action; the plan must match the rules; one approval (here, one
+every action; the plan must match the rules (for every apply: each item's
+path is one its rule targets on this system, with the rule's category, risk
+and reason); one approval (here, one
 policy decision) is used up by the first run of a plan; the per-plan apply
 lock; trash first; purging before 72 hours is human-only.
 

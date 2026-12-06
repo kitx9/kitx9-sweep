@@ -479,3 +479,83 @@ fn auto_approve_policy_end_to_end() {
     let human = fx.run(&["policy", "show"]);
     assert!(String::from_utf8_lossy(&human.stdout).contains("Auto-approve is off"));
 }
+
+/// With auto-approve on, nobody reads the plan an agent hands to
+/// `agent apply --plan`. A plan file whose item is not what its rule
+/// targets is refused before anything is touched, and one whose item is
+/// not what the rule finds on disk now waits for a human (exit 75,
+/// `item_not_from_rule`).
+#[test]
+fn a_forged_plan_file_under_the_policy_trashes_nothing() {
+    use kitx9_sweep_core::{ItemId, Plan, Risk, RuleId};
+
+    let fx = Fixture::named("forged");
+    let (exit, seen) = fx.run_on_pty(
+        &["policy", "auto", "on", "--allow-user-data"],
+        Answer::PolicyCode,
+    );
+    assert_eq!(exit, 0, "{seen}");
+    let documents = fx.home.join("Documents");
+    std::fs::create_dir_all(&documents).unwrap();
+    std::fs::write(documents.join("thesis.odt"), b"years of work").unwrap();
+
+    assert_eq!(fx.run(&["agent", "scan"]).status.code(), Some(0));
+    let real_file = fx.home.join("plan.json");
+    let out = fx.run(&["agent", "plan", "-o", real_file.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(0));
+    let real: Plan = serde_json::from_slice(&std::fs::read(&real_file).unwrap()).unwrap();
+    assert_eq!(real.items.len(), 1, "{real:?}");
+    let write = |name: &str, plan: &Plan| {
+        let path = fx.home.join(name);
+        std::fs::write(&path, serde_json::to_vec(plan).unwrap()).unwrap();
+        path.display().to_string()
+    };
+    let untouched = || {
+        assert!(documents.join("thesis.odt").exists());
+        assert!(fx.target.exists());
+        let trashed = std::fs::read_dir(fx.trash()).map_or(0, |d| d.count());
+        assert_eq!(trashed, 0);
+        let runs = json(&fx.run(&["runs", "--json"]));
+        assert_eq!(runs["runs"].as_array().map_or(0, Vec::len), 0, "{runs}");
+    };
+
+    // A cache rule pointed at the documents folder, as a mild risk.
+    let mut items = real.items.clone();
+    let docs = documents.display().to_string();
+    items[0].item.id = ItemId::from_path(&docs);
+    items[0].item.path = docs;
+    items[0].item.rule = RuleId::new("node.npm-cache").unwrap();
+    items[0].item.risk = Risk::Regenerable;
+    let forged = write("forged.json", &Plan::new(real.os, real.created_at, items));
+    let out = fx.run(&["agent", "apply", "--plan", &forged]);
+    assert_eq!(json(&out)["code"], "invalid_plan", "{}", json(&out));
+    assert_ne!(out.status.code(), Some(0));
+    untouched();
+
+    // The real item, said to be smaller than it is: the rules check passes,
+    // but it is not what the rule finds on disk, so the policy waits.
+    let mut items = real.items.clone();
+    items[0].item.bytes.bytes_logical = 1;
+    items[0].item.bytes.bytes_reclaimable = 1;
+    let smaller = write("smaller.json", &Plan::new(real.os, real.created_at, items));
+    let out = fx.run(&["agent", "apply", "--plan", &smaller]);
+    assert_eq!(out.status.code(), Some(75));
+    assert_eq!(
+        json(&out)["policy_gaps"][0]["code"],
+        "item_not_from_rule",
+        "{}",
+        json(&out)
+    );
+    untouched();
+
+    // The plan as made runs under the policy.
+    let out = fx.run(&["agent", "apply", "--plan", real_file.to_str().unwrap()]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    assert!(!fx.target.exists());
+    assert!(documents.join("thesis.odt").exists());
+}

@@ -59,8 +59,10 @@ reviewed, and the agent needs an unambiguous "wait" signal.
   never blocks.
 * `approve` and `apply` also check the plan against the engine's rules
   before anything else: a known schema version, every item's rule known,
-  every action exactly the one its rule gives, and totals equal to the sum
-  of the items. A plan file's hash is computed by whoever wrote the file, so
+  every item's path one its rule targets on this system, its category,
+  risk and reason the rule's, every action exactly the one its rule gives,
+  no two items for one directory or one inside another, and totals equal
+  to the sum of the items. A plan file's hash is computed by whoever wrote the file, so
   it binds the approval to the content but does not vouch for it. Plans are
   `plan@3` (and `scan-record@3`): unknown fields are rejected.
 
@@ -70,7 +72,9 @@ A human may turn on an auto-approve policy once; `apply` then runs plans the
 policy covers without a per-plan code. Turning it on or widening it needs
 the policy's own code, typed by hand like a plan code; turning it off or
 narrowing it needs none; agents can only read it. The rules above (used-up
-plans, rules check, apply lock, re-verification) apply to policy runs too.
+plans, rules check, apply lock, re-verification) apply to policy runs too,
+and a plan the policy approves must also match, item by item, what its
+rules find on disk at apply time.
 See [ADR 0010](0010-auto-approve-policy.md).
 
 ## Consequences

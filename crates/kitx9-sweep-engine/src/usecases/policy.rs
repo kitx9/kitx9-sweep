@@ -87,9 +87,12 @@ impl Engine {
     }
 
     /// Whether the stored policy covers `plan` now: `Ok` with the policy
-    /// hash, or every reason it does not. Only the risk, action and size
-    /// checks live here; `apply` still re-verifies every item, never plans
-    /// protected or held paths, and refuses used-up plans first.
+    /// hash, or every reason it does not. When the risk, action and size
+    /// checks pass, every item is also re-derived from a fresh look at the
+    /// file system through its rule, ignoring the plan's own values; any
+    /// difference is [`PolicyGap::ItemNotFromRule`] (and so is a failure to
+    /// look). `apply` still re-verifies every item right before acting and
+    /// refuses used-up plans first.
     pub fn policy_coverage(&self, plan: &Plan) -> Result<PolicyHash, Vec<PolicyGap>> {
         self.policy_coverage_at(plan, self.ports().clock.now())
     }
@@ -107,10 +110,13 @@ impl Engine {
             }]);
         };
         let gaps = policy.gaps(plan, now);
-        if gaps.is_empty() {
-            Ok(policy.hash())
-        } else {
-            Err(gaps)
+        if !gaps.is_empty() {
+            return Err(gaps);
+        }
+        let items: Vec<&kitx9_sweep_core::Item> = plan.items.iter().map(|p| &p.item).collect();
+        match self.items_not_from_rules(&items) {
+            Ok(differ) if differ.is_empty() => Ok(policy.hash()),
+            _ => Err(vec![PolicyGap::ItemNotFromRule]),
         }
     }
 
@@ -276,21 +282,14 @@ mod tests {
         out.plan
     }
 
-    /// `plan` with its items' risk or action changed, re-hashed. Such a plan
-    /// fails the rules check, so tests of the policy rules call
-    /// `policy_coverage` directly.
-    fn variant(plan: &Plan, risk: Risk, native: bool) -> Plan {
-        let mut items = plan.items.clone();
-        for p in &mut items {
-            p.item.risk = risk;
-            if native {
-                p.action = PlanAction::NativeCommand {
-                    program: "pip".into(),
-                    args: vec!["cache".into(), "purge".into()],
-                };
-            }
-        }
-        Plan::new(plan.os, plan.created_at, items)
+    /// A stored plan of the one item `rule` finds after `setup`, planned
+    /// with every risk allowed.
+    fn real_plan(w: &FakeWorld, file: &str) -> Plan {
+        w.fs.add_file(file, 10);
+        let out = w.engine.plan(&PlanRequest::selection()).unwrap();
+        assert!(out.saved);
+        assert_eq!(out.plan.items.len(), 1, "{:?}", out.plan.items);
+        out.plan
     }
 
     fn events(w: &FakeWorld) -> Vec<AuditEvent> {
@@ -621,30 +620,36 @@ mod tests {
 
     #[test]
     fn guard_rails_user_data_native_and_size() {
+        // A user data item: Xcode archives on macOS.
+        let mac = FakeWorld::macos();
+        let user = real_plan(&mac, "/Users/u/Library/Developer/Xcode/Archives/a");
+        assert_eq!(user.items[0].item.risk, Risk::UserData);
+        // A native command: the Go build cache.
+        let n = FakeWorld::new();
+        let native = real_plan(&n, "/home/u/.cache/go-build/a");
+        assert!(matches!(
+            native.items[0].action,
+            PlanAction::NativeCommand { .. }
+        ));
         let w = FakeWorld::new();
         let plan = saved_plan(&w);
-        let user = variant(&plan, Risk::UserData, false);
-        let native = variant(&plan, Risk::Redownload, true);
 
-        turn_on(&w, on());
-        assert_eq!(gaps(&w, &user), vec![PolicyGap::UserDataItem]);
-        assert_eq!(gaps(&w, &native), vec![PolicyGap::NativeCommandItem]);
-        assert!(
-            w.engine
-                .policy_coverage(&variant(&plan, Risk::Redownload, false))
-                .is_ok()
-        );
+        for world in [&mac, &n, &w] {
+            turn_on(world, on());
+        }
+        assert_eq!(gaps(&mac, &user), vec![PolicyGap::UserDataItem]);
+        assert_eq!(gaps(&n, &native), vec![PolicyGap::NativeCommandItem]);
+        assert!(w.engine.policy_coverage(&plan).is_ok());
 
-        turn_on(
-            &w,
-            PolicySettings {
-                allow_user_data: true,
-                allow_native_commands: true,
-                ..on()
-            },
-        );
-        assert!(w.engine.policy_coverage(&user).is_ok());
-        assert!(w.engine.policy_coverage(&native).is_ok());
+        let wide = PolicySettings {
+            allow_user_data: true,
+            allow_native_commands: true,
+            ..on()
+        };
+        turn_on(&mac, wide);
+        turn_on(&n, wide);
+        assert!(mac.engine.policy_coverage(&user).is_ok());
+        assert!(n.engine.policy_coverage(&native).is_ok());
 
         // max_bytes: within is covered, over is not; it reaches apply.
         let size = kitx9_sweep_core::policy::plan_bytes(&plan);

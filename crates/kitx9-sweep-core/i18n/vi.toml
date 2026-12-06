@@ -284,6 +284,7 @@ user_data_item = "Kế hoạch có mục dữ liệu người dùng, chính sác
 protected_item = "Kế hoạch có mục được bảo vệ, không chính sách nào áp dụng cho mục này."
 native_command_item = "Kế hoạch chạy lệnh dọn dẹp gốc, chính sách không cho phép."
 over_max_bytes = "Kế hoạch lớn hơn giới hạn dung lượng của chính sách."
+item_not_from_rule = "Có mục không khớp với những gì quy tắc của nó tìm thấy trên đĩa lúc này; hãy tạo kế hoạch mới."
 
 [error]
 not_implemented = "The \"{command}\" command is not implemented yet."  # TODO(vi)

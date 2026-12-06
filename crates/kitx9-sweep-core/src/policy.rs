@@ -311,10 +311,15 @@ pub enum PolicyGap {
     NativeCommandItem,
     /// The plan is larger than `max_bytes`.
     OverMaxBytes,
+    /// An item is not what its rule finds on disk now (another path, risk,
+    /// category, object or a larger size, or it is held, protected, too
+    /// young or contains another item). Checked only when everything else
+    /// is covered, by re-deriving every item through its rule.
+    ItemNotFromRule,
 }
 
 impl PolicyGap {
-    pub const ALL: [PolicyGap; 7] = [
+    pub const ALL: [PolicyGap; 8] = [
         PolicyGap::PolicyOff,
         PolicyGap::PolicyExpired,
         PolicyGap::PolicyInvalid,
@@ -322,6 +327,7 @@ impl PolicyGap {
         PolicyGap::ProtectedItem,
         PolicyGap::NativeCommandItem,
         PolicyGap::OverMaxBytes,
+        PolicyGap::ItemNotFromRule,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -333,6 +339,7 @@ impl PolicyGap {
             PolicyGap::ProtectedItem => "protected_item",
             PolicyGap::NativeCommandItem => "native_command_item",
             PolicyGap::OverMaxBytes => "over_max_bytes",
+            PolicyGap::ItemNotFromRule => "item_not_from_rule",
         }
     }
 

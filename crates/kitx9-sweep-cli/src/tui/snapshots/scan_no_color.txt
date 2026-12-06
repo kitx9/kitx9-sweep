@@ -1,7 +1,7 @@
  kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
     Item                                                 Risk               Size
 [x] v Node.js (2)                                                       ~4.5 GiB
-[x]   ~/.npm/_cacache                                    Regenerable     1.5 GiB
+[x]   ~/.npm/_cacache                                    Re-download     1.5 GiB
 [x]   ~/.local/share/pnpm/store                          Re-download    ~3.0 GiB
 [x] v Rust (1)                                                         800.0 MiB
 [x]   ~/.cargo/registry                                  Re-download   800.0 MiB

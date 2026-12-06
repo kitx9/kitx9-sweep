@@ -285,6 +285,7 @@ user_data_item = "The plan has user data items, which the policy does not allow.
 protected_item = "The plan has a protected item, which no policy covers."
 native_command_item = "The plan runs a native cleanup command, which the policy does not allow."
 over_max_bytes = "The plan is larger than the policy's size limit."
+item_not_from_rule = "An item is not what its rule finds on disk now; make a new plan."
 
 [error]
 not_implemented = "The \"{command}\" command is not implemented yet."

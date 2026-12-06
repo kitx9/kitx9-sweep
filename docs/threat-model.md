@@ -117,10 +117,30 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    (`deny_unknown_fields`). Whoever writes a plan file also computes its
    hash, so the hash proves nothing about its content: before approving and
    again before applying, the engine refuses a plan with an unknown schema
-   version, an item whose rule is unknown, an item whose action differs from
-   the one its rule gives (another native program or arguments, or a trash
-   move for a rule with a native command), or totals that differ from the
-   sum of its items. The approve prompt therefore shows only checked totals.
+   version, an item whose rule is unknown, an item whose path is not one its
+   rule targets on this system (the rule's paths and wildcards for this OS,
+   or a directory its project rule names, compared with the scanner's
+   matcher and case rule), an item whose category, risk or reason is not
+   its rule's, an item whose action differs from the one its rule gives
+   (another native program or arguments, or a trash move for a rule with a
+   native command), two items for one directory or one inside another, or
+   totals that differ from the sum of its items. The approve prompt
+   therefore shows only checked totals.
+   **Forged plan file under the policy.** With auto-approve on, no human
+   reads the plan an agent hands to `agent apply --plan`. Without the checks
+   above, a plan file naming a cache rule (say `node.npm-cache`) with the
+   path `~/Documents` and the risk `regenerable` would pass the policy's risk
+   filter and be trashed. The checks above refuse it for every apply,
+   whoever approves (`invalid_plan`, nothing touched). On top of them, when
+   the policy is what approves the plan, the engine derives every item again
+   from a fresh look at the file system through its rule, as a scan would
+   (wildcards listed without following links, the item measured anew, held
+   paths, the protected list, the rule's minimum age, another rule's path
+   inside it), and the item must name the same object (device, inode, size,
+   mtime), with sizes no larger than the plan says. If anything differs the
+   policy does not cover the plan: `apply` returns `pending@1` with the gap
+   `item_not_from_rule` (exit 75) and nothing is touched; a human can still
+   approve it after reading it.
 10. **Native-only rules (`native_only = true`)** measure paths only; the engine must run the native command and never move or delete those paths itself.
 
 ## Residual risks
@@ -132,5 +152,7 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 * An agent can fake a TTY (control 2), or write `policy.json` (control 8).
   Accepted, see above.
 * With auto-approve on, a plan an agent builds runs without a human looking
-  at it. The policy's limits, the protected list, re-verification and the
-  trash bound the damage; `undo` restores trashed items.
+  at it. Its items must be exactly what the rules find on disk at apply
+  time (control 9), so it can only trash what a scan would list; the
+  policy's limits, the protected list, re-verification and the trash bound
+  the damage; `undo` restores trashed items.

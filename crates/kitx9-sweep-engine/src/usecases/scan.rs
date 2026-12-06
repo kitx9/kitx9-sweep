@@ -579,6 +579,196 @@ fn record(w: &mut Walked, links: &mut HashMap<(u64, u64), Links>, m: &crate::por
     entry.seen += 1;
 }
 
+/// Whether `path` is absolute for `os`, without asking the host: plans
+/// name paths of the OS they were made on.
+fn is_absolute_for(os: Os, path: &str) -> bool {
+    match os {
+        Os::Windows => {
+            let b = path.as_bytes();
+            (b.len() >= 3
+                && b[0].is_ascii_alphabetic()
+                && b[1] == b':'
+                && matches!(b[2], b'\\' | b'/'))
+                || path.starts_with("\\\\")
+        }
+        _ => path.starts_with('/'),
+    }
+}
+
+/// Why a plan item is not one its rule would produce now, for the
+/// auto-approve re-derivation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NotFromRule {
+    pub path: String,
+}
+
+impl Engine {
+    /// Whether `rule` targets `path` on this OS, by the scanner's own
+    /// matching: a global rule's expanded template, component by component
+    /// (`*` by the scanner's glob, case folded where the OS folds case), or
+    /// for a project rule an absolute path whose last component is one of
+    /// its `dir_names`. Pure: no file system access.
+    pub(crate) fn rule_targets_path(&self, rule: &RuleDef, path: &str) -> bool {
+        let os = self.os();
+        if !rule.applies_to(os) || !is_absolute_for(os, path) {
+            return false;
+        }
+        let ci = os.case_insensitive();
+        let got = components(os, path);
+        match rule.scope {
+            Scope::Global => rule
+                .expand_paths(self.vars())
+                .unwrap_or_default()
+                .iter()
+                .any(|template| {
+                    let want = components(os, &template.to_string_lossy());
+                    want.len() == got.len()
+                        && want.iter().zip(&got).all(|(w, g)| {
+                            if w.contains('*') {
+                                glob::matches(w, g, ci)
+                            } else {
+                                w == g
+                            }
+                        })
+                }),
+            Scope::Projects => got
+                .last()
+                .is_some_and(|name| rule.dir_names.iter().any(|d| glob::matches(d, name, ci))),
+        }
+    }
+
+    /// Re-derives every item of a plan from a fresh look at the file system
+    /// through its rule, as a scan would find it now, and returns the items
+    /// that differ. An item differs when its rule does not resolve to its
+    /// path now (wildcards listed without following links, or a project
+    /// directory that is missing or a link), when the fresh measurement is
+    /// protected, held, inside its rule's minimum age, contains something
+    /// protected or another rule's path, names another object, or is larger
+    /// than the plan says, or when any rule field (category, risk, reason)
+    /// differs, or when it overlaps an earlier item. Used when the
+    /// auto-approve policy, not a human, approves.
+    pub(crate) fn items_not_from_rules(
+        &self,
+        items: &[&Item],
+    ) -> Result<Vec<NotFromRule>, EngineError> {
+        let ports = self.ports();
+        let guard = self.guard(&ports.state.state_dir(), &[])?;
+        let ctx = Ctx {
+            fs: ports.fs.as_ref(),
+            probe: ports.process.as_ref(),
+            os: self.os(),
+            guard: &guard,
+            budget: ScanBudget::default(),
+            now: ports.clock.now(),
+        };
+        let os = self.os();
+        // Every global candidate as the scanner resolves it now, to find
+        // items that would contain another rule's item.
+        let mut global: Vec<PathBuf> = Vec::new();
+        for rule in self.rules().for_os(os) {
+            if rule.scope != Scope::Global {
+                continue;
+            }
+            for template in rule.expand_paths(self.vars()).unwrap_or_default() {
+                global.extend(ctx.resolve_wildcards(&template).into_iter().filter(|p| {
+                    ctx.fs
+                        .symlink_metadata(p)
+                        .is_ok_and(|m| m.kind != EntryKind::Link)
+                }));
+            }
+        }
+        let mut native_figures: HashMap<&str, Option<u64>> = HashMap::new();
+        let mut differ = Vec::new();
+        for (i, item) in items.iter().enumerate() {
+            // A scan never reports one directory twice or one inside another.
+            let overlaps = items[..i].iter().any(|o| {
+                same_components(os, &o.path, &item.path)
+                    || is_inside(os, &o.path, &item.path)
+                    || is_inside(os, &item.path, &o.path)
+            });
+            let fresh = !overlaps && self.rederive(&ctx, item, &global, &mut native_figures);
+            if !fresh {
+                differ.push(NotFromRule {
+                    path: item.path.clone(),
+                });
+            }
+        }
+        Ok(differ)
+    }
+
+    fn rederive<'r>(
+        &'r self,
+        ctx: &Ctx<'_>,
+        item: &Item,
+        global: &[PathBuf],
+        native_figures: &mut HashMap<&'r str, Option<u64>>,
+    ) -> bool {
+        let os = self.os();
+        let Some(rule) = self.rules().get(&item.rule) else {
+            return false;
+        };
+        if !self.rule_targets_path(rule, &item.path) {
+            return false;
+        }
+        // The rule must resolve to this very path now.
+        let path = Path::new(&item.path);
+        let resolved = match rule.scope {
+            Scope::Global => rule
+                .expand_paths(self.vars())
+                .unwrap_or_default()
+                .iter()
+                .flat_map(|t| ctx.resolve_wildcards(t))
+                .any(|p| {
+                    p.to_str()
+                        .is_some_and(|p| same_components(os, p, &item.path))
+                }),
+            Scope::Projects => ctx
+                .fs
+                .symlink_metadata(path)
+                .is_ok_and(|m| m.kind == EntryKind::Dir),
+        };
+        if !resolved {
+            return false;
+        }
+        let native_only = rule.native.as_ref().filter(|n| n.native_only);
+        let native = native_only.map(|n| {
+            *native_figures
+                .entry(rule.id.as_str())
+                .or_insert_with(|| self.tool_reclaimable(&n.program))
+        });
+        let Some(fresh) = ctx.measure(path, rule, native) else {
+            // Protected, a link, or gone.
+            return false;
+        };
+        let contains_other = global
+            .iter()
+            .any(|g| g.to_str().is_some_and(|g| is_inside(os, &item.path, g)));
+        let same_object = match (&item.identity, &fresh.identity) {
+            (Some(a), Some(b)) => a.same_object(b),
+            _ => false,
+        };
+        let within = |fresh: u64, planned: u64| fresh <= planned;
+        fresh.held_by.is_empty()
+            && !fresh.contains_protected
+            && fresh.cost_key.as_deref() != Some(MIN_AGE_KEY)
+            && !contains_other
+            && same_object
+            && fresh.rule == item.rule
+            && fresh.category == item.category
+            && fresh.risk == item.risk
+            && fresh.reason_key == item.reason_key
+            && within(fresh.bytes.bytes_logical, item.bytes.bytes_logical)
+            && (native_only.is_some()
+                || within(fresh.bytes.bytes_reclaimable, item.bytes.bytes_reclaimable))
+    }
+}
+
+/// Whether `a` and `b` name the same path, compared by component with the
+/// OS's case rule.
+pub(crate) fn same_components(os: Os, a: &str, b: &str) -> bool {
+    components(os, a) == components(os, b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
