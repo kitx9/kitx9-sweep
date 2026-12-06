@@ -61,15 +61,16 @@ pub const PLAN_SCHEMA_VERSION: u32 = 3;
 /// version 3 of `error` added the codes `plan_already_applied` and
 /// `purge_needs_tty`; version 4 added `run_unreadable` and
 /// `plan_apply_in_progress`. Version 2 of `runs` and `purge` added the list of
-/// run files that could not be read (`skipped`, `skipped_runs`).
+/// run files that could not be read (`skipped`, `skipped_runs`). Version 3
+/// of `item` added `plannable` and `exclusion`, so `scan`, `plan-view` and
+/// `explain`, which embed items, moved to 3 too.
 pub fn schema_version(kind: &str) -> u32 {
     match kind {
         "run" => RUN_SCHEMA_VERSION,
         "plan" => PLAN_SCHEMA_VERSION,
         "error" => 4,
-        "scan-record" => 3,
-        "runs" | "purge" => 2,
-        "item" | "scan" | "plan-view" | "explain" | "apply" | "audit" => 2,
+        "scan-record" | "item" | "scan" | "plan-view" | "explain" => 3,
+        "runs" | "purge" | "apply" | "audit" => 2,
         _ => SCHEMA_VERSION,
     }
 }

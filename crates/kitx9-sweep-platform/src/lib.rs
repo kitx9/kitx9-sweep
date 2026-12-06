@@ -160,6 +160,6 @@ mod tests {
         assert!(SystemClock.now().unix_ms() > 1_700_000_000_000);
         let offset = local_utc_offset_secs(SystemClock.now());
         assert!((-12 * 3600..=14 * 3600).contains(&offset), "{offset}");
-        assert!(engine.ports().state.state_dir().ends_with(APP_DIR));
+        assert!(engine.state_dir().ends_with(APP_DIR));
     }
 }

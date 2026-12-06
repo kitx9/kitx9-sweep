@@ -1,7 +1,80 @@
+use kitx9_sweep_core::i18n::{self, Lang};
 use kitx9_sweep_core::output::ErrorView;
-use kitx9_sweep_core::{ErrorCode, ExitCode, Lang, PendingApproval, PlanHash, RunId};
+use kitx9_sweep_core::{ErrorCode, ExitCode, ItemId, PendingApproval, PlanHash, RunId};
 
 use crate::PortError;
+use crate::usecases::plan::Exclusion;
+
+/// Why a human selection of scan items cannot become a plan as it stands.
+/// A selection is planned whole or not at all: the engine never drops a
+/// ticked item silently.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum SelectionError {
+    #[error("no items were selected")]
+    Empty,
+    #[error("there is no stored scan; run a scan first")]
+    NoScan,
+    /// Ids not in the latest scan, and ids the engine will not plan, each
+    /// with the first reason.
+    #[error("{}", english_rejection(.unknown, .refused))]
+    Rejected {
+        unknown: Vec<ItemId>,
+        refused: Vec<(ItemId, Exclusion)>,
+    },
+}
+
+fn english_rejection(unknown: &[ItemId], refused: &[(ItemId, Exclusion)]) -> String {
+    let mut parts = Vec::new();
+    if !unknown.is_empty() {
+        parts.push(format!("not in the latest scan: {}", join_ids(unknown)));
+    }
+    if !refused.is_empty() {
+        let list: Vec<String> = refused
+            .iter()
+            .map(|(id, why)| format!("{} ({})", id.0, why.code()))
+            .collect();
+        parts.push(format!("will not be planned: {}", list.join(", ")));
+    }
+    parts.join("; ")
+}
+
+fn join_ids(ids: &[ItemId]) -> String {
+    ids.iter()
+        .map(|i| i.0.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+impl SelectionError {
+    /// The localized detail of this error, naming every id it refuses.
+    pub fn detail(&self, lang: Lang) -> String {
+        match self {
+            SelectionError::Empty => i18n::text(lang, "plan.selection_empty"),
+            SelectionError::NoScan => i18n::text(lang, "plan.no_scan"),
+            SelectionError::Rejected { unknown, refused } => {
+                let mut parts = Vec::new();
+                if !unknown.is_empty() {
+                    parts.push(i18n::format(
+                        lang,
+                        "plan.selection_unknown",
+                        &[("ids", &join_ids(unknown))],
+                    ));
+                }
+                for (id, why) in refused {
+                    parts.push(i18n::format(
+                        lang,
+                        "plan.selection_refused",
+                        &[
+                            ("id", &id.0),
+                            ("reason", &i18n::text(lang, why.message_key())),
+                        ],
+                    ));
+                }
+                parts.join(" ")
+            }
+        }
+    }
+}
 
 /// Errors returned by use cases. Each maps to a stable [`ErrorCode`] and,
 /// through it, to an [`ExitCode`].
@@ -21,6 +94,11 @@ pub enum EngineError {
     ApprovalNeedsTty,
     #[error("the plan was not approved")]
     ApprovalDenied,
+    /// Too many wrong confirmation codes for this plan in this process.
+    #[error("too many wrong confirmation codes; the plan is locked")]
+    ApprovalLocked,
+    #[error("cannot plan the selection: {0}")]
+    Selection(#[from] SelectionError),
     /// The plan already has a run that used its approval up.
     #[error("plan was already applied in run {0}")]
     PlanAlreadyApplied(RunId),
@@ -51,7 +129,9 @@ impl EngineError {
             EngineError::PlanHashMismatch => ErrorCode::PlanHashMismatch,
             EngineError::PendingApproval(_) => ErrorCode::PendingApproval,
             EngineError::ApprovalNeedsTty => ErrorCode::ApprovalNeedsTty,
-            EngineError::ApprovalDenied => ErrorCode::ApprovalDenied,
+            EngineError::ApprovalDenied | EngineError::ApprovalLocked => ErrorCode::ApprovalDenied,
+            EngineError::Selection(SelectionError::NoScan) => ErrorCode::NotFound,
+            EngineError::Selection(_) => ErrorCode::EmptySelection,
             EngineError::PlanAlreadyApplied(_) => ErrorCode::PlanAlreadyApplied,
             EngineError::RunUnreadable(_) => ErrorCode::RunUnreadable,
             EngineError::PlanApplyInProgress(_) => ErrorCode::PlanApplyInProgress,
@@ -71,13 +151,18 @@ impl EngineError {
 
     /// Placeholder values for the localized message of [`Self::code`]:
     /// `command`, `detail`, and the values some messages name (`run_id`,
-    /// `hours`). Every surface renders engine errors with these.
-    pub fn message_args(&self) -> Vec<(&'static str, String)> {
+    /// `hours`). Every surface renders engine errors with these. Selection
+    /// errors get a `detail` in `lang`; other details are diagnostic text.
+    pub fn message_args(&self, lang: Lang) -> Vec<(&'static str, String)> {
         let command = match self {
             EngineError::NotImplemented(name) => (*name).to_owned(),
             _ => String::new(),
         };
-        let mut args = vec![("command", command), ("detail", self.to_string())];
+        let detail = match self {
+            EngineError::Selection(e) => e.detail(lang),
+            _ => self.to_string(),
+        };
+        let mut args = vec![("command", command), ("detail", detail)];
         match self {
             EngineError::PlanAlreadyApplied(run_id) => args.push(("run_id", run_id.0.clone())),
             EngineError::RunUnreadable(file) => args.push(("file", file.clone())),
@@ -93,7 +178,7 @@ impl EngineError {
     /// The `error@3` document for this error: the one mapping from engine
     /// errors to JSON, used by the CLI, the TUI and the desktop app.
     pub fn view(&self, lang: Lang) -> ErrorView {
-        let args = self.message_args();
+        let args = self.message_args(lang);
         let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
         ErrorView::new(lang, self.code(), &args)
     }
@@ -132,11 +217,14 @@ mod tests {
         assert_eq!(used.code(), ErrorCode::PlanAlreadyApplied);
         assert_eq!(used.exit_code().code(), 1);
         assert!(
-            used.message_args()
+            used.message_args(Lang::En)
                 .contains(&("run_id", "run-1-0".to_owned()))
         );
         let tty = EngineError::PurgeNeedsTty;
         assert_eq!(tty.code().code(), "purge_needs_tty");
-        assert!(tty.message_args().contains(&("hours", "72".to_owned())));
+        assert!(
+            tty.message_args(Lang::En)
+                .contains(&("hours", "72".to_owned()))
+        );
     }
 }

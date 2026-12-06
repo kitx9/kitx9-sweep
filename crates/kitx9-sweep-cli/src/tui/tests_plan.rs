@@ -267,7 +267,7 @@ fn up_down_select_plans_and_load_detail() {
     assert!(
         h.backend
             .calls()
-            .contains(&Call::LoadPlan(older.plan_hash.clone()))
+            .contains(&Call::StoredPlan(older.plan_hash.clone()))
     );
 
     h.press(KeyCode::Up);

@@ -2,7 +2,7 @@
 
 use crossterm::event::KeyCode;
 use kitx9_sweep_core::{ApprovedBy, PlanHash};
-use kitx9_sweep_engine::ports::StateStore;
+use kitx9_sweep_engine::ports::{Clock, StateStore};
 
 use super::app::Screen;
 use super::testing::{Harness, assert_snapshot, sample_items};
@@ -17,12 +17,13 @@ fn make_plan(h: &Harness) -> PlanHash {
         .world
         .tools
         .respond("pnpm", &["store", "prune"], 0, "");
-    let items: Vec<_> = sample_items()
+    let ids: Vec<_> = sample_items()
         .into_iter()
         .filter(|i| i.path.ends_with("_cacache") || i.path.ends_with("pnpm/store"))
+        .map(|i| i.id)
         .collect();
     use crate::tui::backend::TuiBackend;
-    let plan = h.backend.plan(&items).unwrap().plan;
+    let plan = h.backend.plan_selected(&ids).unwrap().plan;
     assert!(plan.items.iter().any(|p| !p.action.undoable()));
     plan.plan_hash
 }
@@ -275,4 +276,57 @@ fn the_report_offers_the_runs_screen() {
     h.wait_event();
     h.type_str("r");
     assert_eq!(h.app.active, Screen::Runs);
+}
+
+#[test]
+fn an_apply_that_finds_no_valid_approval_shows_waiting_not_an_error() {
+    let mut h = Harness::new(sample_items());
+    let hash = make_plan(&h);
+    // An approval that runs out long before the plan does.
+    let now = h.backend.world.clock.now();
+    h.backend
+        .world
+        .state
+        .save_approval(&kitx9_sweep_core::Approval::new(
+            hash.clone(),
+            ApprovedBy::Tui,
+            now,
+            now.plus_hours(1),
+        ))
+        .unwrap();
+    open(&mut h, &hash);
+    assert!(h.screen(80, 24).contains("Approved"));
+    h.backend.world.clock.advance_hours(2);
+    h.type_str("a");
+    h.wait_event();
+    let screen = h.screen(120, 30);
+    assert!(screen.contains("Waiting for approval"), "{screen}");
+    assert!(screen.contains(&hash.confirmation_code()), "{screen}");
+    assert!(!screen.contains("pending_approval"), "{screen}");
+    assert!(!screen.contains("Apply failed"), "{screen}");
+    assert!(h.backend.world.engine.list_runs().unwrap().is_empty());
+    // The code entry is back, so the human can approve again.
+    approve(&mut h, &hash);
+    assert!(stored_approval(&h, &hash).is_some_and(|a| a.expires_at > h.backend.world.clock.now()));
+}
+
+#[test]
+fn the_lock_is_the_engines_and_survives_reopening_the_plan() {
+    use crate::tui::backend::TuiBackend;
+    let mut h = Harness::new(sample_items());
+    let hash = make_plan(&h);
+    open(&mut h, &hash);
+    for _ in 0..3 {
+        h.type_str(wrong_code(&hash));
+        h.press(KeyCode::Enter);
+    }
+    let status = h.backend.approval_attempts(&hash);
+    assert!(status.locked && status.attempts_left == 0);
+    h.press(KeyCode::Esc);
+    h.app.plan_hash = Some(hash.clone());
+    for _ in 0..4 {
+        h.press(KeyCode::Tab);
+    }
+    assert_eq!(h.app.active, Screen::Approve);
+    assert!(h.screen(80, 24).contains("locked"));
 }

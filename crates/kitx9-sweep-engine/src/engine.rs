@@ -1,6 +1,7 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use kitx9_sweep_core::Os;
+use kitx9_sweep_core::{Os, PlanHash, ScanRecord, Timestamp};
 use kitx9_sweep_rules::{PathVars, RuleSet};
 
 use crate::ports::{
@@ -29,6 +30,10 @@ impl std::fmt::Debug for Ports {
 }
 
 /// Entry point for every use case. Cheap to clone.
+///
+/// Surfaces (CLI, TUI, desktop, MCP, agent) reach the engine only through
+/// its use case methods; the ports stay inside the crate, so no surface can
+/// write an approval or read the store around the engine's rules.
 #[derive(Debug, Clone)]
 pub struct Engine {
     ports: Ports,
@@ -47,8 +52,30 @@ impl Engine {
         }
     }
 
-    pub fn ports(&self) -> &Ports {
+    pub(crate) fn ports(&self) -> &Ports {
         &self.ports
+    }
+
+    /// The engine's wall-clock time.
+    pub fn now(&self) -> Timestamp {
+        self.ports.clock.now()
+    }
+
+    /// The latest stored scan, whatever its age, or `None` when there is
+    /// none yet.
+    pub fn latest_scan(&self) -> Result<Option<ScanRecord>, crate::EngineError> {
+        Ok(self.ports.state.load_latest_scan()?)
+    }
+
+    /// The state directory shared by every surface.
+    pub fn state_dir(&self) -> PathBuf {
+        self.ports.state.state_dir()
+    }
+
+    /// The file a saved plan lives in, for showing to a human; `None` when
+    /// the store keeps no files.
+    pub fn plan_path(&self, hash: &PlanHash) -> Option<PathBuf> {
+        self.ports.state.plan_path(hash)
     }
 
     pub fn rules(&self) -> &RuleSet {

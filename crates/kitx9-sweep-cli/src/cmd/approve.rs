@@ -38,7 +38,7 @@ pub fn run(engine: &Engine, target: &str, lang: Lang, json: bool) -> ExitCode {
             if json {
                 output::print_json(&approval);
             } else {
-                let now = engine.ports().clock.now();
+                let now = engine.now();
                 println!(
                     "{}",
                     format(

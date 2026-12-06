@@ -451,8 +451,21 @@ mod tests {
                 PlanStatus::Pending,
             ));
         }
-        plans.push(fake_plan(&"a".repeat(64), 4096, PlanStatus::Approved));
-        plans.push(fake_plan(&"b".repeat(64), 4096, PlanStatus::Applied));
+        plans.push(fake_plan(
+            &"a".repeat(64),
+            4096,
+            PlanStatus::Approved(kitx9_sweep_core::Approval::new(
+                PlanHash("a".repeat(64)),
+                kitx9_sweep_core::ApprovedBy::Gui,
+                Timestamp::from_unix_ms(0),
+                Timestamp::from_unix_ms(1),
+            )),
+        ));
+        plans.push(fake_plan(
+            &"b".repeat(64),
+            4096,
+            PlanStatus::Applied(RunId("run-1".into())),
+        ));
         plans.push(fake_plan(&"c".repeat(64), 4096, PlanStatus::Expired));
 
         let runs = vec![fake_run("run-2", 2 * 1024 * 1024, 512 * 1024)];

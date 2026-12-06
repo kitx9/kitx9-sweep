@@ -3,6 +3,7 @@
 
 pub mod apply;
 pub mod approve;
+pub mod attempts;
 pub mod guard;
 pub mod plan;
 pub mod policy;

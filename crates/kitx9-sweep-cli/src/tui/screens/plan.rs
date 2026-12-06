@@ -121,7 +121,12 @@ impl PlanScreen {
         };
         let hash = summary.plan_hash.clone();
         let unchanged = matches!(&self.detail, Some(Ok(p)) if p.plan_hash == hash);
-        self.detail = Some(ctx.backend.load_plan(&hash).map_err(|e| e.0));
+        self.detail = Some(
+            ctx.backend
+                .stored_plan(&hash)
+                .map(|stored| stored.plan)
+                .map_err(|e| e.0),
+        );
         if !unchanged {
             self.item_cursor = 0;
             self.item_offset.set(0);
@@ -180,13 +185,12 @@ impl PlanScreen {
         let Some(summary) = self.selected_summary() else {
             return Action::None;
         };
-        let now = ctx.backend.now();
-        match plan_status(summary, now) {
+        match current_status(ctx, summary) {
             PlanStatus::Pending => {
                 *ctx.plan_hash = Some(summary.plan_hash.clone());
                 Action::Goto(Screen::Approve)
             }
-            PlanStatus::Approved => {
+            PlanStatus::Approved(_) => {
                 ctx.info(text(ctx.lang, "tui.plan.already_approved"));
                 Action::None
             }
@@ -194,7 +198,7 @@ impl PlanScreen {
                 ctx.error(text(ctx.lang, "tui.plan.is_expired"));
                 Action::None
             }
-            PlanStatus::Applied => {
+            PlanStatus::Applied(_) => {
                 ctx.info(text(ctx.lang, "tui.plan.already_applied"));
                 Action::None
             }
@@ -205,8 +209,7 @@ impl PlanScreen {
         let Some(summary) = self.selected_summary() else {
             return;
         };
-        let now = ctx.backend.now();
-        if plan_status(summary, now) != PlanStatus::Expired {
+        if current_status(ctx, summary) != PlanStatus::Expired {
             ctx.error(text(ctx.lang, "tui.plan.hide_expired_only"));
             return;
         }
@@ -224,7 +227,7 @@ impl PlanScreen {
 
     // ----- rendering -----
 
-    fn render_plan_list(&self, frame: &mut Frame, area: Rect, app: &App, now: Timestamp) {
+    fn render_plan_list(&self, frame: &mut Frame, area: Rect, app: &App) {
         let (theme, lang) = (&app.theme, app.lang);
         let title = format(
             lang,
@@ -264,7 +267,7 @@ impl PlanScreen {
             .skip(offset)
             .take(visible_plans)
         {
-            let status = plan_status(summary, now);
+            let status = &summary.status;
             let short = summary.plan_hash.short();
             let status_label = short_status_label(lang, status);
             let status_style = status_style(theme, status);
@@ -375,7 +378,7 @@ impl PlanScreen {
             lang,
         );
 
-        let status = plan_status(summary, now);
+        let status = &summary.status;
         let status_text = full_status_label(lang, status);
 
         let items_str = item_count_label(lang, summary.items);
@@ -407,7 +410,7 @@ impl PlanScreen {
                 theme,
                 &text(lang, "tui.plan.field_expires"),
                 &expires,
-                if status == PlanStatus::Expired {
+                if *status == PlanStatus::Expired {
                     theme.danger()
                 } else {
                     theme.normal()
@@ -507,7 +510,7 @@ impl ScreenView for PlanScreen {
         let [left, right] =
             Layout::horizontal([Constraint::Length(left_w), Constraint::Min(0)]).areas(area);
         let now = app.backend.now();
-        self.render_plan_list(frame, left, app, now);
+        self.render_plan_list(frame, left, app);
         self.render_detail(frame, right, app, now);
     }
 
@@ -676,39 +679,39 @@ fn meta_line(
     ])
 }
 
-fn plan_status(summary: &PlanSummary, now: Timestamp) -> PlanStatus {
-    match summary.status {
-        PlanStatus::Applied => PlanStatus::Applied,
-        _ if now >= summary.expires_at => PlanStatus::Expired,
-        other => other,
-    }
+/// The engine's status of `summary`'s plan right now, so an action never
+/// goes by a list read before the plan expired or was approved elsewhere.
+fn current_status(ctx: &Ctx, summary: &PlanSummary) -> PlanStatus {
+    ctx.backend
+        .stored_plan(&summary.plan_hash)
+        .map_or_else(|_| summary.status.clone(), |stored| stored.status)
 }
 
-fn status_style(theme: &Theme, status: PlanStatus) -> ratatui::style::Style {
+fn status_style(theme: &Theme, status: &PlanStatus) -> ratatui::style::Style {
     match status {
         PlanStatus::Pending => theme.warn(),
-        PlanStatus::Approved => theme.ok(),
+        PlanStatus::Approved(_) => theme.ok(),
         PlanStatus::Expired => theme.danger(),
-        PlanStatus::Applied => theme.ok(),
+        PlanStatus::Applied(_) => theme.ok(),
     }
 }
 
-fn full_status_label(lang: Lang, status: PlanStatus) -> String {
+fn full_status_label(lang: Lang, status: &PlanStatus) -> String {
     let key = match status {
         PlanStatus::Pending => "tui.plan.status_pending",
-        PlanStatus::Approved => "tui.plan.status_approved",
+        PlanStatus::Approved(_) => "tui.plan.status_approved",
         PlanStatus::Expired => "tui.plan.status_expired",
-        PlanStatus::Applied => "tui.plan.status_applied",
+        PlanStatus::Applied(_) => "tui.plan.status_applied",
     };
     text(lang, key)
 }
 
-fn short_status_label(lang: Lang, status: PlanStatus) -> String {
+fn short_status_label(lang: Lang, status: &PlanStatus) -> String {
     let key = match status {
         PlanStatus::Pending => "tui.plan.status_short_pending",
-        PlanStatus::Approved => "tui.plan.status_short_approved",
+        PlanStatus::Approved(_) => "tui.plan.status_short_approved",
         PlanStatus::Expired => "tui.plan.status_short_expired",
-        PlanStatus::Applied => "tui.plan.status_short_applied",
+        PlanStatus::Applied(_) => "tui.plan.status_short_applied",
     };
     text(lang, key)
 }

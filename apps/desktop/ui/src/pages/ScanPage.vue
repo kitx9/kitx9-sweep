@@ -97,10 +97,10 @@ const selectedBytes = computed(() =>
 );
 const hasEstimate = computed(() => visibleItems.value.some((item) => item.estimate));
 
+// The engine decides which items a selection could plan; the rest are
+// locked so a ticked item never drops out of the plan unseen.
 function isSelectable(item: ItemView): boolean {
-  return (
-    item.risk !== 'protected' && item.held_by.length === 0 && !item.contains_protected
-  );
+  return item.plannable;
 }
 
 function toggleSelect(item: ItemView) {
@@ -145,10 +145,11 @@ async function runScan() {
     const result = await scan();
     const safeItems = result.items.filter((item) => item.risk !== 'protected');
     items.value = safeItems;
-    // User-data is never preselected; held items cannot be selected.
+    // User-data is never preselected; items the engine would not plan
+    // cannot be selected.
     const initial = new Set<string>();
     for (const item of safeItems) {
-      if (item.selected && item.risk !== 'user_data' && item.held_by.length === 0) {
+      if (item.selected && item.risk !== 'user_data' && isSelectable(item)) {
         initial.add(item.id);
       }
     }
@@ -385,6 +386,13 @@ onMounted(() => {
                         processes: item.held_by.map((p) => `${p.name} (${p.pid})`).join(', '),
                       })
                     }}
+                  </div>
+                  <div
+                    v-else-if="item.exclusion && !item.contains_protected"
+                    class="mt-1 text-xs text-amber-700 dark:text-amber-300"
+                    data-testid="scan-exclusion"
+                  >
+                    {{ item.exclusion.message }}
                   </div>
                 </td>
                 <td class="whitespace-nowrap px-3 py-2.5 align-top text-xs text-slate-700 dark:text-slate-300">

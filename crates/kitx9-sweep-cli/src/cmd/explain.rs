@@ -2,9 +2,7 @@
 //! is not in a plan.
 
 use kitx9_sweep_core::i18n::text;
-use kitx9_sweep_core::output::ExplainView;
 use kitx9_sweep_core::{ErrorCode, ExitCode, Lang};
-use kitx9_sweep_engine::usecases::plan::Explanation;
 use kitx9_sweep_engine::{Engine, EngineError, PortError};
 
 use crate::output;
@@ -18,25 +16,11 @@ pub fn run(engine: &Engine, target: &str, lang: Lang, json: bool) -> ExitCode {
         }
         Err(e) => return output::engine_error(lang, &e),
     };
+    let view = explanation.view(lang);
     if json {
-        output::print_json(&view(&explanation, lang));
+        output::print_json(&view);
     } else {
-        print!("{}", view(&explanation, lang).render(lang));
+        print!("{}", view.render(lang));
     }
     ExitCode::Success
-}
-
-pub fn view(e: &Explanation, lang: Lang) -> ExplainView {
-    let reasons: Vec<(&str, &str)> = e
-        .reasons
-        .iter()
-        .map(|r| (r.code(), r.message_key()))
-        .collect();
-    ExplainView::new(
-        &e.path,
-        e.item.as_ref(),
-        e.plan_hash.clone(),
-        &reasons,
-        lang,
-    )
 }

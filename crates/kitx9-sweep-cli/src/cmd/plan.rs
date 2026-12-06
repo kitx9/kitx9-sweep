@@ -100,14 +100,14 @@ pub fn run(engine: &Engine, args: &PlanArgs, lang: Lang, json: bool) -> ExitCode
     // The file a human approves: `-o`, else the stored plan.
     let plan_file = match &args.output {
         Some(path) => Some(std::path::absolute(path).unwrap_or_else(|_| path.clone())),
-        None => engine.ports().state.plan_path(&outcome.plan.plan_hash),
+        None => engine.plan_path(&outcome.plan.plan_hash),
     };
     if json {
         let mut view = PlanView::render(&outcome.plan, outcome.shortfall, lang);
         view.file = file;
         output::print_json(&view);
     } else {
-        let now = engine.ports().clock.now();
+        let now = engine.now();
         let offset = kitx9_sweep_platform::local_utc_offset_secs(outcome.plan.expires_at);
         let shown = Shown {
             file: plan_file.as_deref(),

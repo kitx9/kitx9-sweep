@@ -28,6 +28,7 @@ function plan(overrides: Partial<DesktopPlanView> = {}): DesktopPlanView {
     reason: 'r',
     rule: 'go.x',
     selected: true,
+    plannable: true,
     action: { kind: 'trash' as const },
   };
   return {
@@ -166,6 +167,28 @@ describe('ApprovePage', () => {
     expect(rep.text()).toContain('run-42');
     expect(rep.text()).toContain('2.0 KiB');
     expect(rep.get('a').attributes('href')).toBe('/runs');
+  });
+
+  it('shows a plan whose approval is gone as waiting for approval, not as an error', async () => {
+    vi.mocked(getPlan).mockResolvedValue(plan({ status: 'approved' }));
+    vi.mocked(applyPlan).mockResolvedValue({
+      schema: 'kitx9-sweep/pending@1',
+      code: 'pending_approval',
+      plan_hash: HASH,
+      confirmation_code: 'ABCD',
+      how: `kitx9-sweep approve ${HASH}`,
+    });
+    const w = await mountPage();
+    await w.get('[data-testid="approved"] button').trigger('click');
+    await flushPromises();
+    const waiting = w.get('[data-testid="waiting"]');
+    expect(waiting.text()).toContain('Waiting for approval');
+    expect(waiting.text()).toContain('ABCD');
+    expect(waiting.text()).toContain(`kitx9-sweep approve ${HASH}`);
+    expect(w.text()).not.toContain('pending_approval');
+    expect(w.find('[data-testid="report"]').exists()).toBe(false);
+    // The code form is back, so the human can approve again.
+    expect(w.find('[data-testid="code-input"]').exists()).toBe(true);
   });
 
   it('blocks paste and drop into the code input', async () => {

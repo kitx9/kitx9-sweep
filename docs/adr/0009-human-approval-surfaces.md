@@ -21,7 +21,10 @@ accidental or automated confirmation.
   GUI).
 * Interactive surfaces (`tui` and `gui`) enforce a **3-wrong-code lockout per
   process** (tracked in-memory in the Rust backend for the GUI so reloading the
-  web view cannot reset it; `tty` exits on failure).
+  web view cannot reset it; `tty` exits on failure). Both use the engine's one
+  implementation, `ApprovalAttempts` with `Engine::approve_with_attempts`: an
+  attempt is reserved atomically before the approver is asked, counted by the
+  normalized plan hash, and given back when the failure was not a wrong code.
 
 ## Consequences
 

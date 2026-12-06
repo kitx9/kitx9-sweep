@@ -401,7 +401,10 @@ mod tests {
             "{err:?}"
         );
         assert_eq!(err.code().code(), "run_unreadable");
-        assert!(err.message_args().contains(&("file", "run-bad".to_owned())));
+        assert!(
+            err.message_args(kitx9_sweep_core::Lang::En)
+                .contains(&("file", "run-bad".to_owned()))
+        );
         assert_eq!(approver.requests(), 0);
         assert_eq!(approved_events(&w), 0);
     }

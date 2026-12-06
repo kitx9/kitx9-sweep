@@ -102,7 +102,9 @@
     "skipped": "Skipped items",
     "runId": "Run",
     "viewRuns": "View runs",
-    "status": "Status"
+    "status": "Status",
+    "waitingTitle": "Waiting for approval",
+    "waitingBody": "This plan has no valid approval any more, so nothing was applied. Type {code} below, or run {how}."
   },
   "runs": {
     "title": "Runs",

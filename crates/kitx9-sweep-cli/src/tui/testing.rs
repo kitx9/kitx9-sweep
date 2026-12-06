@@ -8,13 +8,15 @@ use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use kitx9_sweep_core::{
-    ApplyReport, Approval, Bytes, Category, HeldBy, Item, ItemId, Lang, Plan, PlanHash, Risk,
-    RuleId, RunId, ScanRecord, Timestamp,
+    Approval, Bytes, Category, HeldBy, Item, ItemId, Lang, PlanHash, Risk, RuleId, RunId,
+    ScanRecord, Timestamp,
 };
 use kitx9_sweep_engine::Config;
 use kitx9_sweep_engine::ports::{Approver, Clock, StateStore};
 use kitx9_sweep_engine::testing::FakeWorld;
-use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanSummary};
+use kitx9_sweep_engine::usecases::apply::ApplyOutcome;
+use kitx9_sweep_engine::usecases::attempts::{ApprovalAttempts, AttemptStatus};
+use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanSummary, StoredPlan};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
 use kitx9_sweep_engine::usecases::runs::{RunDetail, RunSummary};
 use kitx9_sweep_engine::usecases::undo::UndoReport;
@@ -23,23 +25,21 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 
 use super::app::{App, AppEvent};
-use super::backend::{
-    BackendResult, PlanView, TuiBackend, plan_request_for, plan_view_of, plan_views_of,
-};
+use super::backend::{BackendResult, ScanEntry, TuiBackend, scan_entries};
 use super::theme::Theme;
 
 /// What the screens asked the backend to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Call {
     Scan,
-    Plan(Vec<Item>),
+    Plan(Vec<ItemId>),
     Explain(String),
     Runs,
     RunDetail(RunId),
     Undo(RunId),
     Purge(PurgeRequest),
     ListPlans,
-    LoadPlan(PlanHash),
+    StoredPlan(PlanHash),
 }
 
 /// A backend over `FakeWorld`: scan returns canned items (and stores them as
@@ -51,6 +51,7 @@ pub struct FakeBackend {
     items: Mutex<Vec<Item>>,
     calls: Mutex<Vec<Call>>,
     config: Mutex<Config>,
+    attempts: ApprovalAttempts,
 }
 
 impl FakeBackend {
@@ -60,6 +61,7 @@ impl FakeBackend {
             items: Mutex::new(items),
             calls: Mutex::new(Vec::new()),
             config: Mutex::new(Config::default()),
+            attempts: ApprovalAttempts::default(),
         }
     }
 
@@ -81,20 +83,17 @@ impl TuiBackend for FakeBackend {
         Some("/home/u".into())
     }
 
-    fn scan(&self) -> BackendResult<Vec<Item>> {
+    fn scan(&self) -> BackendResult<Vec<ScanEntry>> {
         self.record(Call::Scan);
         let items = self.items.lock().unwrap().clone();
         let record = ScanRecord::new(self.world.clock.now(), items.clone());
         self.world.state.save_scan(&record).unwrap();
-        Ok(items)
+        scan_entries(&self.world.engine, items)
     }
 
-    fn plan(&self, items: &[Item]) -> BackendResult<PlanOutcome> {
-        self.record(Call::Plan(items.to_vec()));
-        Ok(self
-            .world
-            .engine
-            .plan_from(items, &plan_request_for(items))?)
+    fn plan_selected(&self, ids: &[ItemId]) -> BackendResult<PlanOutcome> {
+        self.record(Call::Plan(ids.to_vec()));
+        Ok(self.world.engine.plan_selected(ids)?)
     }
 
     fn explain(&self, target: &str) -> BackendResult<Explanation> {
@@ -103,11 +102,18 @@ impl TuiBackend for FakeBackend {
     }
 
     fn approve(&self, hash: &PlanHash, approver: &dyn Approver) -> BackendResult<Approval> {
-        Ok(self.world.engine.approve(hash, approver)?)
+        Ok(self
+            .world
+            .engine
+            .approve_with_attempts(&self.attempts, hash.as_str(), approver)?)
     }
 
-    fn apply(&self, hash: &PlanHash) -> BackendResult<ApplyReport> {
-        Ok(self.world.engine.apply(hash)?)
+    fn approval_attempts(&self, hash: &PlanHash) -> AttemptStatus {
+        self.attempts.status(hash.as_str())
+    }
+
+    fn apply(&self, hash: &PlanHash) -> BackendResult<ApplyOutcome> {
+        Ok(self.world.engine.apply_or_pending(hash)?)
     }
 
     fn runs(&self) -> BackendResult<Vec<RunSummary>> {
@@ -134,22 +140,14 @@ impl TuiBackend for FakeBackend {
         self.config.lock().unwrap().clone()
     }
 
-    fn plan_view(&self, hash: &PlanHash) -> BackendResult<PlanView> {
-        plan_view_of(&self.world.engine, hash)
-    }
-
-    fn plan_views(&self) -> BackendResult<Vec<PlanView>> {
-        plan_views_of(&self.world.engine)
-    }
-
     fn list_plans(&self) -> BackendResult<Vec<PlanSummary>> {
         self.record(Call::ListPlans);
         Ok(self.world.engine.list_plans()?)
     }
 
-    fn load_plan(&self, hash: &PlanHash) -> BackendResult<Plan> {
-        self.record(Call::LoadPlan(hash.clone()));
-        Ok(self.world.engine.load_plan(hash)?)
+    fn stored_plan(&self, hash: &PlanHash) -> BackendResult<StoredPlan> {
+        self.record(Call::StoredPlan(hash.clone()));
+        Ok(self.world.engine.stored_plan(hash)?)
     }
 
     fn now(&self) -> Timestamp {

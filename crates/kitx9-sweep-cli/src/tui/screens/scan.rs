@@ -1,26 +1,26 @@
 //! The Scan screen: scan results grouped by category, with checkboxes.
 //!
 //! * `user_data` items are never preselected; `protected` items never show.
-//! * Only items the engine would plan can be toggled: held items, items
-//!   younger than their rule's minimum age and items with a protected part
-//!   stay locked.
-//! * `p` makes a plan from exactly the ticked items through the backend.
+//! * Only items the engine would plan can be toggled: the engine's
+//!   selection exclusion (held, minimum age, a protected part, containing
+//!   another item, …) locks the rest, so a ticked item never drops out of
+//!   the plan unseen.
+//! * `p` asks the engine to plan exactly the ticked ids.
 
 use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use kitx9_sweep_core::i18n::{format, text};
-use kitx9_sweep_core::{Bytes, Category, Item, Lang, Risk};
-use kitx9_sweep_engine::usecases::plan::Explanation;
-use kitx9_sweep_engine::usecases::scan::MIN_AGE_KEY;
+use kitx9_sweep_core::{Bytes, Category, Item, ItemId, Lang, Risk};
+use kitx9_sweep_engine::usecases::plan::{Exclusion, Explanation};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::tui::app::{Action, App, AppEvent, Ctx, Screen, ScreenView};
-use crate::tui::backend::{BackendError, BackendResult};
+use crate::tui::backend::{BackendError, BackendResult, ScanEntry};
 use crate::tui::theme::Theme;
 use crate::tui::widgets::{self, Hint};
 
@@ -36,24 +36,25 @@ const REASON_W: usize = 32;
 struct Entry {
     item: Item,
     selected: bool,
-    /// Whether the user may tick this item.
-    selectable: bool,
+    /// Why the engine would not plan this item; `None` means the user may
+    /// tick it.
+    exclusion: Option<Exclusion>,
 }
 
 impl Entry {
-    fn new(item: Item) -> Self {
-        let selectable = item.risk.plannable()
-            && item.held_by.is_empty()
-            && !item.contains_protected
-            && item.cost_key.as_deref() != Some(MIN_AGE_KEY)
-            && (item.selected || item.risk == Risk::UserData);
+    fn new(entry: ScanEntry) -> Self {
+        let ScanEntry { item, exclusion } = entry;
         // `user_data` is never preselected, whatever the scan says.
-        let selected = selectable && item.selected && item.risk != Risk::UserData;
+        let selected = exclusion.is_none() && item.selected && item.risk != Risk::UserData;
         Self {
             item,
             selected,
-            selectable,
+            exclusion,
         }
+    }
+
+    fn selectable(&self) -> bool {
+        self.exclusion.is_none()
     }
 }
 
@@ -101,12 +102,12 @@ impl ScanScreen {
         ctx.spawn(|backend| AppEvent::ScanDone(backend.scan()));
     }
 
-    fn finish_scan(&mut self, result: &BackendResult<Vec<Item>>) {
+    fn finish_scan(&mut self, result: &BackendResult<Vec<ScanEntry>>) {
         match result {
-            Ok(items) => {
-                self.entries = items
+            Ok(entries) => {
+                self.entries = entries
                     .iter()
-                    .filter(|i| i.risk.plannable())
+                    .filter(|e| e.item.risk.plannable())
                     .cloned()
                     .map(Entry::new)
                     .collect();
@@ -186,7 +187,7 @@ impl ScanScreen {
         match self.current() {
             Some(Row::Item(i)) => {
                 let e = &mut self.entries[i];
-                if e.selectable {
+                if e.selectable() {
                     e.selected = !e.selected;
                 }
             }
@@ -204,7 +205,7 @@ impl ScanScreen {
         let members: Vec<usize> = self
             .group_members(cat)
             .into_iter()
-            .filter(|&i| self.entries[i].selectable)
+            .filter(|&i| self.entries[i].selectable())
             .collect();
         let all = members.iter().all(|&i| self.entries[i].selected);
         for i in members {
@@ -226,20 +227,21 @@ impl ScanScreen {
         }
     }
 
-    fn selected_items(&self) -> Vec<Item> {
+    fn selected_ids(&self) -> Vec<ItemId> {
         self.entries
             .iter()
             .filter(|e| e.selected)
-            .map(|e| Item {
-                selected: true,
-                ..e.item.clone()
-            })
+            .map(|e| e.item.id.clone())
             .collect()
     }
 
     #[cfg(test)]
     pub fn selected_for_test(&self) -> Vec<Item> {
-        self.selected_items()
+        self.entries
+            .iter()
+            .filter(|e| e.selected)
+            .map(|e| e.item.clone())
+            .collect()
     }
 
     fn selected_total(&self) -> (usize, Bytes) {
@@ -257,12 +259,12 @@ impl ScanScreen {
     }
 
     fn make_plan(&mut self, ctx: &mut Ctx) -> Action {
-        let items = self.selected_items();
-        if items.is_empty() {
+        let ids = self.selected_ids();
+        if ids.is_empty() {
             ctx.error(text(ctx.lang, "tui.scan.select_first"));
             return Action::None;
         }
-        match ctx.backend.plan(&items) {
+        match ctx.backend.plan_selected(&ids) {
             Ok(outcome) if outcome.plan.items.is_empty() => {
                 ctx.error(text(ctx.lang, "tui.scan.plan_empty"));
                 Action::None
@@ -355,7 +357,7 @@ impl ScanScreen {
     fn check_for(&self, members: &[usize]) -> &'static str {
         let sel: Vec<bool> = members
             .iter()
-            .filter(|&&i| self.entries[i].selectable)
+            .filter(|&&i| self.entries[i].selectable())
             .map(|&i| self.entries[i].selected)
             .collect();
         match (sel.iter().filter(|s| **s).count(), sel.len()) {
@@ -420,12 +422,12 @@ impl ScanScreen {
     ) -> Line<'static> {
         let e = &self.entries[idx];
         let item = &e.item;
-        let check = match (e.selectable, e.selected) {
+        let check = match (e.selectable(), e.selected) {
             (false, _) => "[-] ",
             (true, true) => "[x] ",
             (true, false) => "[ ] ",
         };
-        let base = if e.selectable {
+        let base = if e.selectable() {
             theme.normal()
         } else {
             theme.dim()
@@ -453,15 +455,17 @@ impl ScanScreen {
         if with_reason {
             spans.push(Span::raw(" "));
             spans.push(Span::styled(
-                widgets::fit(&self.reason_of(lang, item), REASON_W),
+                widgets::fit(&self.reason_of(lang, e), REASON_W),
                 theme.dim(),
             ));
         }
         Line::from(spans)
     }
 
-    /// The short reason shown for an item: why it is locked, else the rule's.
-    fn reason_of(&self, lang: Lang, item: &Item) -> String {
+    /// The short reason shown for an item: why the engine locks it, else
+    /// the rule's.
+    fn reason_of(&self, lang: Lang, e: &Entry) -> String {
+        let item = &e.item;
         if let Some(h) = item.held_by.first() {
             return format(
                 lang,
@@ -469,10 +473,11 @@ impl ScanScreen {
                 &[("name", &h.name), ("pid", &h.pid.to_string())],
             );
         }
-        if item.contains_protected {
-            return text(lang, "tui.scan.contains_protected");
+        match &e.exclusion {
+            Some(Exclusion::ContainsProtected) => text(lang, "tui.scan.contains_protected"),
+            Some(why) => text(lang, why.message_key()),
+            None => text(lang, &item.reason_key),
         }
-        text(lang, &item.reason_key)
     }
 
     fn header_line(&self, theme: &Theme, lang: Lang, width: u16) -> Line<'static> {
@@ -507,7 +512,7 @@ impl ScanScreen {
 
         // Detail: why the item under the cursor is what it is.
         let detail_text = match self.current() {
-            Some(Row::Item(i)) => self.reason_of(lang, &self.entries[i].item),
+            Some(Row::Item(i)) => self.reason_of(lang, &self.entries[i]),
             _ => String::new(),
         };
         frame.render_widget(
@@ -568,7 +573,7 @@ impl ScanScreen {
         let mut lines: Vec<Line> = Vec::new();
         match &panel.result {
             Ok(e) => {
-                for l in crate::cmd::explain::view(e, lang).render(lang).lines() {
+                for l in e.view(lang).render(lang).lines() {
                     lines.push(Line::raw(l.to_owned()));
                 }
                 if let Some(cost) = e.item.as_ref().and_then(|i| i.cost_key.as_deref()) {
