@@ -260,7 +260,7 @@ mod doctor_use_case_tests {
         w.host
             .set_full_disk_access(Some(FullDiskAccessStatus::Denied));
         let view = w.engine.doctor(Lang::En, LangSource::Default);
-        assert_eq!(view.schema, "kitx9-sweep/doctor@1");
+        assert_eq!(view.schema, "kitx9-sweep/doctor@2");
         assert_eq!(view.state_dir, w.engine.state_dir().display().to_string());
         assert!(
             view.checks

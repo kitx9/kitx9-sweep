@@ -5,7 +5,6 @@ use std::path::Path;
 use kitx9_sweep_core::{ApprovedBy, Os, Plan, RunId};
 
 use super::*;
-use crate::EngineError;
 use crate::ports::*;
 
 #[test]
@@ -140,12 +139,7 @@ fn other_fakes_behave() {
 }
 
 #[test]
-fn use_case_stubs_report_not_implemented() {
+fn engine_reports_the_fake_os() {
     let w = FakeWorld::new();
-    let e = &w.engine;
-    assert_eq!(e.os(), Os::Linux);
-    assert!(matches!(
-        e.policy_uninstall(),
-        Err(EngineError::NotImplemented("policy uninstall"))
-    ));
+    assert_eq!(w.engine.os(), Os::Linux);
 }

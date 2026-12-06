@@ -10,8 +10,10 @@ vi.mock('../api/plans', () => ({
   applyPlan: vi.fn(),
 }));
 vi.mock('../api/approval', () => ({ approvalStatus: vi.fn() }));
+vi.mock('../api/policy', () => ({ policyGaps: vi.fn() }));
 
 import { approvalStatus } from '../api/approval';
+import { policyGaps } from '../api/policy';
 import { applyPlan, approvePlan, getPlan, listPlans, type DesktopPlanView } from '../api/plans';
 import ApprovePage from './ApprovePage.vue';
 
@@ -82,9 +84,38 @@ beforeEach(() => {
   vi.mocked(approvePlan).mockReset();
   vi.mocked(applyPlan).mockReset();
   vi.mocked(approvalStatus).mockReset().mockResolvedValue({ attempts_left: 3, locked: false });
+  vi.mocked(policyGaps).mockReset().mockResolvedValue([]);
 });
 
 describe('ApprovePage', () => {
+  it('says why auto-approve did not run a waiting plan', async () => {
+    vi.mocked(policyGaps).mockResolvedValue([
+      { code: 'user_data_item', message: 'The plan has user data items.' },
+      { code: 'over_max_bytes', message: 'The plan is larger than the limit.' },
+    ]);
+    const w = await mountPage();
+    expect(policyGaps).toHaveBeenCalledWith(HASH);
+    const box = w.get('[data-testid="policy-gaps"]');
+    expect(box.text()).toContain('still needs your code');
+    expect(box.findAll('li').map((li) => li.attributes('data-gap'))).toEqual([
+      'user_data_item',
+      'over_max_bytes',
+    ]);
+    expect(box.text()).toContain('The plan has user data items.');
+  });
+
+  it('shows no gaps note when auto-approve is off or covers the plan', async () => {
+    const w = await mountPage();
+    expect(w.find('[data-testid="policy-gaps"]').exists()).toBe(false);
+  });
+
+  it('still shows the plan when the gaps cannot be read', async () => {
+    vi.mocked(policyGaps).mockRejectedValue(new Error('x'));
+    const w = await mountPage();
+    expect(w.find('[data-testid="shown-code"]').exists()).toBe(true);
+    expect(w.find('[data-testid="policy-gaps"]').exists()).toBe(false);
+  });
+
   it('shows the plan with not_undoable items first and a warning', async () => {
     const w = await mountPage();
     expect(w.get('[data-testid="short-hash"]').text()).toBe(HASH.slice(0, 12));

@@ -16,7 +16,7 @@ runs = "List past runs"  # TODO(vi)
 runs_show = "Show details of a single run"  # TODO(vi)
 undo = "Restore the items of a run from the trash"  # TODO(vi)
 purge = "Xóa vĩnh viễn các mục do công cụ này chuyển vào thùng rác"
-policy = "Manage unattended cleaning by an approved policy"  # TODO(vi)
+policy = "Xem hoặc thay đổi chính sách tự động duyệt"
 doctor = "Check permissions, snapshots and the state directory"  # TODO(vi)
 emergency = "Free the reserve file when the disk is full, then clean"  # TODO(vi)
 tui = "Open the terminal UI"  # TODO(vi)
@@ -26,11 +26,11 @@ agent_scan = "Scan (JSON)"  # TODO(vi)
 agent_plan = "Build a plan (JSON)"  # TODO(vi)
 agent_apply = "Apply an approved plan (JSON; exit 75 while unapproved)"  # TODO(vi)
 agent_status = "Xem trạng thái một kế hoạch, hoặc các kế hoạch và lần chạy gần đây (JSON; thoát 75 khi chưa được duyệt)"
-policy_check = "Validate the policy file"  # TODO(vi)
-policy_approve = "Approve the current policy file"  # TODO(vi)
-policy_run = "Run the approved policy once"  # TODO(vi)
-policy_install = "Install the OS scheduled task for the policy"  # TODO(vi)
-policy_uninstall = "Remove the OS scheduled task"  # TODO(vi)
+agent_policy = "Xem chính sách tự động duyệt (JSON, chỉ đọc)"
+policy_show = "Xem chính sách tự động duyệt"
+policy_auto = "Bật hoặc tắt tự động duyệt"
+policy_auto_on = "Bật hoặc nới rộng tự động duyệt (cần TTY và mã xác nhận)"
+policy_auto_off = "Tắt tự động duyệt (không cần mã)"
 
 [doctor]
 title = "kitx9-sweep doctor"  # TODO(vi)
@@ -67,6 +67,13 @@ fail = "State directory is not writable ({path}): {detail}"  # TODO(vi)
 symlink = "State directory is a symlink and will not be followed: {path}"  # TODO(vi)
 not_dir = "State directory path is not a directory: {path}"  # TODO(vi)
 howto = "Ensure {path} is a real directory owned by your user with write permission."  # TODO(vi)
+
+[doctor.check.auto_approve]
+off = "Tự động duyệt đang tắt: mọi kế hoạch đều chờ người dùng nhập mã."
+on = "Tự động duyệt đang bật: các kế hoạch nằm trong giới hạn sẽ chạy mà không cần mã."
+expired = "Tự động duyệt đã hết hạn và không áp dụng cho kế hoạch nào."
+invalid = "Không đọc được policy.json trong thư mục trạng thái; tự động duyệt được coi là đang tắt."
+howto = "Chạy `kitx9-sweep policy auto off` để đặt lại, hoặc `kitx9-sweep policy auto on` để bật lại."
 
 [doctor.check.home_volume_space]
 ok = "Home volume has {free} free of {total} ({used_percent}% used)."  # TODO(vi)
@@ -233,6 +240,7 @@ default = "default"  # TODO(vi)
 
 [approve]
 gui_locked = "Nhập sai mã quá nhiều lần. Kế hoạch này bị khóa cho đến khi khởi động lại ứng dụng."
+gui_policy_locked = "Nhập sai mã quá nhiều lần. Việc bật hoặc mở rộng tự động duyệt bị khóa cho đến khi khởi động lại ứng dụng."
 title = "Plan {hash}"  # TODO(vi)
 expires = "The plan expires in {duration}."  # TODO(vi)
 item = "  {size}  {risk}  {path}  ({action})"  # TODO(vi)
@@ -242,6 +250,42 @@ totals = "{items} items, {reclaimable} reclaimable ({logical} dữ liệu tệp)
 prompt = "Type {code} to approve this plan, or anything else to cancel: "  # TODO(vi)
 wrong_code = "The code does not match. Nothing was approved."  # TODO(vi)
 approved = "Approved plan {hash}. The approval expires in {duration}."  # TODO(vi)
+
+[policy]
+heading = "Tự động duyệt"
+document = "Chính sách {hash}, ghi từ {by} lúc {time}"
+covers = "Áp dụng cho kế hoạch gồm các mục tái tạo được và tải lại được."
+user_data_allowed = "Mục dữ liệu người dùng: cho phép"
+user_data_denied = "Mục dữ liệu người dùng: không cho phép"
+native_allowed = "Lệnh dọn dẹp gốc (không hoàn tác được): cho phép"
+native_denied = "Lệnh dọn dẹp gốc (không hoàn tác được): không cho phép"
+max_bytes = "Kế hoạch lớn nhất mỗi lần áp dụng: {size}"
+max_bytes_none = "Kế hoạch lớn nhất mỗi lần áp dụng: không giới hạn"
+expires = "Hết hạn: {time}"
+expires_never = "Hết hạn: không bao giờ"
+always = "Các mục được bảo vệ và đường dẫn đang được dùng không bao giờ vào kế hoạch, và các mục vẫn được chuyển vào thùng rác trước."
+proposed = "Chính sách tự động duyệt mới {hash}:"
+prompt = "Nhập {code} để bật tự động duyệt với các giới hạn này, hoặc nhập bất kỳ thứ gì khác để hủy: "
+wrong_code = "Mã không khớp. Tự động duyệt không thay đổi."
+turned_on = "Tự động duyệt đã bật (chính sách {hash})."
+narrowed = "Đã cập nhật tự động duyệt mà không cần mã (chính sách {hash}): thay đổi này không nới rộng chính sách."
+turned_off = "Tự động duyệt đã tắt."
+
+[policy.state]
+off = "Tự động duyệt đang tắt: mọi kế hoạch đều chờ người dùng nhập mã."
+on = "Tự động duyệt đang bật: các kế hoạch nằm trong giới hạn sẽ chạy mà không cần mã."
+expired = "Tự động duyệt đã hết hạn: mọi kế hoạch đều chờ người dùng nhập mã."
+invalid = "Không đọc được tệp chính sách tự động duyệt, nên tự động duyệt đang tắt."
+
+[policy.gap]
+policy_off = "Tự động duyệt đang tắt."
+policy_expired = "Chính sách tự động duyệt đã hết hạn."
+policy_invalid = "Không đọc được tệp chính sách tự động duyệt."
+user_data_item = "Kế hoạch có mục dữ liệu người dùng, chính sách không cho phép."
+protected_item = "Kế hoạch có mục được bảo vệ, không chính sách nào áp dụng cho mục này."
+native_command_item = "Kế hoạch chạy lệnh dọn dẹp gốc, chính sách không cho phép."
+over_max_bytes = "Kế hoạch lớn hơn giới hạn dung lượng của chính sách."
+item_not_from_rule = "Có mục không khớp với những gì quy tắc của nó tìm thấy trên đĩa lúc này; hãy tạo kế hoạch mới."
 
 [error]
 not_implemented = "The \"{command}\" command is not implemented yet."  # TODO(vi)
@@ -257,6 +301,8 @@ plan_already_applied = "Kế hoạch này đã được áp dụng trong lần c
 run_unreadable = "Không đọc được một tệp lần chạy nên không biết kế hoạch này đã được áp dụng chưa: {file}. Chưa có gì được thực hiện. Hãy sửa hoặc xóa tệp đó."
 plan_apply_in_progress = "Một lần áp dụng khác của kế hoạch này đang chạy. Hãy đợi nó kết thúc."
 purge_needs_tty = "Xóa vĩnh viễn trước thời hạn lưu giữ mặc định {hours} giờ cần một terminal tương tác."
+invalid_policy = "Thiết lập tự động duyệt không hợp lệ: {detail}"
+policy_needs_approval = "Bật hoặc nới rộng tự động duyệt cần người dùng nhập mã của chính sách trong một terminal tương tác."
 audit_unavailable = "The audit log cannot be written, so no action was taken."  # TODO(vi)
 permission_denied = "Permission denied: {detail}"  # TODO(vi)
 partial_run = "Some items were skipped; see the report."  # TODO(vi)

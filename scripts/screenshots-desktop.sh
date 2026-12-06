@@ -10,7 +10,7 @@ Builds the release CLI, creates a demo home (scripts/demo-home.sh --env) and
 records the CLI's JSON for scan, plan, a pending approval, an applied run, the
 run's detail and undo. It then builds the Vue UI (apps/desktop/ui), opens it in
 headless Chromium with the Tauri IPC answered from that JSON, and writes
-desktop-{home,scan,plan,approve,runs,doctor}.png and their -dark twins to <dir>
+desktop-{home,scan,plan,approve,runs,doctor,settings}.png and their -dark twins to <dir>
 (default: .github/assets). The doctor and overview shown are fixed demo values
 (494 GiB volume, 61 GiB free, no snapshots, permission granted), so the images
 do not depend on the machine that renders them. The window is 1600x1000 at

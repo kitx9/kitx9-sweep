@@ -66,7 +66,35 @@ impl ApprovalAttempts {
         self.lock().remove(key);
     }
 
-    /// The attempts left for plan `hash` (any case or padding).
+    /// Runs `f` as one attempt under `key`: refused with
+    /// [`EngineError::ApprovalLocked`] at the limit, the attempt kept on a
+    /// wrong code ([`EngineError::ApprovalDenied`]), given back on any other
+    /// failure, and the count cleared on success.
+    pub(crate) fn attempt<T>(
+        &self,
+        key: &str,
+        f: impl FnOnce() -> Result<T, EngineError>,
+    ) -> Result<T, EngineError> {
+        let key = Self::normalize(key);
+        if !self.reserve(&key) {
+            return Err(EngineError::ApprovalLocked);
+        }
+        match f() {
+            Ok(v) => {
+                self.clear(&key);
+                Ok(v)
+            }
+            Err(err) => {
+                if !matches!(err, EngineError::ApprovalDenied) {
+                    self.release(&key);
+                }
+                Err(err)
+            }
+        }
+    }
+
+    /// The attempts left for plan `hash` (any case or padding), or for the
+    /// policy under [`crate::usecases::policy::POLICY_ATTEMPTS_KEY`].
     pub fn status(&self, hash: &str) -> AttemptStatus {
         let used = self
             .lock()
@@ -93,21 +121,7 @@ impl Engine {
         approver: &dyn Approver,
     ) -> Result<Approval, EngineError> {
         let key = ApprovalAttempts::normalize(hash);
-        if !attempts.reserve(&key) {
-            return Err(EngineError::ApprovalLocked);
-        }
-        match self.approve(&PlanHash(key.clone()), approver) {
-            Ok(approval) => {
-                attempts.clear(&key);
-                Ok(approval)
-            }
-            Err(err) => {
-                if !matches!(err, EngineError::ApprovalDenied) {
-                    attempts.release(&key);
-                }
-                Err(err)
-            }
-        }
+        attempts.attempt(&key, || self.approve(&PlanHash(key.clone()), approver))
     }
 }
 

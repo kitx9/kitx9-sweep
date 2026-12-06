@@ -17,6 +17,7 @@ pub mod item;
 pub mod os;
 pub mod output;
 pub mod plan;
+pub mod policy;
 pub mod risk;
 pub mod rule;
 pub mod run;
@@ -31,6 +32,9 @@ pub use i18n::Lang;
 pub use item::{Bytes, FileIdentity, HeldBy, Item, ItemId, ScanRecord};
 pub use os::Os;
 pub use plan::{Plan, PlanAction, PlanHash, PlanItem, Totals};
+pub use policy::{
+    HumanSurface, Policy, PolicyGap, PolicyGapView, PolicyHash, PolicySettings, PolicyState,
+};
 pub use risk::Risk;
 pub use rule::RuleId;
 pub use run::{
@@ -45,8 +49,9 @@ pub const SCHEMA_VERSION: u32 = 1;
 
 /// Version of the `run` document. Version 2 added the file identity and the
 /// per-entry state to trash tickets; version 3 made every enum value
-/// snake_case.
-pub const RUN_SCHEMA_VERSION: u32 = 3;
+/// snake_case; version 4 records who approved the run (`approved_by`, with
+/// `policy_hash` and `auto` when the auto-approve policy did).
+pub const RUN_SCHEMA_VERSION: u32 = 4;
 
 /// Version of the `plan` document. Version 2 made every enum value
 /// snake_case; version 3 rejects unknown fields in the plan, its plan items
@@ -63,14 +68,20 @@ pub const PLAN_SCHEMA_VERSION: u32 = 3;
 /// `plan_apply_in_progress`. Version 2 of `runs` and `purge` added the list of
 /// run files that could not be read (`skipped`, `skipped_runs`). Version 3
 /// of `item` added `plannable` and `exclusion`, so `scan`, `plan-view` and
-/// `explain`, which embed items, moved to 3 too.
+/// `explain`, which embed items, moved to 3 too. The auto-approve policy
+/// (ADR 0010) added `policy@1` and `policy-status@1`, the error codes
+/// `invalid_policy` and `policy_needs_approval` (`error@5`), the policy
+/// events and `policy_hash` in `audit@3`, the `auto_approve` state in
+/// `status@2` and the `auto_approve` check in `doctor@2`. `pending@1` only
+/// gained the `policy_gaps` list and keeps its version.
 pub fn schema_version(kind: &str) -> u32 {
     match kind {
         "run" => RUN_SCHEMA_VERSION,
         "plan" => PLAN_SCHEMA_VERSION,
-        "error" => 4,
+        "error" => 5,
+        "audit" => 3,
         "scan-record" | "item" | "scan" | "plan-view" | "explain" => 3,
-        "runs" | "purge" | "apply" | "audit" => 2,
+        "runs" | "purge" | "apply" | "status" | "doctor" => 2,
         _ => SCHEMA_VERSION,
     }
 }

@@ -19,4 +19,9 @@ pub const COMMANDS: &[&str] = &[
     "run_detail",
     "doctor",
     "overview",
+    "get_policy",
+    "propose_policy",
+    "set_policy",
+    "policy_gaps",
+    "turn_off_policy",
 ];

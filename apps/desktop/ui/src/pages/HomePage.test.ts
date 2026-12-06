@@ -4,7 +4,9 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import type { Doctor, Overview } from '../api/system';
 
 vi.mock('../api/system', () => ({ getOverview: vi.fn(), getDoctor: vi.fn() }));
+vi.mock('../api/policy', () => ({ getPolicy: vi.fn() }));
 
+import { getPolicy } from '../api/policy';
 import { getDoctor, getOverview } from '../api/system';
 import HomePage from './HomePage.vue';
 
@@ -75,6 +77,26 @@ describe('HomePage', () => {
     vi.mocked(getOverview).mockReset();
     vi.mocked(getDoctor).mockReset();
     vi.mocked(getDoctor).mockResolvedValue(doctorFixture);
+    vi.mocked(getPolicy).mockReset().mockResolvedValue({ state: 'off', message: 'off' });
+  });
+
+  it('shows whether auto-approve is on and links to Settings', async () => {
+    vi.mocked(getOverview).mockResolvedValue(fixture());
+    vi.mocked(getPolicy).mockResolvedValue({ state: 'on', message: 'on' });
+    const w = await mountPage();
+    const tile = w.get('[data-tile="auto-approve"]');
+    expect(tile.get('[data-part="value"]').text()).toBe('On');
+    expect(tile.get('a').attributes('href')).toBe('/settings');
+  });
+
+  it('shows Off, and leaves the tile out when the policy cannot be read', async () => {
+    vi.mocked(getOverview).mockResolvedValue(fixture());
+    let w = await mountPage();
+    expect(w.get('[data-tile="auto-approve"] [data-part="value"]').text()).toBe('Off');
+    vi.mocked(getPolicy).mockRejectedValue(new Error('x'));
+    w = await mountPage();
+    expect(w.find('[data-tile="auto-approve"]').exists()).toBe(false);
+    expect(w.find('[data-tile="waiting"]').exists()).toBe(true);
   });
 
   it('renders the overview', async () => {

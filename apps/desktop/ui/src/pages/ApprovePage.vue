@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { approvalStatus } from '../api/approval';
+import { policyGaps, type PolicyGapItem } from '../api/policy';
 import { formatApiError, isErrorView, isPendingApproval } from '../api/errors';
 import {
   applyPlan,
@@ -49,10 +50,18 @@ const applyError = ref<string | null>(null);
 const report = ref<ApplyReport | null>(null);
 // Set when apply found the plan waiting for approval (`pending@1`).
 const waiting = ref<PendingApproval | null>(null);
+// Why auto-approve did not run this plan; empty when it is off or covers it.
+const gaps = ref<PolicyGapItem[]>([]);
 
 // Plans that cannot be undone come first, with a warning.
 const sortedItems = computed(() => (plan.value ? sortPlanItems(plan.value.items) : []));
 const irreversibleCount = computed(() => sortedItems.value.filter((i) => !i.undoable).length);
+
+// The reasons from the engine, or from the `pending@1` an apply returned.
+const shownGaps = computed(() => {
+  const fromApply = waiting.value?.policy_gaps ?? [];
+  return fromApply.length > 0 ? fromApply : gaps.value;
+});
 
 // Why this plan cannot be approved, if it cannot.
 const blockedReason = computed<string | null>(() => {
@@ -71,6 +80,7 @@ async function loadPlan(h: string) {
   approval.value = null;
   report.value = null;
   waiting.value = null;
+  gaps.value = [];
   code.value = '';
   codeError.value = null;
   status.value = 'pending';
@@ -80,6 +90,10 @@ async function loadPlan(h: string) {
     status.value = p.status;
     attemptsLeft.value = attempts.attempts_left;
     locked.value = attempts.locked;
+    if (p.status === 'pending') {
+      // Read-only: it explains, it never applies. A failure only hides the note.
+      gaps.value = await policyGaps(h).catch(() => []);
+    }
   } catch (err) {
     loadError.value = formatApiError(err, t('approve.loadFailed'));
   } finally {
@@ -235,6 +249,17 @@ async function apply() {
             <p class="mt-1 text-muted">
               {{ t('approve.waitingBody', { code: waiting.confirmation_code, how: waiting.how }) }}
             </p>
+          </div>
+          <div
+            v-if="shownGaps.length > 0"
+            role="status"
+            data-testid="policy-gaps"
+            class="mb-5 rounded-control border border-line bg-surface-2 px-4 py-3 text-sm text-text"
+          >
+            <div class="font-semibold">{{ t('approve.policyGapsTitle') }}</div>
+            <ul class="mt-1 list-disc space-y-0.5 pl-5 text-muted">
+              <li v-for="g in shownGaps" :key="g.code" :data-gap="g.code">{{ g.message }}</li>
+            </ul>
           </div>
           <CodeEntry
             v-model="code"

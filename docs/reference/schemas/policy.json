@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Policy",
+  "description": "`kitx9-sweep/policy@1`, stored as `policy.json` in the state directory.\n\nWith no stored document, or one that cannot be read, auto-approve is off.\nUnknown fields are rejected.",
+  "type": "object",
+  "properties": {
+    "allow_native_commands": {
+      "description": "Whether native cleanup commands (not undoable) may run without a code.",
+      "type": "boolean",
+      "default": false
+    },
+    "allow_user_data": {
+      "description": "Whether items of risk `user_data` may run without a code.",
+      "type": "boolean",
+      "default": false
+    },
+    "approved_by": {
+      "description": "The human surface that wrote this document.",
+      "$ref": "#/$defs/HumanSurface"
+    },
+    "created_at": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "expires_at": {
+      "description": "After this instant the policy covers nothing. Absent: no expiry.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "max_bytes": {
+      "description": "Largest plan, in bytes, one apply may run without a code. Absent: no\nlimit.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "schema": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "enabled",
+    "created_at",
+    "approved_by"
+  ],
+  "$defs": {
+    "HumanSurface": {
+      "description": "The human surface that wrote a policy document. Agents have no variant:\nthey cannot write a policy.",
+      "type": "string",
+      "enum": [
+        "tty",
+        "tui",
+        "gui"
+      ]
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "format": "int64"
+    }
+  }
+}

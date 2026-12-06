@@ -22,16 +22,33 @@ struct Fixture {
     target: PathBuf,
 }
 
+/// What `run_on_pty` types at the prompt.
+enum Answer<'a> {
+    /// Nothing: the command asks no question.
+    None,
+    /// This text, at the plan approval prompt.
+    Plan(&'a str),
+    /// The code the auto-approve prompt shows (`Type XXXX to turn on`).
+    PolicyCode,
+    /// This text, at the auto-approve prompt.
+    Policy(&'a str),
+}
+
 impl Fixture {
     fn new() -> Self {
-        let home = std::env::temp_dir().join(format!("kitx9-sweep-e2e-{}", std::process::id()));
+        Self::named("main")
+    }
+
+    fn named(tag: &str) -> Self {
+        let home =
+            std::env::temp_dir().join(format!("kitx9-sweep-e2e-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         let cache_root = if cfg!(target_os = "macos") {
             home.join("Library/Caches")
         } else {
             home.join(".cache")
         };
-        let target = cache_root.join(format!("kitx9-e2e-app-{}", std::process::id()));
+        let target = cache_root.join(format!("kitx9-e2e-app-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(target.join("sub")).unwrap();
         std::fs::write(target.join("data.bin"), vec![7u8; 64 * 1024]).unwrap();
         std::fs::write(target.join("sub/more.bin"), vec![9u8; 1024]).unwrap();
@@ -73,13 +90,13 @@ impl Fixture {
     /// Runs `approve <hash>` on a pseudo-terminal and types `answer`.
     /// Returns (exit code, terminal output).
     fn approve_on_pty(&self, hash: &str, answer: &str) -> (u32, String) {
-        self.run_on_pty(&["approve", hash], Some(answer))
+        self.run_on_pty(&["approve", hash], Answer::Plan(answer))
     }
 
     /// Runs the binary with `args` on a pseudo-terminal (stdin and stdout
     /// both terminals). With `answer`, types it at the approval prompt.
     /// Returns (exit code, terminal output).
-    fn run_on_pty(&self, args: &[&str], answer: Option<&str>) -> (u32, String) {
+    fn run_on_pty(&self, args: &[&str], answer: Answer<'_>) -> (u32, String) {
         let pair = native_pty_system()
             .openpty(PtySize {
                 rows: 40,
@@ -109,18 +126,26 @@ impl Fixture {
             }
         });
         let mut seen = String::new();
-        let mut typed = answer.is_none();
+        let mut typed = matches!(answer, Answer::None);
         let deadline = std::time::Instant::now() + Duration::from_secs(20);
         let status = loop {
             while let Ok(chunk) = rx.try_recv() {
                 seen.push_str(&String::from_utf8_lossy(&chunk));
             }
             // The prompt is the last thing written before the program reads.
-            if let Some(answer) = answer.filter(|_| !typed)
-                && seen.contains("to approve")
+            let text = match &answer {
+                Answer::Plan(a) if seen.contains("to approve") => Some((*a).to_owned()),
+                Answer::Policy(a) if seen.contains("to turn on") => Some((*a).to_owned()),
+                Answer::PolicyCode if seen.contains("to turn on") => seen
+                    .rsplit("Type ")
+                    .next()
+                    .map(|rest| rest.chars().take(4).collect()),
+                _ => None,
+            };
+            if let Some(text) = text.filter(|_| !typed)
                 && seen.trim_end().ends_with(':')
             {
-                writer.write_all(format!("{answer}\r").as_bytes()).unwrap();
+                writer.write_all(format!("{text}\r").as_bytes()).unwrap();
                 writer.flush().unwrap();
                 typed = true;
             }
@@ -302,7 +327,7 @@ fn scan_plan_approve_apply_runs_undo_purge() {
     std::fs::remove_file(&config).unwrap();
 
     // At a terminal, `--purge-now` frees what the trash holds.
-    let (exit, seen) = fx.run_on_pty(&["purge", "--purge-now", "--json"], None);
+    let (exit, seen) = fx.run_on_pty(&["purge", "--purge-now", "--json"], Answer::None);
     assert_eq!(exit, 0, "{seen}");
     let start = seen.find('{').unwrap_or_else(|| panic!("no JSON: {seen}"));
     let purge: serde_json::Value =
@@ -339,4 +364,198 @@ fn audit_path() -> &'static str {
     } else {
         ".local/state/kitx9-sweep/audit.jsonl"
     }
+}
+
+/// Auto-approve (ADR 0010): off by default, turned on only on a terminal
+/// with the policy's code, then `agent apply` runs covered plans without a
+/// code and records `approved_by: policy`. Narrowing and turning it off
+/// need no terminal; the agent can only read it.
+#[test]
+fn auto_approve_policy_end_to_end() {
+    let fx = Fixture::named("auto");
+    let policy = |fx: &Fixture| json(&fx.run(&["agent", "policy"]));
+
+    assert_eq!(fx.run(&["agent", "scan"]).status.code(), Some(0));
+    let plan = json(&fx.run(&["agent", "plan"]));
+    let hash = plan["plan_hash"].as_str().unwrap().to_owned();
+
+    // Off: exit 75, and pending@1 says why the policy did not cover it.
+    let out = fx.run(&["agent", "apply", "--plan", &hash]);
+    assert_eq!(out.status.code(), Some(75));
+    let pending = json(&out);
+    assert_eq!(pending["schema"], "kitx9-sweep/pending@1");
+    assert_eq!(pending["policy_gaps"][0]["code"], "policy_off", "{pending}");
+    let p = policy(&fx);
+    assert_eq!(p["schema"], "kitx9-sweep/policy-status@1");
+    assert_eq!(p["state"], "off");
+
+    // Turning it on needs a terminal: a pipe is refused, nothing changes.
+    let out = fx.run(&["policy", "auto", "on", "--json"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(json(&out)["code"], "approval_needs_tty");
+    assert_eq!(policy(&fx)["state"], "off");
+
+    // A wrong code changes nothing.
+    let (exit, seen) = fx.run_on_pty(&["policy", "auto", "on"], Answer::Policy("ZZZZ"));
+    assert_ne!(exit, 0, "{seen}");
+    assert_eq!(policy(&fx)["state"], "off");
+
+    // The right code, with a size limit smaller than the plan.
+    let (exit, seen) = fx.run_on_pty(
+        &["policy", "auto", "on", "--max-size", "10K"],
+        Answer::PolicyCode,
+    );
+    assert_eq!(exit, 0, "{seen}");
+    let p = policy(&fx);
+    assert_eq!(p["state"], "on", "{p}");
+    assert_eq!(p["policy"]["max_bytes"], 10_000);
+    assert_eq!(p["policy"]["approved_by"], "tty");
+    let out = fx.run(&["agent", "apply", "--plan", &hash]);
+    assert_eq!(out.status.code(), Some(75));
+    assert_eq!(json(&out)["policy_gaps"][0]["code"], "over_max_bytes");
+    assert!(fx.target.exists());
+
+    // Raising the limit is a widening: it needs the code again.
+    let out = fx.run(&["policy", "auto", "on", "--max-size", "10M"]);
+    assert_eq!(json(&out)["code"], "approval_needs_tty");
+    let (exit, seen) = fx.run_on_pty(
+        &["policy", "auto", "on", "--max-size", "10M"],
+        Answer::PolicyCode,
+    );
+    assert_eq!(exit, 0, "{seen}");
+    let policy_hash = policy(&fx)["policy_hash"].as_str().unwrap().to_owned();
+
+    // Now the agent's apply runs without anyone typing a code.
+    let out = fx.run(&["agent", "apply", "--plan", &hash]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let run_id = json(&out)["run_id"].as_str().unwrap().to_owned();
+    assert!(!fx.target.exists(), "moved to the trash");
+    let detail = json(&fx.run(&["runs", "show", &run_id, "--json"]));
+    assert_eq!(detail["approved_by"], "policy", "{detail}");
+    let status = json(&fx.run(&["agent", "status", &hash]));
+    assert_eq!(status["approved_by"], "policy", "{status}");
+    assert_eq!(status["auto_approve"]["state"], "on");
+    let run_file = fx
+        .home
+        .join(audit_path())
+        .with_file_name("runs")
+        .join(format!("{run_id}.json"));
+    let run: serde_json::Value = serde_json::from_slice(&std::fs::read(run_file).unwrap()).unwrap();
+    assert_eq!(run["approved_by"], "policy");
+    assert_eq!(run["policy_hash"], policy_hash);
+    assert_eq!(run["auto"], true);
+    let audit = std::fs::read_to_string(fx.home.join(audit_path())).unwrap();
+    let approved: Vec<serde_json::Value> = audit
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .filter(|r: &serde_json::Value| r["event"] == "plan_approved")
+        .collect();
+    assert_eq!(approved.len(), 1);
+    assert_eq!(approved[0]["by"], "policy");
+    assert_eq!(approved[0]["policy_hash"], policy_hash);
+    assert!(audit.contains("\"policy_approved\""));
+
+    // The used-up rule still holds.
+    let out = fx.run(&["agent", "apply", "--plan", &hash]);
+    assert_eq!(json(&out)["code"], "plan_already_applied");
+
+    // Narrowing needs no terminal and no code; neither does turning it off.
+    let out = fx.run(&["policy", "auto", "on", "--max-size", "1K", "--json"]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    assert_eq!(policy(&fx)["policy"]["max_bytes"], 1_000);
+    let out = fx.run(&["policy", "auto", "off"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(policy(&fx)["state"], "off");
+    let human = fx.run(&["policy", "show"]);
+    assert!(String::from_utf8_lossy(&human.stdout).contains("Auto-approve is off"));
+}
+
+/// With auto-approve on, nobody reads the plan an agent hands to
+/// `agent apply --plan`. A plan file whose item is not what its rule
+/// targets is refused before anything is touched, and one whose item is
+/// not what the rule finds on disk now waits for a human (exit 75,
+/// `item_not_from_rule`).
+#[test]
+fn a_forged_plan_file_under_the_policy_trashes_nothing() {
+    use kitx9_sweep_core::{ItemId, Plan, Risk, RuleId};
+
+    let fx = Fixture::named("forged");
+    let (exit, seen) = fx.run_on_pty(
+        &["policy", "auto", "on", "--allow-user-data"],
+        Answer::PolicyCode,
+    );
+    assert_eq!(exit, 0, "{seen}");
+    let documents = fx.home.join("Documents");
+    std::fs::create_dir_all(&documents).unwrap();
+    std::fs::write(documents.join("thesis.odt"), b"years of work").unwrap();
+
+    assert_eq!(fx.run(&["agent", "scan"]).status.code(), Some(0));
+    let real_file = fx.home.join("plan.json");
+    let out = fx.run(&["agent", "plan", "-o", real_file.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(0));
+    let real: Plan = serde_json::from_slice(&std::fs::read(&real_file).unwrap()).unwrap();
+    assert_eq!(real.items.len(), 1, "{real:?}");
+    let write = |name: &str, plan: &Plan| {
+        let path = fx.home.join(name);
+        std::fs::write(&path, serde_json::to_vec(plan).unwrap()).unwrap();
+        path.display().to_string()
+    };
+    let untouched = || {
+        assert!(documents.join("thesis.odt").exists());
+        assert!(fx.target.exists());
+        let trashed = std::fs::read_dir(fx.trash()).map_or(0, |d| d.count());
+        assert_eq!(trashed, 0);
+        let runs = json(&fx.run(&["runs", "--json"]));
+        assert_eq!(runs["runs"].as_array().map_or(0, Vec::len), 0, "{runs}");
+    };
+
+    // A cache rule pointed at the documents folder, as a mild risk.
+    let mut items = real.items.clone();
+    let docs = documents.display().to_string();
+    items[0].item.id = ItemId::from_path(&docs);
+    items[0].item.path = docs;
+    items[0].item.rule = RuleId::new("node.npm-cache").unwrap();
+    items[0].item.risk = Risk::Regenerable;
+    let forged = write("forged.json", &Plan::new(real.os, real.created_at, items));
+    let out = fx.run(&["agent", "apply", "--plan", &forged]);
+    assert_eq!(json(&out)["code"], "invalid_plan", "{}", json(&out));
+    assert_ne!(out.status.code(), Some(0));
+    untouched();
+
+    // The real item, said to be smaller than it is: the rules check passes,
+    // but it is not what the rule finds on disk, so the policy waits.
+    let mut items = real.items.clone();
+    items[0].item.bytes.bytes_logical = 1;
+    items[0].item.bytes.bytes_reclaimable = 1;
+    let smaller = write("smaller.json", &Plan::new(real.os, real.created_at, items));
+    let out = fx.run(&["agent", "apply", "--plan", &smaller]);
+    assert_eq!(out.status.code(), Some(75));
+    assert_eq!(
+        json(&out)["policy_gaps"][0]["code"],
+        "item_not_from_rule",
+        "{}",
+        json(&out)
+    );
+    untouched();
+
+    // The plan as made runs under the policy.
+    let out = fx.run(&["agent", "apply", "--plan", real_file.to_str().unwrap()]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    assert!(!fx.target.exists());
+    assert!(documents.join("thesis.odt").exists());
 }

@@ -3,48 +3,39 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{PlanHash, Timestamp, schema_tag};
+use crate::i18n::Lang;
+use crate::{PlanHash, PolicyGap, PolicyGapView, Timestamp, schema_tag};
 
-/// The channel that produced an approval. Serialized as a string:
-/// `tty`, `tui`, `gui` or `policy:<policy_hash>`.
+/// The channel that produced an approval: `tty`, `tui`, `gui` or `policy`.
 ///
-/// Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on purpose:
-/// they cannot approve.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
-#[serde(try_from = "String", into = "String")]
-#[schemars(with = "String")]
+/// `policy` means the auto-approve policy covered the plan at apply time
+/// (ADR 0010); the run and the audit record carry the policy hash next to
+/// it. Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on
+/// purpose: they cannot approve.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum ApprovedBy {
     Tty,
     Tui,
     Gui,
-    Policy { policy_hash: String },
+    Policy,
 }
 
-impl From<ApprovedBy> for String {
-    fn from(by: ApprovedBy) -> Self {
-        match by {
-            ApprovedBy::Tty => "tty".into(),
-            ApprovedBy::Tui => "tui".into(),
-            ApprovedBy::Gui => "gui".into(),
-            ApprovedBy::Policy { policy_hash } => format!("policy:{policy_hash}"),
+impl ApprovedBy {
+    /// The JSON value: `tty`, `tui`, `gui` or `policy`.
+    pub const fn code(self) -> &'static str {
+        match self {
+            ApprovedBy::Tty => "tty",
+            ApprovedBy::Tui => "tui",
+            ApprovedBy::Gui => "gui",
+            ApprovedBy::Policy => "policy",
         }
     }
 }
 
-impl TryFrom<String> for ApprovedBy {
-    type Error = String;
-    fn try_from(s: String) -> Result<Self, Self::Error> {
-        match s.as_str() {
-            "tty" => Ok(Self::Tty),
-            "tui" => Ok(Self::Tui),
-            "gui" => Ok(Self::Gui),
-            other => match other.strip_prefix("policy:") {
-                Some(h) if !h.is_empty() => Ok(Self::Policy {
-                    policy_hash: h.to_owned(),
-                }),
-                _ => Err(format!("unknown approval channel `{s}`")),
-            },
-        }
+impl From<ApprovedBy> for String {
+    fn from(by: ApprovedBy) -> Self {
+        by.code().to_owned()
     }
 }
 
@@ -92,6 +83,10 @@ pub struct PendingApproval {
     pub confirmation_code: String,
     /// The command a human runs to approve, e.g. `kitx9-sweep approve <hash>`.
     pub how: String,
+    /// Why the auto-approve policy did not cover the plan (ADR 0010), e.g.
+    /// `policy_off`, `user_data_item`, `over_max_bytes`.
+    #[serde(default)]
+    pub policy_gaps: Vec<PolicyGapView>,
 }
 
 impl PendingApproval {
@@ -102,7 +97,23 @@ impl PendingApproval {
             confirmation_code: plan_hash.confirmation_code(),
             how: format!("kitx9-sweep approve {plan_hash}"),
             plan_hash,
+            policy_gaps: vec![],
         }
+    }
+
+    /// The document with the policy gaps rendered in `lang`.
+    pub fn with_policy_gaps(mut self, gaps: &[PolicyGap], lang: Lang) -> Self {
+        self.policy_gaps = gaps
+            .iter()
+            .map(|g| PolicyGapView::render(*g, lang))
+            .collect();
+        self
+    }
+
+    /// The same document with the gap texts in `lang`.
+    pub fn localized(self, lang: Lang) -> Self {
+        let gaps: Vec<PolicyGap> = self.policy_gaps.iter().map(|g| g.code).collect();
+        self.with_policy_gaps(&gaps, lang)
     }
 }
 
@@ -116,22 +127,17 @@ mod tests {
             ApprovedBy::Tty,
             ApprovedBy::Tui,
             ApprovedBy::Gui,
-            ApprovedBy::Policy {
-                policy_hash: "ab12".into(),
-            },
+            ApprovedBy::Policy,
         ] {
             let json = serde_json::to_string(&by).unwrap();
             assert_eq!(serde_json::from_str::<ApprovedBy>(&json).unwrap(), by);
         }
         assert_eq!(
-            serde_json::to_string(&ApprovedBy::Policy {
-                policy_hash: "x".into()
-            })
-            .unwrap(),
-            "\"policy:x\""
+            serde_json::to_string(&ApprovedBy::Policy).unwrap(),
+            "\"policy\""
         );
         assert!(serde_json::from_str::<ApprovedBy>("\"agent\"").is_err());
-        assert!(serde_json::from_str::<ApprovedBy>("\"policy:\"").is_err());
+        assert!(serde_json::from_str::<ApprovedBy>("\"policy:ab\"").is_err());
     }
 
     #[test]
@@ -152,6 +158,22 @@ mod tests {
         assert_eq!(json["confirmation_code"], "AB12");
         assert_eq!(json["how"], format!("kitx9-sweep approve {h}"));
         assert_eq!(json["schema"], "kitx9-sweep/pending@1");
-        assert_eq!(json.as_object().unwrap().len(), 5);
+        assert_eq!(json["policy_gaps"], serde_json::json!([]));
+        assert_eq!(json.as_object().unwrap().len(), 6);
+
+        let doc = PendingApproval::new(h)
+            .with_policy_gaps(&[PolicyGap::PolicyOff, PolicyGap::OverMaxBytes], Lang::En);
+        let json = serde_json::to_value(&doc).unwrap();
+        assert_eq!(json["policy_gaps"][0]["code"], "policy_off");
+        assert_eq!(json["policy_gaps"][1]["code"], "over_max_bytes");
+        let vi = doc.localized(Lang::Vi);
+        assert_eq!(vi.policy_gaps.len(), 2);
+        assert_ne!(
+            vi.policy_gaps[0].message,
+            serde_json::from_value::<PendingApproval>(json)
+                .unwrap()
+                .policy_gaps[0]
+                .message
+        );
     }
 }

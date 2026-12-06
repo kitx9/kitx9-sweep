@@ -9,8 +9,8 @@ use std::path::Path;
 use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
-    ApplyReport, Item, PendingApproval, Plan, PlanAction, PlanHash, PlanItem, Run, RunEntry, RunId,
-    RunOutcome, RunStatus, Timestamp,
+    ApplyReport, ApprovedBy, Item, Lang, PendingApproval, Plan, PlanAction, PlanHash, PlanItem,
+    PolicyHash, Run, RunEntry, RunId, RunOutcome, RunStatus, Timestamp,
 };
 
 use crate::ports::{EntryKind, PortError, ToolInvocation};
@@ -32,23 +32,37 @@ pub enum ApplyOutcome {
     PendingApproval(PendingApproval),
 }
 
+/// What let an apply go ahead.
+enum Authority {
+    /// A human approval record for this plan.
+    Human(ApprovedBy),
+    /// The auto-approve policy with this hash covered the plan.
+    Policy(PolicyHash),
+}
+
 impl Engine {
     /// [`Engine::apply`], with "waiting for approval" as an
-    /// [`ApplyOutcome::PendingApproval`] instead of an error.
+    /// [`ApplyOutcome::PendingApproval`] instead of an error. The policy gap
+    /// texts are in English; call [`PendingApproval::localized`] for
+    /// another language.
     pub fn apply_or_pending(&self, hash: &PlanHash) -> Result<ApplyOutcome, EngineError> {
         match self.apply(hash) {
             Ok(report) => Ok(ApplyOutcome::Applied(report)),
-            Err(EngineError::PendingApproval(hash)) => {
-                Ok(ApplyOutcome::PendingApproval(PendingApproval::new(hash)))
-            }
-            Err(e) => Err(e),
+            Err(e) => match e.pending(Lang::En) {
+                Some(doc) => Ok(ApplyOutcome::PendingApproval(doc)),
+                None => Err(e),
+            },
         }
     }
 
     /// Applies the stored plan `hash`.
     ///
-    /// Returns [`EngineError::PendingApproval`] (exit 75) when no valid
-    /// approval covers the hash. For each item: re-verify identity, links,
+    /// Runs when a valid human approval covers the hash, or else when the
+    /// auto-approve policy covers the plan (ADR 0010); the run then records
+    /// `approved_by: policy`, the policy hash and `auto`, and the audit log
+    /// gets a `plan_approved` record by `policy` before the run starts.
+    /// Otherwise returns [`EngineError::PendingApproval`] (exit 75) with
+    /// why the policy did not cover it. For each item: re-verify identity, links,
     /// holders and the protected list; write the audit record first; then
     /// trash or run the native command. A run with skipped items reports
     /// status `partial` (exit 3).
@@ -61,9 +75,13 @@ impl Engine {
     /// a plan file given on the command line. The hash, expiry and approval
     /// checks are the same as for [`Engine::apply`].
     ///
-    /// Refuses, before anything is touched: a plan whose actions or totals
-    /// differ from what the rules give ([`EngineError::InvalidPlan`]), and a
-    /// plan that already has a run ([`EngineError::PlanAlreadyApplied`]).
+    /// Refuses, before anything is touched: a plan whose items are not what
+    /// their rules target on this system (path, category, risk, reason), or
+    /// whose actions or totals differ from what the rules give
+    /// ([`EngineError::InvalidPlan`]), and a plan that already has a run
+    /// ([`EngineError::PlanAlreadyApplied`]). When the policy, not a human,
+    /// approves, every item is also derived again from disk through its rule
+    /// ([`Engine::policy_coverage`]).
     pub fn apply_plan(&self, plan: &Plan) -> Result<ApplyReport, EngineError> {
         if !plan.verify_hash() {
             return Err(EngineError::PlanHashMismatch);
@@ -87,7 +105,7 @@ impl Engine {
         // One approval, one apply: after a run (even one undone since), the
         // plan needs a new plan and a new approval.
         self.ensure_not_applied(plan)?;
-        self.require_approval(plan, now)?;
+        let authority = self.authority(plan, now)?;
 
         let state_dir = self.ports().state.state_dir();
         let guard = self.guard(&state_dir, &[])?;
@@ -96,6 +114,25 @@ impl Engine {
         // leaves a run that undo and purge can use.
         run.status = RunStatus::Failed;
         let mut freed_now = 0u64;
+
+        match authority {
+            Authority::Human(by) => run.approved_by = Some(by),
+            Authority::Policy(policy_hash) => {
+                // Audit first: the record of the automatic approval comes
+                // before anything is touched.
+                self.audit(AuditEvent::PlanApproved {
+                    plan_hash: plan.plan_hash.clone(),
+                    by: ApprovedBy::Policy,
+                    policy_hash: Some(policy_hash.clone()),
+                })?;
+                // Like `approve`, keep the plan (it may come from a file) so
+                // `runs` and `agent status` can find it by hash.
+                self.ports().state.save_plan(plan)?;
+                run.approved_by = Some(ApprovedBy::Policy);
+                run.policy_hash = Some(policy_hash);
+                run.auto = true;
+            }
+        }
 
         self.audit(AuditEvent::RunStarted {
             run_id: run.id.clone(),
@@ -144,6 +181,21 @@ impl Engine {
             run_id: run.id.clone(),
         });
         Ok(ApplyReport::from_run(&run, freed_now))
+    }
+
+    /// A human approval of `plan`, or else the auto-approve policy, or the
+    /// `pending@1` error naming why the policy did not cover it.
+    fn authority(&self, plan: &Plan, now: Timestamp) -> Result<Authority, EngineError> {
+        if let Ok(approval) = self.require_approval(plan, now) {
+            return Ok(Authority::Human(approval.by));
+        }
+        match self.policy_coverage_at(plan, now) {
+            Ok(hash) => Ok(Authority::Policy(hash)),
+            Err(policy_gaps) => Err(EngineError::PendingApproval {
+                plan_hash: plan.plan_hash.clone(),
+                policy_gaps,
+            }),
+        }
     }
 
     /// A run id no stored run has: `run-<unix ms>-<8 hex digits>`. The time
@@ -357,25 +409,29 @@ mod tests {
     use super::*;
     use crate::testing::FakeWorld;
     use kitx9_sweep_core::{
-        Approval, ApprovedBy, Bytes, Category, Item, ItemId, Os, Risk, RuleId, Timestamp,
+        Approval, ApprovedBy, Bytes, Item, ItemId, Os, Risk, RuleId, Timestamp,
     };
 
     const PATH: &str = "/home/u/.cache/go-build";
 
+    /// An item as the scanner would report it for `rule`: category, risk and
+    /// reason come from the rule.
     fn item(w: &FakeWorld, path: &str, rule: &str) -> Item {
         let identity = w.fs.symlink_metadata(Path::new(path)).unwrap().identity;
+        let rule = RuleId::new(rule).unwrap();
+        let def = w.engine.rules().get(&rule).unwrap();
         Item {
             id: ItemId::from_path(path),
             path: path.to_owned(),
-            category: Category::Go,
-            risk: Risk::Regenerable,
-            rule: RuleId::new(rule).unwrap(),
+            category: def.category,
+            risk: def.risk,
+            rule: rule.clone(),
             bytes: Bytes {
                 bytes_logical: 100,
                 bytes_reclaimable: 4096,
                 estimate: false,
             },
-            reason_key: "rule.go.build-cache.reason".into(),
+            reason_key: def.reason_key.clone(),
             cost_key: None,
             held_by: vec![],
             contains_protected: false,
@@ -392,7 +448,7 @@ mod tests {
         let items = paths
             .iter()
             .map(|p| PlanItem {
-                item: item(&w, p, "python.pip-cache"),
+                item: item(&w, p, "app-cache.user-apps"),
                 action: PlanAction::Trash,
             })
             .collect();
@@ -418,7 +474,7 @@ mod tests {
     fn unapproved_plan_is_pending_and_touches_nothing() {
         let (w, plan) = setup(&[PATH]);
         let err = w.engine.apply_plan(&plan).unwrap_err();
-        assert!(matches!(err, EngineError::PendingApproval(_)));
+        assert!(matches!(err, EngineError::PendingApproval { .. }));
         assert_eq!(err.exit_code().code(), 75);
         assert!(w.trash.tickets().is_empty());
         assert!(w.audit.records().is_empty());
@@ -432,7 +488,7 @@ mod tests {
             .set(Timestamp(w.clock.now().unix_ms() + 2 * 3_600_000));
         // The plan itself (24h) is still valid; only the approval expired.
         let err = w.engine.apply_plan(&plan).unwrap_err();
-        assert!(matches!(err, EngineError::PendingApproval(_)));
+        assert!(matches!(err, EngineError::PendingApproval { .. }));
     }
 
     #[test]
@@ -475,12 +531,13 @@ mod tests {
     fn held_link_missing_and_protected_are_skipped() {
         let (w, mut plan) = setup(&["/home/u/.cache/a", "/home/u/.cache/b"]);
         w.fs.add_link("/home/u/.cache/c");
-        w.fs.add_file("/home/u/.ssh/key", 1);
+        // A name on the protected list, inside a directory the rule targets.
+        w.fs.add_file("/home/u/.cache/.env", 1);
         let mut extra = |p: &str| {
             plan.items.push(PlanItem {
                 item: Item {
                     identity: None,
-                    ..item(&w, "/home/u/.cache/a", "python.pip-cache")
+                    ..item(&w, "/home/u/.cache/a", "app-cache.user-apps")
                 },
                 action: PlanAction::Trash,
             });
@@ -488,7 +545,7 @@ mod tests {
         };
         extra("/home/u/.cache/c");
         extra("/home/u/.cache/gone");
-        extra("/home/u/.ssh/key");
+        extra("/home/u/.cache/.env");
         let plan = Plan::new(Os::Linux, plan.created_at, plan.items);
         approve(&w, &plan);
         w.process.hold("/home/u/.cache/a/f", 42, "foo");
@@ -526,8 +583,9 @@ mod tests {
         assert!(w.trash.tickets().is_empty());
 
         // A protected path inside the planned directory.
-        let (w, plan) = setup(&["/home/u"]);
+        let (w, plan) = setup(&["/home/u/.cache/a"]);
         approve(&w, &plan);
+        w.fs.add_file("/home/u/.cache/a/deep/.env", 1);
         let report = w.engine.apply_plan(&plan).unwrap();
         assert_eq!(
             report.skipped[0].outcome,
@@ -549,17 +607,6 @@ mod tests {
         assert!(w.fs.exists(PATH));
     }
 
-    fn native_only_rule(w: &FakeWorld) -> RuleId {
-        w.engine
-            .rules()
-            .all()
-            .iter()
-            .find(|r| r.native.as_ref().is_some_and(|n| n.native_only))
-            .expect("a native_only rule exists")
-            .id
-            .clone()
-    }
-
     /// Nothing at all happened: no trash move, no command, no audit record,
     /// no run.
     fn assert_untouched(w: &FakeWorld) {
@@ -571,11 +618,12 @@ mod tests {
 
     #[test]
     fn native_only_paths_are_never_moved() {
-        let path = "/home/u/.local/share/containers";
+        let path = "/home/u/.local/share/docker";
         let w = FakeWorld::new();
         w.fs.add_file(format!("{path}/f"), 10);
-        let rule = native_only_rule(&w);
+        let rule = RuleId::new("containers.docker-system").unwrap();
         let native = w.engine.rules().get(&rule).unwrap().native.clone().unwrap();
+        assert!(native.native_only);
         let mut it = item(&w, path, rule.as_str());
         it.identity = None;
 
@@ -819,7 +867,7 @@ mod tests {
                 .identity;
         assert_eq!(ticket.identity, Some(at_trash));
         assert!(ticket.is_in_trash());
-        assert_eq!(run.schema, "kitx9-sweep/run@3");
+        assert_eq!(run.schema, "kitx9-sweep/run@4");
     }
 
     #[test]
@@ -967,5 +1015,258 @@ mod tests {
             assert_eq!(w.state.list_runs().unwrap().len(), 1);
             assert_eq!(w.trash.tickets().len(), 1);
         }
+    }
+
+    // Forged plan files. An agent can write any plan file and hand it to
+    // `agent apply --plan`; with a policy on, no human reads it. Every item
+    // must be what its rule targets on this system, with the rule's
+    // category, risk and reason, whoever approves the plan.
+
+    const DOCS: &str = "/home/u/Documents";
+    const PIP: &str = "/home/u/.cache/pip";
+
+    /// A one-item plan of `item`, trashed.
+    fn single(w: &FakeWorld, item: Item) -> Plan {
+        Plan::new(
+            Os::Linux,
+            w.clock.now(),
+            vec![PlanItem {
+                item,
+                action: PlanAction::Trash,
+            }],
+        )
+    }
+
+    /// Plans an agent could forge, each named, in a world with a pip cache
+    /// and a documents folder.
+    fn forgeries(w: &FakeWorld) -> Vec<(&'static str, Plan)> {
+        w.fs.add_file(format!("{PIP}/a"), 10);
+        w.fs.add_file(format!("{DOCS}/thesis.odt"), 10);
+        let pip = item(w, PIP, "python.pip-cache");
+        // The same directory again, through the wildcard rule.
+        let again = item(w, PIP, "app-cache.user-apps");
+        vec![
+            // A cache rule pointed at a folder it never targets.
+            ("path", single(w, item(w, DOCS, "node.npm-cache"))),
+            (
+                "path and risk",
+                single(
+                    w,
+                    Item {
+                        risk: Risk::Regenerable,
+                        ..item(w, DOCS, "node.npm-cache")
+                    },
+                ),
+            ),
+            // The rule's own path with a milder risk.
+            (
+                "risk",
+                single(
+                    w,
+                    Item {
+                        risk: Risk::Regenerable,
+                        ..pip.clone()
+                    },
+                ),
+            ),
+            (
+                "category",
+                single(
+                    w,
+                    Item {
+                        category: kitx9_sweep_core::Category::Go,
+                        ..pip.clone()
+                    },
+                ),
+            ),
+            (
+                "reason",
+                single(
+                    w,
+                    Item {
+                        reason_key: "rule.app-cache.user-apps.reason".into(),
+                        ..pip.clone()
+                    },
+                ),
+            ),
+            // A rule of another system.
+            (
+                "os",
+                single(
+                    w,
+                    Item {
+                        rule: RuleId::new("xcode.derived-data").unwrap(),
+                        ..item(w, DOCS, "app-cache.user-apps")
+                    },
+                ),
+            ),
+            // Two items for one directory.
+            (
+                "overlap",
+                Plan::new(
+                    Os::Linux,
+                    w.clock.now(),
+                    vec![
+                        PlanItem {
+                            item: pip,
+                            action: PlanAction::Trash,
+                        },
+                        PlanItem {
+                            item: again,
+                            action: PlanAction::Trash,
+                        },
+                    ],
+                ),
+            ),
+        ]
+    }
+
+    fn assert_nothing_moved(w: &FakeWorld) {
+        assert!(w.trash.tickets().is_empty());
+        assert!(w.tools.calls().is_empty());
+        assert!(w.state.list_runs().unwrap().is_empty());
+        assert!(w.fs.exists(format!("{DOCS}/thesis.odt")));
+        assert!(w.fs.exists(format!("{PIP}/a")));
+    }
+
+    #[test]
+    fn forged_items_are_refused_on_approve_and_on_apply_with_a_human_approval() {
+        let w = FakeWorld::new();
+        for (name, plan) in forgeries(&w) {
+            let err = w
+                .engine
+                .approve_plan(
+                    &plan,
+                    &crate::testing::FakeApprover::approving(ApprovedBy::Tty),
+                )
+                .unwrap_err();
+            assert!(
+                matches!(err, EngineError::InvalidPlan(_)),
+                "{name}: {err:?}"
+            );
+            // Even with an approval record in place (written by hand).
+            approve(&w, &plan);
+            let err = w.engine.apply_plan(&plan).unwrap_err();
+            assert!(
+                matches!(err, EngineError::InvalidPlan(_)),
+                "{name}: {err:?}"
+            );
+            assert_nothing_moved(&w);
+        }
+        assert!(w.audit.records().is_empty());
+    }
+
+    fn policy_on_with_everything_allowed(w: &FakeWorld) {
+        w.engine
+            .set_policy(
+                &kitx9_sweep_core::PolicySettings {
+                    enabled: true,
+                    allow_user_data: true,
+                    allow_native_commands: true,
+                    ..Default::default()
+                },
+                kitx9_sweep_core::HumanSurface::Tty,
+                &crate::testing::FakeApprover::approving(ApprovedBy::Tty),
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn forged_items_are_refused_under_the_policy() {
+        let w = FakeWorld::new();
+        policy_on_with_everything_allowed(&w);
+        let audited = w.audit.records().len();
+        for (name, plan) in forgeries(&w) {
+            assert!(
+                w.engine.policy_coverage(&plan).is_err(),
+                "{name}: the policy must not cover it"
+            );
+            let err = w.engine.apply_plan(&plan).unwrap_err();
+            assert!(
+                matches!(err, EngineError::InvalidPlan(_)),
+                "{name}: {err:?}"
+            );
+            assert_nothing_moved(&w);
+        }
+        // No automatic approval was recorded.
+        assert_eq!(w.audit.records().len(), audited);
+    }
+
+    /// Plans that pass the rules check but are not what the rule finds on
+    /// disk now: the policy does not cover them (`item_not_from_rule`), so
+    /// apply waits for a human and nothing moves.
+    #[test]
+    fn under_the_policy_items_are_derived_again_from_disk() {
+        use kitx9_sweep_core::PolicyGap;
+        let pending = |w: &FakeWorld, plan: &Plan| {
+            let err = w.engine.apply_plan(plan).unwrap_err();
+            match err {
+                EngineError::PendingApproval { policy_gaps, .. } => policy_gaps,
+                other => panic!("{other:?}"),
+            }
+        };
+        let fresh = |w: &FakeWorld| {
+            w.fs.add_file(format!("{PIP}/a"), 10);
+            w.engine
+                .plan(&crate::usecases::plan::PlanRequest::default())
+                .unwrap()
+                .plan
+        };
+        let reshape = |plan: &Plan, f: &dyn Fn(&mut Item)| {
+            let mut items = plan.items.clone();
+            f(&mut items[0].item);
+            Plan::new(plan.os, plan.created_at, items)
+        };
+
+        // The real plan runs.
+        let w = FakeWorld::new();
+        policy_on_with_everything_allowed(&w);
+        let plan = fresh(&w);
+        assert_eq!(plan.items.len(), 1);
+        assert!(w.engine.policy_coverage(&plan).is_ok());
+
+        let cases: Vec<(&str, Plan)> = vec![
+            // Smaller than it is, to slip under a size limit.
+            (
+                "bytes",
+                reshape(&plan, &|i| {
+                    i.bytes.bytes_logical = 1;
+                    i.bytes.bytes_reclaimable = 1;
+                }),
+            ),
+            // Another object than the one planned.
+            (
+                "identity",
+                reshape(&plan, &|i| {
+                    if let Some(id) = i.identity.as_mut() {
+                        id.inode += 1;
+                    }
+                }),
+            ),
+            ("no identity", reshape(&plan, &|i| i.identity = None)),
+        ];
+        for (name, forged) in cases {
+            assert_eq!(
+                pending(&w, &forged),
+                vec![PolicyGap::ItemNotFromRule],
+                "{name}"
+            );
+            assert!(w.trash.tickets().is_empty(), "{name}");
+            assert!(w.state.list_runs().unwrap().is_empty(), "{name}");
+        }
+
+        // The disk changed after planning: the item grew.
+        w.fs.add_file(format!("{PIP}/b"), 1_000_000);
+        assert_eq!(pending(&w, &plan), vec![PolicyGap::ItemNotFromRule]);
+        assert!(w.trash.tickets().is_empty());
+        assert!(w.state.list_runs().unwrap().is_empty());
+
+        // A held file appeared inside it.
+        let w = FakeWorld::new();
+        policy_on_with_everything_allowed(&w);
+        let plan = fresh(&w);
+        w.process.hold(format!("{PIP}/a"), 7, "pip");
+        assert_eq!(pending(&w, &plan), vec![PolicyGap::ItemNotFromRule]);
+        assert!(w.trash.tickets().is_empty());
     }
 }

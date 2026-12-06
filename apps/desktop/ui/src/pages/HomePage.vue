@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, CircleX } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { formatApiError } from '../api/errors';
+import { getPolicy, type PolicyStatus } from '../api/policy';
 import { getDoctor, getOverview, type Doctor, type Overview } from '../api/system';
 import type { DoctorCheckStatus } from '../api/types.gen';
 import StateBlock from '../components/StateBlock.vue';
@@ -25,6 +26,8 @@ const router = useRouter();
 const overview = ref<Overview | null>(null);
 const doctor = ref<Doctor | null>(null);
 const doctorFailed = ref(false);
+// Secondary, like the health list: a failing read leaves the tile out.
+const policy = ref<PolicyStatus | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 
@@ -46,6 +49,11 @@ async function load(): Promise<void> {
   } catch {
     doctor.value = null;
     doctorFailed.value = true;
+  }
+  try {
+    policy.value = await getPolicy();
+  } catch {
+    policy.value = null;
   }
   loading.value = false;
 }
@@ -193,7 +201,7 @@ function goScan(): void {
         </div>
       </Card>
 
-      <div class="grid gap-4 md:grid-cols-3" data-part="tiles">
+      <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4" data-part="tiles">
         <StatTile
           data-tile="waiting"
           :label="t('home.tiles.waiting')"
@@ -216,6 +224,19 @@ function goScan(): void {
           <template #action>
             <RouterLink to="/runs" class="text-body text-accent hover:underline">{{
               t('home.tiles.trashAction')
+            }}</RouterLink>
+          </template>
+        </StatTile>
+        <StatTile
+          v-if="policy"
+          data-tile="auto-approve"
+          :label="t('home.autoApprove.label')"
+          :value="t(`home.autoApprove.${policy.state}`)"
+          :hint="policy.state === 'on' ? t('home.autoApprove.hintOn') : t('home.autoApprove.hintOff')"
+        >
+          <template #action>
+            <RouterLink to="/settings" class="text-body text-accent hover:underline">{{
+              t('home.autoApprove.action')
             }}</RouterLink>
           </template>
         </StatTile>

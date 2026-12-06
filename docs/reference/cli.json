@@ -256,27 +256,83 @@
       },
       {
         "name": "policy",
-        "about": "Manage unattended cleaning by an approved policy",
+        "about": "Show or change the auto-approve policy",
         "subcommands": [
           {
-            "name": "check",
-            "about": "Validate the policy file"
+            "name": "show",
+            "about": "Show the auto-approve policy"
           },
           {
-            "name": "approve",
-            "about": "Approve the current policy file"
-          },
-          {
-            "name": "run",
-            "about": "Run the approved policy once"
-          },
-          {
-            "name": "install",
-            "about": "Install the OS scheduled task for the policy"
-          },
-          {
-            "name": "uninstall",
-            "about": "Remove the OS scheduled task"
+            "name": "auto",
+            "about": "Turn auto-approve on or off",
+            "subcommands": [
+              {
+                "name": "on",
+                "about": "Turn on or widen auto-approve (requires a TTY and the confirmation code)",
+                "args": [
+                  {
+                    "id": "allow_user_data",
+                    "long": "allow-user-data",
+                    "value_names": [
+                      "ALLOW_USER_DATA"
+                    ],
+                    "required": false,
+                    "global": false,
+                    "positional": false,
+                    "takes_value": false,
+                    "possible_values": [
+                      "true",
+                      "false"
+                    ],
+                    "help": "Also run plans with user data items without a code"
+                  },
+                  {
+                    "id": "allow_native_commands",
+                    "long": "allow-native-commands",
+                    "value_names": [
+                      "ALLOW_NATIVE_COMMANDS"
+                    ],
+                    "required": false,
+                    "global": false,
+                    "positional": false,
+                    "takes_value": false,
+                    "possible_values": [
+                      "true",
+                      "false"
+                    ],
+                    "help": "Also run native cleanup commands (not undoable) without a code"
+                  },
+                  {
+                    "id": "max_size",
+                    "long": "max-size",
+                    "value_names": [
+                      "SIZE"
+                    ],
+                    "required": false,
+                    "global": false,
+                    "positional": false,
+                    "takes_value": true,
+                    "help": "Largest plan one apply may run without a code, e.g. 20G"
+                  },
+                  {
+                    "id": "expires",
+                    "long": "expires",
+                    "value_names": [
+                      "AGE"
+                    ],
+                    "required": false,
+                    "global": false,
+                    "positional": false,
+                    "takes_value": true,
+                    "help": "Turn auto-approve off by itself after this long, e.g. 30d or 2w"
+                  }
+                ]
+              },
+              {
+                "name": "off",
+                "about": "Turn off auto-approve (no code needed)"
+              }
+            ]
           }
         ]
       },
@@ -451,6 +507,10 @@
                 "help": "Hash of a stored plan to report on"
               }
             ]
+          },
+          {
+            "name": "policy",
+            "about": "Show the auto-approve policy (JSON, read-only)"
           }
         ]
       }

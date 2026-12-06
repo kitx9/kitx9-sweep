@@ -105,9 +105,7 @@ fn seed_sample_runs(backend: &FakeBackend) {
     w.state
         .save_approval(&Approval::new(
             hash2.clone(),
-            ApprovedBy::Policy {
-                policy_hash: "p1234567".into(),
-            },
+            ApprovedBy::Policy,
             t1,
             t1.plus_hours(24),
         ))

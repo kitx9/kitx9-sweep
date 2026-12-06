@@ -33,7 +33,7 @@ use kitx9_sweep_core::{
 
 use crate::error::SelectionError;
 use crate::usecases::guard::{Guard, GuardVerdict};
-use crate::usecases::scan::{MIN_AGE_KEY, ScanRequest};
+use crate::usecases::scan::{MIN_AGE_KEY, ScanRequest, is_inside, same_components};
 use crate::{Engine, EngineError};
 
 /// A stored scan older than this is not reused.
@@ -655,11 +655,15 @@ impl Engine {
     }
 
     /// Checks a plan, which may come from an untrusted file, against this
-    /// engine's rules: a known schema version, every item's rule known and
-    /// its action exactly the one the rule gives (the same native command
-    /// and arguments, or a trash move), and totals that are the sum of the
-    /// items. The hash cannot vouch for any of this: whoever wrote the file
-    /// computed it.
+    /// engine's rules: a known schema version; for every item, its rule
+    /// known, its path one that rule targets on this OS (the scanner's own
+    /// matching, see [`Engine::rule_targets_path`]), its category, risk and
+    /// reason exactly the rule's, and its action exactly the one the rule
+    /// gives (the same native command and arguments, or a trash move); no
+    /// path twice and no item inside another; and totals that are the sum
+    /// of the items. The hash cannot vouch for any of this: whoever wrote
+    /// the file computed it. Held, protected and changed paths are checked
+    /// again on the file system right before each action.
     pub(crate) fn check_plan_rules(&self, plan: &Plan) -> Result<(), EngineError> {
         if !plan.has_known_schema() {
             return Err(EngineError::InvalidPlan(format!(
@@ -667,12 +671,38 @@ impl Engine {
                 plan.schema
             )));
         }
-        for plan_item in &plan.items {
+        let os = self.os();
+        for (i, plan_item) in plan.items.iter().enumerate() {
             let item = &plan_item.item;
-            if self.rules().get(&item.rule).is_none() {
+            let Some(rule) = self.rules().get(&item.rule) else {
                 return Err(EngineError::InvalidPlan(format!(
                     "{}: unknown rule {}",
                     item.path, item.rule
+                )));
+            };
+            if !self.rule_targets_path(rule, &item.path) {
+                return Err(EngineError::InvalidPlan(format!(
+                    "{}: not a path rule {} targets on this system",
+                    item.path, item.rule
+                )));
+            }
+            if item.category != rule.category
+                || item.risk != rule.risk
+                || item.reason_key != rule.reason_key
+            {
+                return Err(EngineError::InvalidPlan(format!(
+                    "{}: category, risk or reason differ from rule {}",
+                    item.path, item.rule
+                )));
+            }
+            if plan.items[..i].iter().any(|o| {
+                same_components(os, &o.item.path, &item.path)
+                    || is_inside(os, &o.item.path, &item.path)
+                    || is_inside(os, &item.path, &o.item.path)
+            }) {
+                return Err(EngineError::InvalidPlan(format!(
+                    "{}: overlaps another item of the plan",
+                    item.path
                 )));
             }
             if plan_item.action != self.action_for(item) {
@@ -1357,15 +1387,22 @@ mod tests {
 
     #[test]
     fn list_plans_and_plan_status_cover_all_statuses_and_tamper() {
+        // Items of a rule that trashes, at paths that rule targets.
+        let item = |name: &str, risk: Risk, size: u64| Item {
+            category: Category::AppCache,
+            rule: RuleId::new("app-cache.user-apps").unwrap(),
+            reason_key: "rule.app-cache.user-apps.reason".into(),
+            ..item(&format!("/home/u/.cache/{name}"), risk, size)
+        };
         let w = FakeWorld::new();
-        w.fs.add_file("/home/u/.cache/go-build/a", 4096);
-        w.fs.add_file("/home/u/.cache/go-build/b", 2048);
+        w.fs.add_file("/home/u/.cache/a", 4096);
+        w.fs.add_file("/home/u/.cache/b", 2048);
 
         // Plan 1: created at T=0, will be applied before expiry.
         let p1 = w
             .engine
             .plan_from(
-                &[item("/home/u/.cache/go-build/a", Risk::Regenerable, 4096)],
+                &[item("a", Risk::Regenerable, 4096)],
                 &PlanRequest::default(),
             )
             .unwrap()
@@ -1379,7 +1416,7 @@ mod tests {
         let p2 = w
             .engine
             .plan_from(
-                &[item("/home/u/.cache/go-build/b", Risk::Regenerable, 2048)],
+                &[item("b", Risk::Regenerable, 2048)],
                 &PlanRequest::default(),
             )
             .unwrap()
@@ -1392,7 +1429,7 @@ mod tests {
         let p3 = w
             .engine
             .plan_from(
-                &[item("/home/u/.cache/go-build/c", Risk::Regenerable, 1024)],
+                &[item("c", Risk::Regenerable, 1024)],
                 &PlanRequest::default(),
             )
             .unwrap()
@@ -1404,7 +1441,7 @@ mod tests {
         let p4 = w
             .engine
             .plan_from(
-                &[item("/home/u/.cache/go-build/d", Risk::Regenerable, 512)],
+                &[item("d", Risk::Regenerable, 512)],
                 &PlanRequest::default(),
             )
             .unwrap()

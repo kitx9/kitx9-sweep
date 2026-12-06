@@ -5,6 +5,7 @@ import HomePage from './pages/HomePage.vue';
 import PlanPage from './pages/PlanPage.vue';
 import RunsPage from './pages/RunsPage.vue';
 import ScanPage from './pages/ScanPage.vue';
+import SettingsPage from './pages/SettingsPage.vue';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -51,6 +52,12 @@ export const routes: RouteRecordRaw[] = [
     name: 'doctor',
     component: DoctorPage,
     meta: { titleKey: 'app.nav.doctor', groupKey: 'app.navGroups.system' },
+  },
+  {
+    path: '/settings',
+    name: 'settings',
+    component: SettingsPage,
+    meta: { titleKey: 'app.nav.settings', groupKey: 'app.navGroups.system' },
   },
 ];
 

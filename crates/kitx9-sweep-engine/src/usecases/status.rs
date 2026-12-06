@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use kitx9_sweep_core::output::PlanState;
-use kitx9_sweep_core::{Approval, Plan, PlanHash, RunId, RunStatus};
+use kitx9_sweep_core::{Approval, ApprovedBy, Plan, PlanHash, RunId, RunStatus};
 
 use crate::usecases::plan::PlanStatus;
 use crate::usecases::runs::RunSummary;
@@ -64,13 +64,25 @@ impl Engine {
                     Some(RunStatus::Completed) | None => PlanState::Applied,
                 };
                 // Approval records are kept for plans that ran: show who
-                // approved.
+                // approved. A run the auto-approve policy let happen has no
+                // approval record; its own record says so.
                 let approval = self
                     .ports()
                     .state
                     .load_approval(&plan.plan_hash)
                     .ok()
-                    .flatten();
+                    .flatten()
+                    .or_else(|| {
+                        let r = run.as_ref()?;
+                        (r.approved_by == Some(ApprovedBy::Policy)).then(|| {
+                            Approval::new(
+                                plan.plan_hash.clone(),
+                                ApprovedBy::Policy,
+                                r.started_at,
+                                plan.expires_at,
+                            )
+                        })
+                    });
                 (state, approval, run)
             }
         };

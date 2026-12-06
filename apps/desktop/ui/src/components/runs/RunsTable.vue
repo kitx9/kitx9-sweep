@@ -2,6 +2,7 @@
 import type { RunSummary } from '../../api/runs';
 import { formatTime } from '../../format';
 import { formatBytes, t } from '../../i18n';
+import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
 import RunStatusBadge from './RunStatusBadge.vue';
 
@@ -43,7 +44,14 @@ const emit = defineEmits<{ details: [run: RunSummary]; undo: [run: RunSummary] }
             {{ formatBytes(run.pending_trash) }}
           </td>
           <td class="whitespace-nowrap px-3 py-3 text-right">{{ formatBytes(run.freed) }}</td>
-          <td class="whitespace-nowrap px-3 py-3"><RunStatusBadge :status="run.status" /></td>
+          <td class="whitespace-nowrap px-3 py-3">
+            <span class="inline-flex items-center gap-1.5">
+              <RunStatusBadge :status="run.status" />
+              <Badge v-if="run.approved_by === 'policy'" tone="accent" :title="t('runs.autoBadgeTitle')" data-testid="auto-badge">{{
+                t('runs.autoBadge')
+              }}</Badge>
+            </span>
+          </td>
           <td class="whitespace-nowrap px-4 py-3 text-right" @click.stop>
             <div class="inline-flex items-center gap-2">
               <Button

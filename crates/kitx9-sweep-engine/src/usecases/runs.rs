@@ -81,13 +81,16 @@ impl Engine {
     }
 
     pub(crate) fn summarize_run(&self, run: &Run) -> RunSummary {
-        let approved_by = self
-            .ports()
-            .state
-            .load_approval(&run.plan_hash)
-            .ok()
-            .flatten()
-            .map(|a| a.by);
+        // Runs since `run@4` say who approved them; older ones are looked up
+        // in the approval record.
+        let approved_by = run.approved_by.or_else(|| {
+            self.ports()
+                .state
+                .load_approval(&run.plan_hash)
+                .ok()
+                .flatten()
+                .map(|a| a.by)
+        });
 
         let plan = self.ports().state.load_plan(&run.plan_hash).ok();
         let freed: u64 = run

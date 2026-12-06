@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PolicyView",
+  "description": "`kitx9-sweep/policy-status@1`: the body of `policy show --json` and\n`agent policy`. Read-only.",
+  "type": "object",
+  "properties": {
+    "message": {
+      "type": "string"
+    },
+    "policy": {
+      "description": "The stored `policy@1` document, when one can be read.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Policy"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "policy_hash": {
+      "description": "Hash of the stored document; its first four characters are the code a\nhuman typed to turn it on.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PolicyHash"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema": {
+      "type": "string"
+    },
+    "state": {
+      "$ref": "#/$defs/PolicyState"
+    }
+  },
+  "required": [
+    "schema",
+    "state",
+    "message"
+  ],
+  "$defs": {
+    "HumanSurface": {
+      "description": "The human surface that wrote a policy document. Agents have no variant:\nthey cannot write a policy.",
+      "type": "string",
+      "enum": [
+        "tty",
+        "tui",
+        "gui"
+      ]
+    },
+    "Policy": {
+      "description": "`kitx9-sweep/policy@1`, stored as `policy.json` in the state directory.\n\nWith no stored document, or one that cannot be read, auto-approve is off.\nUnknown fields are rejected.",
+      "type": "object",
+      "properties": {
+        "allow_native_commands": {
+          "description": "Whether native cleanup commands (not undoable) may run without a code.",
+          "type": "boolean",
+          "default": false
+        },
+        "allow_user_data": {
+          "description": "Whether items of risk `user_data` may run without a code.",
+          "type": "boolean",
+          "default": false
+        },
+        "approved_by": {
+          "description": "The human surface that wrote this document.",
+          "$ref": "#/$defs/HumanSurface"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "expires_at": {
+          "description": "After this instant the policy covers nothing. Absent: no expiry.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_bytes": {
+          "description": "Largest plan, in bytes, one apply may run without a code. Absent: no\nlimit.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "schema": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "enabled",
+        "created_at",
+        "approved_by"
+      ]
+    },
+    "PolicyHash": {
+      "description": "blake3 of a policy document's canonical JSON, as 64 lowercase hex\ncharacters. The document has no hash field of its own.",
+      "type": "string"
+    },
+    "PolicyState": {
+      "description": "The state of the stored policy.",
+      "oneOf": [
+        {
+          "description": "No policy is stored, or it is turned off.",
+          "type": "string",
+          "const": "off"
+        },
+        {
+          "description": "Enabled and not expired: covered plans run without a code.",
+          "type": "string",
+          "const": "on"
+        },
+        {
+          "description": "Enabled, but past `expires_at`: covers nothing.",
+          "type": "string",
+          "const": "expired"
+        },
+        {
+          "description": "`policy.json` exists but cannot be read or has an unknown schema:\ntreated as off.",
+          "type": "string",
+          "const": "invalid"
+        }
+      ]
+    },
+    "Timestamp": {
+      "description": "Milliseconds since the Unix epoch, UTC.",
+      "type": "integer",
+      "format": "int64"
+    }
+  }
+}

@@ -204,7 +204,7 @@ pub fn render_detail(detail: &RunDetail, lang: Lang, tz: fn(Timestamp) -> i64) -
 
 fn approved_by_label(by: Option<&ApprovedBy>, lang: Lang) -> String {
     match by {
-        Some(v) => String::from(v.clone()),
+        Some(v) => String::from(*v),
         None => text(lang, "runs.approved_unknown"),
     }
 }
