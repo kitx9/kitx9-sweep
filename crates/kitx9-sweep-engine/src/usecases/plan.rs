@@ -123,6 +123,9 @@ pub enum Exclusion {
     TooNew,
     /// It qualifies, but no saved plan contains it.
     NotInPlan,
+    /// It contains scanned items that are not in the plan, so trashing it
+    /// would take them too.
+    ContainsOthers,
 }
 
 impl Exclusion {
@@ -138,6 +141,7 @@ impl Exclusion {
             Exclusion::TooSmall => "too_small",
             Exclusion::TooNew => "too_new",
             Exclusion::NotInPlan => "not_in_plan",
+            Exclusion::ContainsOthers => "contains_others",
         }
     }
 
@@ -153,6 +157,7 @@ impl Exclusion {
             Exclusion::TooSmall => "explain.reason.too_small",
             Exclusion::TooNew => "explain.reason.too_new",
             Exclusion::NotInPlan => "explain.reason.not_in_plan",
+            Exclusion::ContainsOthers => "explain.reason.contains_others",
         }
     }
 }
@@ -268,19 +273,12 @@ impl Engine {
         let ports = self.ports();
         let now = ports.clock.now();
         let guard = self.guard(&ports.state.state_dir(), &[])?;
-        let mut eligible: Vec<&Item> = items
+        let eligible: Vec<&Item> = items
             .iter()
             .filter(|i| self.exclusions(&guard, i, request, now).is_empty())
             .collect();
-        // A plan never holds an item and one of its descendants: trashing the
-        // ancestor would also trash the descendant's more specific item, and
-        // its bytes would count twice. Keep the descendant, drop the ancestor.
         let os = self.os();
-        let all = eligible.clone();
-        eligible.retain(|a| {
-            !all.iter()
-                .any(|d| crate::usecases::scan::is_inside(os, &a.path, &d.path))
-        });
+        let (mut eligible, _) = split_ancestors(os, items, eligible);
 
         let mut shortfall = None;
         if let Some(target) = request.free_bytes {
@@ -380,6 +378,17 @@ impl Engine {
         if plan_hash.is_none() {
             reasons = self.exclusions(&guard, item, &PlanRequest::default(), now);
             if reasons.is_empty() {
+                let request = PlanRequest::default();
+                let eligible: Vec<&Item> = items
+                    .iter()
+                    .filter(|i| self.exclusions(&guard, i, &request, now).is_empty())
+                    .collect();
+                let (_, contains) = split_ancestors(os, &items, eligible);
+                if contains.iter().any(|p| p == &item.path) {
+                    reasons.push(Exclusion::ContainsOthers);
+                }
+            }
+            if reasons.is_empty() {
                 reasons.push(Exclusion::NotInPlan);
             }
         }
@@ -473,6 +482,38 @@ impl Engine {
             return PlanStatus::Approved;
         }
         PlanStatus::Pending
+    }
+}
+
+/// Applies the nesting rules to the eligible items. A plan never holds an
+/// item together with one of its descendants (the descendant stays), and
+/// never an item that contains a scanned item that is not in the plan,
+/// because trashing it would take that item too. Returns the kept items and
+/// the paths dropped for containing others.
+fn split_ancestors<'a>(
+    os: Os,
+    all: &[Item],
+    mut kept: Vec<&'a Item>,
+) -> (Vec<&'a Item>, Vec<String>) {
+    use crate::usecases::scan::is_inside;
+    let mut dropped = Vec::new();
+    loop {
+        let before = kept.len();
+        let snapshot = kept.clone();
+        kept.retain(|a| !snapshot.iter().any(|d| is_inside(os, &a.path, &d.path)));
+        let snapshot = kept.clone();
+        kept.retain(|a| {
+            let others = all.iter().any(|it| {
+                is_inside(os, &a.path, &it.path) && !snapshot.iter().any(|k| k.path == it.path)
+            });
+            if others {
+                dropped.push(a.path.clone());
+            }
+            !others
+        });
+        if kept.len() == before {
+            return (kept, dropped);
+        }
     }
 }
 
@@ -740,6 +781,88 @@ mod tests {
             ]
         );
         assert_eq!(out.plan.totals.bytes.bytes_logical, 12388);
+    }
+
+    fn ancestor_world() -> (FakeWorld, Item, Item) {
+        let w = FakeWorld::new();
+        let parent = item("/home/u/.cache/Google", Risk::Regenerable, 4096);
+        let child = item(
+            "/home/u/.cache/Google/Chrome/Cache",
+            Risk::Regenerable,
+            8192,
+        );
+        (w, parent, child)
+    }
+
+    #[test]
+    fn ancestor_with_a_deselected_descendant_is_left_out() {
+        let (w, parent, mut child) = ancestor_world();
+        child.selected = false;
+        let out = w
+            .engine
+            .plan_from(&[parent.clone(), child], &PlanRequest::default())
+            .unwrap();
+        assert!(out.plan.items.is_empty(), "{:?}", paths(&out.plan));
+        // A user-data descendant is not plannable either.
+        let child = item("/home/u/.cache/Google/Profile", Risk::UserData, 10);
+        let out = w
+            .engine
+            .plan_from(&[parent, child], &PlanRequest::default())
+            .unwrap();
+        assert!(out.plan.items.is_empty());
+    }
+
+    #[test]
+    fn ancestor_with_a_held_descendant_is_left_out() {
+        let (w, parent, mut child) = ancestor_world();
+        child.held_by = vec![kitx9_sweep_core::HeldBy {
+            pid: 7,
+            name: "chrome".into(),
+        }];
+        let out = w
+            .engine
+            .plan_from(&[parent, child], &PlanRequest::default())
+            .unwrap();
+        assert!(out.plan.items.is_empty());
+    }
+
+    #[test]
+    fn ancestor_containing_a_protected_path_is_left_out() {
+        let w = FakeWorld::new();
+        // `~/.ssh` is protected, so `~/` contains a protected location.
+        let home = item("/home/u", Risk::Regenerable, 4096);
+        let out = w
+            .engine
+            .plan_from(&[home], &PlanRequest::default())
+            .unwrap();
+        assert!(out.plan.items.is_empty());
+    }
+
+    #[test]
+    fn ancestor_is_kept_when_all_descendants_are_in_the_plan_or_absent() {
+        let w = FakeWorld::new();
+        let parent = item("/home/u/.cache/Google", Risk::Regenerable, 4096);
+        let out = w
+            .engine
+            .plan_from(&[parent], &PlanRequest::default())
+            .unwrap();
+        assert_eq!(paths(&out.plan), ["/home/u/.cache/Google"]);
+    }
+
+    #[test]
+    fn explain_names_the_contained_item_reason() {
+        let w = FakeWorld::new();
+        let parent = item("/home/u/.cache/Google", Risk::Regenerable, 4096);
+        let mut child = item(
+            "/home/u/.cache/Google/Chrome/Cache",
+            Risk::Regenerable,
+            8192,
+        );
+        child.selected = false;
+        let record = kitx9_sweep_core::ScanRecord::new(w.clock.now(), vec![parent, child]);
+        w.state.save_scan(&record).unwrap();
+        let e = w.engine.explain("/home/u/.cache/Google").unwrap();
+        assert_eq!(e.reasons, [Exclusion::ContainsOthers]);
     }
 
     #[test]

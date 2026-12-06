@@ -148,6 +148,7 @@ not_selected = "Not selected by the scan: part of it is protected or its age cou
 too_small = "Smaller than the minimum size."  # TODO(vi)
 too_new = "Modified more recently than the age limit."  # TODO(vi)
 not_in_plan = "It qualifies, but no saved plan contains it. Run plan."  # TODO(vi)
+contains_others = "Chứa các mục đã quét nhưng không nằm trong kế hoạch này, nên chuyển nó vào thùng rác sẽ kéo theo cả chúng."
 
 [runs]
 empty = "No runs recorded yet."  # TODO(vi)

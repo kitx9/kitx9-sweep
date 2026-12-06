@@ -149,6 +149,7 @@ not_selected = "Not selected by the scan: part of it is protected or its age cou
 too_small = "Smaller than the minimum size."
 too_new = "Modified more recently than the age limit."
 not_in_plan = "It qualifies, but no saved plan contains it. Run plan."
+contains_others = "It contains scanned items that are not in this plan, so trashing it would take them too."
 
 [runs]
 empty = "No runs recorded yet."
