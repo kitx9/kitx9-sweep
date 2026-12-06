@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+Applied plan 25ad3148033e
+
+Freed now: 3.0 GiB
+Moved to trash (pending): 1.5 GiB
+Skipped items: 0
+
+Run: run-1796515200000
+Press r to open the Runs screen.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+r runs  ? help  q quit

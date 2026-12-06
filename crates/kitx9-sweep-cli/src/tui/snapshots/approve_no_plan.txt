@@ -1,0 +1,24 @@
+ kitx9-sweep  1 Scan  2 Plan  3 Approve  4 Runs
+
+
+
+
+
+
+
+
+
+
+     No plan is waiting for approval. Make one on the Scan screen (press p).
+
+
+
+
+
+
+
+
+
+
+
+Up Down move  Enter open  ? help  q quit

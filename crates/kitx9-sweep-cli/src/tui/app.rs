@@ -11,7 +11,7 @@ use std::thread;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use kitx9_sweep_core::i18n::text;
-use kitx9_sweep_core::{Item, Lang, PlanHash};
+use kitx9_sweep_core::{ApplyReport, Item, Lang, PlanHash};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
@@ -72,6 +72,8 @@ pub enum Action {
 #[derive(Debug)]
 pub enum AppEvent {
     ScanDone(BackendResult<Vec<Item>>),
+    /// An apply started from the Approve screen finished.
+    ApplyDone(PlanHash, BackendResult<ApplyReport>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,6 +135,9 @@ pub trait ScreenView {
 
     /// Background work finished. Screens ignore events that are not theirs.
     fn on_event(&mut self, _event: &AppEvent, _ctx: &mut Ctx) {}
+
+    /// The screen became the active one (tab switch or `Action::Goto`).
+    fn on_enter(&mut self, _ctx: &mut Ctx) {}
 
     /// Called once when the app starts, to begin loading.
     fn on_start(&mut self, _ctx: &mut Ctx) {}
@@ -237,9 +242,13 @@ impl App {
             }
             return;
         }
+        let before = self.active;
         let action =
             self.with_ctx(|screens, ctx, active| screens.get_mut(active).handle_key(key, ctx));
         self.apply(action, key);
+        if self.active != before {
+            self.with_ctx(|screens, ctx, active| screens.get_mut(active).on_enter(ctx));
+        }
     }
 
     fn apply(&mut self, action: Action, key: KeyEvent) {

@@ -7,7 +7,9 @@
 
 use std::fmt;
 
-use kitx9_sweep_core::{ApplyReport, Approval, Item, PlanHash, Risk, RunId};
+use kitx9_sweep_core::{
+    ApplyReport, Approval, Item, Plan, PlanHash, Risk, RunId, RunStatus, Timestamp,
+};
 use kitx9_sweep_engine::ports::Approver;
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanOutcome, PlanRequest};
 use kitx9_sweep_engine::usecases::purge::{PurgeReport, PurgeRequest};
@@ -50,6 +52,72 @@ pub trait TuiBackend: Send + Sync + fmt::Debug {
     fn runs(&self) -> BackendResult<Vec<RunSummary>>;
     fn undo(&self, run_id: &RunId) -> BackendResult<UndoReport>;
     fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport>;
+    /// One stored plan with its approval state, as of now.
+    fn plan_view(&self, hash: &PlanHash) -> BackendResult<PlanView>;
+    /// Every stored plan with its approval state, newest first.
+    fn plan_views(&self) -> BackendResult<Vec<PlanView>>;
+}
+
+/// Where a stored plan stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlanStatus {
+    /// Waiting for a human.
+    Pending,
+    /// A valid approval covers it; it can be applied.
+    Approved(Approval),
+    Expired,
+    /// A run for this plan exists; carries the latest run id.
+    Applied(RunId),
+}
+
+/// A stored plan, its approval and whether it has run, read at `now`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanView {
+    pub plan: Plan,
+    pub now: Timestamp,
+    pub status: PlanStatus,
+}
+
+/// Reads one plan's state through the engine's ports.
+pub fn plan_view_of(engine: &Engine, hash: &PlanHash) -> BackendResult<PlanView> {
+    let state = &engine.ports().state;
+    let plan = state
+        .load_plan(hash)
+        .map_err(|e| BackendError(e.to_string()))?;
+    let now = engine.ports().clock.now();
+    let applied = engine
+        .list_runs()?
+        .into_iter()
+        .find(|r| r.plan_hash == plan.plan_hash && r.status != RunStatus::Failed);
+    let approval = state
+        .load_approval(hash)
+        .map_err(|e| BackendError(e.to_string()))?;
+    let status = if let Some(run) = applied {
+        PlanStatus::Applied(run.id)
+    } else if plan.is_expired(now) {
+        PlanStatus::Expired
+    } else {
+        match approval {
+            Some(a) if a.covers(&plan.plan_hash, now) => PlanStatus::Approved(a),
+            _ => PlanStatus::Pending,
+        }
+    };
+    Ok(PlanView { plan, now, status })
+}
+
+/// Every stored plan that can be read, newest first.
+pub fn plan_views_of(engine: &Engine) -> BackendResult<Vec<PlanView>> {
+    let hashes = engine
+        .ports()
+        .state
+        .list_plans()
+        .map_err(|e| BackendError(e.to_string()))?;
+    let mut views: Vec<PlanView> = hashes
+        .iter()
+        .filter_map(|h| plan_view_of(engine, h).ok())
+        .collect();
+    views.sort_by_key(|v| std::cmp::Reverse(v.plan.created_at));
+    Ok(views)
 }
 
 /// The plan request that covers exactly the risks present in `items`:
@@ -115,5 +183,13 @@ impl TuiBackend for EngineBackend {
 
     fn purge(&self, request: &PurgeRequest) -> BackendResult<PurgeReport> {
         Ok(self.engine.purge(request)?)
+    }
+
+    fn plan_view(&self, hash: &PlanHash) -> BackendResult<PlanView> {
+        plan_view_of(&self.engine, hash)
+    }
+
+    fn plan_views(&self) -> BackendResult<Vec<PlanView>> {
+        plan_views_of(&self.engine)
     }
 }

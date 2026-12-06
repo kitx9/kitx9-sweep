@@ -22,6 +22,8 @@ pub mod widgets;
 mod testing;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_approve;
 
 use std::io::{self, IsTerminal};
 use std::sync::Arc;

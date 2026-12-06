@@ -697,7 +697,9 @@ impl ScreenView for ScanScreen {
     }
 
     fn on_event(&mut self, event: &AppEvent, _ctx: &mut Ctx) {
-        let AppEvent::ScanDone(result) = event;
+        let AppEvent::ScanDone(result) = event else {
+            return;
+        };
         self.finish_scan(result);
     }
 
