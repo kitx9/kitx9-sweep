@@ -32,14 +32,26 @@ pub use os::Os;
 pub use plan::{Plan, PlanAction, PlanHash, PlanItem, Totals};
 pub use risk::Risk;
 pub use rule::RuleId;
-pub use run::{ApplyReport, Run, RunEntry, RunId, RunOutcome, RunStatus, TrashTicket};
+pub use run::{
+    ApplyReport, Run, RunEntry, RunId, RunOutcome, RunStatus, TicketSkipReason, TicketState,
+    TrashTicket,
+};
 pub use time::Timestamp;
 
 /// Version of the JSON schemas emitted by this build. Every top-level JSON
 /// document carries a `schema` field of the form `kitx9-sweep/<kind>@<version>`.
 pub const SCHEMA_VERSION: u32 = 1;
 
+/// Version of the `run` document. Version 2 added the file identity and the
+/// per-entry state to trash tickets.
+pub const RUN_SCHEMA_VERSION: u32 = 2;
+
 /// Builds the `schema` tag for a top-level JSON document kind.
 pub fn schema_tag(kind: &str) -> String {
-    format!("kitx9-sweep/{kind}@{SCHEMA_VERSION}")
+    schema_tag_version(kind, SCHEMA_VERSION)
+}
+
+/// Builds the `schema` tag for a document kind versioned on its own.
+pub fn schema_tag_version(kind: &str, version: u32) -> String {
+    format!("kitx9-sweep/{kind}@{version}")
 }

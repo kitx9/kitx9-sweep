@@ -203,7 +203,10 @@
       "entryGone": "Gone from trash",
       "entryNotUndoable": "Not undoable",
       "entryNothing": "Nothing to undo",
-      "entryFailed": "Failed: {detail}"
+      "entryFailed": "Failed: {detail}",
+      "entryAlreadyRestored": "Already restored",
+      "entryLeftInTrash": "Left in trash: not the item this run moved",
+      "leftInTrash": "Left in trash: {count}"
     },
     "purge": {
       "dialogTitle": "Purge trashed items",
@@ -219,6 +222,7 @@
       "resultPurged": "Purged {items} item(s) and freed {bytes}.",
       "resultNothing": "No trashed items were eligible to purge.",
       "resultSkippedYoung": "Skipped {count} item(s) still within the 72-hour retention window.",
+      "resultSkippedIdentity": "Left {count} item(s) in the trash: they are not provably the ones kitx9-sweep moved there.",
       "dismiss": "Dismiss"
     }
   },

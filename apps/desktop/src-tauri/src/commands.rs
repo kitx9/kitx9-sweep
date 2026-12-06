@@ -10,7 +10,7 @@ use kitx9_sweep_core::i18n::text;
 use kitx9_sweep_core::output::{ErrorView, ExplainView, ItemView, PlanView, ReasonView, ScanView};
 use kitx9_sweep_core::{
     ApplyReport, Approval, ApprovedBy, ErrorCode, ItemId, Lang, Plan, PlanHash, Risk, RunEntry,
-    RunId, RunStatus, Timestamp, schema_tag,
+    RunId, RunStatus, TicketSkipReason, Timestamp, schema_tag,
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
 use kitx9_sweep_engine::usecases::plan::{Explanation, PlanRequest, PlanStatus};
@@ -404,9 +404,11 @@ impl From<RunDetail> for RunDetailView {
 #[serde(tag = "outcome", rename_all = "kebab-case")]
 pub enum UndoOutcomeView {
     Restored,
+    AlreadyRestored,
     Gone,
     NotUndoable,
     NothingToUndo,
+    Skipped { reason: TicketSkipReason },
     Failed { detail: String },
 }
 
@@ -426,6 +428,7 @@ pub struct UndoReportView {
     pub restored_count: u64,
     pub gone_count: u64,
     pub not_undoable_count: u64,
+    pub skipped_count: u64,
     pub failed_count: u64,
     pub entries: Vec<UndoEntryView>,
 }
@@ -440,6 +443,8 @@ impl From<UndoReport> for UndoReportView {
                 path: e.path,
                 outcome: match e.outcome {
                     UndoOutcome::Restored => UndoOutcomeView::Restored,
+                    UndoOutcome::AlreadyRestored => UndoOutcomeView::AlreadyRestored,
+                    UndoOutcome::Skipped { reason } => UndoOutcomeView::Skipped { reason },
                     UndoOutcome::Gone => UndoOutcomeView::Gone,
                     UndoOutcome::NotUndoable => UndoOutcomeView::NotUndoable,
                     UndoOutcome::NothingToUndo => UndoOutcomeView::NothingToUndo,
@@ -454,6 +459,7 @@ impl From<UndoReport> for UndoReportView {
             restored_count: report.restored_count,
             gone_count: report.gone_count,
             not_undoable_count: report.not_undoable_count,
+            skipped_count: report.skipped_count,
             failed_count: report.failed_count,
             entries,
         }
@@ -466,6 +472,8 @@ pub struct PurgeReportView {
     pub purged_items: u64,
     pub freed_bytes: u64,
     pub skipped_young: u64,
+    pub skipped_identity: u64,
+    pub gone: u64,
 }
 
 impl From<PurgeReport> for PurgeReportView {
@@ -475,6 +483,8 @@ impl From<PurgeReport> for PurgeReportView {
             purged_items: r.purged_items,
             freed_bytes: r.freed_bytes,
             skipped_young: r.skipped_young,
+            skipped_identity: r.skipped_identity,
+            gone: r.gone,
         }
     }
 }
@@ -1327,6 +1337,8 @@ paths.windows = ["{home}/Downloads/archive"]
                 "purged_items".into(),
                 "freed_bytes".into(),
                 "skipped_young".into(),
+                "skipped_identity".into(),
+                "gone".into(),
             ])
         );
 
@@ -1341,6 +1353,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "restored_count".into(),
                 "gone_count".into(),
                 "not_undoable_count".into(),
+                "skipped_count".into(),
                 "failed_count".into(),
                 "entries".into(),
             ])

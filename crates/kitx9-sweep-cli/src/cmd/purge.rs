@@ -19,6 +19,8 @@ struct PurgeReportView {
     purged_items: u64,
     freed_bytes: u64,
     skipped_young: u64,
+    skipped_identity: u64,
+    gone: u64,
 }
 
 impl From<&PurgeReport> for PurgeReportView {
@@ -28,6 +30,8 @@ impl From<&PurgeReport> for PurgeReportView {
             purged_items: r.purged_items,
             freed_bytes: r.freed_bytes,
             skipped_young: r.skipped_young,
+            skipped_identity: r.skipped_identity,
+            gone: r.gone,
         }
     }
 }
@@ -101,6 +105,22 @@ pub fn render_purge(report: &PurgeReport, lang: Lang) -> String {
         ));
         out.push('\n');
     }
+    if report.skipped_identity > 0 {
+        out.push_str(&format(
+            lang,
+            "purge.skipped_identity",
+            &[("count", &report.skipped_identity.to_string())],
+        ));
+        out.push('\n');
+    }
+    if report.gone > 0 {
+        out.push_str(&format(
+            lang,
+            "purge.gone",
+            &[("count", &report.gone.to_string())],
+        ));
+        out.push('\n');
+    }
     out
 }
 
@@ -129,15 +149,19 @@ mod tests {
             purged_items: 0,
             freed_bytes: 0,
             skipped_young: 2,
+            skipped_identity: 1,
+            gone: 0,
         };
         let text = render_purge(&empty, Lang::En);
         assert!(text.contains("No trashed items are eligible to purge."));
         assert!(text.contains("Skipped 2 item(s)"));
+        assert!(text.contains("Left 1 item(s) in the trash"), "{text}");
+        assert!(!text.contains("no longer in the trash"), "{text}");
 
         let purged = PurgeReport {
             purged_items: 3,
             freed_bytes: 4096,
-            skipped_young: 0,
+            ..PurgeReport::default()
         };
         let text = render_purge(&purged, Lang::En);
         assert!(text.contains("Purged 3 item(s), freed 4.0 KiB."));

@@ -36,6 +36,7 @@ use macos as native;
 use windows as native;
 
 pub use common::clock::SystemClock;
+pub use common::env::TEST_TRASH_DIR_ENV;
 
 /// The OS this binary was built for.
 pub const CURRENT_OS: Os = native::OS;
@@ -68,7 +69,7 @@ pub fn ports() -> Ports {
     let state_dir = state_dir();
     Ports {
         fs: Arc::new(native::fs::NativeFileSystem),
-        trash: Arc::new(native::trash::NativeTrash),
+        trash: Arc::new(native::trash::NativeTrash::from_env()),
         process: Arc::new(native::process::NativeProcessProbe),
         audit: Arc::new(common::audit::JsonlAuditLog::new(
             state_dir.join("audit.jsonl"),

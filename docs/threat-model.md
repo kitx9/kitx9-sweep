@@ -67,6 +67,11 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 7. **Trash first.** Items go to the OS trash and can be restored with
    `undo`. `purge` deletes only items kitx9-sweep trashed itself, after a
    retention period (72 hours by default). Immediate purge is human-only.
+   Trash names are reused, so each ticket records the identity (device and
+   inode, or volume serial and file index, plus size and mtime) of what was
+   trashed; `undo` and `purge` act only when the object at the trash path
+   still has it, and fail closed when it cannot be read
+   ([ADR 0004](adr/0004-trash-first-and-purge.md)).
 8. **Policies are approved by hash.** Editing `policy.toml` invalidates the
    approval; the next unattended run exits 75. Policies never touch
    `user-data` or `protected`, and `redownload` only when allowed explicitly.

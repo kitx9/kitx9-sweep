@@ -7,7 +7,9 @@ use super::FakeFileSystem;
 use crate::ports::{EntryKind, FileSystem, PortError, PortResult, Trash};
 
 /// A trash backed by a [`FakeFileSystem`]: trashing moves the subtree under
-/// `/.fake-trash/<n>`, restore moves it back, purge drops it.
+/// `/.fake-trash/<n>`, restore moves it back, purge drops it. Tickets are
+/// matched by `trash_path`; like the real adapters, restore and purge act on
+/// whatever is there, so identity checks are the engine's job.
 #[derive(Debug)]
 pub struct FakeTrash {
     fs: Arc<FakeFileSystem>,
@@ -20,6 +22,7 @@ struct TrashInner {
     tickets: Vec<TrashTicket>,
     purged: Vec<TrashTicket>,
     fail_on: Vec<PathBuf>,
+    panic_on: Vec<PathBuf>,
 }
 
 impl FakeTrash {
@@ -36,6 +39,16 @@ impl FakeTrash {
             .lock()
             .unwrap()
             .fail_on
+            .push(path.as_ref().to_owned());
+    }
+
+    /// Makes `move_to_trash(path)` panic before it moves anything, to
+    /// simulate an apply that is killed partway through.
+    pub fn panic_on(&self, path: impl AsRef<Path>) {
+        self.inner
+            .lock()
+            .unwrap()
+            .panic_on
             .push(path.as_ref().to_owned());
     }
 
@@ -56,6 +69,15 @@ impl Trash for FakeTrash {
         now: Timestamp,
         bytes_reclaimable: u64,
     ) -> PortResult<TrashTicket> {
+        let panic_here = self
+            .inner
+            .lock()
+            .unwrap()
+            .panic_on
+            .iter()
+            .any(|p| p == path);
+        // Outside the lock, so the fake stays usable after the panic.
+        assert!(!panic_here, "injected crash: {}", path.display());
         let mut inner = self.inner.lock().unwrap();
         if inner.fail_on.iter().any(|p| p == path) {
             return Err(PortError::Io(format!(
@@ -73,12 +95,17 @@ impl Trash for FakeTrash {
         inner.counter += 1;
         let trash_path = PathBuf::from(format!("/.fake-trash/{}", inner.counter));
         self.fs.insert_tree(entries, path, &trash_path);
-        let ticket = TrashTicket {
-            original_path: path.display().to_string(),
-            trash_path: trash_path.display().to_string(),
-            trashed_at: now,
+        let mut ticket = TrashTicket::new(
+            path.display().to_string(),
+            trash_path.display().to_string(),
+            now,
             bytes_reclaimable,
-        };
+        );
+        ticket.identity = self
+            .fs
+            .symlink_metadata(&trash_path)
+            .ok()
+            .map(|m| m.identity);
         inner.tickets.push(ticket.clone());
         Ok(ticket)
     }
@@ -88,7 +115,7 @@ impl Trash for FakeTrash {
         let idx = inner
             .tickets
             .iter()
-            .position(|t| t == ticket)
+            .position(|t| t.trash_path == ticket.trash_path)
             .ok_or_else(|| PortError::NotFound(ticket.trash_path.clone()))?;
         let original = PathBuf::from(&ticket.original_path);
         if self.fs.exists(&original) {
@@ -109,7 +136,7 @@ impl Trash for FakeTrash {
         let idx = inner
             .tickets
             .iter()
-            .position(|t| t == ticket)
+            .position(|t| t.trash_path == ticket.trash_path)
             .ok_or_else(|| PortError::NotFound(ticket.trash_path.clone()))?;
         self.fs.remove_tree(Path::new(&ticket.trash_path));
         let t = inner.tickets.remove(idx);

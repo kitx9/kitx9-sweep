@@ -10,8 +10,14 @@ use super::PortResult;
 /// # Contract
 ///
 /// * `move_to_trash` never follows links: a link is trashed as the link.
+/// * `move_to_trash` records in [`TrashTicket::identity`] the identity of
+///   the object at `trash_path` right after the move, read without following
+///   links the same way [`super::FileSystem::symlink_metadata`] reads it, or
+///   `None` when it cannot be read.
 /// * `purge` deletes only what a ticket names, i.e. only items this tool put
 ///   in the trash. It never empties the user's whole trash.
+/// * `restore` and `purge` act on `trash_path` as it is. The engine checks
+///   the ticket identity against it first; adapters do not repeat that.
 pub trait Trash: Send + Sync {
     fn move_to_trash(
         &self,

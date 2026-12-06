@@ -5,7 +5,9 @@
  */
 
 /**
- * Run id: unique per apply, sortable by start time.
+ * Run id: unique per apply, sortable by start time. The form is
+ * `run-<unix ms>-<suffix>`; the suffix keeps two applies started in the same
+ * millisecond apart.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "RunId".
@@ -51,6 +53,13 @@ export type RunEntry1 =
  */
 export type Timestamp = number;
 /**
+ * Why undo or purge left a trashed entry alone.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "TicketSkipReason".
+ */
+export type TicketSkipReason = "identity-mismatch" | "identity-unknown" | "identity-unreadable";
+/**
  * Why an item was skipped at apply time.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -61,7 +70,7 @@ export type SkipReason = "missing" | "changed" | "held" | "protected" | "link";
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "RunStatus".
  */
-export type RunStatus = ("completed" | "failed" | "undone") | "partial";
+export type RunStatus = ("completed" | "undone") | "partial" | "failed";
 /**
  * The channel that produced an approval. Serialized as a string:
  * `tty`, `tui`, `gui` or `policy:<policy_hash>`.
@@ -263,6 +272,34 @@ export type StatusView = PlanStatusView | RecentStatusView;
  * via the `definition` "PlanState".
  */
 export type PlanState = "pending_approval" | "approved" | "expired" | "applied" | "partly_applied" | "undone";
+/**
+ * Lifecycle of a trash ticket after `apply`.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "TicketState".
+ */
+export type TicketState =
+  | {
+      kind: "in-trash";
+    }
+  | {
+      at: Timestamp;
+      kind: "restored";
+    }
+  | {
+      at: Timestamp;
+      freed_bytes: number;
+      kind: "purged";
+    }
+  | {
+      at: Timestamp;
+      kind: "gone";
+    }
+  | {
+      at: Timestamp;
+      kind: "skipped";
+      reason: TicketSkipReason;
+    };
 
 export interface Kitx9SweepSchemas {
   ApplyReport: ApplyReport;
@@ -299,14 +336,62 @@ export interface ApplyReport {
  * Where a trashed item went, so it can be restored or purged. Purge only
  * ever touches locations recorded in a ticket.
  *
+ * `identity` is read at `trash_path` right after the move. Undo and purge
+ * act only when the object at `trash_path` still has this identity: trash
+ * names are reused, so the name alone may now belong to something the user
+ * trashed later. A ticket without an identity is never acted on.
+ *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "TrashTicket".
  */
 export interface TrashTicket {
   bytes_reclaimable: number;
+  identity?: FileIdentity | null;
   original_path: string;
+  /**
+   * What undo and purge have done with this ticket since.
+   */
+  state?:
+    | {
+        kind: "in-trash";
+      }
+    | {
+        at: Timestamp;
+        kind: "restored";
+      }
+    | {
+        at: Timestamp;
+        freed_bytes: number;
+        kind: "purged";
+      }
+    | {
+        at: Timestamp;
+        kind: "gone";
+      }
+    | {
+        at: Timestamp;
+        kind: "skipped";
+        reason: TicketSkipReason;
+      };
   trash_path: string;
   trashed_at: Timestamp;
+}
+/**
+ * Identity of a file system object, recorded at scan time and re-checked
+ * right before any action.
+ *
+ * On macOS and Linux `device`/`inode` are `st_dev`/`st_ino`. On Windows they
+ * are the volume serial number and the file index.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "FileIdentity".
+ */
+export interface FileIdentity {
+  device: number;
+  inode: number;
+  mtime: Timestamp;
+  nlink: number;
+  size: number;
 }
 /**
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -565,23 +650,6 @@ export interface Item {
    * Whether the item is selected by default for a plan.
    */
   selected: boolean;
-}
-/**
- * Identity of a file system object, recorded at scan time and re-checked
- * right before any action.
- *
- * On macOS and Linux `device`/`inode` are `st_dev`/`st_ino`. On Windows they
- * are the volume serial number and the file index.
- *
- * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
- * via the `definition` "FileIdentity".
- */
-export interface FileIdentity {
-  device: number;
-  inode: number;
-  mtime: Timestamp;
-  nlink: number;
-  size: number;
 }
 /**
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema

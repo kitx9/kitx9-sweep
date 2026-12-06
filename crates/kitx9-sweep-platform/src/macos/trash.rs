@@ -6,8 +6,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use kitx9_sweep_core::{Timestamp, TrashTicket};
-use kitx9_sweep_engine::ports::{PortError, PortResult, Trash};
+use kitx9_sweep_core::{FileIdentity, Timestamp, TrashTicket};
+use kitx9_sweep_engine::ports::{FileSystem, PortError, PortResult, Trash};
 use objc2::rc::{Retained, autoreleasepool};
 use objc2_foundation::{NSError, NSFileManager, NSString, NSURL};
 
@@ -17,11 +17,35 @@ const NS_FILE_READ_NO_PERMISSION_ERROR: isize = 257;
 const NS_FILE_READ_NO_SUCH_FILE_ERROR: isize = 260;
 const NS_FILE_WRITE_NO_PERMISSION_ERROR: isize = 513;
 
+/// Collision suffix attempts in a test trash directory before giving up.
+const MAX_NAME_ATTEMPTS: u32 = 10_000;
+
 /// `~/.Trash` via `NSFileManager` (`trashItemAtURL:resultingItemURL:error:`),
 /// keeping Finder "Put Back" metadata intact and routing items on external
 /// volumes to that volume's trash.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NativeTrash;
+///
+/// With a root (tests only, see
+/// [`TEST_TRASH_DIR_ENV`](crate::common::env::TEST_TRASH_DIR_ENV)), items are
+/// renamed into that directory instead and the user's Trash is never used.
+#[derive(Debug, Clone, Default)]
+pub struct NativeTrash {
+    root: Option<PathBuf>,
+}
+
+impl NativeTrash {
+    /// A plain directory standing in for the Trash, for tests.
+    pub fn with_root(root: impl Into<PathBuf>) -> Self {
+        Self {
+            root: Some(root.into()),
+        }
+    }
+
+    /// The user's Trash (the default), or the test trash directory when
+    /// `KITX9_SWEEP_TEST_TRASH_DIR` is set.
+    pub fn from_env() -> Self {
+        crate::common::env::test_trash_dir().map_or_else(Self::default, Self::with_root)
+    }
+}
 
 impl Trash for NativeTrash {
     fn move_to_trash(
@@ -35,36 +59,19 @@ impl Trash for NativeTrash {
         let is_dir = meta.file_type().is_dir();
 
         let abs_path = absolutize_no_follow(path)?;
-        let abs_str = abs_path
-            .to_str()
-            .ok_or_else(|| PortError::Io(format!("path is not valid UTF-8: {}", path.display())))?;
+        let trash_path = match &self.root {
+            Some(root) => move_into_dir(&abs_path, root)?,
+            None => move_with_file_manager(path, &abs_path, is_dir)?,
+        };
 
-        let trash_path = autoreleasepool(|_| -> PortResult<String> {
-            let fm = NSFileManager::new();
-            let ns_path = NSString::from_str(abs_str);
-            let url = NSURL::fileURLWithPath_isDirectory(&ns_path, is_dir);
-            let mut resulting_url: Option<Retained<NSURL>> = None;
-
-            fm.trashItemAtURL_resultingItemURL_error(&url, Some(&mut resulting_url))
-                .map_err(|err| map_ns_error(path, &err))?;
-
-            resulting_url
-                .and_then(|u| u.path())
-                .map(|s| s.to_string())
-                .ok_or_else(|| {
-                    PortError::Io(format!(
-                        "NSFileManager returned no resulting trash path for {}",
-                        path.display()
-                    ))
-                })
-        })?;
-
-        Ok(TrashTicket {
-            original_path: path.display().to_string(),
+        let mut ticket = TrashTicket::new(
+            path.display().to_string(),
             trash_path,
-            trashed_at: now,
+            now,
             bytes_reclaimable,
-        })
+        );
+        ticket.identity = identity_at(Path::new(&ticket.trash_path));
+        Ok(ticket)
     }
 
     fn restore(&self, ticket: &TrashTicket) -> PortResult<()> {
@@ -87,7 +94,13 @@ impl Trash for NativeTrash {
             Err(e) => return Err(map_io_err(original_path, e)),
         }
 
-        rename_no_replace(trash_path, original_path)
+        rename_no_replace(trash_path, original_path).map_err(|e| match e {
+            RenameError::Exists => PortError::Io(format!(
+                "original path already exists: {}",
+                original_path.display()
+            )),
+            RenameError::Port(e) => e,
+        })
     }
 
     fn purge(&self, ticket: &TrashTicket) -> PortResult<u64> {
@@ -119,6 +132,91 @@ impl Trash for NativeTrash {
         fs::remove_file(trash_path).map_err(|e| map_io_err(trash_path, e))?;
         Ok(freed)
     }
+}
+
+/// Identity of the object at `path`, read the same way the file system port
+/// reads it, or `None` when it cannot be read.
+fn identity_at(path: &Path) -> Option<FileIdentity> {
+    super::fs::NativeFileSystem
+        .symlink_metadata(path)
+        .ok()
+        .map(|m| m.identity)
+}
+
+/// Moves `abs_path` to the Trash with `NSFileManager` and returns where it
+/// landed.
+fn move_with_file_manager(path: &Path, abs_path: &Path, is_dir: bool) -> PortResult<String> {
+    let abs_str = abs_path
+        .to_str()
+        .ok_or_else(|| PortError::Io(format!("path is not valid UTF-8: {}", path.display())))?;
+
+    autoreleasepool(|_| -> PortResult<String> {
+        let fm = NSFileManager::new();
+        let ns_path = NSString::from_str(abs_str);
+        let url = NSURL::fileURLWithPath_isDirectory(&ns_path, is_dir);
+        let mut resulting_url: Option<Retained<NSURL>> = None;
+
+        fm.trashItemAtURL_resultingItemURL_error(&url, Some(&mut resulting_url))
+            .map_err(|err| map_ns_error(path, &err))?;
+
+        resulting_url
+            .and_then(|u| u.path())
+            .map(|s| s.to_string())
+            .ok_or_else(|| {
+                PortError::Io(format!(
+                    "NSFileManager returned no resulting trash path for {}",
+                    path.display()
+                ))
+            })
+    })
+}
+
+/// Renames `abs_path` into the test trash directory `root` under a free
+/// name (`<name>`, then `<name>.2`, ...) and returns the new path. Never
+/// follows links and never replaces an existing entry.
+fn move_into_dir(abs_path: &Path, root: &Path) -> PortResult<String> {
+    match fs::symlink_metadata(root) {
+        Ok(m) if m.file_type().is_symlink() => {
+            return Err(PortError::IsLink(root.display().to_string()));
+        }
+        Ok(m) if !m.is_dir() => {
+            return Err(PortError::Io(format!(
+                "test trash is not a directory: {}",
+                root.display()
+            )));
+        }
+        Ok(_) => {}
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            fs::create_dir_all(root).map_err(|e| map_io_err(root, e))?;
+        }
+        Err(e) => return Err(map_io_err(root, e)),
+    }
+    let base = abs_path.file_name().ok_or_else(|| {
+        PortError::Io(format!(
+            "cannot trash path without file name: {}",
+            abs_path.display()
+        ))
+    })?;
+    for attempt in 1..=MAX_NAME_ATTEMPTS {
+        let mut name = base.to_os_string();
+        if attempt > 1 {
+            name.push(format!(".{attempt}"));
+        }
+        let dest = root.join(name);
+        match rename_no_replace(abs_path, &dest) {
+            Ok(()) => {
+                return dest.to_str().map(str::to_owned).ok_or_else(|| {
+                    PortError::Io(format!("path is not valid UTF-8: {}", dest.display()))
+                });
+            }
+            Err(RenameError::Exists) => continue,
+            Err(RenameError::Port(e)) => return Err(e),
+        }
+    }
+    Err(PortError::Io(format!(
+        "exhausted unique trash names for {}",
+        abs_path.display()
+    )))
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -191,12 +289,22 @@ fn absolutize_no_follow(path: &Path) -> PortResult<PathBuf> {
     }
 }
 
+enum RenameError {
+    /// `dst` already exists.
+    Exists,
+    Port(PortError),
+}
+
 /// Atomically renames `src` to `dst`, failing if `dst` already exists.
-fn rename_no_replace(src: &Path, dst: &Path) -> PortResult<()> {
-    let c_src = CString::new(src.as_os_str().as_bytes())
-        .map_err(|_| PortError::Io(format!("path contains interior NUL: {}", src.display())))?;
-    let c_dst = CString::new(dst.as_os_str().as_bytes())
-        .map_err(|_| PortError::Io(format!("path contains interior NUL: {}", dst.display())))?;
+fn rename_no_replace(src: &Path, dst: &Path) -> Result<(), RenameError> {
+    let nul = |p: &Path| {
+        RenameError::Port(PortError::Io(format!(
+            "path contains interior NUL: {}",
+            p.display()
+        )))
+    };
+    let c_src = CString::new(src.as_os_str().as_bytes()).map_err(|_| nul(src))?;
+    let c_dst = CString::new(dst.as_os_str().as_bytes()).map_err(|_| nul(dst))?;
 
     // SAFETY: `c_src` and `c_dst` are valid NUL-terminated C strings.
     // `RENAME_EXCL` atomically fails with `EEXIST` if `dst` already exists,
@@ -208,16 +316,19 @@ fn rename_no_replace(src: &Path, dst: &Path) -> PortResult<()> {
 
     let err = std::io::Error::last_os_error();
     match err.raw_os_error() {
-        Some(libc::EEXIST) => Err(PortError::Io(format!(
-            "original path already exists: {}",
-            dst.display()
-        ))),
+        Some(libc::EEXIST) => Err(RenameError::Exists),
         Some(libc::ENOTSUP) => {
-            // Some non-APFS/HFS+ filesystems do not support `RENAME_EXCL`;
-            // caller already verified `dst` does not exist via `lstat`.
-            fs::rename(src, dst).map_err(|e| map_io_err(dst, e))
+            // Some non-APFS/HFS+ filesystems do not support `RENAME_EXCL`:
+            // check with `lstat` first, then rename.
+            match fs::symlink_metadata(dst) {
+                Ok(_) => Err(RenameError::Exists),
+                Err(e) if e.kind() == ErrorKind::NotFound => {
+                    fs::rename(src, dst).map_err(|e| RenameError::Port(map_io_err(dst, e)))
+                }
+                Err(e) => Err(RenameError::Port(map_io_err(dst, e))),
+            }
         }
-        _ => Err(map_io_err(dst, err)),
+        _ => Err(RenameError::Port(map_io_err(dst, err))),
     }
 }
 
@@ -287,6 +398,11 @@ mod tests {
             }
         }
 
+        /// A trash rooted in this temp directory: never the user's Trash.
+        fn trash(&self) -> NativeTrash {
+            NativeTrash::with_root(self.dir.join(".trash"))
+        }
+
         fn track_trash(&mut self, ticket: &TrashTicket) {
             self.trash_paths.push(PathBuf::from(&ticket.trash_path));
         }
@@ -310,13 +426,27 @@ mod tests {
     #[test]
     fn file_trash_restore_purge_round_trip() {
         let mut env = TestEnv::new("file-round-trip");
+        let trash = env.trash();
+        file_round_trip(&mut env, &trash);
+    }
+
+    /// The same round trip through `NSFileManager` and the user's real
+    /// Trash. Ignored by default: tests never touch the real trash unless
+    /// asked to with `cargo test -- --ignored`.
+    #[test]
+    #[ignore = "moves a temp file through the user's real Trash"]
+    fn file_round_trip_through_the_real_trash() {
+        let mut env = TestEnv::new("file-round-trip-real");
+        file_round_trip(&mut env, &NativeTrash::default());
+    }
+
+    fn file_round_trip(env: &mut TestEnv, trash: &NativeTrash) {
         let file = env.dir.join("cache.bin");
         let payload = vec![b'a'; 8192];
         fs::write(&file, &payload).unwrap();
 
         let expected_allocated = allocated_bytes(&fs::symlink_metadata(&file).unwrap());
         let now = Timestamp::from_unix_ms(1_700_000_000_000);
-        let trash = NativeTrash;
 
         // 1. Move to trash.
         let ticket = trash
@@ -327,6 +457,10 @@ mod tests {
         assert_eq!(ticket.original_path, file.display().to_string());
         assert_eq!(ticket.trashed_at, now);
         assert_eq!(ticket.bytes_reclaimable, expected_allocated);
+        let landed = fs::symlink_metadata(&ticket.trash_path).unwrap();
+        let identity = ticket.identity.expect("identity recorded at trash time");
+        assert_eq!(identity.inode, landed.ino());
+        assert_eq!(identity.device, landed.dev());
         assert!(
             fs::symlink_metadata(&file).is_err(),
             "original path should be gone after trashing"
@@ -374,7 +508,7 @@ mod tests {
         fs::write(&file, b"original content").unwrap();
 
         let now = Timestamp::from_unix_ms(1_700_000_000_001);
-        let trash = NativeTrash;
+        let trash = env.trash();
         let ticket = trash.move_to_trash(&file, now, 4096).unwrap();
         env.track_trash(&ticket);
 
@@ -403,7 +537,7 @@ mod tests {
         fs::write(&file, b"bye").unwrap();
 
         let now = Timestamp::from_unix_ms(1_700_000_000_002);
-        let trash = NativeTrash;
+        let trash = env.trash();
         let ticket = trash.move_to_trash(&file, now, 4096).unwrap();
         env.track_trash(&ticket);
 
@@ -427,7 +561,7 @@ mod tests {
         symlink(&outside_dir, target_dir.join("link-to-outside")).unwrap();
 
         let now = Timestamp::from_unix_ms(1_700_000_000_003);
-        let trash = NativeTrash;
+        let trash = env.trash();
         let ticket = trash.move_to_trash(&target_dir, now, 8192).unwrap();
         env.track_trash(&ticket);
 
@@ -456,7 +590,7 @@ mod tests {
         symlink(&target, &link).unwrap();
 
         let now = Timestamp::from_unix_ms(1_700_000_000_004);
-        let trash = NativeTrash;
+        let trash = env.trash();
         let ticket = trash.move_to_trash(&link, now, 0).unwrap();
         env.track_trash(&ticket);
 
@@ -480,9 +614,68 @@ mod tests {
     fn move_to_trash_returns_not_found_for_missing_path() {
         let env = TestEnv::new("missing");
         let missing = env.dir.join("does-not-exist");
-        let err = NativeTrash
+        let err = env
+            .trash()
             .move_to_trash(&missing, Timestamp::from_unix_ms(0), 0)
             .unwrap_err();
         assert!(matches!(err, PortError::NotFound(_)), "{err:?}");
+    }
+
+    #[test]
+    fn test_trash_reuses_free_names_and_never_replaces() {
+        let mut env = TestEnv::new("names");
+        let trash = env.trash();
+        let file = env.dir.join("pip");
+        let now = Timestamp::from_unix_ms(1_700_000_000_005);
+
+        fs::write(&file, b"one").unwrap();
+        let first = trash.move_to_trash(&file, now, 0).unwrap();
+        env.track_trash(&first);
+        fs::write(&file, b"two").unwrap();
+        let second = trash.move_to_trash(&file, now, 0).unwrap();
+        env.track_trash(&second);
+
+        assert!(
+            first.trash_path.ends_with("/.trash/pip"),
+            "{}",
+            first.trash_path
+        );
+        assert!(
+            second.trash_path.ends_with("/.trash/pip.2"),
+            "{}",
+            second.trash_path
+        );
+        assert_eq!(fs::read(&first.trash_path).unwrap(), b"one");
+        assert_eq!(fs::read(&second.trash_path).unwrap(), b"two");
+        assert_ne!(first.identity, second.identity);
+
+        // Once `pip` is gone, the name is free again: a later item lands
+        // there with a different identity, which is what undo and purge
+        // check before acting.
+        trash.purge(&first).unwrap();
+        fs::write(&file, b"three").unwrap();
+        let third = trash.move_to_trash(&file, now, 0).unwrap();
+        env.track_trash(&third);
+        assert_eq!(third.trash_path, first.trash_path);
+        assert_ne!(
+            third.identity.map(|i| i.inode),
+            first.identity.map(|i| i.inode)
+        );
+    }
+
+    #[test]
+    fn test_trash_root_that_is_a_symlink_is_refused() {
+        let env = TestEnv::new("root-link");
+        let real = env.dir.join("real");
+        fs::create_dir_all(&real).unwrap();
+        let link = env.dir.join("link");
+        symlink(&real, &link).unwrap();
+        let file = env.dir.join("f");
+        fs::write(&file, b"x").unwrap();
+        let err = NativeTrash::with_root(&link)
+            .move_to_trash(&file, Timestamp::from_unix_ms(0), 0)
+            .unwrap_err();
+        assert!(matches!(err, PortError::IsLink(_)), "{err:?}");
+        assert!(file.exists());
     }
 }

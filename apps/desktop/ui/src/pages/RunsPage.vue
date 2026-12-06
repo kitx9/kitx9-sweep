@@ -42,6 +42,10 @@ function undoEntryLabel(entry: UndoEntry): string {
   switch (entry.outcome) {
     case 'restored':
       return t('runs.undo.entryRestored');
+    case 'already-restored':
+      return t('runs.undo.entryAlreadyRestored');
+    case 'skipped':
+      return t('runs.undo.entryLeftInTrash');
     case 'gone':
       return t('runs.undo.entryGone');
     case 'not-undoable':
@@ -231,6 +235,9 @@ onMounted(() => {
           <span class="text-slate-700 dark:text-slate-300">
             {{ t('runs.undo.notUndoable', { count: undoResult.not_undoable_count }) }}
           </span>
+          <span v-if="undoResult.skipped_count > 0" class="text-amber-800 dark:text-amber-300">
+            {{ t('runs.undo.leftInTrash', { count: undoResult.skipped_count }) }}
+          </span>
           <span class="text-rose-800 dark:text-rose-300">
             {{ t('runs.undo.failed', { count: undoResult.failed_count }) }}
           </span>
@@ -283,6 +290,12 @@ onMounted(() => {
           class="mt-1 text-xs text-emerald-800 dark:text-emerald-300"
         >
           {{ t('runs.purge.resultSkippedYoung', { count: purgeResult.skipped_young }) }}
+        </p>
+        <p
+          v-if="purgeResult.skipped_identity > 0"
+          class="mt-1 text-xs text-amber-800 dark:text-amber-300"
+        >
+          {{ t('runs.purge.resultSkippedIdentity', { count: purgeResult.skipped_identity }) }}
         </p>
       </section>
 

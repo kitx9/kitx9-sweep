@@ -29,6 +29,11 @@ export interface RunDetail extends RunSummary {
 
 export type UndoOutcome =
   | { outcome: 'restored' }
+  | { outcome: 'already-restored' }
+  | {
+      outcome: 'skipped';
+      reason: 'identity-mismatch' | 'identity-unknown' | 'identity-unreadable';
+    }
   | { outcome: 'gone' }
   | { outcome: 'not-undoable' }
   | { outcome: 'nothing-to-undo' }
@@ -46,6 +51,7 @@ export interface UndoReport {
   restored_count: number;
   gone_count: number;
   not_undoable_count: number;
+  skipped_count: number;
   failed_count: number;
   entries: UndoEntry[];
 }
@@ -55,6 +61,8 @@ export interface PurgeReport {
   purged_items: number;
   freed_bytes: number;
   skipped_young: number;
+  skipped_identity: number;
+  gone: number;
 }
 
 export function listRuns(): Promise<RunSummary[]> {

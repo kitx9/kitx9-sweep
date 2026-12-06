@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use kitx9_sweep_core::{Timestamp, TrashTicket};
-use kitx9_sweep_engine::ports::{PortError, PortResult, Trash};
+use kitx9_sweep_core::{FileIdentity, Timestamp, TrashTicket};
+use kitx9_sweep_engine::ports::{FileSystem, PortError, PortResult, Trash};
 use windows::Win32::Foundation::{RPC_E_CHANGED_MODE, S_FALSE, S_OK};
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
@@ -61,8 +61,92 @@ static FALLBACK_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// Records the actual `$Recycle.Bin\<SID>\$R...` landing path in
 /// [`TrashTicket::trash_path`] by reading the `$I` metadata files after the
 /// move. Never follows symlinks, junctions, or other reparse points.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NativeTrash;
+///
+/// With a root (tests only, see
+/// [`TEST_TRASH_DIR_ENV`](crate::common::env::TEST_TRASH_DIR_ENV)), items are
+/// moved into that directory instead and the Recycle Bin is never used.
+#[derive(Debug, Clone, Default)]
+pub struct NativeTrash {
+    root: Option<PathBuf>,
+}
+
+impl NativeTrash {
+    /// A plain directory standing in for the Recycle Bin, for tests.
+    pub fn with_root(root: impl Into<PathBuf>) -> Self {
+        Self {
+            root: Some(root.into()),
+        }
+    }
+
+    /// The Recycle Bin (the default), or the test trash directory when
+    /// `KITX9_SWEEP_TEST_TRASH_DIR` is set.
+    pub fn from_env() -> Self {
+        crate::common::env::test_trash_dir().map_or_else(Self::default, Self::with_root)
+    }
+}
+
+/// Collision suffix attempts in a test trash directory before giving up.
+const MAX_NAME_ATTEMPTS: u32 = 10_000;
+
+/// Identity of the object at `path`, read the same way the file system port
+/// reads it, or `None` when it cannot be read.
+fn identity_at(path: &Path) -> Option<FileIdentity> {
+    super::fs::NativeFileSystem
+        .symlink_metadata(path)
+        .ok()
+        .map(|m| m.identity)
+}
+
+/// Moves `original_path` into the test trash directory `root` under a free
+/// name (`<name>`, then `<name>.2`, ...). Never follows reparse points and
+/// never replaces an existing entry.
+fn move_into_dir(original_path: &Path, root: &Path) -> PortResult<PathBuf> {
+    match lstat_attributes(root)? {
+        Some(attrs) if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0 => {
+            return Err(PortError::IsLink(root.display().to_string()));
+        }
+        Some(attrs) if (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0 => {
+            return Err(PortError::Io(format!(
+                "test trash is not a directory: {}",
+                root.display()
+            )));
+        }
+        Some(_) => {}
+        None => std::fs::create_dir_all(root)
+            .map_err(|e| PortError::Io(format!("{}: {e}", root.display())))?,
+    }
+    let base = original_path.file_name().ok_or_else(|| {
+        PortError::Io(format!(
+            "cannot trash path without file name: {}",
+            original_path.display()
+        ))
+    })?;
+    let src_wide = to_extended_wide(original_path)?;
+    for attempt in 1..=MAX_NAME_ATTEMPTS {
+        let mut name = base.to_os_string();
+        if attempt > 1 {
+            name.push(format!(".{attempt}"));
+        }
+        let dest = root.join(name);
+        let dest_wide = to_extended_wide(&dest)?;
+        // Flags = 0: fail instead of replacing an existing destination.
+        // SAFETY: both are NUL-terminated UTF-16 extended-length paths.
+        let ok = unsafe { MoveFileExW(src_wide.as_ptr(), dest_wide.as_ptr(), 0) };
+        if ok != 0 {
+            return Ok(dest);
+        }
+        // SAFETY: `GetLastError` reads the calling thread's last-error code.
+        let code = unsafe { GetLastError() };
+        if code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS {
+            continue;
+        }
+        return Err(win32_error_to_port(original_path, code));
+    }
+    Err(PortError::Io(format!(
+        "exhausted unique trash names for {}",
+        original_path.display()
+    )))
+}
 
 struct OwnedHandle(HANDLE);
 
@@ -887,6 +971,29 @@ fn purge_tree_no_follow(path: &Path) -> PortResult<u64> {
     Ok(freed)
 }
 
+/// Moves `original_path` to its volume's Recycle Bin and returns the
+/// `$R...` path it landed at.
+fn move_to_recycle_bin(original_path: &Path, bytes_reclaimable: u64) -> PortResult<PathBuf> {
+    let bin_dir = recycle_bin_dir_for(original_path)?;
+
+    let preexisting: HashSet<String> = list_i_file_names(&bin_dir)?.into_iter().collect();
+    let before_ticks = current_filetime_ticks();
+
+    let utf16_len = original_path.as_os_str().encode_wide().count() + 1;
+    match recycle_via_ifileoperation_sta(original_path) {
+        Ok(()) => find_trashed_r_path(&bin_dir, original_path, before_ticks, &preexisting),
+        Err(_shell_err) if utf16_len >= MAX_PATH_UTF16 => {
+            // Shell's `SHCreateItemFromParsingName` does not always support paths >= MAX_PATH;
+            // fall back to moving via `\\?\` extended paths and writing a v2 `$I` record.
+            recycle_long_path_direct(original_path, &bin_dir, bytes_reclaimable)
+        }
+        Err(shell_err) => Err(PortError::Io(format!(
+            "failed to move {} to Recycle Bin: {shell_err}",
+            original_path.display()
+        ))),
+    }
+}
+
 impl Trash for NativeTrash {
     fn move_to_trash(
         &self,
@@ -901,33 +1008,19 @@ impl Trash for NativeTrash {
 
         let extended = to_extended_wide(path)?;
         let original_path = extended_wide_to_display_path(&extended);
-        let bin_dir = recycle_bin_dir_for(&original_path)?;
-
-        let preexisting: HashSet<String> = list_i_file_names(&bin_dir)?.into_iter().collect();
-        let before_ticks = current_filetime_ticks();
-
-        let utf16_len = original_path.as_os_str().encode_wide().count() + 1;
-        let trash_path = match recycle_via_ifileoperation_sta(&original_path) {
-            Ok(()) => find_trashed_r_path(&bin_dir, &original_path, before_ticks, &preexisting)?,
-            Err(_shell_err) if utf16_len >= MAX_PATH_UTF16 => {
-                // Shell's `SHCreateItemFromParsingName` does not always support paths >= MAX_PATH;
-                // fall back to moving via `\\?\` extended paths and writing a v2 `$I` record.
-                recycle_long_path_direct(&original_path, &bin_dir, bytes_reclaimable)?
-            }
-            Err(shell_err) => {
-                return Err(PortError::Io(format!(
-                    "failed to move {} to Recycle Bin: {shell_err}",
-                    original_path.display()
-                )));
-            }
+        let trash_path = match &self.root {
+            Some(root) => move_into_dir(&original_path, root)?,
+            None => move_to_recycle_bin(&original_path, bytes_reclaimable)?,
         };
 
-        Ok(TrashTicket {
-            original_path: original_path.display().to_string(),
-            trash_path: trash_path.display().to_string(),
-            trashed_at: now,
+        let mut ticket = TrashTicket::new(
+            original_path.display().to_string(),
+            trash_path.display().to_string(),
+            now,
             bytes_reclaimable,
-        })
+        );
+        ticket.identity = identity_at(&trash_path);
+        Ok(ticket)
     }
 
     fn restore(&self, ticket: &TrashTicket) -> PortResult<()> {
@@ -1025,7 +1118,7 @@ mod tests {
     impl Drop for TicketCleanup {
         fn drop(&mut self) {
             if let Some(ticket) = self.0.take() {
-                let _ = NativeTrash.purge(&ticket);
+                let _ = NativeTrash::default().purge(&ticket);
             }
         }
     }
@@ -1049,13 +1142,14 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "uses the real Recycle Bin; run with --ignored"]
     fn round_trip_file_trash_restore_and_purge() {
         let tmp = TempDir::new("file-roundtrip");
         let file = tmp.path.join("hello.txt");
         let payload = b"kitx9-sweep windows recycle bin round trip";
         fs::write(&file, payload).expect("write test file");
 
-        let trash = NativeTrash;
+        let trash = NativeTrash::default();
         let ticket = trash
             .move_to_trash(&file, sample_now(), payload.len() as u64)
             .expect("move_to_trash");
@@ -1105,6 +1199,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "uses the real Recycle Bin; run with --ignored"]
     fn round_trip_directory_with_nested_and_readonly_files() {
         let tmp = TempDir::new("dir-roundtrip");
         let dir = tmp.path.join("cache-dir");
@@ -1122,7 +1217,7 @@ mod tests {
         fs::set_permissions(&f2, perms).expect("set readonly");
 
         let total = 1024 + 2048;
-        let trash = NativeTrash;
+        let trash = NativeTrash::default();
         let ticket = trash
             .move_to_trash(&dir, sample_now(), total)
             .expect("move dir to trash");
@@ -1149,12 +1244,13 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "uses the real Recycle Bin; run with --ignored"]
     fn restore_refused_when_original_path_exists() {
         let tmp = TempDir::new("restore-conflict");
         let file = tmp.path.join("occupied.txt");
         fs::write(&file, b"original content").expect("write original");
 
-        let trash = NativeTrash;
+        let trash = NativeTrash::default();
         let ticket = trash
             .move_to_trash(&file, sample_now(), 16)
             .expect("move_to_trash");
@@ -1187,19 +1283,19 @@ mod tests {
     fn missing_paths_return_not_found() {
         let tmp = TempDir::new("missing");
         let missing = tmp.path.join("does-not-exist.txt");
-        let trash = NativeTrash;
+        let trash = NativeTrash::default();
 
         let err = trash
             .move_to_trash(&missing, sample_now(), 0)
             .expect_err("missing source should fail");
         assert!(matches!(err, PortError::NotFound(_)));
 
-        let fake_ticket = TrashTicket {
-            original_path: missing.display().to_string(),
-            trash_path: tmp.path.join("$RNOPE00.txt").display().to_string(),
-            trashed_at: sample_now(),
-            bytes_reclaimable: 0,
-        };
+        let fake_ticket = TrashTicket::new(
+            missing.display().to_string(),
+            tmp.path.join("$RNOPE00.txt").display().to_string(),
+            sample_now(),
+            0,
+        );
         assert!(matches!(
             trash.restore(&fake_ticket),
             Err(PortError::NotFound(_))
@@ -1211,6 +1307,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "uses the real Recycle Bin; run with --ignored"]
     fn junction_is_trashed_and_purged_without_following_target() {
         let outside = TempDir::new("junc-outside");
         let secret = outside.path.join("secret.txt");
@@ -1225,7 +1322,7 @@ mod tests {
         let junction = container.join("escape-junction");
         create_junction(&junction, &outside.path);
 
-        let trash = NativeTrash;
+        let trash = NativeTrash::default();
         let ticket = trash
             .move_to_trash(&container, sample_now(), 512)
             .expect("trash container with junction");
@@ -1247,6 +1344,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "uses the real Recycle Bin; run with --ignored"]
     fn direct_junction_is_trashed_and_purged_without_following_target() {
         let outside = TempDir::new("direct-junc-outside");
         let secret = outside.path.join("secret.txt");
@@ -1256,7 +1354,7 @@ mod tests {
         let junction = root.path.join("direct-junction");
         create_junction(&junction, &outside.path);
 
-        let trash = NativeTrash;
+        let trash = NativeTrash::default();
         let ticket = trash
             .move_to_trash(&junction, sample_now(), 0)
             .expect("trash direct junction");
@@ -1281,6 +1379,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "uses the real Recycle Bin; run with --ignored"]
     fn long_path_over_260_chars_round_trip_and_purge() {
         let tmp = TempDir::new("longpath");
         let mut dir = tmp.path.clone();
@@ -1300,7 +1399,7 @@ mod tests {
             file.as_os_str().len()
         );
 
-        let trash = NativeTrash;
+        let trash = NativeTrash::default();
         let ticket = trash
             .move_to_trash(&file, sample_now(), payload.len() as u64)
             .expect("trash long path file");
@@ -1364,5 +1463,46 @@ mod tests {
         assert!(parse_i_file(&[]).is_none());
         assert!(parse_i_file(&[0u8; 23]).is_none());
         assert!(parse_i_file(&v2_bytes[..30]).is_none());
+    }
+
+    #[test]
+    fn test_root_round_trip_records_identity_and_never_follows_junctions() {
+        let outside = TempDir::new("root-outside");
+        let secret = outside.path.join("secret.txt");
+        fs::write(&secret, b"must survive").expect("write secret");
+
+        let tmp = TempDir::new("root-roundtrip");
+        let trash = NativeTrash::with_root(tmp.path.join("test-trash"));
+        let container = tmp.path.join("pip");
+        fs::create_dir_all(&container).expect("create container");
+        fs::write(container.join("cache.dat"), [7u8; 512]).expect("write cache.dat");
+        create_junction(&container.join("escape-junction"), &outside.path);
+
+        let ticket = trash
+            .move_to_trash(&container, sample_now(), 512)
+            .expect("move into the test trash");
+        assert!(!container.exists());
+        assert!(
+            Path::new(&ticket.trash_path).starts_with(tmp.path.join("test-trash")),
+            "{}",
+            ticket.trash_path
+        );
+        let identity = ticket.identity.expect("identity recorded at trash time");
+        let now = super::super::fs::NativeFileSystem
+            .symlink_metadata(Path::new(&ticket.trash_path))
+            .expect("lstat trashed entry")
+            .identity;
+        assert!(identity.same_object(&now));
+
+        trash.restore(&ticket).expect("restore from the test trash");
+        assert!(container.join("cache.dat").exists());
+
+        // A second item with the same name gets a different entry.
+        let again = trash
+            .move_to_trash(&container, sample_now(), 512)
+            .expect("trash again");
+        trash.purge(&again).expect("purge");
+        assert!(!Path::new(&again.trash_path).exists());
+        assert_eq!(fs::read(&secret).expect("secret survives"), b"must survive");
     }
 }
