@@ -16,6 +16,7 @@
     "allow-apply",
     "allow-runs",
     "allow-undo",
-    "allow-purge"
+    "allow-purge",
+    "allow-run-detail"
   ]
 }
