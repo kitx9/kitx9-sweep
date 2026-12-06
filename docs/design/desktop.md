@@ -143,7 +143,7 @@ variant follows `data-theme`, but with tokens a page should almost never need it
 
 * **Sidebar** (`components/shell/AppSidebar.vue`, 220 px): a source list. A toolbar-high strip on top (the traffic
   lights on macOS; the app name elsewhere), then grouped navigation defined in `components/shell/nav.ts`: Overview
-  (Home), Clean (Scan, Plan, Approve), History (Runs), System (Doctor). Section headers are 11 px, semibold, `subtle`;
+  (Home), Clean (Scan, Plan, Approve), History (Runs), System (Doctor, Settings). Section headers are 11 px, semibold, `subtle`;
   rows are 28 px high with 13 px text and a 16 px line icon in the accent; the current row has a rounded
   `sidebar-active` pill, hover a `sidebar-hover` fill. Approve shows a small amber count of plans with status `pending`, read from `list_plans` by
   `usePendingApprovals`; when the count is zero or unknown there is no badge. The footer holds the permission dot
@@ -171,7 +171,7 @@ Their prop types are in `components/ui/types.ts`.
 | Component | Props and slots | Rules |
 | --- | --- | --- |
 | `PageHeader` | `title`, `subtitle?`; slot `actions` | Top of every page. In the shell the actions move into the toolbar. At most one primary button in `actions`. |
-| `Card` | `title?`, `subtitle?`, `flush?`; slots default, `actions` | An inset grouped box: the heading (13 px semibold) and actions sit above a `rounded-card` box with a hairline border. `flush` for lists and tables that run edge to edge: rows then carry `px-card` and are split by `divide-line` hairlines (Home health and runs, Doctor checks and environment). |
+| `Card` | `title?`, `subtitle?`, `flush?`; slots default, `actions` | An inset grouped box: the heading (13 px semibold) and actions sit above a `rounded-card` box with a hairline border. `flush` for lists and tables that run edge to edge: rows then carry `px-card` and are split by `divide-line` hairlines (Home health and runs, Doctor checks and environment, the Settings options: label on the left, switch or pop-up menu on the right). |
 | `StatTile` | `label`, `value`, `hint?`, `tone?` (`default`, `accent`, `pending`, `danger`); slot `action` | `value` arrives formatted, with its `~` when estimated. Tone colours the value only. |
 | `SegmentedBar` | `segments` (`key`, `label`, `bytes`, `tone`, `estimate?`), `total`, `label?`, `showTotal?` | Widths are each segment's share of `total` (or of the sum, if larger). Space no segment covers stays an unlabelled track. The bar is `role="img"` with every value in its `aria-label`; the legend repeats them visually. Tones: `muted`, `accent`, `pending`, `free` (plus `danger`, `ok`, `chart-1..5`). |
 | `Button` | `variant?` (`primary`, `secondary`, `danger`, `ghost`), `size?` (`sm` 24 px, `md` 28 px), `loading?`, `disabled?`, `type?`; emits `click` | A native push button: flat fill (no gradient), hairline edge, `shadow-control`, slightly darker while pressed. One `primary` per screen. `danger` only for destructive actions. `loading` shows a spinner and blocks clicks. |
