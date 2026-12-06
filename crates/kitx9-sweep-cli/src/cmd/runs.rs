@@ -300,7 +300,7 @@ mod tests {
         );
         let rendered = render_detail(&detail, Lang::En);
         assert!(rendered.contains("Run: run-1"));
-        assert!(rendered.contains("Status: completed"), "{rendered}");
+        assert!(rendered.contains("Status: Completed"), "{rendered}");
         assert!(rendered.contains("[trashed] /cache/a (2.0 KiB)"));
         assert!(rendered.contains("[restored] /cache/b (2.0 KiB)"));
         assert!(
@@ -309,7 +309,7 @@ mod tests {
         );
         let vi = render_detail(&detail, Lang::Vi);
         assert!(vi.contains(&text(Lang::Vi, "run_status.completed")), "{vi}");
-        assert!(!vi.contains("Status: completed"), "{vi}");
+        assert!(!vi.contains("Status: Completed"), "{vi}");
         assert!(!vi.contains("identity was recorded"), "{vi}");
     }
 }

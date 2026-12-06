@@ -37,14 +37,14 @@ describe('i18n catalogs', () => {
   it('resolves generated shared risk, category, and status strings in en and vi', () => {
     currentLang.value = 'en';
     expect(t('risk.redownload')).toBe('Re-download');
-    expect(t('category.app-cache')).toBe('App caches');
-    expect(t('category.large-old')).toBe('Large and old files');
+    expect(t('category.app_cache')).toBe('App caches');
+    expect(t('category.large_old')).toBe('Large and old files');
     expect(t('plan.status.pending')).toBe('Pending approval');
     expect(t('runs.status.completed')).toBe('Completed');
 
     currentLang.value = 'vi';
     expect(t('risk.redownload')).not.toBe('Re-download');
-    expect(t('category.app-cache')).not.toBe('App caches');
+    expect(t('category.app_cache')).not.toBe('App caches');
     expect(t('plan.status.pending')).not.toBe('Pending approval');
     expect(t('runs.status.completed')).not.toBe('Completed');
     currentLang.value = 'en';

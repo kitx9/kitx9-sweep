@@ -76,7 +76,7 @@ fn tui_refuses_to_start_without_a_terminal() {
         String::from_utf8_lossy(&out.stderr)
     );
     let v = json(&out);
-    assert_eq!(v["schema"], "kitx9-sweep/error@1");
+    assert_eq!(v["schema"], "kitx9-sweep/error@2");
     assert_eq!(v["code"], "invalid_arguments");
     let detail = i18n::text(Lang::En, "tui.not_tty");
     assert!(v["message"].as_str().unwrap().contains(&detail), "{v}");

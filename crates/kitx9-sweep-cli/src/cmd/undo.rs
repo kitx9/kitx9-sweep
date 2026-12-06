@@ -123,7 +123,7 @@ mod tests {
             ],
         };
         let text = render_undo(&report, Lang::En);
-        assert!(text.contains("Undo run run-1: partial"));
+        assert!(text.contains("Undo run run-1: Partial"));
         assert!(text.contains("[restored] /a"));
         assert!(text.contains("[gone] /b"));
         assert!(text.contains("[not undoable] /c"));

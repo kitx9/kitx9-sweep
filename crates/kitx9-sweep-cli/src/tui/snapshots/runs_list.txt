@@ -10,7 +10,7 @@ run-001        2026-12-06 00:00 b05776b9 tty        3   4.0 MiB   1.5 MiB no
 
 
 ┌ Run run-003 ─────────────────────────────────────────────────────────────────┐
-│Time: 2026-12-06 05:00  Plan: a1b2c3d4  By: tui  Status: completed            │
+│Time: 2026-12-06 05:00  Plan: a1b2c3d4  By: tui  Status: Completed            │
 │Items: 2  Freed: 0 B  Pending trash: 2.5 MiB                                  │
 │Path                                         Outcome                      Size│
 │~/.cargo/registry                            trashed                   2.0 MiB│

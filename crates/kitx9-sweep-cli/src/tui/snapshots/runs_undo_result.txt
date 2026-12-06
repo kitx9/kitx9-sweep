@@ -6,7 +6,7 @@ run-001        2026-12-06 00:00 b05776b9 tty        3   4.0 MiB   1.5 MiB no
 
 
             ┌ Undo result ─────────────────────────────────────────┐
-            │Run: run-003 (undone)                                 │
+            │Run: run-003 (Undone)                                 │
             │                                                      │
             │Restored:      2                                      │
 ┌ Run run-00│Gone:          0                                      │───────────┐
