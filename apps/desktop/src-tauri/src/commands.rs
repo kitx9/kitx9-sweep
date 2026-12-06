@@ -1279,6 +1279,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "freed_bytes".into(),
                 "skipped_young".into(),
                 "skipped_identity".into(),
+                "skipped_runs".into(),
                 "gone".into(),
             ])
         );
