@@ -28,6 +28,7 @@ pub fn run() {
             commands::list_plans,
             commands::get_plan,
             commands::approve,
+            commands::approval_status,
             commands::apply,
             commands::runs,
             commands::undo,
