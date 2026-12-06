@@ -18,7 +18,10 @@
 ---
 
 <p align="center">
-  <img alt="kitx9-sweep scan: cleanable items grouped by tool, with risk, size and why each one is or is not selected" src=".github/assets/scan.png" width="800">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-scan-dark.png">
+    <img alt="The kitx9-sweep desktop app on the Scan page: cleanable items grouped by tool, with risk badges, sizes and the reason for each" src=".github/assets/desktop-scan.png" width="800">
+  </picture>
 </p>
 
 ## Quick start
@@ -40,14 +43,20 @@ There are no release builds yet; build from source (Rust 1.88+, see [Build from 
 ### Plan, then a human approves
 
 <p align="center">
-  <img alt="kitx9-sweep plan: each item with its reason and cost, the plan hash and the confirmation code" src=".github/assets/plan.png" width="800">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-plan-dark.png">
+    <img alt="The desktop app on the Plan page: each item with its reason and cost, and the plan hash" src=".github/assets/desktop-plan.png" width="800">
+  </picture>
 </p>
 
 A plan is a fixed list of paths, hashed with BLAKE3. Approval binds to that hash: change one item and the old
 approval no longer applies. Approving needs a terminal and the code typed by hand.
 
 <p align="center">
-  <img alt="kitx9-sweep approve: the plan is shown again and the code must be typed to approve it" src=".github/assets/approve.png" width="800">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-approve-dark.png">
+    <img alt="The desktop app on the Approve page: the plan is waiting for approval and the confirmation code must be typed by hand" src=".github/assets/desktop-approve.png" width="800">
+  </picture>
 </p>
 
 ### Trash first, undo always
@@ -56,7 +65,10 @@ approval no longer applies. Approving needs a terminal and the code typed by han
 audit log before each move. Trashed bytes are reported as *pending*, not freed, until `purge`.
 
 <p align="center">
-  <img alt="kitx9-sweep apply, runs and undo: 842 MiB moved to the trash, then all six items restored" src=".github/assets/apply-undo.png" width="800">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-runs-dark.png">
+    <img alt="The desktop app on the Runs page: a finished run with the result of each item, and Undo available" src=".github/assets/desktop-runs.png" width="800">
+  </picture>
 </p>
 
 ### Honest numbers, hard limits
@@ -69,10 +81,6 @@ audit log before each move. Trashed bytes are reported as *pending*, not freed, 
   does a directory a running process holds open (Chrome, Slack, VS Code…).
 - **Age limits**: logs and crash reports are only picked after `min_age_days`.
 - Symlinks, junctions and reparse points are never followed.
-
-<p align="center">
-  <img alt="kitx9-sweep doctor: Full Disk Access, local snapshots, state directory and free space" src=".github/assets/doctor.png" width="800">
-</p>
 
 ## For agents
 
@@ -166,7 +174,7 @@ Actions workflow runs only when started by hand.
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and
   [TRADEMARKS.md](TRADEMARKS.md)
 
-The screenshots come from a demo home directory with sample caches, rendered from the real command output.
+The desktop screenshots are the real Vue UI in headless Chromium, fed with the JSON the release CLI prints for a demo home directory with sample caches (`just screenshots-desktop`). The terminal image under [For agents](#for-agents) is the real command output (`just screenshots`).
 
 ## License
 

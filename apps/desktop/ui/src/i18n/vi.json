@@ -16,6 +16,8 @@
     "createPlan": "Tạo kế hoạch ({count})",
     "creatingPlan": "Đang tạo kế hoạch...",
     "totalReclaimable": "Tổng có thể thu hồi",
+    "itemCount": "{count} mục",
+    "itemCountOne": "1 mục",
     "selectedSummary": "Đã chọn {count} · {size}",
     "estimateNote": "Dung lượng có dấu ~ là ước tính (bản sao, snapshot hoặc thư mục chưa đọc có thể làm thay đổi con số thực tế).",
     "searchPlaceholder": "Lọc theo đường dẫn, quy tắc hoặc lý do...",
@@ -104,7 +106,7 @@
     "viewRuns": "Xem các lượt chạy",
     "status": "Trạng thái",
     "waitingTitle": "Đang chờ duyệt",
-    "waitingBody": "Kế hoạch này không còn phê duyệt hợp lệ nên chưa có gì được thực hiện. Hãy nhập {code} bên dưới, hoặc chạy {how}."
+    "waitingBody": "Kế hoạch này chưa được phê duyệt nên chưa có gì được thực hiện. Hãy nhập {code} bên dưới, hoặc chạy {how}."
   },
   "runs": {
     "title": "Lịch sử",

@@ -54,6 +54,10 @@ demo-home *args:
 screenshots:
     scripts/screenshots.sh
 
+# Re-render the README desktop screenshots (needs a Chromium download; not part of `just ci`).
+screenshots-desktop:
+    scripts/screenshots-desktop.sh
+
 # English-only check: no Vietnamese outside the vi catalogs.
 check-text:
     scripts/check-text.sh
