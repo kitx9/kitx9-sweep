@@ -19,8 +19,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-scan-dark.png">
-    <img alt="The kitx9-sweep desktop app on the Scan page: cleanable items grouped by tool, with risk badges, sizes and the reason for each" src=".github/assets/desktop-scan.png" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-home-dark.png">
+    <img alt="The kitx9-sweep desktop app on the Home page: the disk, one plan waiting for approval, trashed bytes pending, health checks and recent runs" src=".github/assets/desktop-home.png" width="800">
   </picture>
 </p>
 
@@ -39,6 +39,18 @@ There are no release builds yet; build from source (Rust 1.88+, see [Build from 
    trashed once it is old enough.
 
 ## How it works
+
+### Scan first, change nothing
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-scan-dark.png">
+    <img alt="The desktop app on the Scan page: cleanable items grouped by tool, with risk badges, estimated sizes and the reason for each" src=".github/assets/desktop-scan.png" width="800">
+  </picture>
+</p>
+
+A scan only reads. Every item says why it is there and what it costs you to lose it, and sizes that are estimates
+carry a `~`.
 
 ### Plan, then a human approves
 
@@ -126,7 +138,7 @@ command instead of deleting files, and marks the item as not undoable.
 
 Early development (0.0.1). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
 `runs`, `undo`, `purge`, `doctor`, `tui` (Scan, Plan, Approve and Runs screens), `agent scan|plan|apply|status`,
-and the desktop app (`apps/desktop/`, with Scan, Plan, Approve and Runs views and a tray icon). Not yet:
+and the desktop app (`apps/desktop/`, with Home, Scan, Plan, Approve, Runs and Doctor views and a tray icon). Not yet:
 the MCP server, `policy` and `emergency`; these print a `not_implemented` JSON error.
 
 The interface speaks English and Vietnamese (`--lang en|vi`, or `KITX9_SWEEP_LANG`; default English). The Vietnamese
@@ -144,7 +156,15 @@ cargo build --release -p kitx9-sweep-cli
 ### Desktop app
 
 The desktop app (`apps/desktop/`) is outside the Cargo workspace and requires Node.js 24 (see `apps/desktop/.nvmrc`),
-`pnpm`, and Tauri v2 OS prerequisites. See [apps/desktop/README.md](apps/desktop/README.md) for details.
+`pnpm`, and Tauri v2 OS prerequisites. Its Doctor page runs the same checks as `kitx9-sweep doctor`: permissions, local
+snapshots, the state directory and free space. See [apps/desktop/README.md](apps/desktop/README.md) for details.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-doctor-dark.png">
+    <img alt="The desktop app on the Doctor page: permission, snapshot, state directory and free-space checks, all passing" src=".github/assets/desktop-doctor.png" width="800">
+  </picture>
+</p>
 
 ```sh
 just desktop-dev     # run in development mode
