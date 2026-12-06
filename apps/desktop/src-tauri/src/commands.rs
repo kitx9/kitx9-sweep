@@ -50,19 +50,44 @@ pub struct ApprovalAttempts {
 }
 
 impl ApprovalAttempts {
-    fn count(&self, hash: &str) -> u8 {
-        let map = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
-        map.get(hash).copied().unwrap_or(0)
+    /// Plan hashes are lowercase hex; normalize so case or padding cannot
+    /// open a second counter for the same plan.
+    pub fn normalize(hash: &str) -> String {
+        hash.trim().to_ascii_lowercase()
     }
 
-    fn record_wrong(&self, hash: &str) {
+    /// Atomically refuses when the plan is at the limit, otherwise reserves
+    /// one attempt. Returns false when the plan is locked.
+    fn reserve(&self, key: &str) -> bool {
         let mut map = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
-        let n = map.entry(hash.to_owned()).or_insert(0);
-        *n = n.saturating_add(1);
+        let n = map.entry(key.to_owned()).or_insert(0);
+        if *n >= MAX_APPROVAL_ATTEMPTS {
+            return false;
+        }
+        *n += 1;
+        true
+    }
+
+    /// Gives a reserved attempt back (the failure was not a wrong code).
+    fn release(&self, key: &str) {
+        let mut map = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = map.get_mut(key) {
+            *n = n.saturating_sub(1);
+        }
+    }
+
+    fn clear(&self, key: &str) {
+        let mut map = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
+        map.remove(key);
     }
 
     pub fn status(&self, hash: &str) -> ApprovalStatus {
-        let used = self.count(hash).min(MAX_APPROVAL_ATTEMPTS);
+        let map = self.wrong.lock().unwrap_or_else(|e| e.into_inner());
+        let used = map
+            .get(&Self::normalize(hash))
+            .copied()
+            .unwrap_or(0)
+            .min(MAX_APPROVAL_ATTEMPTS);
         ApprovalStatus {
             attempts_left: MAX_APPROVAL_ATTEMPTS - used,
             locked: used >= MAX_APPROVAL_ATTEMPTS,
@@ -266,7 +291,10 @@ pub(crate) fn approve_inner(
     hash: &str,
     code: &str,
 ) -> Result<Approval, ErrorView> {
-    if attempts.status(hash).locked {
+    let key = ApprovalAttempts::normalize(hash);
+    // Reserve the attempt before asking the engine, so parallel calls cannot
+    // all pass the check and get extra guesses.
+    if !attempts.reserve(&key) {
         let mut view = ErrorView::new(lang, ErrorCode::ApprovalDenied, &[]);
         view.message = text(lang, "approve.gui_locked");
         return Err(view);
@@ -274,12 +302,15 @@ pub(crate) fn approve_inner(
     let approver = GuiApprover {
         code: code.to_owned(),
     };
-    match engine.approve(&PlanHash(hash.to_owned()), &approver) {
-        Ok(approval) => Ok(approval),
+    match engine.approve(&PlanHash(key.clone()), &approver) {
+        Ok(approval) => {
+            attempts.clear(&key);
+            Ok(approval)
+        }
         Err(err) => {
-            // Only a wrong code counts; expired or missing plans do not.
-            if matches!(err, EngineError::ApprovalDenied) {
-                attempts.record_wrong(hash);
+            // Only a wrong code keeps the reserved attempt.
+            if !matches!(err, EngineError::ApprovalDenied) {
+                attempts.release(&key);
             }
             Err(map_engine_error(lang, &err))
         }
@@ -649,6 +680,42 @@ paths.windows = ["{home}/Downloads/archive"]
         );
         // Another plan is unaffected.
         assert!(!attempts.status("other-hash").locked);
+    }
+
+    #[test]
+    fn parallel_wrong_codes_get_at_most_three_attempts() {
+        let (_world, engine) = test_world();
+        let plan = fresh_plan(&engine);
+        let attempts = ApprovalAttempts::default();
+        let hash = plan.plan_hash.as_str().to_owned();
+        let locked_msg = text(Lang::En, "approve.gui_locked");
+        let reached_engine = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..16)
+                .map(|i| {
+                    let (engine, attempts, hash) = (&engine, &attempts, &hash);
+                    // Vary case so a differently formatted hash shares the counter.
+                    let h = if i % 2 == 0 { hash.to_uppercase() } else { hash.clone() };
+                    scope.spawn(move || approve_inner(engine, Lang::En, attempts, &h, "ZZZZ"))
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap().unwrap_err())
+                .filter(|e| e.message != locked_msg)
+                .count()
+        });
+        assert!(reached_engine <= usize::from(MAX_APPROVAL_ATTEMPTS));
+        assert!(attempts.status(&hash).locked);
+        assert!(engine.ports().state.load_approval(&plan.plan_hash).ok().flatten().is_none());
+    }
+
+    #[test]
+    fn expired_or_unknown_plan_does_not_burn_attempts() {
+        let (_world, engine) = test_world();
+        let attempts = ApprovalAttempts::default();
+        let unknown = "0".repeat(64);
+        approve_inner(&engine, Lang::En, &attempts, &unknown, "ZZZZ").unwrap_err();
+        assert_eq!(attempts.status(&unknown).attempts_left, MAX_APPROVAL_ATTEMPTS);
     }
 
     #[test]
