@@ -95,10 +95,10 @@ fn event_loop(
     app.start();
     while !app.should_quit {
         terminal.draw(|frame| app.render(frame))?;
-        if event::poll(TICK)? {
-            if let Event::Key(key) = event::read()? {
-                app.handle_key(key);
-            }
+        if event::poll(TICK)?
+            && let Event::Key(key) = event::read()?
+        {
+            app.handle_key(key);
         }
         while let Ok(ev) = rx.try_recv() {
             app.handle_event(ev);

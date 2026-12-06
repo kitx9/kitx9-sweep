@@ -304,10 +304,10 @@ fn process_open_vnodes(pid: u32) -> Vec<PathBuf> {
                 expected,
             )
         };
-        if ret == expected {
-            if let Some(p) = extract_vip_path(&info.pvip.vip_path) {
-                paths.push(normalize_macos_path(&p));
-            }
+        if ret == expected
+            && let Some(p) = extract_vip_path(&info.pvip.vip_path)
+        {
+            paths.push(normalize_macos_path(&p));
         }
     }
 
@@ -363,14 +363,14 @@ fn capture_snapshot() -> PortResult<Vec<ProcessEntry>> {
         for p in process_open_vnodes(pid) {
             path_set.insert(p);
         }
-        if let Some(paths) = unique_paths.remove(&pid) {
-            if !paths.is_empty() {
-                entries.push(ProcessEntry {
-                    pid,
-                    name,
-                    paths: paths.into_iter().collect(),
-                });
-            }
+        if let Some(paths) = unique_paths.remove(&pid)
+            && !paths.is_empty()
+        {
+            entries.push(ProcessEntry {
+                pid,
+                name,
+                paths: paths.into_iter().collect(),
+            });
         }
     }
 

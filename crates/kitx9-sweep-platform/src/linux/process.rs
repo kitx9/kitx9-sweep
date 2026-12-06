@@ -169,10 +169,10 @@ fn collect_proc_paths(proc_dir: &Path) -> Vec<PathBuf> {
 
     // Reading `/proc/<pid>/cwd` yields the kernel-reported path string
     // without traversing or opening the target directory.
-    if let Ok(cwd) = fs::read_link(proc_dir.join("cwd")) {
-        if let Some(path) = normalize_proc_target(cwd) {
-            unique.insert(path);
-        }
+    if let Ok(cwd) = fs::read_link(proc_dir.join("cwd"))
+        && let Some(path) = normalize_proc_target(cwd)
+    {
+        unique.insert(path);
     }
 
     if let Ok(fds) = fs::read_dir(proc_dir.join("fd")) {
@@ -180,10 +180,10 @@ fn collect_proc_paths(proc_dir: &Path) -> Vec<PathBuf> {
             let Ok(fd_entry) = fd_entry else {
                 continue;
             };
-            if let Ok(target) = fs::read_link(fd_entry.path()) {
-                if let Some(path) = normalize_proc_target(target) {
-                    unique.insert(path);
-                }
+            if let Ok(target) = fs::read_link(fd_entry.path())
+                && let Some(path) = normalize_proc_target(target)
+            {
+                unique.insert(path);
             }
         }
     }

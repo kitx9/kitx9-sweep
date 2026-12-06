@@ -23,7 +23,7 @@
 
 ## Quick start
 
-There are no release builds yet; build from source (Rust 1.85+, see [Build from source](#build-from-source)).
+There are no release builds yet; build from source (Rust 1.88+, see [Build from source](#build-from-source)).
 
 1. **Check the machine**: `kitx9-sweep doctor` reports permissions (Full Disk Access on macOS), local snapshots,
    the state directory and free space.
@@ -126,7 +126,7 @@ catalog is still being translated.
 
 ## Build from source
 
-Requires Rust 1.85 or later. [`just`](https://just.systems) is optional.
+Requires Rust 1.88 or later. [`just`](https://just.systems) is optional.
 
 ```sh
 cargo build --release -p kitx9-sweep-cli

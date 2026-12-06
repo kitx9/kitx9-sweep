@@ -710,10 +710,10 @@ impl ScreenView for ApproveScreen {
             }
             Err(e) => self.apply_error = Some(e.to_string()),
         }
-        if let Ok(view) = ctx.backend.plan_view(hash) {
-            if self.current.as_ref().map(|v| &v.plan.plan_hash) == Some(hash) {
-                self.current = Some(view);
-            }
+        if let Ok(view) = ctx.backend.plan_view(hash)
+            && self.current.as_ref().map(|v| &v.plan.plan_hash) == Some(hash)
+        {
+            self.current = Some(view);
         }
     }
 
