@@ -22,6 +22,8 @@ function makeRouter() {
     routes: [
       { path: '/plan', name: 'plan', component: PlanPage },
       { path: '/approve', name: 'approve', component: ApprovePage },
+      { path: '/scan', name: 'scan', component: { template: '<div />' } },
+      { path: '/runs', name: 'runs', component: { template: '<div />' } },
     ],
   });
 }
@@ -172,6 +174,7 @@ describe('PlanPage', () => {
     expect(text).toContain('Expired');
     expect(text).toContain('Applied');
     expect(text).toContain('in 23 h');
+    expect(text).toContain('1 h ago');
     expect(text).toContain('expired 2 h ago');
     expect(text).toContain('~12.0 KiB');
     expect(text).toContain('2 items');
@@ -189,7 +192,7 @@ describe('PlanPage', () => {
     const wrapper = mount(PlanPage, { global: { plugins: [router] } });
     await flushPromises();
 
-    const rows = wrapper.findAll('tbody tr');
+    const rows = wrapper.findAll('[data-testid="plan-item"]');
     expect(rows).toHaveLength(2);
     // Native command (not undoable) must come first even though it was second in plan.items.
     expect(rows[0]?.text()).toContain('~/.local/share/pnpm/store');
@@ -301,6 +304,10 @@ describe('PlanPage', () => {
     const emptyWrapper = mount(PlanPage, { global: { plugins: [router] } });
     await flushPromises();
     expect(emptyWrapper.text()).toContain('No saved plans yet.');
+    const scanBtn = emptyWrapper.findAll('button').find((b) => b.text() === 'Go to Scan');
+    await scanBtn?.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('scan');
 
     vi.mocked(listPlans).mockRejectedValue({
       schema: 'kitx9-sweep/error@3',
@@ -312,5 +319,38 @@ describe('PlanPage', () => {
     await flushPromises();
     expect(errWrapper.text()).toContain('Could not load saved plans');
     expect(errWrapper.text()).toContain('State directory unavailable (internal)');
+  });
+
+  it('dims expired plans and says a new plan is needed', async () => {
+    vi.mocked(listPlans).mockResolvedValue([expiredPlan]);
+    vi.mocked(getPlan).mockResolvedValue(expiredPlan);
+    const router = makeRouter();
+    await router.push('/plan');
+    await router.isReady();
+    const wrapper = mount(PlanPage, { global: { plugins: [router] } });
+    await flushPromises();
+    expect(wrapper.find('[role="status"]').text()).toContain('A new plan is needed');
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Review and approve')).toBe(false);
+    expect(wrapper.findAll('button').some((b) => b.text() === 'View in Runs')).toBe(false);
+  });
+
+  it('links applied plans to the runs page and collapses item groups', async () => {
+    const applied = { ...appliedPlan, items: expiredPlan.items };
+    vi.mocked(listPlans).mockResolvedValue([applied]);
+    vi.mocked(getPlan).mockResolvedValue(applied);
+    const router = makeRouter();
+    await router.push('/plan');
+    await router.isReady();
+    const wrapper = mount(PlanPage, { global: { plugins: [router] } });
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="plan-item"]')).toHaveLength(1);
+    await wrapper.find('button[aria-expanded]').trigger('click');
+    expect(wrapper.findAll('[data-testid="plan-item"]')).toHaveLength(0);
+
+    const link = wrapper.findAll('button').find((b) => b.text() === 'View in Runs');
+    await link?.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('runs');
   });
 });

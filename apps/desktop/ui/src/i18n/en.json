@@ -292,7 +292,15 @@
       "expiredHoursAgo": "expired {n} h ago",
       "expiredMinutesAgo": "expired {n} min ago",
       "expiredDaysAgo": "expired {n} d ago",
-      "expiredJustNow": "expired just now"
-    }
+      "expiredJustNow": "expired just now",
+      "createdJustNow": "just now",
+      "createdMinutesAgo": "{n} min ago",
+      "createdHoursAgo": "{n} h ago",
+      "createdDaysAgo": "{n} d ago"
+    },
+    "emptyTitle": "No saved plans",
+    "goToScan": "Go to Scan",
+    "viewRun": "View in Runs",
+    "expiredNotice": "This plan has expired and can no longer be approved. A new plan is needed: create one from Scan."
   }
 }

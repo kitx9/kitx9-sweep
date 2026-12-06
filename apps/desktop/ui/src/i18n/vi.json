@@ -292,7 +292,15 @@
       "expiredHoursAgo": "hết hạn {n} giờ trước",
       "expiredMinutesAgo": "hết hạn {n} phút trước",
       "expiredDaysAgo": "hết hạn {n} ngày trước",
-      "expiredJustNow": "vừa hết hạn"
-    }
+      "expiredJustNow": "vừa hết hạn",
+      "createdJustNow": "vừa xong",
+      "createdMinutesAgo": "{n} phút trước",
+      "createdHoursAgo": "{n} giờ trước",
+      "createdDaysAgo": "{n} ngày trước"
+    },
+    "emptyTitle": "Chưa có kế hoạch nào",
+    "goToScan": "Đi tới Quét",
+    "viewRun": "Xem trong Lịch sử",
+    "expiredNotice": "Kế hoạch này đã hết hạn và không thể duyệt nữa. Cần tạo kế hoạch mới từ trang Quét."
   }
 }
