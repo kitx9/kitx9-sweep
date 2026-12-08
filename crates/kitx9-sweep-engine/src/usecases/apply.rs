@@ -9,8 +9,8 @@ use std::path::Path;
 use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
-    ApplyReport, ApprovedBy, Item, Lang, PendingApproval, Plan, PlanAction, PlanHash, PlanItem,
-    PolicyHash, Run, RunEntry, RunId, RunOutcome, RunStatus, Timestamp,
+    ApplyReport, ApprovalMethod, ApprovedBy, Item, Lang, PendingApproval, Plan, PlanAction,
+    PlanHash, PlanItem, PolicyHash, Run, RunEntry, RunId, RunOutcome, RunStatus, Timestamp,
 };
 
 use crate::ports::{EntryKind, PortError, ToolInvocation};
@@ -34,8 +34,8 @@ pub enum ApplyOutcome {
 
 /// What let an apply go ahead.
 enum Authority {
-    /// A human approval record for this plan.
-    Human(ApprovedBy),
+    /// A human approval record for this plan, and how it was given.
+    Human(ApprovedBy, Option<ApprovalMethod>),
     /// The auto-approve policy with this hash covered the plan.
     Policy(PolicyHash),
 }
@@ -116,7 +116,10 @@ impl Engine {
         let mut freed_now = 0u64;
 
         match authority {
-            Authority::Human(by) => run.approved_by = Some(by),
+            Authority::Human(by, method) => {
+                run.approved_by = Some(by);
+                run.approval_method = method;
+            }
             Authority::Policy(policy_hash) => {
                 // Audit first: the record of the automatic approval comes
                 // before anything is touched.
@@ -124,6 +127,7 @@ impl Engine {
                     plan_hash: plan.plan_hash.clone(),
                     by: ApprovedBy::Policy,
                     policy_hash: Some(policy_hash.clone()),
+                    method: None,
                 })?;
                 // Like `approve`, keep the plan (it may come from a file) so
                 // `runs` and `agent status` can find it by hash.
@@ -187,7 +191,7 @@ impl Engine {
     /// `pending@1` error naming why the policy did not cover it.
     fn authority(&self, plan: &Plan, now: Timestamp) -> Result<Authority, EngineError> {
         if let Ok(approval) = self.require_approval(plan, now) {
-            return Ok(Authority::Human(approval.by));
+            return Ok(Authority::Human(approval.by, approval.method));
         }
         match self.policy_coverage_at(plan, now) {
             Ok(hash) => Ok(Authority::Policy(hash)),
@@ -469,6 +473,54 @@ mod tests {
     }
 
     use crate::ports::{Clock, FileSystem, StateStore};
+
+    #[test]
+    fn the_approval_method_reaches_the_run_and_the_audit_log() {
+        let (w, plan) = setup(&["/home/u/.cache/go-build"]);
+        struct Confirming;
+        impl crate::ports::Approver for Confirming {
+            fn request(
+                &self,
+                plan: &Plan,
+                now: Timestamp,
+            ) -> crate::ports::PortResult<crate::ports::ApprovalDecision> {
+                Ok(crate::ports::ApprovalDecision::Approved(
+                    Approval::new(
+                        plan.plan_hash.clone(),
+                        ApprovedBy::Gui,
+                        now,
+                        plan.expires_at,
+                    )
+                    .with_method(ApprovalMethod::GuiConfirm),
+                ))
+            }
+        }
+        let approval = w.engine.approve_plan(&plan, &Confirming).unwrap();
+        assert_eq!(approval.method, Some(ApprovalMethod::GuiConfirm));
+        assert_eq!(approval.by, ApprovedBy::Gui);
+
+        let report = w.engine.apply_plan(&plan).unwrap();
+        let run = w.state.load_run(&report.run_id).unwrap();
+        assert_eq!(run.approved_by, Some(ApprovedBy::Gui));
+        assert_eq!(run.approval_method, Some(ApprovalMethod::GuiConfirm));
+        assert!(!run.auto);
+        assert!(w.audit.records().iter().any(|r| r.event
+            == AuditEvent::PlanApproved {
+                plan_hash: plan.plan_hash.clone(),
+                by: ApprovedBy::Gui,
+                policy_hash: None,
+                method: Some(ApprovalMethod::GuiConfirm),
+            }));
+        let summary = &w.engine.list_runs().unwrap()[0];
+        assert_eq!(summary.approval_method, Some(ApprovalMethod::GuiConfirm));
+
+        // A typed-code approval carries no method.
+        let (w, plan) = setup(&["/home/u/.cache/go-build"]);
+        approve(&w, &plan);
+        let report = w.engine.apply_plan(&plan).unwrap();
+        let run = w.state.load_run(&report.run_id).unwrap();
+        assert_eq!(run.approval_method, None);
+    }
 
     #[test]
     fn unapproved_plan_is_pending_and_touches_nothing() {
@@ -867,7 +919,7 @@ mod tests {
                 .identity;
         assert_eq!(ticket.identity, Some(at_trash));
         assert!(ticket.is_in_trash());
-        assert_eq!(run.schema, "kitx9-sweep/run@4");
+        assert_eq!(run.schema, "kitx9-sweep/run@5");
     }
 
     #[test]

@@ -1,14 +1,15 @@
 <h1 align="center">kitx9-sweep</h1>
 
 <p align="center">
-  A disk cleaner for macOS, Windows and Linux that coding agents can drive, and only a human can approve.<br>
-  The agent scans and plans; you type a four-character code; every change goes to the trash and can be undone.
+  A disk cleaner for macOS, Windows and Linux.<br>
+  Scan your disk, see what takes space, move it to Trash and undo anytime — with a CLI and agent workflow built in.
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
-  <a href="#for-agents">For agents</a> ·
+  <a href="#history-and-undo">History and undo</a> ·
+  <a href="#for-developers-and-ai-agents">For developers and AI agents</a> ·
   <a href="#build-from-source">Build</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
   <a href="docs/threat-model.md">Threat model</a> ·
@@ -19,16 +20,16 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-home-dark.png">
-    <img alt="The kitx9-sweep desktop app on the Home page: the disk, one plan waiting for approval, trashed bytes pending, health checks and recent runs" src=".github/assets/desktop-home.png" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-results-map-dark.png">
+    <img alt="The kitx9-sweep desktop app showing scan results as a space map: ~15.5 GB found across Xcode, Node.js, Rust, Python and Logs, with a Details pane and Clean bar" src=".github/assets/desktop-results-map.png" width="800">
   </picture>
 </p>
 
 ## Quick start
 
-Download a build from [Releases](https://github.com/kitx9/kitx9-sweep/releases): the command line for macOS, Linux
-and Windows, and the desktop app for macOS, Windows and Linux arm64. The builds are not signed yet; the release notes
-say how to open them. Or build from source (Rust 1.88+, see [Build from source](#build-from-source)).
+Download a build from [Releases](https://github.com/kitx9/kitx9-sweep/releases): the desktop app for macOS, Windows and
+Linux arm64, and the command line for macOS, Linux and Windows. The builds are not signed yet; the release notes say
+how to open them. Or build from source (Rust 1.88+, see [Build from source](#build-from-source)).
 
 To install the command line in one step (the script checks the download against the release's `SHA256SUMS.txt`):
 
@@ -42,6 +43,8 @@ curl -fsSL https://raw.githubusercontent.com/kitx9/kitx9-sweep/main/scripts/get.
 irm https://raw.githubusercontent.com/kitx9/kitx9-sweep/main/scripts/get.ps1 | iex
 ```
 
+From the command line:
+
 1. **Check the machine**: `kitx9-sweep doctor` reports permissions (Full Disk Access on macOS), local snapshots,
    the state directory and free space.
 2. **Scan** (read-only): `kitx9-sweep scan` lists what can be cleaned, grouped by tool, with its risk and size.
@@ -54,57 +57,88 @@ irm https://raw.githubusercontent.com/kitx9/kitx9-sweep/main/scripts/get.ps1 | i
 
 ## How it works
 
-### Scan first, change nothing
+The desktop app walks through four steps: **Smart Scan**, **Scanning**, **Results** and **Cleaned**.
+
+### 1. Start with Smart Scan
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-scan-dark.png">
-    <img alt="The desktop app on the Scan page: cleanable items grouped by tool, with risk badges, estimated sizes and the reason for each" src=".github/assets/desktop-scan.png" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-smart-scan-dark.png">
+    <img alt="The desktop app on the Smart Scan page: overview of caches, build files and logs, free disk space in the corner and a round Scan button" src=".github/assets/desktop-smart-scan.png" width="800">
   </picture>
 </p>
 
-A scan only reads. Every item says why it is there and what it costs you to lose it, and sizes that are estimates
-carry a `~`.
+Smart Scan checks caches, temporary build files and old logs without touching anything on your disk.
 
-### Plan, then a human approves
+### 2. Watch the scan run
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-plan-dark.png">
-    <img alt="The desktop app on the Plan page: each item with its reason and cost, and the plan hash" src=".github/assets/desktop-plan.png" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-scanning-dark.png">
+    <img alt="The desktop app mid-scan: progress ring at 66 percent with ~10.5 GB found and a live list of checked locations" src=".github/assets/desktop-scanning.png" width="800">
   </picture>
 </p>
 
-A plan is a fixed list of paths, hashed with BLAKE3. Approval binds to that hash: change one item and the old
-approval no longer applies. Approving needs a terminal and the code typed by hand.
+A scan is read-only. You see each location as it is checked and an estimate (`~`) of what was found so far, and you
+can stop it at any time.
 
-Typing a code for every cache cleanup gets old, so a human can turn on **auto-approve** once
-(`kitx9-sweep policy auto on`, which asks for the policy's own code). From then on, plans of regenerable and
-re-download items run without a code; user data, native cleanup commands, a size limit and an expiry stay under
-the human's control (`--allow-user-data`, `--allow-native-commands`, `--max-size 20G`, `--expires 30d`), and every
-automatic run is recorded as approved by `policy`. `policy auto off` turns it off without a code.
+### 3. Review results as a Map or List
+
+The **Map** view (shown at the top) sizes each group by the space it uses; click any block to inspect its paths and
+what removing it means, or double-click a group to look inside. Switch to **List** to see every item grouped by tool:
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-approve-dark.png">
-    <img alt="The desktop app on the Approve page: the plan is waiting for approval and the confirmation code must be typed by hand" src=".github/assets/desktop-approve.png" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-results-list-dark.png">
+    <img alt="The desktop app on the Results page in List view: items grouped by Xcode, Node.js, Rust, Python and Logs, with Xcode archives unticked as Check first and pnpm package store locked for Terminal" src=".github/assets/desktop-results-list.png" width="800">
   </picture>
 </p>
 
-### Trash first, undo always
+Safe caches and build files start ticked. Items that may be worth keeping (such as Xcode archives) start unticked and
+are marked **Check first**. Items cleaned by a tool's own Terminal command cannot be undone, so they stay locked out
+of one-click cleans.
 
-`apply` moves items to the OS trash (Finder Trash, the Windows Recycle Bin, the freedesktop trash) and writes the
-audit log before each move. Trashed bytes are reported as *pending*, not freed, until `purge`.
+### 4. Confirm, move to Trash, undo anytime
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-runs-dark.png">
-    <img alt="The desktop app on the Runs page: a finished run with the result of each item, and Undo available" src=".github/assets/desktop-runs.png" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-clean-confirm-dark.png">
+    <img alt="The Clean confirmation sheet in the desktop app: Move ~14.4 GB (9 items) to Trash, with a Check first warning and checkbox for Xcode archives" src=".github/assets/desktop-clean-confirm.png" width="800">
   </picture>
 </p>
+
+Pressing **Clean** opens a confirmation sheet; if you ticked any **Check first** item, you confirm that you looked at
+it before Clean is enabled. Confirming in the app counts as your approval for the items you picked there
+([ADR 0011](docs/adr/0011-in-app-confirmation.md)).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-cleaned-dark.png">
+    <img alt="The desktop app on the Cleaned page: ~12.6 GB moved to Trash, free space before and after emptying Trash, and Undo and Empty Trash buttons" src=".github/assets/desktop-cleaned.png" width="800">
+  </picture>
+</p>
+
+Everything moves to the OS Trash (Finder Trash, the Windows Recycle Bin or the freedesktop trash) with an audit log
+written before each move. Trashed bytes stay reported as *moved to Trash* — never freed — until you empty the Trash,
+and **Undo** puts every file back where it was.
+
+## History and undo
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-history-dark.png">
+    <img alt="The desktop app on the History page: three past cleans showing sizes moved to Trash, how each was approved, what is still in Trash, Undo buttons and an Empty Trash button" src=".github/assets/desktop-history.png" width="800">
+  </picture>
+</p>
+
+**History** lists past cleans, how each was approved (in the app, by auto-approve, or by an agent with a typed code),
+and how much is still sitting in Trash. You can undo any clean whose files are still in Trash, or empty what
+kitx9-sweep trashed once you are sure.
 
 ### Honest numbers, hard limits
 
+- **Estimates keep `~`**: sizes from a scan are estimates and carry a `~`; trashed bytes are *pending in Trash* until
+  emptied or purged.
 - **Reclaimable** counts a hardlinked file only when every link to it is in the plan. Container tools report their
   own figure (`podman system df`, `docker system df`), or 0 marked as an estimate.
 - **Risk levels**: `regenerable` (rebuilt on next use), `redownload` (fetched again), `user_data` (never selected
@@ -114,7 +148,32 @@ audit log before each move. Trashed bytes are reported as *pending*, not freed, 
 - **Age limits**: logs and crash reports are only picked after `min_age_days`.
 - Symlinks, junctions and reparse points are never followed.
 
-## For agents
+<a id="for-agents"></a>
+
+## For developers and AI agents
+
+Open **Settings > Advanced** in the desktop app to reach the developer and agent views (**Scan**, **Plan**,
+**Approve**, **Runs**, **Doctor**) and the **Auto-approve** policy:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-settings-advanced-dark.png">
+    <img alt="The desktop app on Settings with Advanced expanded: links to Scan, Plan, Approve, Runs and Doctor, and the Auto-approve policy controls" src=".github/assets/desktop-settings-advanced.png" width="800">
+  </picture>
+</p>
+
+Pressing Clean after the in-app confirmation approves only a plan you built in the desktop app
+([ADR 0011](docs/adr/0011-in-app-confirmation.md)). Any plan made outside that flow — by the CLI, `kitx9-sweep agent`,
+or the MCP server — is a fixed list of paths hashed with BLAKE3 and still requires a human to type its four-character
+confirmation code in a terminal or the app's Approve view ([ADR 0003](docs/adr/0003-approval-model.md)), unless covered
+by an auto-approve policy you turned on ([ADR 0010](docs/adr/0010-auto-approve-policy.md)).
+
+Typing a code for every cache cleanup gets old, so a human can turn on **auto-approve** once
+(`kitx9-sweep policy auto on`, or in **Settings > Advanced**, which asks for the policy's own code). From then on,
+plans of regenerable and re-download items run without a code; user data, native cleanup commands, a size limit and an
+expiry stay under the human's control (`--allow-user-data`, `--allow-native-commands`, `--max-size 20G`,
+`--expires 30d`), and every automatic run is recorded as approved by `policy`. `policy auto off` turns it off without
+a code.
 
 `kitx9-sweep agent …` always speaks JSON and has no way to approve, nor to turn on or change auto-approve
 (`agent policy` only reads it). When auto-approve is on and covers the plan, `agent apply` just runs it. Otherwise,
@@ -134,7 +193,7 @@ in `policy_gaps`, why auto-approve did not cover it (`policy_off`, `user_data_it
 | 75 | Waiting for human approval |
 | 77 | A permission is missing (see `doctor`) |
 
-JSON output is versioned (`kitx9-sweep/scan@1`, `kitx9-sweep/item@1`…) with schemas in
+JSON output is versioned (`kitx9-sweep/scan@5`, `kitx9-sweep/item@5`…) with schemas in
 [docs/reference/schemas](docs/reference/schemas) and the command list in [docs/reference/cli.json](docs/reference/cli.json).
 Field names and codes stay in English whatever the language; text fields follow `--lang`.
 
@@ -160,8 +219,9 @@ command instead of deleting files, and marks the item as not undoable.
 
 Early development (0.0.1). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
 `runs`, `undo`, `purge`, `doctor`, `policy show|auto on|auto off`, `tui` (Scan, Plan, Approve and Runs screens),
-`agent scan|plan|apply|status|policy`, and the desktop app (`apps/desktop/`, with Home, Scan, Plan, Approve, Runs and
-Doctor views and a tray icon). Not yet: the MCP server and `emergency`; these print a `not_implemented` JSON error.
+`agent scan|plan|apply|status|policy`, and the desktop app (`apps/desktop/`, with Smart Scan, Scanning, Results Map and
+List, Cleaned, History, Settings > Advanced with Scan, Plan, Approve, Runs, Doctor and auto-approve, plus a tray icon).
+Not yet: the MCP server and `emergency`; these print a `not_implemented` JSON error.
 
 The interface speaks English and Vietnamese (`--lang en|vi`, or `KITX9_SWEEP_LANG`; default English). The Vietnamese
 catalog is still being translated.
@@ -178,8 +238,9 @@ cargo build --release -p kitx9-sweep-cli
 ### Desktop app
 
 The desktop app (`apps/desktop/`) is outside the Cargo workspace and requires Node.js 24 (see `apps/desktop/.nvmrc`),
-`pnpm`, and Tauri v2 OS prerequisites. Its Doctor page runs the same checks as `kitx9-sweep doctor`: permissions, local
-snapshots, the state directory and free space. See [apps/desktop/README.md](apps/desktop/README.md) for details.
+`pnpm`, and Tauri v2 OS prerequisites. Its Doctor page (under **Settings > Advanced**) runs the same checks as
+`kitx9-sweep doctor`: permissions, local snapshots, the state directory and free space. See
+[apps/desktop/README.md](apps/desktop/README.md) for details.
 
 <p align="center">
   <picture>
@@ -210,13 +271,13 @@ Actions workflow runs only when started by hand.
 
 - [Architecture](docs/architecture.md): crates, ports and adapters, one binary and no daemon
 - [Threat model](docs/threat-model.md): what approval protects against, and what it does not
-- [ADRs](docs/adr/): layering, single binary, approval model and exit code 75, trash first and purge, i18n
+- [ADRs](docs/adr/): layering, single binary, approval model and exit code 75, trash first and purge, i18n, in-app confirmation
 - [Development guide](docs/development/index.md): layout, building, testing, conventions, releasing
 - [Specs](docs/specs/): planned work (MCP server, Claude Code plugin, TUI, desktop app, releases)
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and
   [TRADEMARKS.md](TRADEMARKS.md)
 
-The desktop screenshots are the real Vue UI in headless Chromium, fed with the JSON the release CLI prints for a demo home directory with sample caches (`just screenshots-desktop`). The terminal image under [For agents](#for-agents) is the real command output (`just screenshots`).
+The desktop screenshots are the real Vue UI in headless Chromium, fed with fixed demo data (`just screenshots-desktop`). The terminal image under [For developers and AI agents](#for-developers-and-ai-agents) is the real command output (`just screenshots`).
 
 ## License
 

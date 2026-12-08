@@ -2,7 +2,8 @@
 import { ChevronRight } from 'lucide-vue-next';
 import type { DesktopPlanView } from '../../api/plans';
 import { formatRelativeExpiry, shortHash } from '../../format';
-import { formatBytes, t, tp } from '../../i18n';
+import { t, tp } from '../../i18n';
+import { formatEstimate } from '../../format';
 
 defineProps<{ plans: DesktopPlanView[] }>();
 const emit = defineEmits<{ pick: [plan: DesktopPlanView] }>();
@@ -21,7 +22,7 @@ const emit = defineEmits<{ pick: [plan: DesktopPlanView] }>();
           <span class="font-mono text-body text-text">{{ shortHash(p.plan_hash) }}</span>
           <span class="text-caption text-muted tabular-nums">
             {{ tp('approve.itemCount', p.totals.items) }} ·
-            {{ p.totals.estimate ? '~' : '' }}{{ formatBytes(p.totals.bytes_reclaimable) }}
+            {{ formatEstimate(p.totals.bytes_reclaimable, p.totals.estimate) }}
           </span>
         </span>
         <span class="flex items-center gap-2 text-caption text-muted">

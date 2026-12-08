@@ -3,7 +3,8 @@ import { X } from 'lucide-vue-next';
 import { onMounted, onUnmounted } from 'vue';
 import type { RunDetail } from '../../api/runs';
 import { formatPath, formatTime } from '../../format';
-import { formatBytes, t } from '../../i18n';
+import { t } from '../../i18n';
+import { formatSize } from '../../format';
 import Button from '../ui/Button.vue';
 import EntryStateBadge from './EntryStateBadge.vue';
 import RunStatusBadge from './RunStatusBadge.vue';
@@ -66,11 +67,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
       <dl class="grid grid-cols-2 gap-3 rounded-control bg-surface-2 p-3 text-caption tabular-nums">
         <div>
           <dt class="text-muted">{{ t('runs.detail.pendingTrash') }}</dt>
-          <dd class="mt-0.5 text-body font-medium text-pending">{{ formatBytes(detail.pending_trash) }}</dd>
+          <dd class="mt-0.5 text-body font-medium text-pending">{{ formatSize(detail.pending_trash) }}</dd>
         </div>
         <div>
           <dt class="text-muted">{{ t('runs.detail.freed') }}</dt>
-          <dd class="mt-0.5 text-body font-medium text-text">{{ formatBytes(detail.freed) }}</dd>
+          <dd class="mt-0.5 text-body font-medium text-text">{{ formatSize(detail.freed) }}</dd>
         </div>
         <div>
           <dt class="text-muted">{{ t('runs.detail.status') }}</dt>

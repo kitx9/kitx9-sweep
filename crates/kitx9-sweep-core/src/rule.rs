@@ -34,6 +34,17 @@ impl RuleId {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Message key of the short end-user title, `rule.<id>.title`.
+    pub fn title_key(&self) -> String {
+        format!("rule.{}.title", self.0)
+    }
+
+    /// Message key of the one-line consequence of cleaning it,
+    /// `rule.<id>.consequence`.
+    pub fn consequence_key(&self) -> String {
+        format!("rule.{}.consequence", self.0)
+    }
 }
 
 impl TryFrom<String> for RuleId {

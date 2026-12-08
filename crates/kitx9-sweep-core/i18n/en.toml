@@ -343,6 +343,36 @@ downloads = "Downloads"
 large_old = "Large and old files"
 other = "Other"
 
+
+[category_note]
+xcode = "Build files and device support; Xcode recreates most of them."
+node = "Package downloads; installed again when a project needs them."
+rust = "Downloads for Rust projects; fetched again when you build."
+go = "Go build files and downloads; rebuilt or fetched when you build."
+python = "Package downloads; fetched again when you install."
+java = "Build tool downloads; fetched again when you build."
+package_manager = "Package downloads; fetched again when needed."
+containers = "Unused container data; removed for good."
+simulators = "Simulator caches and unused simulators."
+browser = "Web caches and test browsers; logins are kept."
+app_cache = "App caches; apps rebuild them when needed."
+system_cache = "System caches; rebuilt automatically."
+logs = "Old logs and crash reports; only needed for troubleshooting."
+temp = "Old temporary files; apps recreate what they need."
+project_build = "Build output in your projects; rebuilds the next time you build."
+downloads = "Files you downloaded; check them before cleaning."
+large_old = "Large files you have not opened in a while; check them before cleaning."
+other = "Other items; see each one for details."
+
+[clean]
+check_first = "Some items need a look first: {items}. Confirm that you checked them, then press Clean again."
+nothing_to_trash = "None of the selected items can be moved to Trash from here: {items}."
+skipped_native = "Cleaned only by its own tool, which cannot be undone. Use Settings > Advanced to clean it."
+skipped_failed = "Could not be moved to Trash ({code})."
+
+[scan.progress]
+finishing = "Finishing up"
+
 [plan_status]
 pending = "Pending approval"
 approved = "Approved"
@@ -356,194 +386,290 @@ failed = "Failed"
 undone = "Undone"
 
 [rule.xcode.derived-data]
+title = "Xcode build files"
+consequence = "Rebuilds automatically the next time you build."
 reason = "Xcode build products and indexes; Xcode rebuilds them."
 cost = "The next Xcode build of each project starts from scratch."
 
 [rule.xcode.archives]
+title = "Old Xcode archives"
+consequence = "Past app builds; gone for good once Trash is emptied."
 reason = "Signed Xcode archive bundles (.xcarchive) from past releases."
 cost = "Archived builds and debug symbols (dSYMs) are moved to trash; rebuild from source if needed."
 
 [rule.xcode.device-support]
+title = "iPhone and device support files"
+consequence = "Downloads again the next time you connect a device."
 reason = "Symbol caches extracted for connected iOS, watchOS, tvOS, and visionOS devices."
 cost = "Xcode re-extracts or downloads device symbols the next time a device connects."
 
 [rule.simulators.xcode-unavailable]
+title = "Unused simulators"
+consequence = "Removed for good; cannot be undone."
 reason = "Simulator devices whose runtime is no longer installed; removed via xcrun simctl."
 cost = "Unavailable simulator device state and data are permanently deleted."
 
 [rule.simulators.caches]
+title = "Simulator caches"
+consequence = "Rebuilds the next time a simulator starts."
 reason = "CoreSimulator shared caches; Simulator rebuilds them on demand."
 cost = "The next simulator boot for each runtime takes longer while caches rebuild."
 
 [rule.package-manager.homebrew]
+title = "Homebrew downloads"
+consequence = "Downloads again if you reinstall a package."
 reason = "Downloaded Homebrew formula and cask archives cleaned via brew cleanup."
 cost = "Outdated downloads and old formula versions are deleted and must be redownloaded if reinstalled."
 
 [rule.package-manager.cocoapods]
+title = "CocoaPods downloads"
+consequence = "Downloads again the next time you install packages."
 reason = "CocoaPods downloaded pod archive and spec cache."
 cost = "The next pod install downloads cached pods again."
 
 [rule.package-manager.swiftpm]
+title = "Swift package downloads"
+consequence = "Downloads again the next time you build."
 reason = "Swift Package Manager repository and manifest download cache."
 cost = "The next swift build or package resolve downloads dependencies again."
 
 [rule.package-manager.nuget]
+title = "NuGet package downloads"
+consequence = "Downloads again the next time you install packages."
 reason = ".NET NuGet global package cache and HTTP metadata caches."
 cost = "The next dotnet restore downloads NuGet packages again."
 
 [rule.node.npm-cache]
+title = "npm downloads"
+consequence = "Downloads again the next time you install packages."
 reason = "npm content-addressable package download and npx cache."
 cost = "The next npm install or npx run downloads packages again."
 
 [rule.node.pnpm-store]
+title = "pnpm package store"
+consequence = "Downloads again the next time you install packages."
 reason = "pnpm content-addressable package store."
 cost = "The next pnpm install downloads packages again."
 
 [rule.node.yarn-cache]
+title = "Yarn downloads"
+consequence = "Downloads again the next time you install packages."
 reason = "Yarn downloaded package cache."
 cost = "The next yarn install downloads packages again."
 
 [rule.node.bun-cache]
+title = "Bun downloads"
+consequence = "Downloads again the next time you install packages."
 reason = "Bun package install cache."
 cost = "The next bun install downloads packages again."
 
 [rule.python.pip-cache]
+title = "pip downloads"
+consequence = "Downloads again the next time you install packages."
 reason = "pip wheel and HTTP package download cache."
 cost = "The next pip install downloads and builds uncached wheels again."
 
 [rule.python.uv-cache]
+title = "uv downloads"
+consequence = "Downloads again the next time you install packages."
 reason = "uv package and wheel cache."
 cost = "The next uv install or sync downloads packages again."
 
 [rule.python.poetry-cache]
+title = "Poetry downloads"
+consequence = "Downloads again the next time you install packages."
 reason = "Poetry HTTP and package artifact cache."
 cost = "The next poetry install downloads package artifacts again."
 
 [rule.go.build-cache]
+title = "Go build files"
+consequence = "Rebuilds automatically the next time you build."
 reason = "Go build cache; go rebuilds it on demand."
 cost = "The next go build recompiles every package."
 
 [rule.go.mod-cache]
+title = "Go module downloads"
+consequence = "Downloads again the next time you build."
 reason = "Go module download cache cleaned via go clean -modcache."
 cost = "The next go build or go mod download fetches Go modules again."
 
 [rule.rust.cargo-registry]
+title = "Rust crate downloads"
+consequence = "Downloads again the next time you build."
 reason = "Cargo downloaded crate archives and unpacked registry sources."
 cost = "The next cargo build downloads crates from the registry again."
 
 [rule.rust.cargo-git]
+title = "Rust Git dependencies"
+consequence = "Downloads again the next time you build."
 reason = "Cargo cloned Git dependency repositories and checkouts."
 cost = "The next cargo build clones Git dependencies again."
 
 [rule.java.gradle-cache]
+title = "Gradle downloads"
+consequence = "Downloads again the next time you build."
 reason = "Gradle dependency caches and downloaded wrapper distributions."
 cost = "The next Gradle build downloads dependencies and wrapper distributions again."
 
 [rule.java.maven-repository]
+title = "Maven downloads"
+consequence = "Downloads again the next time you build."
 reason = "Maven local repository cache of downloaded artifacts."
 cost = "The next Maven build downloads dependencies again."
 
 [rule.containers.docker-system]
+title = "Unused Docker data"
+consequence = "Removed for good; images download again when needed."
 reason = "Stopped Docker containers, dangling images, unused networks, and build cache."
 cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Docker Desktop or WSL virtual disk images still need compaction to shrink on the host."
 
 [rule.containers.podman-system]
+title = "Unused Podman data"
+consequence = "Removed for good; images download again when needed."
 reason = "Stopped Podman containers, dangling images, unused networks, and build cache."
 cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Podman machine disk images still need compaction to shrink on the host."
 
 [rule.browser.playwright]
+title = "Playwright test browsers"
+consequence = "Downloads again the next time you install them."
 reason = "Downloaded browser binaries managed by Playwright."
 cost = "The next playwright install downloads browser binaries again."
 
 [rule.browser.puppeteer]
+title = "Puppeteer test browsers"
+consequence = "Downloads again the next time you install them."
 reason = "Downloaded browser binaries managed by Puppeteer."
 cost = "The next puppeteer browsers install downloads browser binaries again."
 
 [rule.browser.chrome-cache]
+title = "Chrome cache"
+consequence = "Websites load a little slower at first; logins are kept."
 reason = "Google Chrome web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
 cost = "Chrome fetches cached web assets and recompiles script caches on next visit."
 
 [rule.browser.edge-cache]
+title = "Edge cache"
+consequence = "Websites load a little slower at first; logins are kept."
 reason = "Microsoft Edge web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
 cost = "Edge fetches cached web assets and recompiles script caches on next visit."
 
 [rule.browser.brave-cache]
+title = "Brave cache"
+consequence = "Websites load a little slower at first; logins are kept."
 reason = "Brave web, code, and GPU cache directories; profiles, cookies, and logins are untouched."
 cost = "Brave fetches cached web assets and recompiles script caches on next visit."
 
 [rule.browser.firefox-cache]
+title = "Firefox cache"
+consequence = "Websites load a little slower at first; logins are kept."
 reason = "Firefox disk and startup cache directories; profiles, cookies, and logins are untouched."
 cost = "Firefox fetches cached web assets and rebuilds startup caches on next launch."
 
 [rule.browser.safari-cache]
+title = "Safari cache"
+consequence = "Websites load a little slower at first; logins are kept."
 reason = "Safari WebKit cache directories; bookmarks, history, cookies, and logins are untouched."
 cost = "Safari fetches cached web assets again on next visit."
 
 [rule.app-cache.vscode]
+title = "VS Code cache"
+consequence = "Rebuilds the next time you open the app."
 reason = "Visual Studio Code cache, cached extension packages, and GPU cache directories."
 cost = "VS Code rebuilds code caches and reloads cached assets on next launch."
 
 [rule.app-cache.cursor]
+title = "Cursor cache"
+consequence = "Rebuilds the next time you open the app."
 reason = "Cursor cache, cached extension packages, and GPU cache directories."
 cost = "Cursor rebuilds code caches and reloads cached assets on next launch."
 
 [rule.app-cache.jetbrains]
+title = "JetBrains IDE caches"
+consequence = "Projects are indexed again the next time you open them."
 reason = "JetBrains IDE caches and indexes."
 cost = "JetBrains IDEs re-index projects on next open."
 
 [rule.app-cache.slack]
+title = "Slack cache"
+consequence = "Rebuilds the next time you open the app."
 reason = "Slack Electron web, code, and GPU cache directories."
 cost = "Slack re-downloads cached media and rebuilds script caches on next launch."
 
 [rule.app-cache.discord]
+title = "Discord cache"
+consequence = "Rebuilds the next time you open the app."
 reason = "Discord Electron web, code, and GPU cache directories."
 cost = "Discord re-downloads cached media and rebuilds script caches on next launch."
 
 [rule.app-cache.teams]
+title = "Teams cache"
+consequence = "Rebuilds the next time you open the app."
 reason = "Microsoft Teams web, code, and GPU cache directories."
 cost = "Teams re-downloads cached assets and rebuilds script caches on next launch."
 
 [rule.app-cache.user-apps]
+title = "App caches"
+consequence = "Apps rebuild them when needed."
 reason = "Per-application regenerable cache directory."
 cost = "The owning application regenerates its cache when needed."
 
 [rule.system-cache.thumbnails]
+title = "Thumbnail cache"
+consequence = "Thumbnails are redrawn as you browse folders."
 reason = "Desktop thumbnail and icon cache files."
 cost = "The file manager regenerates thumbnails as folders are viewed."
 
 [rule.system-cache.shader-cache]
+title = "Graphics shader cache"
+consequence = "Rebuilds the next time apps run."
 reason = "User-level GPU shader cache files."
 cost = "Applications recompile graphics shaders on next run."
 
 [rule.system-cache.fontconfig]
+title = "Font cache"
+consequence = "Rebuilds the next time apps start."
 reason = "User-level font configuration cache."
 cost = "Applications rebuild the font cache on next launch."
 
 [rule.logs.vscode]
+title = "VS Code logs"
+consequence = "Old logs are only needed for troubleshooting."
 reason = "Visual Studio Code diagnostic log files."
 cost = "Past VS Code session logs will no longer be available for troubleshooting."
 
 [rule.logs.cursor]
+title = "Cursor logs"
+consequence = "Old logs are only needed for troubleshooting."
 reason = "Cursor diagnostic log files."
 cost = "Past Cursor session logs will no longer be available for troubleshooting."
 
 [rule.logs.jetbrains]
+title = "JetBrains IDE logs"
+consequence = "Old logs are only needed for troubleshooting."
 reason = "JetBrains IDE diagnostic log files."
 cost = "Past JetBrains IDE session logs will no longer be available for troubleshooting."
 
 [rule.logs.user-apps]
+title = "App logs"
+consequence = "Old logs are only needed for troubleshooting."
 reason = "Per-application diagnostic log files."
 cost = "Past application logs will no longer be available for troubleshooting."
 
 [rule.logs.crash-reports]
+title = "Crash reports"
+consequence = "Old reports are only needed for troubleshooting."
 reason = "User-level application crash reports and dump files."
 cost = "Past crash reports will no longer be available for debugging."
 
 [rule.temp.windows-user-temp]
+title = "Old temporary files"
+consequence = "Apps recreate the files they need."
 reason = "Windows user temporary files (%TEMP%) older than 7 days."
 cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
 
 [rule.temp.windows-local-temp]
+title = "Old app temporary files"
+consequence = "Apps recreate the files they need."
 reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."
 cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
 

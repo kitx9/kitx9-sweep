@@ -254,7 +254,7 @@ pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
 pub fn open_approve_page<R: Runtime>(app: &AppHandle<R>, hash: Option<String>) {
     show_main_window(app);
     let payload = NavigatePayload {
-        route: "/approve",
+        route: "/advanced/approve",
         hash,
     };
     if let Some(window) = app.get_webview_window("main") {
@@ -421,6 +421,7 @@ mod tests {
             finished_at: Some(Timestamp(1_700_000_005_000)),
             plan_hash: PlanHash("a".repeat(64)),
             approved_by: Some(ApprovedBy::Gui),
+            approval_method: None,
             items: 3,
             freed,
             pending_trash,

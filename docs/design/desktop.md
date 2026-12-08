@@ -1,16 +1,16 @@
 # Desktop design system
 
-The desktop app (`apps/desktop/ui`) should feel like a calm, precise tool that a careful developer trusts, and like a
-native app on the system it runs on: quiet chrome, the system font, the system accent where the OS gives one, short
+The desktop app (`apps/desktop/ui`) is for people who are not developers: scan, look, clean, undo. It should feel
+like a calm, precise tool they can trust, and like a native app on the system it runs on: quiet chrome, the system font, the system accent where the OS gives one, short
 eased motion. These rules apply to every page and component. When a page needs something this document does not cover, add it here in
 the same change.
 
 ## Principles
 
-* **Calm.** Neutral surfaces, one accent, generous whitespace. No gradients, glows, ring gauges or coloured icon
-  tiles. No marketing words and no fake urgency.
+* **Calm.** Neutral surfaces, one accent, generous whitespace. No gradients, glows, coloured icon tiles or pulse on
+  buttons. Two gauges carry data and stay: the progress ring and the treemap. No marketing words and no fake urgency.
 * **Honest.** Never show a number the engine did not give. Sizes from a scan are estimates and keep their `~`.
-  Trashed bytes are "pending in trash", never "freed". When a value is unknown, say so (for example "Disk access not
+  Trashed bytes are "moved to Trash" or "pending in Trash", never "freed". When a value is unknown, say so (for example "Disk access not
   checked") rather than guessing.
 * **Colour carries meaning, never alone.** Every coloured state also has text (a badge label, a legend entry, an
   `aria-label`).
@@ -84,6 +84,8 @@ CSS. Pages use the token utilities only.
 | `risk-regenerable`, `risk-redownload`, `risk-user-data`, `risk-protected` (+ `-soft`) | Risk badges: muted green, steel blue, plum and grey. Never amber or red. |
 | `fill-muted`, `fill-free` | SegmentedBar: space in use that the app does not touch; free space. |
 | `chart-1` … `chart-5` | SegmentedBar series for a breakdown by category, in order. |
+| `green`, `orange`, `pink`, `purple`, `teal`, `gray` (+ `-fg`) | Data colours for treemap blocks: the macOS system colours, light and dark. Blue is `accent` (text on it: `accent-fg`). `-fg` is the text on a block: dark on orange and teal, white on the others. |
+| `--kx-map-blue` … `--kx-map-gray` (+ `-fg`) | The Results map blocks (`Treemap.vue`). Plain CSS variables, not utilities: aliases of the data colours above, with `--kx-map-blue` the accent, so the user's accent colour wins. |
 | `scrim` | Backdrop behind a modal dialog. |
 
 Every text token passes WCAG AA (4.5:1) on `bg`, `surface` and `surface-2`, and every `*-soft` pair passes on its
@@ -93,6 +95,12 @@ The accent is the same value for text and for the primary fill within a theme (`
 Dark mode inverts the primary button: light teal fill with dark `accent-fg` text. With the macOS system accent,
 `accent-fg` is white in both themes and `accent-soft`, `accent-strong`, `accent-line`, `focus` and `sidebar-active`
 are mixed from it; their contrast then follows the colour the user picked, as in every native app.
+
+The consumer UI design (`docs/design/consumer-ui/tokens.css`) uses these tokens under other names: `--bg` is `bg`,
+`--side` `sidebar`, `--bar` `toolbar`, `--card` `surface`, `--line` `line`, `--fill` `surface-2` (`sidebar-hover` on a
+sidebar row), `--sel` `sidebar-active` in the sidebar and `surface-3` in the page, `--label` `text`, `--label2` `muted`
+and `--blue` `accent`. Where the design's grey is a little lighter or darker than the token, the token wins: its text
+still passes AA.
 
 ### Type
 
@@ -107,7 +115,7 @@ times line up without extra classes.
 | `text-figure` | 22 / 28 px | The value in a `StatTile`. |
 | `text-section` | 15 / 20 px | The toolbar title (the page's `h1`), sheet titles, empty-state titles. |
 | `text-body` | 13 / 18 px | Body text, buttons, sidebar rows, grouped-box headings (the default). |
-| `text-caption` | 11 / 14 px | Labels, legends, badges, table headers, sidebar section headers. |
+| `text-caption` | 11 / 14 px | Labels, legends, badges, table headers. |
 
 The stock `text-xs`, `text-sm` and `text-base` map onto the same scale (11, 13, 15 px). Weights: 600 for titles and
 figures, 500 for labels and buttons, 400 otherwise.
@@ -126,8 +134,10 @@ figures, 500 for labels and buttons, 400 otherwise.
 
 Short and eased (`ease-native`, `ease-native-out`), 150 to 220 ms: a new page fades in and rises 4 px (180 ms; the old
 one leaves at once), sheets open in 200 to 220 ms, the inspector slides in from the right (200 ms), collapsing groups
-fade (160 ms), hover and selection colours change in 150 ms. `prefers-reduced-motion: reduce` turns every transition
-and animation into an instant change.
+fade (160 ms), hover and selection colours change in 150 ms. A block of content rises into place with the `kx-rise`
+class (12 px, 200 ms); a stagger sets `animation-delay` inline. Only data drawing in may take longer: the progress
+ring fills from empty up to its own `stroke-dasharray` with the `kx-draw` class (1.6 s). `prefers-reduced-motion:
+reduce` turns every transition and animation into an instant change.
 
 ## Theme
 
@@ -142,12 +152,18 @@ variant follows `data-theme`, but with tokens a page should almost never need it
 ## Shell
 
 * **Sidebar** (`components/shell/AppSidebar.vue`, 220 px): a source list. A toolbar-high strip on top (the traffic
-  lights on macOS; the app name elsewhere), then grouped navigation defined in `components/shell/nav.ts`: Overview
-  (Home), Clean (Scan, Plan, Approve), History (Runs), System (Doctor, Settings). Section headers are 11 px, semibold, `subtle`;
-  rows are 28 px high with 13 px text and a 16 px line icon in the accent; the current row has a rounded
-  `sidebar-active` pill, hover a `sidebar-hover` fill. Approve shows a small amber count of plans with status `pending`, read from `list_plans` by
-  `usePendingApprovals`; when the count is zero or unknown there is no badge. The footer holds the permission dot
-  (`useHealth`: ok, missing or not checked; it says "not checked" until the doctor reports) and the EN/VI switch.
+  lights on macOS; the app name elsewhere), then three pages defined in `components/shell/nav.ts`: Smart Scan (`/`),
+  History (`/history`) and Settings (`/settings`), the last one at the bottom, above the footer. Smart Scan stays
+  current on its steps, `/scanning` and `/results`; Cleaned (`/cleaned`) is the newest entry of History. Rows are 28 px
+  high with 13 px text and a 16 px line icon in the accent; the current row has a rounded `sidebar-active` pill, hover
+  a `sidebar-hover` fill. The footer holds the permission dot (`useHealth`: ok, missing or not checked; it says "not
+  checked" until the doctor reports) and the EN/VI switch.
+* **Pages** (`router.ts`): the consumer flow is `/` (Smart Scan), `/scanning`, `/results` and `/cleaned`, then
+  `/history` and `/settings`. The developer and agent pages live under `/advanced/` (`scan`, `plan`, `approve`, `runs`,
+  `doctor`) and are linked from Settings > Advanced (`ADVANCED_ITEMS` in `nav.ts`): a disclosure that is closed by
+  default and says who it is for. Its auto-approve section loads from the engine the first time it opens and stays
+  mounted when the section closes again. The route names of the advanced pages did not change, so pages link to them
+  by name; the tray opens Approve by its path, `/advanced/approve`.
 * **Toolbar** (`components/shell/AppHeader.vue`, 52 px): the unified toolbar, in line with the traffic lights. The
   page title (`h1`, from route `meta.titleKey`) on the left, then the page's actions, then the theme control. Empty
   parts drag the window. `PageHeader` teleports its `actions` slot into the toolbar (`composables/useToolbar.ts`)
@@ -171,7 +187,7 @@ Their prop types are in `components/ui/types.ts`.
 | Component | Props and slots | Rules |
 | --- | --- | --- |
 | `PageHeader` | `title`, `subtitle?`; slot `actions` | Top of every page. In the shell the actions move into the toolbar. At most one primary button in `actions`. |
-| `Card` | `title?`, `subtitle?`, `flush?`; slots default, `actions` | An inset grouped box: the heading (13 px semibold) and actions sit above a `rounded-card` box with a hairline border. `flush` for lists and tables that run edge to edge: rows then carry `px-card` and are split by `divide-line` hairlines (Home health and runs, Doctor checks and environment, the Settings options: label on the left, switch or pop-up menu on the right). |
+| `Card` | `title?`, `subtitle?`, `flush?`; slots default, `actions` | An inset grouped box: the heading (13 px semibold) and actions sit above a `rounded-card` box with a hairline border. `flush` for lists and tables that run edge to edge: rows then carry `px-card` and are split by `divide-line` hairlines (Doctor checks and environment, the page links under Settings > Advanced, the Settings options: label on the left, switch or pop-up menu on the right). |
 | `StatTile` | `label`, `value`, `hint?`, `tone?` (`default`, `accent`, `pending`, `danger`); slot `action` | `value` arrives formatted, with its `~` when estimated. Tone colours the value only. |
 | `SegmentedBar` | `segments` (`key`, `label`, `bytes`, `tone`, `estimate?`), `total`, `label?`, `showTotal?` | Widths are each segment's share of `total` (or of the sum, if larger). Space no segment covers stays an unlabelled track. The bar is `role="img"` with every value in its `aria-label`; the legend repeats them visually. Tones: `muted`, `accent`, `pending`, `free` (plus `danger`, `ok`, `chart-1..5`). |
 | `Button` | `variant?` (`primary`, `secondary`, `danger`, `ghost`), `size?` (`sm` 24 px, `md` 28 px), `loading?`, `disabled?`, `type?`; emits `click` | A native push button: flat fill (no gradient), hairline edge, `shadow-control`, slightly darker while pressed. One `primary` per screen. `danger` only for destructive actions. `loading` shows a spinner and blocks clicks. |
@@ -187,6 +203,57 @@ the `kx-select` class.
 
 `StateBlock` (loading, error, empty) stays for page states that need a retry; its error variant uses the `danger`
 tokens.
+
+## Consumer flow
+
+The main flow, for people who are not developers, has no plan, approval or hash words. Each step is a view in
+`components/<step>/`, routed directly from `router.ts`; the flow's state (phase, scan progress, items, the ticked
+ids, disk space, the clean result) lives in `composables/useCleanFlow.ts`, one instance for the app. The toolbar keeps
+the Smart Scan title on every step; each step has its own heading.
+
+1. **Smart Scan** (`/`, `smartscan/SmartScanView`): a line illustration, three lines on what gets cleaned, one round
+   Scan button (flat accent fill, no pulse) and the free space of the home volume in the corner. "See last results"
+   appears while results are still in the flow.
+2. **Scanning** (`/scanning`, `scanning/ScanningView`): `scan_stream` reports each place checked. The progress ring
+   (`ProgressRing`) and a thin bar show the percent, a badge the size found so far (`~`), one live status line, and
+   the list of places, each ticked once a later one is reported. Stop goes back to Smart Scan; a scan that finds
+   nothing stays here with an empty state.
+3. **Results** (`/results`, `pages/ResultsPage` around `results/ResultsView`): a header with the total found (`~`), a
+   Map/List `SegmentedControl` (Map first, the default), and the Clean bar.
+   * **Map** (`results/ResultsMap`): `scan/Treemap` and `scan/DetailsPane` side by side. `results/mapNodes.ts` builds
+     the tree from the flow's items: one block per tool group (Xcode, Node.js, Rust, Python, Logs, then the others),
+     largest first, opening into its items; a group of one item is that item. Colours follow the design's series
+     (Xcode blue, Node.js orange, Rust pink, Python teal, Logs grey, other groups green or purple), and "Check first"
+     items are purple. Click inspects a block in the Details pane; double-click, Enter or "Look inside" opens a group,
+     and the breadcrumb goes back. Including or leaving out happens with the Details pane checkbox, through
+     `useCleanFlow().setIncluded` (on a group it ticks every item that is not locked); left-out blocks fade. Items that
+     need a terminal or that the engine will not plan are locked.
+   * **List** (`results/ResultsList`): one row per item, grouped by tool, named by the title the backend gives it
+     (else its rule in words, never the rule id), with what happens if it is removed, its path one click away, and a
+     "Check first" badge on `user_data` items, which start unticked. Locked items say why.
+   * `CleanBar` shows the ticked size and count. `CleanConfirmSheet` (a `Sheet`) asks before the clean; when a "Check
+     first" item is ticked it lists those items and keeps Clean off until "I checked these" is ticked. Pressing Clean
+     there is the human approval for a plan built in the app ([ADR 0011](../adr/0011-in-app-confirmation.md)):
+     `clean_selected` approves and applies it in one step. Plans made by an agent (CLI, MCP) still need the typed
+     code.
+4. **Cleaned** (`/cleaned`, `cleaned/CleanedView`): a check mark, the size moved to Trash, free space now and after
+   emptying Trash, items the clean left alone and why, and Undo, Empty Trash (after an inline confirmation) and Done.
+   Undo restores the run and shows what came back; Done resets the flow and returns to Smart Scan. Trash plus Undo is
+   the safety net.
+
+**History** (`/history`, `history/HistoryView`) lists past cleans, newest first, in plain words: when, how much was
+moved to Trash and how much is still there, how it was approved (in the app, by an agent with a code, by the
+auto-approve policy), with Undo per run and Empty Trash. Hashes and run ids stay under "Technical details".
+
+**Settings > Advanced** is the home of the developer and agent pages: Scan, Plan, Approve, Runs and Doctor
+(`/advanced/*`), and the auto-approve policy. The disclosure is closed by default and says who it is for. The tray
+still opens Approve at `/advanced/approve`.
+
+**Sizes.** Every screen formats sizes with `formatSize` in `src/format.ts`: decimal units as Finder shows them, three
+significant digits, no trailing zeros (842 MiB reads `883 MB`). Sizes from a scan use `formatEstimate`, which adds the
+`~`. No other size formatter exists.
+
+`flow.test.ts` walks the whole flow with the Tauri commands mocked.
 
 ## Writing
 

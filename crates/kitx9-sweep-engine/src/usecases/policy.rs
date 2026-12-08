@@ -521,7 +521,7 @@ mod tests {
 
         let report = w.engine.apply(&plan.plan_hash).unwrap();
         let run = w.state.load_run(&report.run_id).unwrap();
-        assert_eq!(run.schema, "kitx9-sweep/run@4");
+        assert_eq!(run.schema, "kitx9-sweep/run@5");
         assert_eq!(run.approved_by, Some(ApprovedBy::Policy));
         assert_eq!(run.policy_hash, Some(policy.hash()));
         assert!(run.auto);
@@ -538,6 +538,7 @@ mod tests {
                     plan_hash: plan.plan_hash.clone(),
                     by: ApprovedBy::Policy,
                     policy_hash: Some(policy.hash()),
+                    method: None,
                 }
             })
             .expect("policy approval audited");

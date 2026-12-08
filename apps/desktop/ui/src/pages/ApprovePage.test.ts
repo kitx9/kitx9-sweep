@@ -53,8 +53,8 @@ async function mountPage(hash: string | null = HASH) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/approve', name: 'approve', component: ApprovePage },
-      { path: '/runs', name: 'runs', component: { template: '<div />' } },
+      { path: '/advanced/approve', name: 'approve', component: ApprovePage },
+      { path: '/advanced/runs', name: 'runs', component: { template: '<div />' } },
     ],
   });
   await router.push(hash ? { name: 'approve', query: { hash } } : { name: 'approve' });
@@ -209,8 +209,8 @@ describe('ApprovePage', () => {
     expect(applyPlan).toHaveBeenCalledWith(HASH);
     const rep = w.get('[data-testid="report"]');
     expect(rep.text()).toContain('run-42');
-    expect(rep.text()).toContain('2.0 KiB');
-    expect(rep.get('a').attributes('href')).toBe('/runs');
+    expect(rep.text()).toContain('2.05 KB');
+    expect(rep.get('a').attributes('href')).toBe('/advanced/runs');
   });
 
   it('shows a plan whose approval is gone as waiting for approval, not as an error', async () => {
@@ -274,7 +274,7 @@ describe('ApprovePage', () => {
     document.body.appendChild(root);
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/approve', name: 'approve', component: ApprovePage }],
+      routes: [{ path: '/advanced/approve', name: 'approve', component: ApprovePage }],
     });
     await router.push({ name: 'approve', query: { hash: HASH } });
     await router.isReady();
@@ -356,7 +356,7 @@ describe('ApprovePage picker', () => {
     ]);
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/approve', name: 'approve', component: ApprovePage }],
+      routes: [{ path: '/advanced/approve', name: 'approve', component: ApprovePage }],
     });
     await router.push({ name: 'approve' });
     await router.isReady();

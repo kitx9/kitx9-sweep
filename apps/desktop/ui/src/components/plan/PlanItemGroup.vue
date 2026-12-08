@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue';
 import type { PlanItemView } from '../../api/types.gen';
 import { formatNativeCommand, formatPath } from '../../format';
-import { formatBytes, t, tp } from '../../i18n';
+import { t, tp } from '../../i18n';
+import { formatEstimate } from '../../format';
 import Badge from '../ui/Badge.vue';
 import RiskBadge from '../RiskBadge.vue';
 
@@ -18,7 +19,7 @@ const total = computed(() => props.items.reduce((sum, i) => sum + i.bytes_reclai
 const estimate = computed(() => props.items.some((i) => i.estimate));
 
 function size(bytes: number, est: boolean): string {
-  return `${est ? '~' : ''}${formatBytes(bytes)}`;
+  return formatEstimate(bytes, est);
 }
 
 function notUndoable(item: PlanItemView): boolean {

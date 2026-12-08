@@ -7,8 +7,9 @@ use kitx9_sweep_core::i18n::{LangSource, text};
 
 use crate::lang::{DesktopSettings, SharedLang};
 use kitx9_sweep_core::output::{
-    DoctorView, ErrorView, Excluded, ExplainView, OverviewView, PlanView, PolicyStateView,
-    PurgeReportView, RunDetailView, RunsView, ScanView, UndoReportView,
+    CleanResultView, DiskSpaceView, DoctorView, ErrorView, Excluded, ExplainView, OverviewView,
+    PlanView, PolicyStateView, PurgeReportView, RunDetailView, RunsView, ScanProgress, ScanView,
+    UndoReportView,
 };
 use kitx9_sweep_core::{
     ApplyReport, Approval, ApprovedBy, ErrorCode, HumanSurface, ItemId, Lang, PendingApproval,
@@ -24,6 +25,7 @@ use kitx9_sweep_engine::{Config, Engine, EngineError, PortError};
 use kitx9_sweep_rules::Var;
 use serde::{Deserialize, Serialize};
 use tauri::State;
+use tauri::ipc::Channel;
 
 fn render_desktop_plan(engine: &Engine, plan: &Plan, status: &PlanStatus, lang: Lang) -> PlanView {
     PlanView::render(plan, None, lang).with_status(status.code(), home_dir_of(engine))
@@ -167,7 +169,7 @@ impl Approver for GuiPolicyApprover {
     }
 }
 
-fn map_engine_error(lang: Lang, err: &EngineError) -> ErrorView {
+pub(crate) fn map_engine_error(lang: Lang, err: &EngineError) -> ErrorView {
     err.view(lang)
 }
 
@@ -179,15 +181,24 @@ pub(crate) fn scan_inner(engine: &Engine, lang: Lang) -> Result<ScanView, ErrorV
     let items = engine
         .scan_and_save(&ScanRequest::default())
         .map_err(|e| map_engine_error(lang, &e))?;
-    // The engine says which items a selection could not plan; the Scan page
-    // locks them.
+    render_scan(engine, lang, &items)
+}
+
+/// The `scan` document for `items`. The engine says which items a selection
+/// could not plan; the Scan page locks them.
+pub(crate) fn render_scan(
+    engine: &Engine,
+    lang: Lang,
+    items: &[kitx9_sweep_core::Item],
+) -> Result<ScanView, ErrorView> {
     let excluded: Vec<Option<Excluded>> = engine
-        .selection_exclusions(&items)
+        .selection_exclusions(items)
         .map_err(|e| map_engine_error(lang, &e))?
         .iter()
         .map(|e| e.as_ref().map(Excluded::from))
         .collect();
-    Ok(ScanView::render(&items, &excluded, lang))
+    let actions: Vec<_> = items.iter().map(|i| engine.action_for(i)).collect();
+    Ok(ScanView::render(items, &excluded, &actions, lang))
 }
 
 pub(crate) fn explain_inner(
@@ -478,6 +489,55 @@ pub async fn scan(state: State<'_, AppState>) -> Result<ScanView, ErrorView> {
     tauri::async_runtime::spawn_blocking(move || scan_inner(&engine, lang))
         .await
         .map_err(|e| spawn_err(lang, e))?
+}
+
+/// `scan`, with one progress update per location on `on_progress`.
+#[tauri::command]
+pub async fn scan_stream(
+    state: State<'_, AppState>,
+    on_progress: Channel<ScanProgress>,
+) -> Result<ScanView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::consumer::scan_stream_inner(&engine, lang, &|progress| {
+            // A closed window stops listening; the scan still finishes.
+            let _ = on_progress.send(progress);
+        })
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?
+}
+
+#[tauri::command]
+pub async fn disk_space(state: State<'_, AppState>) -> Result<DiskSpaceView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || crate::consumer::disk_space_inner(&engine, lang))
+        .await
+        .map_err(|e| spawn_err(lang, e))?
+}
+
+/// One-click clean of the ticked items, approved by the in-app confirmation
+/// (ADR 0011). Only this window has it; agent surfaces never do.
+#[tauri::command]
+pub async fn clean_selected(
+    state: State<'_, AppState>,
+    item_ids: Vec<String>,
+    confirmed_check_first: bool,
+) -> Result<CleanResultView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    let tray = state.tray.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        crate::consumer::clean_selected_inner(&engine, lang, &item_ids, confirmed_check_first)
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?;
+    if result.is_ok() {
+        tray.refresh();
+    }
+    result
 }
 
 #[tauri::command]
@@ -1486,7 +1546,12 @@ paths.windows = ["{home}/Downloads/archive"]
         let scan_json = serde_json::to_value(&scan_view).unwrap();
         assert_eq!(
             json_keys(&scan_json),
-            BTreeSet::from(["schema".into(), "items".into(), "totals".into()])
+            BTreeSet::from([
+                "schema".into(),
+                "items".into(),
+                "totals".into(),
+                "groups".into()
+            ])
         );
         assert_eq!(
             json_keys(&scan_json["totals"]),
@@ -1508,6 +1573,8 @@ paths.windows = ["{home}/Downloads/archive"]
                 "bytes_logical".into(),
                 "bytes_reclaimable".into(),
                 "estimate".into(),
+                "title".into(),
+                "consequence".into(),
                 "reason".into(),
                 "cost".into(),
                 "rule".into(),
@@ -1515,6 +1582,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "contains_protected".into(),
                 "selected".into(),
                 "plannable".into(),
+                "needs_terminal".into(),
             ])
         );
 
@@ -1576,6 +1644,8 @@ paths.windows = ["{home}/Downloads/archive"]
                 "bytes_logical".into(),
                 "bytes_reclaimable".into(),
                 "estimate".into(),
+                "title".into(),
+                "consequence".into(),
                 "reason".into(),
                 "cost".into(),
                 "rule".into(),
@@ -1583,6 +1653,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "contains_protected".into(),
                 "selected".into(),
                 "plannable".into(),
+                "needs_terminal".into(),
                 "action".into(),
                 "undoable".into(),
             ])

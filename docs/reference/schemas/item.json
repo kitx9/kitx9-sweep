@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ItemView",
-  "description": "`kitx9-sweep/item@3`: an item as shown to agents and humans.",
+  "description": "`kitx9-sweep/item@5`: an item as shown to agents and humans.",
   "type": "object",
   "properties": {
     "bytes_logical": {
@@ -16,6 +16,13 @@
     },
     "category": {
       "$ref": "#/$defs/Category"
+    },
+    "consequence": {
+      "description": "One line on what cleaning it means, e.g. \"Rebuilds automatically the\nnext time you build.\"",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "contains_protected": {
       "description": "Part of the item is protected: it can never be planned.",
@@ -51,6 +58,11 @@
     "id": {
       "$ref": "#/$defs/ItemId"
     },
+    "needs_terminal": {
+      "description": "Cleaned by its tool's own command, which cannot be undone, not by a\nmove to the trash. The one-click clean never runs it, so the app\nlocks the item.",
+      "type": "boolean",
+      "default": false
+    },
     "path": {
       "type": "string"
     },
@@ -72,6 +84,13 @@
     },
     "selected": {
       "type": "boolean"
+    },
+    "title": {
+      "description": "Short, plain-language name for people who are not developers, e.g.\n\"Xcode build files\". The rule id stays in `rule`.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

@@ -2,7 +2,8 @@
 import { computed } from 'vue';
 import type { DesktopPlanView } from '../../api/plans';
 import { formatTime, shortHash, sortPlanItems } from '../../format';
-import { formatBytes, t, tp } from '../../i18n';
+import { t, tp } from '../../i18n';
+import { formatEstimate, formatSize } from '../../format';
 import PlanStatusChip from '../PlanStatusChip.vue';
 import Button from '../ui/Button.vue';
 import PageHeader from '../ui/PageHeader.vue';
@@ -36,7 +37,7 @@ const notUndoableCount = computed(
   () => props.plan.items.filter((i) => !i.undoable || i.action.kind === 'native_command').length,
 );
 const reclaimable = computed(
-  () => `${props.plan.totals.estimate ? '~' : ''}${formatBytes(props.plan.totals.bytes_reclaimable)}`,
+  () => formatEstimate(props.plan.totals.bytes_reclaimable, props.plan.totals.estimate),
 );
 const expired = computed(() => props.plan.status === 'expired');
 </script>
@@ -73,7 +74,7 @@ const expired = computed(() => props.plan.status === 'expired');
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <StatTile :label="t('plan.totals.items')" :value="String(plan.totals.items)" />
       <StatTile :label="t('plan.totals.reclaimable')" :value="reclaimable" />
-      <StatTile :label="t('plan.totals.logical')" :value="formatBytes(plan.totals.bytes_logical)" />
+      <StatTile :label="t('plan.totals.logical')" :value="formatSize(plan.totals.bytes_logical)" />
     </div>
 
     <div

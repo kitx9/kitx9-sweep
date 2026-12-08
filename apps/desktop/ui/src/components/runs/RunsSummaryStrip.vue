@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { RunSummary } from '../../api/runs';
-import { formatBytes, t, tp } from '../../i18n';
+import { t, tp } from '../../i18n';
+import { formatSize } from '../../format';
 import StatTile from '../ui/StatTile.vue';
 
 const props = defineProps<{ runs: RunSummary[] }>();
@@ -17,7 +18,7 @@ const undoable = computed(
   <div class="grid gap-4 sm:grid-cols-2" data-testid="runs-summary">
     <StatTile
       :label="t('runs.summary.pending')"
-      :value="formatBytes(pending)"
+      :value="formatSize(pending)"
       :hint="t('runs.summary.pendingHint')"
       tone="pending"
     />

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { RunEntry } from '../../api/types.gen';
-import { formatBytes, t } from '../../i18n';
+import { t } from '../../i18n';
+import { formatSize } from '../../format';
 import Badge from '../ui/Badge.vue';
 import type { BadgeTone } from '../ui/types';
 
@@ -11,7 +12,7 @@ const view = computed<{ tone: BadgeTone; label: string }>(() => {
   const entry = props.entry;
   switch (entry.outcome) {
     case 'trashed': {
-      const size = formatBytes(entry.ticket.bytes_reclaimable);
+      const size = formatSize(entry.ticket.bytes_reclaimable);
       switch (entry.ticket.state?.kind ?? 'in_trash') {
         case 'restored':
           return { tone: 'ok', label: t('runs.detail.stateRestored') };

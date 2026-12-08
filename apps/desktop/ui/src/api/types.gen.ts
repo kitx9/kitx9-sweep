@@ -84,6 +84,18 @@ export type RunStatus = ("completed" | "undone") | "partial" | "failed";
  */
 export type ApprovedBy = "tty" | "tui" | "gui" | "policy";
 /**
+ * How the human said yes, when it was not by typing the plan's code.
+ *
+ * `gui_confirm`: the user built the plan in the desktop app and pressed
+ * Clean after the in-app confirmation (ADR 0011). Only the desktop app's own
+ * clean command records it; a plan made anywhere else still needs the typed
+ * code. An approval without a method was given by typing the code.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "ApprovalMethod".
+ */
+export type ApprovalMethod = "gui_confirm";
+/**
  * blake3 of the plan's canonical JSON (with `plan_hash` removed), as 64
  * lowercase hex characters.
  *
@@ -101,6 +113,11 @@ export type AuditRecord =
   | {
       by: ApprovedBy;
       event: "plan_approved";
+      /**
+       * `gui_confirm` when the human approved in the desktop app by the
+       * in-app confirmation (ADR 0011); absent for a typed code.
+       */
+      method?: ApprovalMethod | null;
       plan_hash: PlanHash;
       policy_hash?: PolicyHash | null;
     }
@@ -410,6 +427,8 @@ export interface Kitx9SweepSchemas {
   ApplyReport: ApplyReport;
   Approval: Approval;
   AuditRecord: AuditRecord;
+  CleanResultView: CleanResultView;
+  DiskSpaceView: DiskSpaceView;
   DoctorView: DoctorView;
   ErrorView: ErrorView;
   ExplainView: ExplainView;
@@ -424,6 +443,7 @@ export interface Kitx9SweepSchemas {
   RunDetailView: RunDetailView;
   Run: Run;
   RunsView: RunsView;
+  ScanProgress: ScanProgress;
   ScanRecord: ScanRecord;
   ScanView: ScanView;
   StatusView: StatusView;
@@ -514,8 +534,74 @@ export interface Approval {
   at: Timestamp;
   by: ApprovedBy;
   expires_at: Timestamp;
+  /**
+   * Absent when the human typed the plan's confirmation code.
+   */
+  method?: ApprovalMethod | null;
   plan_hash: PlanHash;
   schema: string;
+}
+/**
+ * Result of the desktop app's one-click clean (ADR 0011). Trashed bytes are
+ * pending in the trash until it is emptied; nothing here is "freed".
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "CleanResultView".
+ */
+export interface CleanResultView {
+  /**
+   * Free bytes on the home volume after the clean (the trash still holds
+   * what was moved).
+   */
+  free_after: number;
+  /**
+   * Free bytes on the home volume before the clean.
+   */
+  free_before: number;
+  /**
+   * Items moved to the trash.
+   */
+  item_count: number;
+  /**
+   * Bytes moved to the trash.
+   */
+  moved_bytes: number;
+  run_id: RunId;
+  skipped: CleanSkippedView[];
+}
+/**
+ * An item a one-click clean left alone, and why.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "CleanSkippedView".
+ */
+export interface CleanSkippedView {
+  /**
+   * The item id.
+   */
+  id: string;
+  /**
+   * Why it was left alone, in the selected language.
+   */
+  reason: string;
+  /**
+   * The item's plain-language title.
+   */
+  title: string;
+}
+/**
+ * Size and free space of the volume that holds the user's home directory.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "DiskSpaceView".
+ */
+export interface DiskSpaceView {
+  free_bytes: number;
+  /**
+   * Where the volume is mounted, e.g. `/`, `/System/Volumes/Data` or `C:\`.
+   */
+  mount: string;
+  total_bytes: number;
 }
 /**
  * `kitx9-sweep/doctor@2`: environment report.
@@ -559,7 +645,7 @@ export interface ErrorView {
   schema: string;
 }
 /**
- * `kitx9-sweep/explain@3`: why an item is or is not in a plan.
+ * `kitx9-sweep/explain@5`: why an item is or is not in a plan.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ExplainView".
@@ -584,7 +670,7 @@ export interface ExplainView {
   schema: string;
 }
 /**
- * `kitx9-sweep/item@3`: an item as shown to agents and humans.
+ * `kitx9-sweep/item@5`: an item as shown to agents and humans.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ItemView".
@@ -593,6 +679,11 @@ export interface ItemView {
   bytes_logical: number;
   bytes_reclaimable: number;
   category: Category;
+  /**
+   * One line on what cleaning it means, e.g. "Rebuilds automatically the
+   * next time you build."
+   */
+  consequence?: string | null;
   /**
    * Part of the item is protected: it can never be planned.
    */
@@ -606,6 +697,12 @@ export interface ItemView {
   exclusion?: ReasonView | null;
   held_by: HeldBy[];
   id: ItemId;
+  /**
+   * Cleaned by its tool's own command, which cannot be undone, not by a
+   * move to the trash. The one-click clean never runs it, so the app
+   * locks the item.
+   */
+  needs_terminal?: boolean;
   path: string;
   /**
    * Whether the engine would plan this item if a human selected it.
@@ -618,6 +715,11 @@ export interface ItemView {
   rule: RuleId;
   schema: string;
   selected: boolean;
+  /**
+   * Short, plain-language name for people who are not developers, e.g.
+   * "Xcode build files". The rule id stays in `rule`.
+   */
+  title?: string | null;
 }
 /**
  * One reason an item is, or is not, in a plan.
@@ -713,6 +815,11 @@ export interface Totals {
  * via the `definition` "RunSummaryView".
  */
 export interface RunSummaryView {
+  /**
+   * `gui_confirm` when the human approved by the in-app confirmation
+   * (ADR 0011); absent for a typed code.
+   */
+  approval_method?: ApprovalMethod | null;
   approved_by?: ApprovedBy | null;
   finished_at?: Timestamp | null;
   freed: number;
@@ -764,7 +871,7 @@ export interface PolicyGapView {
   message: string;
 }
 /**
- * `kitx9-sweep/plan-view@3`: a plan with rendered text, the confirmation code
+ * `kitx9-sweep/plan-view@5`: a plan with rendered text, the confirmation code
  * a human retypes to approve, and any shortfall against `--free`.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -807,6 +914,11 @@ export interface PlanItemView {
   bytes_reclaimable: number;
   category: Category;
   /**
+   * One line on what cleaning it means, e.g. "Rebuilds automatically the
+   * next time you build."
+   */
+  consequence?: string | null;
+  /**
    * Part of the item is protected: it can never be planned.
    */
   contains_protected?: boolean;
@@ -819,6 +931,12 @@ export interface PlanItemView {
   exclusion?: ReasonView | null;
   held_by: HeldBy[];
   id: ItemId;
+  /**
+   * Cleaned by its tool's own command, which cannot be undone, not by a
+   * move to the trash. The one-click clean never runs it, so the app
+   * locks the item.
+   */
+  needs_terminal?: boolean;
   path: string;
   /**
    * Whether the engine would plan this item if a human selected it.
@@ -831,6 +949,11 @@ export interface PlanItemView {
   rule: RuleId;
   schema: string;
   selected: boolean;
+  /**
+   * Short, plain-language name for people who are not developers, e.g.
+   * "Xcode build files". The rule id stays in `rule`.
+   */
+  title?: string | null;
   undoable: boolean;
 }
 /**
@@ -1018,13 +1141,18 @@ export interface SkippedRunView {
   id: RunId;
 }
 /**
- * `kitx9-sweep/run-detail@1`: one run with the outcome and trash state of
+ * `kitx9-sweep/run-detail@2`: one run with the outcome and trash state of
  * every entry.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "RunDetailView".
  */
 export interface RunDetailView {
+  /**
+   * `gui_confirm` when the human approved by the in-app confirmation
+   * (ADR 0011); absent for a typed code.
+   */
+  approval_method?: ApprovalMethod | null;
   approved_by?: ApprovedBy | null;
   entries: RunEntry[];
   finished_at?: Timestamp | null;
@@ -1046,6 +1174,11 @@ export interface RunDetailView {
  * via the `definition` "Run".
  */
 export interface Run {
+  /**
+   * How the human approved, when not by a typed code: `gui_confirm` for
+   * the in-app confirmation of a plan built in the desktop app (ADR 0011).
+   */
+  approval_method?: ApprovalMethod | null;
   /**
    * Who let the run happen: a human surface, or `policy`. Absent in runs
    * written before `run@4`.
@@ -1069,7 +1202,7 @@ export interface Run {
   status: RunStatus;
 }
 /**
- * `kitx9-sweep/runs@2`: recorded runs, newest first, and the run files that
+ * `kitx9-sweep/runs@3`: recorded runs, newest first, and the run files that
  * could not be read.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -1079,6 +1212,32 @@ export interface RunsView {
   runs: RunSummaryView[];
   schema: string;
   skipped: SkippedRunView[];
+}
+/**
+ * One step of a scan in progress, streamed to the desktop app at least once
+ * per location checked. Not a stored document.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "ScanProgress".
+ */
+export interface ScanProgress {
+  /**
+   * Plain-language name of the place just checked, in the selected
+   * language.
+   */
+  current_label: string;
+  /**
+   * Locations checked so far.
+   */
+  done: number;
+  /**
+   * Reclaimable bytes found so far; an estimate until the scan ends.
+   */
+  found_bytes: number;
+  /**
+   * Locations to check in this scan.
+   */
+  total: number;
 }
 /**
  * The latest scan, stored so `plan` and `explain` can reuse it.
@@ -1092,15 +1251,36 @@ export interface ScanRecord {
   schema: string;
 }
 /**
- * `kitx9-sweep/scan@3`: result of a scan.
+ * `kitx9-sweep/scan@5`: result of a scan.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ScanView".
  */
 export interface ScanView {
+  /**
+   * One entry per category that has items, in order of first appearance.
+   */
+  groups?: ScanGroupView[];
   items: ItemView[];
   schema: string;
   totals: Totals1;
+}
+/**
+ * A group of scan items (one category) in plain language.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "ScanGroupView".
+ */
+export interface ScanGroupView {
+  category: Category;
+  /**
+   * One line on what cleaning the group means.
+   */
+  consequence: string;
+  /**
+   * The category's name, e.g. "Xcode".
+   */
+  title: string;
 }
 /**
  * One plan's state: the body of `agent status` for a single plan.

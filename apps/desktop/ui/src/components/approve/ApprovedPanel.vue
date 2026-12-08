@@ -2,7 +2,8 @@
 import { CircleCheck } from 'lucide-vue-next';
 import type { ApplyReport, Approval } from '../../api/types.gen';
 import { formatTime } from '../../format';
-import { formatBytes, t } from '../../i18n';
+import { t } from '../../i18n';
+import { formatSize } from '../../format';
 import Button from '../ui/Button.vue';
 import Card from '../ui/Card.vue';
 
@@ -32,11 +33,11 @@ const emit = defineEmits<{ apply: [] }>();
       <dl class="grid grid-cols-2 gap-3 text-body sm:grid-cols-4">
         <div>
           <dt class="text-caption text-muted">{{ t('approve.freedNow') }}</dt>
-          <dd class="tabular-nums text-text">{{ formatBytes(report.freed_now) }}</dd>
+          <dd class="tabular-nums text-text">{{ formatSize(report.freed_now) }}</dd>
         </div>
         <div>
           <dt class="text-caption text-muted">{{ t('approve.pendingTrash') }}</dt>
-          <dd class="tabular-nums text-pending">{{ formatBytes(report.pending_trash) }}</dd>
+          <dd class="tabular-nums text-pending">{{ formatSize(report.pending_trash) }}</dd>
         </div>
         <div>
           <dt class="text-caption text-muted">{{ t('approve.skipped') }}</dt>
@@ -47,7 +48,7 @@ const emit = defineEmits<{ apply: [] }>();
           <dd class="font-mono text-text">{{ report.run_id }}</dd>
         </div>
       </dl>
-      <router-link to="/runs" class="mt-3 inline-block text-body text-accent underline">
+      <router-link to="/advanced/runs" class="mt-3 inline-block text-body text-accent underline">
         {{ t('approve.viewRuns') }}
       </router-link>
     </div>

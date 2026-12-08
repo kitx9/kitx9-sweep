@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import type { PolicyProposal, PolicyStatus } from '../api/policy';
 
 vi.mock('../api/policy', () => ({
@@ -17,6 +18,15 @@ import { getPolicy, proposePolicy, setPolicy, turnOffPolicy } from '../api/polic
 import SettingsPage from './SettingsPage.vue';
 
 const GIB = 1024 ** 3;
+
+/** The developer pages that Advanced links to: route name and path. */
+const ADVANCED: [name: string, path: string][] = [
+  ['scan', '/advanced/scan'],
+  ['plan', '/advanced/plan'],
+  ['approve', '/advanced/approve'],
+  ['runs', '/advanced/runs'],
+  ['doctor', '/advanced/doctor'],
+];
 
 function doc(over: Record<string, unknown> = {}) {
   return {
@@ -43,9 +53,29 @@ function proposal(widens: boolean): PolicyProposal {
   return { policy: doc(), current: null, widens, code: 'AB12' };
 }
 
+/** Mounts Settings as it opens for everyone: Advanced closed. */
 async function mountPage() {
-  const w = mount(SettingsPage);
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/settings', component: { template: '<div />' } },
+      ...ADVANCED.map(([name, path]) => ({ path, name, component: { template: '<div />' } })),
+    ],
+  });
+  const w = mount(SettingsPage, { global: { plugins: [router] } });
   await flushPromises();
+  return w;
+}
+
+async function openAdvanced(w: Awaited<ReturnType<typeof mountPage>>) {
+  await w.get('[data-testid="advanced-toggle"]').trigger('click');
+  await flushPromises();
+}
+
+/** Mounts Settings with Advanced open, where the auto-approve settings are. */
+async function mountOpenedPage() {
+  const w = await mountPage();
+  await openAdvanced(w);
   return w;
 }
 
@@ -57,6 +87,16 @@ async function typeCode(w: Awaited<ReturnType<typeof mountPage>>, value: string)
   await flushPromises();
 }
 
+/**
+ * How `v-show` shows an element: `''` when shown, `'none'` when hidden. It is
+ * read from the inline style, which jsdom's computed style does not reflect.
+ */
+function inlineDisplay(w: Awaited<ReturnType<typeof mountPage>>, selector: string): string {
+  // The wrapper always holds a DOM element here.
+  const element = w.get(selector).element as HTMLElement;
+  return element.style.display;
+}
+
 beforeEach(() => {
   vi.mocked(getPolicy).mockReset().mockResolvedValue(off);
   vi.mocked(proposePolicy).mockReset().mockResolvedValue(proposal(true));
@@ -65,9 +105,58 @@ beforeEach(() => {
   vi.mocked(approvalStatus).mockReset().mockResolvedValue({ attempts_left: 3, locked: false });
 });
 
+describe('SettingsPage Advanced', () => {
+  it('is closed until opened, and nothing of auto-approve loads before that', async () => {
+    const w = await mountPage();
+    const toggle = w.get('[data-testid="advanced-toggle"]');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(toggle.text()).toContain('For developers and AI agents.');
+    expect(w.find('[data-testid="policy-state"]').exists()).toBe(false);
+    expect(getPolicy).not.toHaveBeenCalled();
+
+    await openAdvanced(w);
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(inlineDisplay(w, '[data-testid="advanced-body"]')).toBe('');
+    expect(w.get('[data-testid="policy-state"]').text()).toBe('Off');
+    w.unmount();
+  });
+
+  it('links to the five developer pages', async () => {
+    const w = await mountOpenedPage();
+    const links = w
+      .findAll('[data-testid="advanced-body"] a')
+      .map((a) => [a.attributes('data-advanced'), a.attributes('href')]);
+    expect(links).toEqual(ADVANCED);
+    expect(w.get('[data-advanced="doctor"]').text()).toBe('Doctor');
+    w.unmount();
+  });
+
+  it('collapses and reopens without losing a change in progress', async () => {
+    const w = await mountOpenedPage();
+    await w.get('[data-testid="policy-switch"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-testid="policy-code-panel"]').exists()).toBe(true);
+
+    await w.get('[data-testid="advanced-toggle"]').trigger('click');
+    await flushPromises();
+    expect(w.get('[data-testid="advanced-toggle"]').attributes('aria-expanded')).toBe('false');
+    // The box fades out before it is hidden.
+    await vi.waitFor(() => {
+      expect(inlineDisplay(w, '[data-testid="advanced-body"]')).toBe('none');
+    });
+
+    await openAdvanced(w);
+    // The code that was asked for is still there: nothing was sent or lost.
+    expect(w.find('[data-testid="policy-code-panel"]').exists()).toBe(true);
+    expect(proposePolicy).toHaveBeenCalledTimes(1);
+    expect(setPolicy).not.toHaveBeenCalled();
+    w.unmount();
+  });
+});
+
 describe('SettingsPage auto-approve', () => {
   it('shows the state, the options and what still asks', async () => {
-    const w = await mountPage();
+    const w = await mountOpenedPage();
     expect(w.get('[data-testid="policy-state"]').text()).toBe('Off');
     expect(w.get('[data-testid="policy-switch"]').attributes('aria-checked')).toBe('false');
     expect(w.find('[data-testid="opt-user-data"]').exists()).toBe(true);
@@ -76,7 +165,7 @@ describe('SettingsPage auto-approve', () => {
   });
 
   it('turning on shows the code and stores only after the right code', async () => {
-    const w = await mountPage();
+    const w = await mountOpenedPage();
     await w.get('[data-testid="policy-switch"]').trigger('click');
     await flushPromises();
     expect(proposePolicy).toHaveBeenCalledTimes(1);
@@ -105,7 +194,7 @@ describe('SettingsPage auto-approve', () => {
       .mockResolvedValueOnce({ attempts_left: 3, locked: false })
       .mockResolvedValueOnce({ attempts_left: 3, locked: false })
       .mockResolvedValueOnce({ attempts_left: 2, locked: false });
-    const w = await mountPage();
+    const w = await mountOpenedPage();
     await w.get('[data-testid="policy-switch"]').trigger('click');
     await flushPromises();
     await typeCode(w, 'zzzz');
@@ -115,7 +204,7 @@ describe('SettingsPage auto-approve', () => {
 
   it('shows the locked state after too many wrong codes', async () => {
     vi.mocked(approvalStatus).mockResolvedValue({ attempts_left: 0, locked: true });
-    const w = await mountPage();
+    const w = await mountOpenedPage();
     await w.get('[data-testid="policy-switch"]').trigger('click');
     await flushPromises();
     expect(w.find('[data-testid="locked"]').exists()).toBe(true);
@@ -123,7 +212,7 @@ describe('SettingsPage auto-approve', () => {
   });
 
   it('cancelling the code leaves auto-approve off', async () => {
-    const w = await mountPage();
+    const w = await mountOpenedPage();
     await w.get('[data-testid="policy-switch"]').trigger('click');
     await flushPromises();
     await w.get('[data-testid="policy-cancel"]').trigger('click');
@@ -133,7 +222,7 @@ describe('SettingsPage auto-approve', () => {
 
   it('turning off needs no code', async () => {
     vi.mocked(getPolicy).mockResolvedValue(on);
-    const w = await mountPage();
+    const w = await mountOpenedPage();
     expect(w.get('[data-testid="policy-switch"]').attributes('aria-checked')).toBe('true');
     await w.get('[data-testid="policy-switch"]').trigger('click');
     await flushPromises();
@@ -146,7 +235,7 @@ describe('SettingsPage auto-approve', () => {
   it('narrowing applies at once, widening asks for the code', async () => {
     vi.mocked(getPolicy).mockResolvedValue(on);
     vi.mocked(proposePolicy).mockResolvedValueOnce(proposal(false));
-    const w = await mountPage();
+    const w = await mountOpenedPage();
     await w.get('[data-testid="opt-max"]').setValue(String(GIB));
     await flushPromises();
     expect(setPolicy).toHaveBeenCalledWith(expect.objectContaining({ max_bytes: GIB }), '');
@@ -162,7 +251,7 @@ describe('SettingsPage auto-approve', () => {
 
   it('shows a failure to change instead of pretending', async () => {
     vi.mocked(proposePolicy).mockRejectedValue({ code: 'invalid_policy', message: 'bad expiry' });
-    const w = await mountPage();
+    const w = await mountOpenedPage();
     await w.get('[data-testid="policy-switch"]').trigger('click');
     await flushPromises();
     expect(w.get('[data-testid="policy-error"]').text()).toContain('bad expiry');

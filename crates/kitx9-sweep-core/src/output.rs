@@ -5,7 +5,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::approval::ApprovedBy;
+use crate::approval::{ApprovalMethod, ApprovedBy};
 use crate::display;
 use crate::i18n::{self, Lang};
 use crate::{
@@ -43,7 +43,7 @@ pub struct Excluded {
     pub message_key: &'static str,
 }
 
-/// `kitx9-sweep/item@3`: an item as shown to agents and humans.
+/// `kitx9-sweep/item@5`: an item as shown to agents and humans.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ItemView {
     pub schema: String,
@@ -53,6 +53,14 @@ pub struct ItemView {
     pub risk: Risk,
     #[serde(flatten)]
     pub bytes: Bytes,
+    /// Short, plain-language name for people who are not developers, e.g.
+    /// "Xcode build files". The rule id stays in `rule`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// One line on what cleaning it means, e.g. "Rebuilds automatically the
+    /// next time you build."
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consequence: Option<String>,
     pub reason: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<String>,
@@ -70,12 +78,23 @@ pub struct ItemView {
     /// false.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exclusion: Option<ReasonView>,
+    /// Cleaned by its tool's own command, which cannot be undone, not by a
+    /// move to the trash. The one-click clean never runs it, so the app
+    /// locks the item.
+    #[serde(default)]
+    pub needs_terminal: bool,
 }
 
 impl ItemView {
     /// Renders `item`. `exclusion` is the engine's answer to "would a human
-    /// selection of this item be planned"; `None` means it would.
-    pub fn render(item: &Item, exclusion: Option<Excluded>, lang: Lang) -> Self {
+    /// selection of this item be planned"; `None` means it would. `action`
+    /// is what the rules do to it (`Engine::action_for`).
+    pub fn render(
+        item: &Item,
+        exclusion: Option<Excluded>,
+        action: &PlanAction,
+        lang: Lang,
+    ) -> Self {
         Self {
             schema: schema_tag("item"),
             id: item.id.clone(),
@@ -83,6 +102,8 @@ impl ItemView {
             category: item.category,
             risk: item.risk,
             bytes: item.bytes,
+            title: i18n::lookup(lang, &item.rule.title_key()),
+            consequence: i18n::lookup(lang, &item.rule.consequence_key()),
             reason: i18n::text(lang, &item.reason_key),
             cost: item.cost_key.as_deref().map(|k| i18n::text(lang, k)),
             rule: item.rule.clone(),
@@ -94,33 +115,128 @@ impl ItemView {
                 code: e.code.to_owned(),
                 message: i18n::text(lang, e.message_key),
             }),
+            needs_terminal: matches!(action, PlanAction::NativeCommand { .. }),
         }
     }
 }
 
-/// `kitx9-sweep/scan@3`: result of a scan.
+/// A group of scan items (one category) in plain language.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ScanGroupView {
+    pub category: Category,
+    /// The category's name, e.g. "Xcode".
+    pub title: String,
+    /// One line on what cleaning the group means.
+    pub consequence: String,
+}
+
+impl ScanGroupView {
+    pub fn render(category: Category, lang: Lang) -> Self {
+        Self {
+            category,
+            title: i18n::text(lang, &category.label_key()),
+            consequence: i18n::text(lang, &category.note_key()),
+        }
+    }
+}
+
+/// `kitx9-sweep/scan@5`: result of a scan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ScanView {
     pub schema: String,
     pub items: Vec<ItemView>,
     pub totals: Totals,
+    /// One entry per category that has items, in order of first appearance.
+    #[serde(default)]
+    pub groups: Vec<ScanGroupView>,
 }
 
 impl ScanView {
     /// `exclusions[i]` is the engine's exclusion for `items[i]`
-    /// (`Engine::selection_exclusions`).
-    pub fn render(items: &[Item], exclusions: &[Option<Excluded>], lang: Lang) -> Self {
+    /// (`Engine::selection_exclusions`) and `actions[i]` its action
+    /// (`Engine::action_for`).
+    pub fn render(
+        items: &[Item],
+        exclusions: &[Option<Excluded>],
+        actions: &[PlanAction],
+        lang: Lang,
+    ) -> Self {
         debug_assert_eq!(items.len(), exclusions.len());
+        debug_assert_eq!(items.len(), actions.len());
         Self {
             schema: schema_tag("scan"),
             items: items
                 .iter()
                 .zip(exclusions.iter().copied())
-                .map(|(i, e)| ItemView::render(i, e, lang))
+                .zip(actions)
+                .map(|((i, e), a)| ItemView::render(i, e, a, lang))
                 .collect(),
             totals: Totals::of(items),
+            groups: {
+                let mut seen: Vec<Category> = Vec::new();
+                for item in items {
+                    if !seen.contains(&item.category) {
+                        seen.push(item.category);
+                    }
+                }
+                seen.into_iter()
+                    .map(|c| ScanGroupView::render(c, lang))
+                    .collect()
+            },
         }
     }
+}
+
+/// One step of a scan in progress, streamed to the desktop app at least once
+/// per location checked. Not a stored document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ScanProgress {
+    /// Locations checked so far.
+    pub done: u32,
+    /// Locations to check in this scan.
+    pub total: u32,
+    /// Plain-language name of the place just checked, in the selected
+    /// language.
+    pub current_label: String,
+    /// Reclaimable bytes found so far; an estimate until the scan ends.
+    pub found_bytes: u64,
+}
+
+/// Size and free space of the volume that holds the user's home directory.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DiskSpaceView {
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+    /// Where the volume is mounted, e.g. `/`, `/System/Volumes/Data` or `C:\`.
+    pub mount: String,
+}
+
+/// An item a one-click clean left alone, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CleanSkippedView {
+    /// The item id.
+    pub id: String,
+    /// The item's plain-language title.
+    pub title: String,
+    /// Why it was left alone, in the selected language.
+    pub reason: String,
+}
+
+/// Result of the desktop app's one-click clean (ADR 0011). Trashed bytes are
+/// pending in the trash until it is emptied; nothing here is "freed".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CleanResultView {
+    pub run_id: RunId,
+    /// Bytes moved to the trash.
+    pub moved_bytes: u64,
+    /// Items moved to the trash.
+    pub item_count: u64,
+    pub skipped: Vec<CleanSkippedView>,
+    /// Free bytes on the home volume before the clean.
+    pub free_before: u64,
+    /// Free bytes on the home volume after the clean (the trash still holds
+    /// what was moved).
+    pub free_after: u64,
 }
 
 /// One item of a plan as shown to agents and humans.
@@ -132,7 +248,7 @@ pub struct PlanItemView {
     pub undoable: bool,
 }
 
-/// `kitx9-sweep/plan-view@3`: a plan with rendered text, the confirmation code
+/// `kitx9-sweep/plan-view@5`: a plan with rendered text, the confirmation code
 /// a human retypes to approve, and any shortfall against `--free`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PlanView {
@@ -195,7 +311,7 @@ impl PlanView {
                 .iter()
                 .map(|p| PlanItemView {
                     // A planned item was plannable when the plan was made.
-                    item: ItemView::render(&p.item, None, lang),
+                    item: ItemView::render(&p.item, None, &p.action, lang),
                     action: p.action.clone(),
                     undoable: p.action.undoable(),
                 })
@@ -379,7 +495,7 @@ pub struct ReasonView {
     pub message: String,
 }
 
-/// `kitx9-sweep/explain@3`: why an item is or is not in a plan.
+/// `kitx9-sweep/explain@5`: why an item is or is not in a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ExplainView {
     pub schema: String,
@@ -401,24 +517,23 @@ pub struct ExplainView {
 
 impl ExplainView {
     /// Builds the view from the facts `explain` found: the scanned `item`
-    /// (when the path is one) with the engine's selection exclusion for it,
+    /// (when the path is one) with the engine's selection exclusion and action
+    /// for it,
     /// the newest plan that holds it, and the reasons it is not in a plan.
     /// The engine's `Explanation::view` is the one caller.
     pub fn new(
         path: &str,
-        item: Option<(&Item, Option<Excluded>)>,
+        item: Option<(&Item, Option<Excluded>, &PlanAction)>,
         plan_hash: Option<PlanHash>,
         reasons: &[Excluded],
         lang: Lang,
     ) -> Self {
-        let (item, selection) = match item {
-            Some((i, e)) => (Some(i), e),
-            None => (None, None),
-        };
+        let view = item.map(|(i, e, a)| ItemView::render(i, e, a, lang));
+        let item = item.map(|(i, ..)| i);
         Self {
             schema: schema_tag("explain"),
             path: path.to_owned(),
-            item: item.map(|i| ItemView::render(i, selection, lang)),
+            item: view,
             rule: item.map(|i| i.rule.clone()),
             risk: item.map(|i| i.risk),
             in_plan: plan_hash.is_some(),
@@ -480,6 +595,10 @@ pub struct RunSummaryView {
     pub plan_hash: PlanHash,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approved_by: Option<ApprovedBy>,
+    /// `gui_confirm` when the human approved by the in-app confirmation
+    /// (ADR 0011); absent for a typed code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_method: Option<ApprovalMethod>,
     pub items: u64,
     pub freed: u64,
     /// Bytes still in the trash, in entries not yet restored or purged.
@@ -496,7 +615,7 @@ pub struct SkippedRunView {
     pub file: String,
 }
 
-/// `kitx9-sweep/runs@2`: recorded runs, newest first, and the run files that
+/// `kitx9-sweep/runs@3`: recorded runs, newest first, and the run files that
 /// could not be read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RunsView {
@@ -515,7 +634,7 @@ impl RunsView {
     }
 }
 
-/// `kitx9-sweep/run-detail@1`: one run with the outcome and trash state of
+/// `kitx9-sweep/run-detail@2`: one run with the outcome and trash state of
 /// every entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RunDetailView {

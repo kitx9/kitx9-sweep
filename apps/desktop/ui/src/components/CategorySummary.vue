@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Category, ItemView } from '../api/types.gen';
-import { formatBytes, t, tp } from '../i18n';
+import { t, tp } from '../i18n';
+import { formatEstimate } from '../format';
 
 const props = defineProps<{
   items: ItemView[];
@@ -67,7 +68,7 @@ function toggleCategory(cat: Category) {
     >
       <span class="text-xs opacity-75">{{ t('scan.totalReclaimable') }}</span>
       <span class="mt-1 text-lg font-semibold tabular-nums">
-        {{ totalEstimate ? '~' : '' }}{{ formatBytes(totalReclaimable) }}
+        {{ formatEstimate(totalReclaimable, totalEstimate) }}
       </span>
       <span class="mt-0.5 text-xs opacity-70">{{ countLabel(items.length) }}</span>
     </button>
@@ -88,7 +89,7 @@ function toggleCategory(cat: Category) {
         {{ t(`category.${bucket.category}`) }}
       </span>
       <span class="mt-1 text-base font-semibold tabular-nums">
-        {{ bucket.estimate ? '~' : '' }}{{ formatBytes(bucket.bytesReclaimable) }}
+        {{ formatEstimate(bucket.bytesReclaimable, bucket.estimate) }}
       </span>
       <span class="mt-0.5 text-xs text-subtle">
         {{ countLabel(bucket.count) }}
