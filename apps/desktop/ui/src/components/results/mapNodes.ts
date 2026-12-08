@@ -1,7 +1,7 @@
 // Builds the Results map (group -> item tree) from the items of a scan.
 import type { ConsumerItem } from '../../api/consumer';
 import type { Category } from '../../api/types.gen';
-import { isCheckFirst } from '../../composables/useCleanFlow';
+import { isCheckFirst, isLocked } from '../../composables/useCleanFlow';
 import { formatPath } from '../../format';
 import { t } from '../../i18n';
 import { groupItems } from '../scan/groups';
@@ -38,6 +38,7 @@ function itemNode(item: ConsumerItem, included: ReadonlySet<string>, color: MapC
     consequence: item.consequence ?? undefined,
     paths: [formatPath(item.path)],
     risky,
+    needsTerminal: item.needs_terminal === true,
   };
 }
 
@@ -60,11 +61,11 @@ export function buildMapNodes(items: readonly ConsumerItem[], included: Readonly
 
 /**
  * The item ids a map node stands for: the item itself, or every item of a
- * group. Items the engine would not plan are never included.
+ * group. Locked items (not plannable, or needing a terminal) are left out.
  */
 export function itemIdsFor(id: string, items: readonly ConsumerItem[]): string[] {
   const matches = id.startsWith(GROUP_PREFIX)
     ? items.filter((item) => groupNodeId(item.category) === id)
     : items.filter((item) => item.id === id);
-  return matches.filter((item) => item.plannable).map((item) => item.id);
+  return matches.filter((item) => !isLocked(item)).map((item) => item.id);
 }

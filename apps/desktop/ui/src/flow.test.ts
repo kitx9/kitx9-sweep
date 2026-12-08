@@ -58,6 +58,7 @@ const ITEMS: ConsumerItem[] = [
   item('archives', 'xcode', 200 * MB, { risk: 'user_data' }),
   item('npm', 'node', 150 * MB),
   item('target', 'rust', 80 * MB),
+  item('brew', 'package_manager', 40 * MB, { needs_terminal: true }),
 ];
 
 const DISK: DiskSpace = { mount: '/', total_bytes: 500 * GB, free_bytes: 60 * GB } as DiskSpace;
@@ -180,7 +181,7 @@ describe('consumer flow', () => {
 
     // Results: the Map is the default view, groups first.
     expect(path()).toBe('/results');
-    expect(app.get('[data-page="results"] h1').text()).toBe('We found ~1.03 GB to clean');
+    expect(app.get('[data-page="results"] h1').text()).toBe('We found ~1.07 GB to clean');
     const map = app.get('[data-part="results-map"]');
     expect(map.find('[data-block="group:xcode"]').exists()).toBe(true);
     // A group of one item is that item.
@@ -195,6 +196,15 @@ describe('consumer flow', () => {
     await flushPromises();
     expect(map.find('[data-block="derived"]').exists()).toBe(true);
     expect(map.find('[data-block="archives"]').exists()).toBe(true);
+
+    // An item that needs a terminal is locked in the Details pane.
+    await map.get('[data-part="crumb-root"]').trigger('click');
+    await flushPromises();
+    await map.get('[data-block="brew"] button').trigger('click');
+    expect(map.find('[data-part="needs-terminal"]').exists()).toBe(true);
+    expect((map.get('[data-part="include"]').element as HTMLInputElement).disabled).toBe(true);
+    await map.get('[data-block="group:xcode"] button').trigger('dblclick');
+    await flushPromises();
 
     // The risky archive starts left out: its block fades.
     expect(map.get('[data-block="archives"] button').attributes('data-fade')).toBe('excluded');
