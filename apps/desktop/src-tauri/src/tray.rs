@@ -254,7 +254,7 @@ pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
 pub fn open_approve_page<R: Runtime>(app: &AppHandle<R>, hash: Option<String>) {
     show_main_window(app);
     let payload = NavigatePayload {
-        route: "/approve",
+        route: "/advanced/approve",
         hash,
     };
     if let Some(window) = app.get_webview_window("main") {

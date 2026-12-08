@@ -2,23 +2,16 @@
   "app": {
     "title": "kitx9-sweep",
     "nav": {
+      "smartScan": "Quét thông minh",
+      "history": "Lịch sử",
+      "settings": "Cài đặt",
       "scan": "Quét",
       "plan": "Kế hoạch",
       "approve": "Phê duyệt",
       "runs": "Lượt chạy",
-      "home": "Trang chủ",
-      "doctor": "Kiểm tra",
-      "settings": "Cài đặt"
+      "doctor": "Kiểm tra"
     },
-    "navLabel": "Điều hướng chính",
-    "navGroups": {
-      "overview": "Tổng quan",
-      "clean": "Dọn dẹp",
-      "history": "Lịch sử",
-      "system": "Hệ thống"
-    },
-    "approveBadge_one": "{count} kế hoạch đang chờ phê duyệt",
-    "approveBadge_other": "{count} kế hoạch đang chờ phê duyệt"
+    "navLabel": "Điều hướng chính"
   },
   "theme": {
     "label": "Giao diện",
@@ -40,75 +33,23 @@
     "missing": "Thiếu quyền đọc ổ đĩa",
     "unknown": "Chưa kiểm tra quyền đọc ổ đĩa"
   },
-  "home": {
-    "title": "Trang chủ",
-    "subtitle": "Ổ đĩa này có gì và việc nào đang chờ bạn.",
-    "scanButton": "Quét",
-    "loading": "Đang tải tổng quan...",
-    "errorTitle": "Không tải được tổng quan",
-    "retry": "Thử lại",
-    "disk": {
-      "title": "Ổ đĩa",
-      "foundOf": "có thể dọn, trên {free} còn trống của ổ đĩa này",
-      "found": "có thể dọn",
-      "noScan": "Chưa có lần quét nào nên chưa có gì để ước tính.",
-      "noScanAction": "Chạy quét",
-      "noVolume": "Hệ điều hành không báo dung lượng của ổ đĩa này.",
-      "other": "Dữ liệu khác",
-      "reclaimable": "Có thể thu hồi (ước tính)",
-      "pending": "Chờ trong thùng rác",
-      "free": "Còn trống"
-    },
-    "tiles": {
-      "waiting": "Đang chờ bạn duyệt",
-      "waitingHint": "Các kế hoạch bạn chưa duyệt. Không có gì chạy cho đến khi bạn duyệt.",
-      "waitingNone": "Không có kế hoạch nào đang chờ.",
-      "waitingAction": "Đến trang Duyệt",
-      "trash": "Trong thùng rác",
-      "trashHint": "Đang chờ trong thùng rác. Dọn sạch thùng rác sẽ giải phóng dung lượng này.",
-      "trashAction": "Mở Lịch sử chạy",
-      "lastScan": "Lần quét gần nhất",
-      "never": "Chưa bao giờ",
-      "neverHint": "Chưa có lần quét nào được lưu.",
-      "lastScanHint_one": "{time} · {items} mục",
-      "lastScanHint_other": "{time} · {items} mục"
-    },
-    "relative": {
-      "justNow": "vừa xong",
-      "minutesAgo": "{n} phút trước",
-      "hoursAgo": "{n} giờ trước",
-      "daysAgo": "{n} ngày trước"
-    },
-    "health": {
-      "title": "Sức khỏe",
-      "open": "Mở Doctor",
-      "unavailable": "Không chạy được các kiểm tra sức khỏe.",
-      "check": {
-        "full_disk_access": "Quyền truy cập đĩa",
-        "local_snapshots": "Bản chụp cục bộ",
-        "state_dir_writable": "Thư mục trạng thái",
-        "home_volume_space": "Dung lượng trống"
-      }
-    },
-    "runs": {
-      "title": "Lần chạy gần đây",
-      "open": "Tất cả lần chạy",
-      "emptyTitle": "Chưa có lần chạy nào",
-      "emptyBody": "Các kế hoạch đã áp dụng sẽ hiện ở đây.",
-      "items_one": "{n} mục",
-      "items_other": "{n} mục",
-      "pending": "{size} chờ trong thùng rác"
-    },
-    "autoApprove": {
-      "label": "Tự động duyệt",
-      "on": "Bật",
-      "off": "Tắt",
-      "expired": "Đã hết hạn",
-      "invalid": "Không đọc được",
-      "hintOn": "Kế hoạch an toàn chạy không cần mã.",
-      "hintOff": "Mọi kế hoạch đều chờ mã của bạn.",
-      "action": "Cài đặt"
-    }
+  "smartScan": {
+    "comingSoon": "Quét thông minh sắp ra mắt."
+  },
+  "scanning": {
+    "title": "Đang quét",
+    "comingSoon": "Màn hình tiến trình quét sắp ra mắt."
+  },
+  "results": {
+    "title": "Kết quả",
+    "comingSoon": "Màn hình kết quả sắp ra mắt."
+  },
+  "cleaned": {
+    "title": "Đã dọn xong",
+    "comingSoon": "Tóm tắt sau khi dọn sắp ra mắt."
+  },
+  "history": {
+    "comingSoon": "Lịch sử các lần dọn sắp ra mắt."
   },
   "doctor": {
     "title": "Chẩn đoán",
@@ -453,6 +394,10 @@
     "loading": "Đang tải cài đặt…",
     "errorTitle": "Không thể tải cài đặt",
     "retry": "Thử lại",
+    "advanced": {
+      "title": "Nâng cao",
+      "hint": "Dành cho nhà phát triển và các agent AI."
+    },
     "autoApprove": {
       "title": "Tự động duyệt",
       "subtitle": "Cho phép các lần dọn dẹp an toàn chạy mà không cần nhập mã mỗi lần.",

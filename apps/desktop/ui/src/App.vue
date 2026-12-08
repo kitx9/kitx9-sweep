@@ -5,7 +5,6 @@ import { RouterView, useRoute, useRouter } from 'vue-router';
 import AppHeader from './components/shell/AppHeader.vue';
 import AppSidebar from './components/shell/AppSidebar.vue';
 import { useHealth } from './composables/useHealth';
-import { usePendingApprovals } from './composables/usePendingApprovals';
 import { initHomeDir } from './format';
 import { initLanguage, languageEpoch, t } from './i18n';
 
@@ -16,21 +15,12 @@ interface TrayNavigatePayload {
 
 const router = useRouter();
 const route = useRoute();
-const { count: pendingCount, refresh: refreshPending } = usePendingApprovals();
 const { permission, refresh: refreshHealth } = useHealth();
 
 const title = computed(() => (route.meta.titleKey ? t(route.meta.titleKey) : t('app.title')));
 
-// The badge follows the plans: re-read them after every navigation (approving
-// or creating a plan ends with one) and when the window comes back to front.
-watch(
-  () => route.fullPath,
-  () => void refreshPending(),
-);
+// The doctor reports in the configured language: read it again after a switch.
 watch(languageEpoch, () => void refreshHealth());
-function onFocus(): void {
-  void refreshPending();
-}
 
 let unlistenTray: UnlistenFn | null = null;
 let disposed = false;
@@ -38,12 +28,11 @@ let disposed = false;
 onMounted(async () => {
   void initLanguage();
   void initHomeDir();
-  void refreshPending();
   void refreshHealth();
-  window.addEventListener('focus', onFocus);
   try {
+    // The path is the one `open_approve_page` sends from the tray.
     const stop = await listen<TrayNavigatePayload>('tray:navigate', (event) => {
-      if (event.payload.route === '/approve') {
+      if (event.payload.route === '/advanced/approve') {
         void router.push(
           event.payload.hash
             ? { name: 'approve', query: { hash: event.payload.hash } }
@@ -63,7 +52,6 @@ onMounted(async () => {
 
 onUnmounted(() => {
   disposed = true;
-  window.removeEventListener('focus', onFocus);
   unlistenTray?.();
   unlistenTray = null;
 });
@@ -73,7 +61,7 @@ onUnmounted(() => {
   <!-- The window background stays transparent where the OS draws a material
        (the sidebar); the content column is always opaque. -->
   <div class="flex h-screen text-text">
-    <AppSidebar :pending-count="pendingCount" :permission="permission" />
+    <AppSidebar :permission="permission" />
     <div class="flex min-w-0 flex-1 flex-col bg-bg">
       <AppHeader :title="title" />
       <main class="min-h-0 min-w-0 flex-1 overflow-hidden">

@@ -20,10 +20,10 @@ function makeRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/plan', name: 'plan', component: PlanPage },
-      { path: '/approve', name: 'approve', component: ApprovePage },
-      { path: '/scan', name: 'scan', component: { template: '<div />' } },
-      { path: '/runs', name: 'runs', component: { template: '<div />' } },
+      { path: '/advanced/plan', name: 'plan', component: PlanPage },
+      { path: '/advanced/approve', name: 'approve', component: ApprovePage },
+      { path: '/advanced/scan', name: 'scan', component: { template: '<div />' } },
+      { path: '/advanced/runs', name: 'runs', component: { template: '<div />' } },
     ],
   });
 }
@@ -157,7 +157,7 @@ describe('PlanPage', () => {
     vi.mocked(getPlan).mockResolvedValue(pendingPlan);
 
     const router = makeRouter();
-    await router.push('/plan');
+    await router.push('/advanced/plan');
     await router.isReady();
 
     const wrapper = mount(PlanPage, { global: { plugins: [router] } });
@@ -186,7 +186,7 @@ describe('PlanPage', () => {
     vi.mocked(getPlan).mockResolvedValue(pendingPlan);
 
     const router = makeRouter();
-    await router.push('/plan');
+    await router.push('/advanced/plan');
     await router.isReady();
 
     const wrapper = mount(PlanPage, { global: { plugins: [router] } });
@@ -216,7 +216,7 @@ describe('PlanPage', () => {
     );
 
     const router = makeRouter();
-    await router.push('/plan');
+    await router.push('/advanced/plan');
     await router.isReady();
 
     const wrapper = mount(PlanPage, { global: { plugins: [router] } });
@@ -259,7 +259,7 @@ describe('PlanPage', () => {
     vi.mocked(getPlan).mockResolvedValue(pendingPlan);
 
     const router = makeRouter();
-    await router.push('/plan');
+    await router.push('/advanced/plan');
     await router.isReady();
 
     const wrapper = mount(PlanPage, { global: { plugins: [router] } });
@@ -281,7 +281,7 @@ describe('PlanPage', () => {
     vi.mocked(getPlan).mockResolvedValue(pendingPlan);
 
     const router = makeRouter();
-    await router.push('/plan');
+    await router.push('/advanced/plan');
     await router.isReady();
 
     const wrapper = mount(PlanPage, { global: { plugins: [router] } });
@@ -298,7 +298,7 @@ describe('PlanPage', () => {
   it('renders empty and error states', async () => {
     vi.mocked(listPlans).mockResolvedValue([]);
     const router = makeRouter();
-    await router.push('/plan');
+    await router.push('/advanced/plan');
     await router.isReady();
 
     const emptyWrapper = mount(PlanPage, { global: { plugins: [router] } });
@@ -325,7 +325,7 @@ describe('PlanPage', () => {
     vi.mocked(listPlans).mockResolvedValue([expiredPlan]);
     vi.mocked(getPlan).mockResolvedValue(expiredPlan);
     const router = makeRouter();
-    await router.push('/plan');
+    await router.push('/advanced/plan');
     await router.isReady();
     const wrapper = mount(PlanPage, { global: { plugins: [router] } });
     await flushPromises();
@@ -339,7 +339,7 @@ describe('PlanPage', () => {
     vi.mocked(listPlans).mockResolvedValue([applied]);
     vi.mocked(getPlan).mockResolvedValue(applied);
     const router = makeRouter();
-    await router.push('/plan');
+    await router.push('/advanced/plan');
     await router.isReady();
     const wrapper = mount(PlanPage, { global: { plugins: [router] } });
     await flushPromises();
