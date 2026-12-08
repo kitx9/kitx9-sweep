@@ -6,19 +6,12 @@
       "plan": "Kế hoạch",
       "approve": "Phê duyệt",
       "runs": "Lượt chạy",
-      "home": "Trang chủ",
       "doctor": "Kiểm tra",
       "settings": "Cài đặt",
       "smartScan": "Quét thông minh",
       "history": "Lịch sử"
     },
     "navLabel": "Điều hướng chính",
-    "navGroups": {
-      "overview": "Tổng quan",
-      "clean": "Dọn dẹp",
-      "history": "Lịch sử",
-      "system": "Hệ thống"
-    },
     "approveBadge_one": "{count} kế hoạch đang chờ phê duyệt",
     "approveBadge_other": "{count} kế hoạch đang chờ phê duyệt"
   },
@@ -226,8 +219,7 @@
     "emptyBody": "Đã quét xong và không tìm thấy gì cần xóa.",
     "back": "Quay lại",
     "errorTitle": "Quét thất bại",
-    "retry": "Thử lại",
-    "comingSoon": "Màn hình tiến trình quét sắp ra mắt."
+    "retry": "Thử lại"
   },
   "explain": {
     "title": "Chi tiết mục",
@@ -599,8 +591,7 @@
       "resultSkippedYoung_other": "Đã giữ lại {count} mục mới dọn còn trong khoảng an toàn 72 giờ.",
       "resultSkippedIdentity_one": "Đã để lại {count} mục trong Thùng rác vì không xác minh được.",
       "resultSkippedIdentity_other": "Đã để lại {count} mục trong Thùng rác vì không xác minh được."
-    },
-    "comingSoon": "Lịch sử các lần dọn sắp ra mắt."
+    }
   },
   "smartScan": {
     "title": "Quét thông minh",
@@ -615,8 +606,7 @@
     },
     "scanButton": "Quét",
     "scanHint": "Không có gì thay đổi trên ổ đĩa cho đến khi bạn nhấn Dọn dẹp.",
-    "seeLastResults": "Xem kết quả gần nhất",
-    "comingSoon": "Quét thông minh sắp ra mắt."
+    "seeLastResults": "Xem kết quả gần nhất"
   },
   "cleaned": {
     "headline": "Đã chuyển ~{size} vào Thùng rác",
@@ -673,9 +663,7 @@
       "skippedYoung_other": "{count} mục mới chuyển vẫn được giữ trong Thùng rác trong thời gian an toàn 72 giờ.",
       "skippedIdentity_one": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh.",
       "skippedIdentity_other": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh."
-    },
-    "title": "Đã dọn xong",
-    "comingSoon": "Tóm tắt sau khi dọn sắp ra mắt."
+    }
   },
   "results": {
     "title": "Tìm thấy ~{size} có thể dọn",
