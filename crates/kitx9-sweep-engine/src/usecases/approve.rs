@@ -5,10 +5,17 @@
 //! which agent surfaces (`kitx9-sweep agent …`, MCP) never construct.
 
 use kitx9_sweep_core::audit::{AuditEvent, AuditRecord};
-use kitx9_sweep_core::{Approval, PendingApproval, Plan, PlanHash, Timestamp};
+use kitx9_sweep_core::{
+    Approval, ApprovalMethod, ApprovedBy, PendingApproval, Plan, PlanAction, PlanHash, Timestamp,
+};
 
 use crate::ports::{ApprovalDecision, Approver};
 use crate::{Engine, EngineError};
+
+/// How long an in-app confirmation ([`ApprovalMethod::GuiConfirm`]) is valid.
+/// It means "clean now": it is applied at once, so an apply that did not start
+/// must not leave an approval any surface could use later.
+pub const GUI_CONFIRM_TTL_MS: i64 = 60_000;
 
 impl Engine {
     /// Approves the stored plan `hash`. The stored plan must still match the
@@ -34,6 +41,10 @@ impl Engine {
     /// plan (so `apply` can find it by hash), writes the audit record, then
     /// stores the [`Approval`]. The record covers only `plan.plan_hash` and
     /// never outlives the plan.
+    ///
+    /// An in-app confirmation ([`ApprovalMethod::GuiConfirm`], ADR 0011) is
+    /// narrower, whatever the approver says: only `by: gui`, only a plan of
+    /// trash moves, and only for [`GUI_CONFIRM_TTL_MS`].
     pub fn approve_plan(
         &self,
         plan: &Plan,
@@ -57,11 +68,24 @@ impl Engine {
         if given.plan_hash != plan.plan_hash {
             return Err(EngineError::ApprovalDenied);
         }
-        let expires_at = given.expires_at.min(plan.expires_at);
+        let mut expires_at = given.expires_at.min(plan.expires_at);
+        if given.method == Some(ApprovalMethod::GuiConfirm) {
+            let trash_only = plan
+                .items
+                .iter()
+                .all(|pi| matches!(pi.action, PlanAction::Trash));
+            if given.by != ApprovedBy::Gui || !trash_only {
+                return Err(EngineError::ApprovalDenied);
+            }
+            expires_at = expires_at.min(Timestamp::from_unix_ms(
+                now.unix_ms().saturating_add(GUI_CONFIRM_TTL_MS),
+            ));
+        }
         if expires_at <= now {
             return Err(EngineError::PlanExpired);
         }
-        let approval = Approval::new(plan.plan_hash.clone(), given.by, now, expires_at);
+        let mut approval = Approval::new(plan.plan_hash.clone(), given.by, now, expires_at);
+        approval.method = given.method;
 
         let state = &self.ports().state;
         state.save_plan(plan)?;
@@ -73,6 +97,7 @@ impl Engine {
                     plan_hash: approval.plan_hash.clone(),
                     by: approval.by,
                     policy_hash: None,
+                    method: approval.method,
                 },
             })
             .map_err(|e| EngineError::AuditUnavailable(e.to_string()))?;
@@ -106,9 +131,7 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use kitx9_sweep_core::audit::AuditEvent;
-    use kitx9_sweep_core::{
-        ApprovedBy, Bytes, Category, Item, ItemId, Os, PlanAction, PlanItem, Risk, RuleId,
-    };
+    use kitx9_sweep_core::{Bytes, Category, Item, ItemId, Os, PlanItem, Risk, RuleId};
 
     use super::*;
     use crate::ports::{PortResult, StateStore};
@@ -349,6 +372,56 @@ mod tests {
         let err = w.engine.approve_plan(&p, &Wrong).unwrap_err();
         assert!(matches!(err, EngineError::ApprovalDenied), "{err:?}");
         assert_eq!(w.state.load_approval(&p.plan_hash).unwrap(), None);
+    }
+
+    /// Approves in-app, claiming `by` and the longest lifetime.
+    struct InApp(ApprovedBy);
+
+    impl Approver for InApp {
+        fn request(&self, plan: &Plan, now: Timestamp) -> PortResult<ApprovalDecision> {
+            Ok(ApprovalDecision::Approved(
+                Approval::new(plan.plan_hash.clone(), self.0, now, plan.expires_at)
+                    .with_method(ApprovalMethod::GuiConfirm),
+            ))
+        }
+    }
+
+    #[test]
+    fn in_app_confirmation_is_short_lived() {
+        let w = FakeWorld::new();
+        let p = plan();
+        let a = w.engine.approve_plan(&p, &InApp(ApprovedBy::Gui)).unwrap();
+        assert_eq!(a.method, Some(ApprovalMethod::GuiConfirm));
+        assert_eq!(a.expires_at, a.at.plus_ms(GUI_CONFIRM_TTL_MS));
+        // Left unused, it is no approval at all a minute later.
+        assert!(w.engine.require_approval(&p, a.expires_at).is_err());
+    }
+
+    #[test]
+    fn in_app_confirmation_is_gui_only_and_never_covers_a_native_command() {
+        let w = FakeWorld::new();
+        for by in [ApprovedBy::Tty, ApprovedBy::Tui, ApprovedBy::Policy] {
+            let err = w.engine.approve_plan(&plan(), &InApp(by)).unwrap_err();
+            assert!(matches!(err, EngineError::ApprovalDenied), "{by:?} {err:?}");
+        }
+
+        let mut item = plan().items[0].item.clone();
+        item.path = "/home/u/go/pkg/mod".into();
+        item.id = ItemId::from_path(&item.path);
+        item.category = Category::Go;
+        item.risk = Risk::Redownload;
+        item.rule = RuleId::new("go.mod-cache").unwrap();
+        item.reason_key = "rule.go.mod-cache.reason".into();
+        let action = w.engine.action_for(&item);
+        assert!(matches!(action, PlanAction::NativeCommand { .. }));
+        let native = Plan::new(Os::Linux, FAKE_EPOCH, vec![PlanItem { item, action }]);
+        let err = w
+            .engine
+            .approve_plan(&native, &InApp(ApprovedBy::Gui))
+            .unwrap_err();
+        assert!(matches!(err, EngineError::ApprovalDenied), "{err:?}");
+        assert_eq!(w.state.load_approval(&native.plan_hash).unwrap(), None);
+        assert_eq!(approved_events(&w), 0);
     }
 
     #[test]

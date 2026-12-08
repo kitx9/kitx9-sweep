@@ -134,7 +134,7 @@ in `policy_gaps`, why auto-approve did not cover it (`policy_off`, `user_data_it
 | 75 | Waiting for human approval |
 | 77 | A permission is missing (see `doctor`) |
 
-JSON output is versioned (`kitx9-sweep/scan@1`, `kitx9-sweep/item@1`…) with schemas in
+JSON output is versioned (`kitx9-sweep/scan@4`, `kitx9-sweep/item@4`…) with schemas in
 [docs/reference/schemas](docs/reference/schemas) and the command list in [docs/reference/cli.json](docs/reference/cli.json).
 Field names and codes stay in English whatever the language; text fields follow `--lang`.
 

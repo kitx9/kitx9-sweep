@@ -52,8 +52,8 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    and is never prefilled, three wrong codes lock the plan until the TUI
    restarts, and the approver exists only inside the Approve screen and
    records `by: tui`.
-   **GUI approval.** The desktop app approves only through its Approve page:
-   the user types the 4-character code shown for that plan, and the page
+   **GUI approval.** Apart from the one-click clean below, the desktop app
+   approves only through its Approve page: the user types the 4-character code shown for that plan, and the page
    blocks paste, drop and autofill. The code is not a secret; it proves a
    human read this plan, not that the caller is authenticated. The backend
    counts wrong codes per plan hash in memory and locks the plan after 3
@@ -61,6 +61,20 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
    webview is trusted code; a compromised webview could still call the
    approve command, so the capability file grants one permission per
    command and nothing broader. Touch ID is not used yet.
+   **In-app confirmation** ([ADR 0011](adr/0011-in-app-confirmation.md)).
+   The desktop app's one-click clean (`clean_selected`) builds a plan from
+   the items the user ticked and approves it without the code: pressing
+   Clean after the app's confirmation is the human approval for a plan the
+   user built in that window. It records `by: gui` with `method:
+   gui_confirm` on the approval, the audit record and the run. The engine
+   accepts that method only with `by: gui`, only for trash moves and only for
+   one minute, so a clean that did not start leaves nothing to apply later.
+   It never plans a native command (those are left out and reported as skipped), and
+   refuses `user_data` items unless the user confirmed they checked them.
+   No other plan can be approved this way: the path exists only in the GUI
+   process, and agent commands and the MCP server still have none. A
+   compromised webview gains nothing it did not have, since the code it
+   would need for `approve` is on screen.
 3. **Exit 75** tells an agent to wait for a human instead of retrying in a
    tight loop or looking for workarounds.
 4. **Re-verification before every action**: identity (device, inode), size
@@ -151,6 +165,10 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
   be undone; plans say so explicitly.
 * An agent can fake a TTY (control 2), or write `policy.json` (control 8).
   Accepted, see above.
+* A one-click clean in the desktop app has no typed code (control 2). Its
+  plan holds only trash moves of items the user ticked, so `undo` restores
+  everything it did until the trash is emptied or purged. A program that can
+  drive the app's window can press Clean; accepted, like a faked TTY.
 * With auto-approve on, a plan an agent builds runs without a human looking
   at it. Its items must be exactly what the rules find on disk at apply
   time (control 9), so it can only trash what a scan would list; the

@@ -232,4 +232,8 @@ impl FileSystem for FakeFileSystem {
     fn volume_total_bytes(&self, _path: &Path) -> PortResult<u64> {
         Ok(self.inner.lock().unwrap().total_bytes)
     }
+
+    fn volume_mount_point(&self, _path: &Path) -> PortResult<PathBuf> {
+        Ok(PathBuf::from("/"))
+    }
 }

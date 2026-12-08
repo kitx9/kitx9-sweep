@@ -383,7 +383,7 @@ fn current_user_sid() -> PortResult<String> {
 }
 
 /// Returns the volume mount root for `path` (e.g. `C:\`).
-fn volume_root_for(path: &Path) -> PortResult<PathBuf> {
+pub(crate) fn volume_root_for(path: &Path) -> PortResult<PathBuf> {
     let extended = to_extended_wide(path)?;
     let display_path = extended_wide_to_display_path(&extended);
     let mut query: Vec<u16> = display_path.as_os_str().encode_wide().collect();

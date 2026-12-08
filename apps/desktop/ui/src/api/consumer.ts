@@ -1,38 +1,35 @@
 // Contract for the consumer flow (Smart Scan -> Scanning -> Results -> Cleaned).
-// The Tauri commands behind these wrappers are added by the backend change of
-// the consumer UI wave; page code imports only from this module.
+// The Tauri commands behind these wrappers live in
+// apps/desktop/src-tauri/src/consumer.rs (ADR 0011); page code imports only from this module.
 import { Channel, invoke } from '@tauri-apps/api/core';
-import type { ItemView, ScanView } from './types.gen';
+import type {
+  CleanResultView,
+  CleanSkippedView,
+  DiskSpaceView,
+  ItemView,
+  ScanGroupView,
+  ScanProgress as ScanProgressView,
+  ScanView,
+} from './types.gen';
 
-export interface ScanProgress {
-  done: number;
-  total: number;
-  /** Localized, plain-language name of the place being checked. */
-  current_label: string;
-  found_bytes: number;
-}
+// These shapes are generated from the core schemas (`scan-progress`,
+// `disk-space`, `clean-result`); the names below are the ones pages use.
 
-export interface DiskSpace {
-  total_bytes: number;
-  free_bytes: number;
-  mount: string;
-}
+/** One update per place checked: `done`/`total`, the localized plain-language
+ * `current_label`, and `found_bytes` so far (an estimate until the scan ends). */
+export type ScanProgress = ScanProgressView;
 
-export interface CleanSkipped {
-  id: string;
-  title: string;
-  reason: string;
-}
+/** The volume that holds the home folder. */
+export type DiskSpace = DiskSpaceView;
 
-export interface CleanResult {
-  run_id: string;
-  /** Bytes moved to Trash; pending until Trash is emptied. */
-  moved_bytes: number;
-  item_count: number;
-  skipped: CleanSkipped[];
-  free_before: number;
-  free_after: number;
-}
+/** An item the clean left alone: `id`, plain `title`, localized `reason`. */
+export type CleanSkipped = CleanSkippedView;
+
+/** `moved_bytes` are pending in Trash until it is emptied; never "freed". */
+export type CleanResult = CleanResultView;
+
+/** A scan group (category) with its plain-language title and consequence. */
+export type ScanGroup = ScanGroupView;
 
 /** An item with its end-user wording; `title`/`consequence` come from the backend. */
 export type ConsumerItem = ItemView & { title?: string; consequence?: string };
