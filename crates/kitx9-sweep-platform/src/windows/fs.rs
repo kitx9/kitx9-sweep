@@ -507,6 +507,16 @@ impl FileSystem for NativeFileSystem {
     fn volume_total_bytes(&self, path: &Path) -> PortResult<u64> {
         crate::windows::doctor::volume_space(path).map(|space| space.total_bytes)
     }
+
+    fn volume_mount_point(&self, path: &Path) -> PortResult<std::path::PathBuf> {
+        // Never follow a link: ask about its parent instead.
+        let query = if self.symlink_metadata(path)?.kind == EntryKind::Link {
+            path.parent().unwrap_or(path)
+        } else {
+            path
+        };
+        crate::windows::trash::volume_root_for(query)
+    }
 }
 
 #[cfg(test)]
@@ -553,6 +563,20 @@ mod tests {
             .status()
             .expect("run mklink /J");
         assert!(status.success(), "mklink /J failed");
+    }
+
+    #[test]
+    fn volume_mount_point_is_the_drive_root() {
+        let dir = TempDir::new("mount-point");
+        let mount = NativeFileSystem.volume_mount_point(&dir.path).unwrap();
+        let text = mount.to_string_lossy().into_owned();
+        assert!(text.ends_with('\\'), "{text}");
+        let lower = |s: &str| s.to_lowercase();
+        assert!(
+            lower(&dir.path.to_string_lossy()).starts_with(&lower(&text)),
+            "{text} is not a prefix of {}",
+            dir.path.display()
+        );
     }
 
     #[test]

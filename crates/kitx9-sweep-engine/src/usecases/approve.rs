@@ -61,7 +61,8 @@ impl Engine {
         if expires_at <= now {
             return Err(EngineError::PlanExpired);
         }
-        let approval = Approval::new(plan.plan_hash.clone(), given.by, now, expires_at);
+        let mut approval = Approval::new(plan.plan_hash.clone(), given.by, now, expires_at);
+        approval.method = given.method;
 
         let state = &self.ports().state;
         state.save_plan(plan)?;
@@ -73,6 +74,7 @@ impl Engine {
                     plan_hash: approval.plan_hash.clone(),
                     by: approval.by,
                     policy_hash: None,
+                    method: approval.method,
                 },
             })
             .map_err(|e| EngineError::AuditUnavailable(e.to_string()))?;

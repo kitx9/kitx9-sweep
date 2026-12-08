@@ -29,14 +29,40 @@ struct ProbeInputs {
     home_volume: Result<VolumeSpace, String>,
 }
 
+/// Size, free space and mount point of the volume holding the home folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HomeDiskSpace {
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+    pub mount: std::path::PathBuf,
+}
+
 impl Engine {
-    /// The home volume's total and free bytes, as the OS reports them.
-    pub(crate) fn home_volume_space(&self) -> Result<VolumeSpace, String> {
-        let home = self
-            .vars()
+    /// The home volume's size, free space and mount point, as the OS reports
+    /// them. Read-only.
+    pub fn home_disk_space(&self) -> Result<HomeDiskSpace, crate::EngineError> {
+        let home = self.home_or_state_dir();
+        let space = self
+            .home_volume_space()
+            .map_err(|e| crate::EngineError::Port(crate::PortError::Io(e)))?;
+        let mount = self.ports().fs.volume_mount_point(&home)?;
+        Ok(HomeDiskSpace {
+            total_bytes: space.total_bytes,
+            free_bytes: space.free_bytes,
+            mount,
+        })
+    }
+
+    fn home_or_state_dir(&self) -> std::path::PathBuf {
+        self.vars()
             .get(Var::Home)
             .cloned()
-            .unwrap_or_else(|| self.state_dir());
+            .unwrap_or_else(|| self.state_dir())
+    }
+
+    /// The home volume's total and free bytes, as the OS reports them.
+    pub(crate) fn home_volume_space(&self) -> Result<VolumeSpace, String> {
+        let home = self.home_or_state_dir();
         let fs = &self.ports().fs;
         let total_bytes = fs.volume_total_bytes(&home).map_err(|e| e.to_string())?;
         let free_bytes = fs.volume_free_bytes(&home).map_err(|e| e.to_string())?;

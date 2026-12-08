@@ -166,6 +166,15 @@ pub fn text(lang: Lang, key: &str) -> String {
         .unwrap_or_else(|| key.to_owned())
 }
 
+/// Looks up `key` in `lang`, falling back to English; `None` when neither
+/// catalog has it.
+pub fn lookup(lang: Lang, key: &str) -> Option<String> {
+    catalog(lang)
+        .get(key)
+        .or_else(|| catalog(Lang::En).get(key))
+        .cloned()
+}
+
 /// Looks up `key` and replaces each `{name}` with its value from `args`.
 pub fn format(lang: Lang, key: &str, args: &[(&str, &str)]) -> String {
     let mut s = text(lang, key);
@@ -273,6 +282,7 @@ mod tests {
         }
         for c in Category::ALL {
             assert!(en.contains_key(&c.label_key()), "{}", c.label_key());
+            assert!(en.contains_key(&c.note_key()), "{}", c.note_key());
         }
         for s in LangSource::ALL {
             assert!(en.contains_key(&s.label_key()), "{}", s.label_key());
@@ -379,9 +389,25 @@ mod tests {
         }
         for c in Category::ALL {
             used.push(c.label_key());
+            used.push(c.note_key());
         }
         for s in LangSource::ALL {
             used.push(s.label_key());
+        }
+        // `RuleId::title_key` and `consequence_key` build these from the rule
+        // id; a rule is in use when its reason key is.
+        let sources = code_sources();
+        for k in catalog(Lang::En).keys() {
+            let Some(rule) = k
+                .strip_suffix(".title")
+                .or_else(|| k.strip_suffix(".consequence"))
+                .filter(|r| r.starts_with("rule."))
+            else {
+                continue;
+            };
+            if sources.contains(&format!("\"{rule}.reason\"")) {
+                used.push(k.clone());
+            }
         }
         for e in ErrorCode::ALL {
             used.push(e.message_key());
@@ -392,7 +418,6 @@ mod tests {
         for g in crate::PolicyGap::ALL {
             used.push(g.message_key());
         }
-        let sources = code_sources();
         let unused: Vec<_> = catalog(Lang::En)
             .keys()
             .filter(|k| {
