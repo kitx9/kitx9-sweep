@@ -1,15 +1,15 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router';
+import CleanedView from './components/cleaned/CleanedView.vue';
+import HistoryView from './components/history/HistoryView.vue';
+import ScanningView from './components/scanning/ScanningView.vue';
+import SmartScanView from './components/smartscan/SmartScanView.vue';
 import ApprovePage from './pages/ApprovePage.vue';
-import CleanedPage from './pages/CleanedPage.vue';
 import DoctorPage from './pages/DoctorPage.vue';
-import HistoryPage from './pages/HistoryPage.vue';
 import PlanPage from './pages/PlanPage.vue';
 import ResultsPage from './pages/ResultsPage.vue';
 import RunsPage from './pages/RunsPage.vue';
 import ScanPage from './pages/ScanPage.vue';
-import ScanningPage from './pages/ScanningPage.vue';
 import SettingsPage from './pages/SettingsPage.vue';
-import SmartScanPage from './pages/SmartScanPage.vue';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -22,32 +22,33 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'smart-scan',
-    component: SmartScanPage,
+    component: SmartScanView,
     meta: { titleKey: 'app.nav.smartScan' },
   },
-  // The steps of a scan; they have no entry of their own in the sidebar.
+  // The steps of a scan; they have no entry of their own in the sidebar, and
+  // the toolbar keeps the Smart Scan title while each step has its own heading.
   {
     path: '/scanning',
     name: 'scanning',
-    component: ScanningPage,
-    meta: { titleKey: 'scanning.title' },
+    component: ScanningView,
+    meta: { titleKey: 'app.nav.smartScan' },
   },
   {
     path: '/results',
     name: 'results',
     component: ResultsPage,
-    meta: { titleKey: 'results.title' },
+    meta: { titleKey: 'app.nav.smartScan' },
   },
   {
     path: '/cleaned',
     name: 'cleaned',
-    component: CleanedPage,
-    meta: { titleKey: 'cleaned.title' },
+    component: CleanedView,
+    meta: { titleKey: 'app.nav.smartScan' },
   },
   {
     path: '/history',
     name: 'history',
-    component: HistoryPage,
+    component: HistoryView,
     meta: { titleKey: 'app.nav.history' },
   },
   {

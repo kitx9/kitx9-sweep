@@ -5,7 +5,7 @@ import type { ConsumerItem } from '../../api/consumer';
 import type { Category } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
-import { formatDecimalBytes } from '../cleaned/format';
+import { formatEstimate } from '../../format';
 import { groupItems, type ScanGroup } from '../scan/groups';
 import ResultRow from './ResultRow.vue';
 
@@ -51,7 +51,7 @@ const groups = computed(() => groupItems(state.items as ConsumerItem[]) as Resul
         />
         <h2 class="text-body font-semibold text-text">{{ t(`category.${group.category}`) }}</h2>
         <span class="text-caption text-muted">{{ tp('scan.itemCount', group.items.length) }}</span>
-        <span class="ml-auto text-caption text-muted">~{{ formatDecimalBytes(group.bytes) }}</span>
+        <span class="ml-auto text-caption text-muted">{{ formatEstimate(group.bytes) }}</span>
       </header>
       <ul class="list-none">
         <ResultRow

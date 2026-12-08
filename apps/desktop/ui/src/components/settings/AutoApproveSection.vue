@@ -13,7 +13,8 @@ import {
   type PolicyStatus,
 } from '../../api/policy';
 import { formatTime } from '../../format';
-import { formatBytes, t, tp } from '../../i18n';
+import { t, tp } from '../../i18n';
+import { formatSize } from '../../format';
 import CodeEntry from '../approve/CodeEntry.vue';
 import StateBlock from '../StateBlock.vue';
 import Badge from '../ui/Badge.vue';
@@ -65,7 +66,7 @@ const sizeOptions = computed(() => {
     { value: NONE, label: t('settings.autoApprove.size.none') },
     ...[...bytes]
       .sort((a, b) => a - b)
-      .map((b) => ({ value: String(b), label: formatBytes(b) })),
+      .map((b) => ({ value: String(b), label: formatSize(b) })),
   ];
 });
 

@@ -127,6 +127,24 @@
   --kx-gray: #8e8e93;
   --kx-gray-fg: #ffffff;
 
+  /* Results map blocks, in the design's series order. Aliases of the data
+     colours above, so the themes only redefine those; blue is the accent, so
+     the user's accent colour wins. */
+  --kx-map-blue: var(--kx-accent);
+  --kx-map-blue-fg: var(--kx-accent-fg);
+  --kx-map-green: var(--kx-green);
+  --kx-map-green-fg: var(--kx-green-fg);
+  --kx-map-orange: var(--kx-orange);
+  --kx-map-orange-fg: var(--kx-orange-fg);
+  --kx-map-pink: var(--kx-pink);
+  --kx-map-pink-fg: var(--kx-pink-fg);
+  --kx-map-purple: var(--kx-purple);
+  --kx-map-purple-fg: var(--kx-purple-fg);
+  --kx-map-teal: var(--kx-teal);
+  --kx-map-teal-fg: var(--kx-teal-fg);
+  --kx-map-gray: var(--kx-gray);
+  --kx-map-gray-fg: var(--kx-gray-fg);
+
   --kx-scrim: rgb(0 0 0 / 0.32);
   --kx-shadow-card: none;
   --kx-shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.16), 0 0 0 0.5px rgb(0 0 0 / 0.12);

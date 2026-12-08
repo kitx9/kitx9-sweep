@@ -4,7 +4,7 @@ import { currentLang } from '../../i18n';
 import SegmentedBar from './SegmentedBar.vue';
 import type { Segment } from './types';
 
-const GiB = 1024 ** 3;
+const GB = 1000 ** 3;
 
 beforeEach(() => {
   currentLang.value = 'en';
@@ -18,14 +18,14 @@ function widths(wrapper: ReturnType<typeof mount>) {
 
 describe('SegmentedBar', () => {
   const segments: Segment[] = [
-    { key: 'used', label: 'Used', bytes: 50 * GiB, tone: 'muted' },
-    { key: 'reclaimable', label: 'Reclaimable', bytes: 20 * GiB, tone: 'accent', estimate: true },
-    { key: 'trash', label: 'Pending in trash', bytes: 5 * GiB, tone: 'pending' },
-    { key: 'free', label: 'Free', bytes: 25 * GiB, tone: 'free' },
+    { key: 'used', label: 'Used', bytes: 50 * GB, tone: 'muted' },
+    { key: 'reclaimable', label: 'Reclaimable', bytes: 20 * GB, tone: 'accent', estimate: true },
+    { key: 'trash', label: 'Pending in trash', bytes: 5 * GB, tone: 'pending' },
+    { key: 'free', label: 'Free', bytes: 25 * GB, tone: 'free' },
   ];
 
   it('sizes each segment as its share of the total', () => {
-    const w = mount(SegmentedBar, { props: { segments, total: 100 * GiB } });
+    const w = mount(SegmentedBar, { props: { segments, total: 100 * GB } });
     expect(widths(w)).toEqual([
       ['used', 'width: 50%;'],
       ['reclaimable', 'width: 20%;'],
@@ -35,7 +35,7 @@ describe('SegmentedBar', () => {
   });
 
   it('colours segments by tone', () => {
-    const w = mount(SegmentedBar, { props: { segments, total: 100 * GiB } });
+    const w = mount(SegmentedBar, { props: { segments, total: 100 * GB } });
     const classes = w.findAll('[data-part="bar"] > span').map((s) => s.classes());
     expect(classes[0]).toContain('bg-fill-muted');
     expect(classes[1]).toContain('bg-accent');
@@ -44,24 +44,24 @@ describe('SegmentedBar', () => {
   });
 
   it('lists every value in the legend, with ~ on estimates', () => {
-    const w = mount(SegmentedBar, { props: { segments, total: 100 * GiB } });
+    const w = mount(SegmentedBar, { props: { segments, total: 100 * GB } });
     const legend = w.findAll('[data-part="legend"] li').map((li) => li.text());
     expect(legend).toEqual([
-      'Used50.0 GiB',
-      'Reclaimable~20.0 GiB',
-      'Pending in trash5.0 GiB',
-      'Free25.0 GiB',
+      'Used50 GB',
+      'Reclaimable~20 GB',
+      'Pending in trash5 GB',
+      'Free25 GB',
     ]);
   });
 
   it('gives the bar an accessible label with every value', () => {
     const w = mount(SegmentedBar, {
-      props: { segments, total: 100 * GiB, label: 'Disk', showTotal: true },
+      props: { segments, total: 100 * GB, label: 'Disk', showTotal: true },
     });
     const bar = w.find('[data-part="bar"]');
     expect(bar.attributes('role')).toBe('img');
     expect(bar.attributes('aria-label')).toBe(
-      'Disk. Used: 50.0 GiB, Reclaimable: ~20.0 GiB, Pending in trash: 5.0 GiB, Free: 25.0 GiB, Total 100.0 GiB',
+      'Disk. Used: 50 GB, Reclaimable: ~20 GB, Pending in trash: 5 GB, Free: 25 GB, Total 100 GB',
     );
     // The legend repeats the bar visually and stays out of the reading order.
     expect(w.find('figcaption').attributes('aria-hidden')).toBe('true');

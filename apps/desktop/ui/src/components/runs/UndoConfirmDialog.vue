@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RunSummary } from '../../api/runs';
-import { formatBytes, t } from '../../i18n';
+import { t } from '../../i18n';
+import { formatSize } from '../../format';
 import Button from '../ui/Button.vue';
 import Sheet from '../ui/Sheet.vue';
 
@@ -15,7 +16,7 @@ const emit = defineEmits<{ cancel: []; confirm: [] }>();
         t('runs.undo.dialogBody', {
           runId: run.id,
           plan: run.plan_hash.slice(0, 12),
-          pending: formatBytes(run.pending_trash),
+          pending: formatSize(run.pending_trash),
         })
       }}
     </p>

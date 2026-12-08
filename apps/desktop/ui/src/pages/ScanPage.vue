@@ -12,7 +12,8 @@ import { groupItems, isLocked } from '../components/scan/groups';
 import StateBlock from '../components/StateBlock.vue';
 import Button from '../components/ui/Button.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
-import { formatBytes, t } from '../i18n';
+import { t } from '../i18n';
+import { formatEstimate } from '../format';
 
 const router = useRouter();
 
@@ -70,7 +71,7 @@ const selectedBytes = computed(() =>
 const selectedEstimate = computed(() => selectedItems.value.some((item) => item.estimate));
 
 function sizeText(bytes: number, estimate: boolean): string {
-  return `${estimate ? '~' : ''}${formatBytes(bytes)}`;
+  return formatEstimate(bytes, estimate);
 }
 
 function toggleItem(id: string) {

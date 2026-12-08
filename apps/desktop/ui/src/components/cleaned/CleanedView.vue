@@ -7,7 +7,8 @@ import { purgeTrash, undoRun, type PurgeReport, type UndoReport } from '../../ap
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
 import Button from '../ui/Button.vue';
-import { formatDecimalBytes, humanizeSkippedTitle } from './format';
+import { formatSize } from '../../format';
+import { humanizeSkippedTitle } from './wording';
 
 const router = useRouter();
 const flow = useCleanFlow();
@@ -30,7 +31,7 @@ onMounted(() => {
   }
 });
 
-const movedSize = computed(() => formatDecimalBytes(result.value?.moved_bytes ?? 0));
+const movedSize = computed(() => formatSize(result.value?.moved_bytes ?? 0));
 
 const freeNowBytes = computed(() => Math.max(0, result.value?.free_before ?? 0));
 const freeAfterBytes = computed(() => {
@@ -46,8 +47,8 @@ const hasSpaceInfo = computed(() => {
   return r !== null && (r.free_before > 0 || r.free_after > 0);
 });
 
-const freeNowSize = computed(() => formatDecimalBytes(freeNowBytes.value));
-const freeAfterSize = computed(() => formatDecimalBytes(freeAfterBytes.value));
+const freeNowSize = computed(() => formatSize(freeNowBytes.value));
+const freeAfterSize = computed(() => formatSize(freeAfterBytes.value));
 
 const diskBar = computed(() => {
   const r = result.value;
@@ -60,14 +61,14 @@ const diskBar = computed(() => {
   const trash = Math.max(0, r.moved_bytes);
   const usedPct = Math.min(100, (usedExcludingTrash / total) * 100);
   const trashPct = Math.min(100 - usedPct, (trash / total) * 100);
-  const usedSize = formatDecimalBytes(usedExcludingTrash);
+  const usedSize = formatSize(usedExcludingTrash);
   return {
     usedPct,
     trashPct,
     usedSize,
     ariaLabel: t('cleaned.space.barLabel', {
       used: usedSize,
-      trash: formatDecimalBytes(trash),
+      trash: formatSize(trash),
       after: freeAfterSize.value,
     }),
   };
@@ -328,7 +329,7 @@ function onDone(): void {
             {{
               purgeReport.purged_items > 0
                 ? tp('cleaned.purgeResult.purged', purgeReport.purged_items, {
-                    size: formatDecimalBytes(purgeReport.freed_bytes),
+                    size: formatSize(purgeReport.freed_bytes),
                   })
                 : t('cleaned.purgeResult.nothing')
             }}

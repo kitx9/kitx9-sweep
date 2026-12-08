@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { RunSummary } from '../../api/runs';
 import { formatTime } from '../../format';
-import { formatBytes, t } from '../../i18n';
+import { t } from '../../i18n';
+import { formatSize } from '../../format';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
 import RunStatusBadge from './RunStatusBadge.vue';
@@ -42,9 +43,9 @@ const emit = defineEmits<{ details: [run: RunSummary]; undo: [run: RunSummary] }
             class="whitespace-nowrap px-3 py-2.5 text-right"
             :class="run.pending_trash > 0 ? 'text-pending' : 'text-muted'"
           >
-            {{ formatBytes(run.pending_trash) }}
+            {{ formatSize(run.pending_trash) }}
           </td>
-          <td class="whitespace-nowrap px-3 py-2.5 text-right">{{ formatBytes(run.freed) }}</td>
+          <td class="whitespace-nowrap px-3 py-2.5 text-right">{{ formatSize(run.freed) }}</td>
           <td class="whitespace-nowrap px-3 py-2.5">
             <span class="inline-flex items-center gap-1.5">
               <RunStatusBadge :status="run.status" />

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// Placeholder: the results screen is built on top of this page.
-import PageHeader from '../components/ui/PageHeader.vue';
-import { t } from '../i18n';
+// Results: the List lives in ResultsView; the page passes in the Map.
+import ResultsMap from '../components/results/ResultsMap.vue';
+import ResultsView from '../components/results/ResultsView.vue';
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-page">
-    <PageHeader :title="t('results.title')" />
-    <p class="text-body text-muted">{{ t('results.comingSoon') }}</p>
-  </div>
+  <ResultsView>
+    <template #map>
+      <ResultsMap />
+    </template>
+  </ResultsView>
 </template>

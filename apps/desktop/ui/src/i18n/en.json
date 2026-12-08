@@ -6,19 +6,12 @@
       "plan": "Plan",
       "approve": "Approve",
       "runs": "Runs",
-      "home": "Home",
       "doctor": "Doctor",
       "settings": "Settings",
       "smartScan": "Smart Scan",
       "history": "History"
     },
     "navLabel": "Main navigation",
-    "navGroups": {
-      "overview": "Overview",
-      "clean": "Clean",
-      "history": "History",
-      "system": "System"
-    },
     "approveBadge_one": "{count} plan waiting for approval",
     "approveBadge_other": "{count} plans waiting for approval"
   },
@@ -226,8 +219,7 @@
     "emptyBody": "The scan is finished and found nothing to remove.",
     "back": "Back",
     "errorTitle": "Scan failed",
-    "retry": "Try again",
-    "comingSoon": "The scan progress screen is coming soon."
+    "retry": "Try again"
   },
   "explain": {
     "title": "Item details",
@@ -599,8 +591,7 @@
       "resultSkippedYoung_other": "Kept {count} recent items still within the 72-hour safety window.",
       "resultSkippedIdentity_one": "Left {count} item in Trash because it could not be verified.",
       "resultSkippedIdentity_other": "Left {count} items in Trash because they could not be verified."
-    },
-    "comingSoon": "The history of past cleanups is coming soon."
+    }
   },
   "smartScan": {
     "title": "Smart Scan",
@@ -615,8 +606,7 @@
     },
     "scanButton": "Scan",
     "scanHint": "Nothing changes on your disk until you press Clean.",
-    "seeLastResults": "See last results",
-    "comingSoon": "Smart Scan is coming soon."
+    "seeLastResults": "See last results"
   },
   "cleaned": {
     "headline": "~{size} moved to Trash",
@@ -673,9 +663,7 @@
       "skippedYoung_other": "{count} recent items stayed in Trash during the 72-hour safety window.",
       "skippedIdentity_one": "{count} item stayed in Trash because it could not be verified.",
       "skippedIdentity_other": "{count} items stayed in Trash because they could not be verified."
-    },
-    "title": "Cleaned",
-    "comingSoon": "The summary after a cleanup is coming soon."
+    }
   },
   "results": {
     "title": "We found ~{size} to clean",

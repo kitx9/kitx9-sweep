@@ -2,7 +2,8 @@
 import { computed } from 'vue';
 import type { ItemView } from '../../api/types.gen';
 import { formatPath } from '../../format';
-import { formatBytes, t } from '../../i18n';
+import { t } from '../../i18n';
+import { formatEstimate } from '../../format';
 import { Lock } from 'lucide-vue-next';
 import RiskBadge from '../RiskBadge.vue';
 import Button from '../ui/Button.vue';
@@ -86,7 +87,7 @@ function onSpace(event: KeyboardEvent) {
     </div>
     <div class="flex flex-col items-end gap-2">
       <span class="text-body font-medium tabular-nums text-text">
-        {{ item.estimate ? '~' : '' }}{{ formatBytes(item.bytes_reclaimable) }}
+        {{ formatEstimate(item.bytes_reclaimable, item.estimate) }}
       </span>
       <Button size="sm" variant="ghost" @click="emit('explain')">{{ t('scan.explainButton') }}</Button>
     </div>

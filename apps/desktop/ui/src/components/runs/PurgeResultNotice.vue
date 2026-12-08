@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PurgeReport } from '../../api/runs';
-import { formatBytes, t, tp } from '../../i18n';
+import { t, tp } from '../../i18n';
+import { formatSize } from '../../format';
 import Button from '../ui/Button.vue';
 import Card from '../ui/Card.vue';
 
@@ -17,7 +18,7 @@ const emit = defineEmits<{ dismiss: [] }>();
       <p>
         {{
           report.purged_items > 0
-            ? tp('runs.purge.resultPurged', report.purged_items, { items: report.purged_items, bytes: formatBytes(report.freed_bytes) })
+            ? tp('runs.purge.resultPurged', report.purged_items, { items: report.purged_items, bytes: formatSize(report.freed_bytes) })
             : t('runs.purge.resultNothing')
         }}
       </p>

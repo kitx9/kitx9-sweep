@@ -2,7 +2,8 @@
 import { computed } from 'vue';
 import type { DesktopPlanView, PlanStatus } from '../../api/plans';
 import { formatPath, formatRelativeExpiry, formatTime, shortHash } from '../../format';
-import { formatBytes, t, tp } from '../../i18n';
+import { t, tp } from '../../i18n';
+import { formatEstimate } from '../../format';
 import PlanStatusChip from '../PlanStatusChip.vue';
 import RiskBadge from '../RiskBadge.vue';
 import Card from '../ui/Card.vue';
@@ -41,7 +42,7 @@ const groups = computed(() => {
       <div>
         <dt class="text-caption text-muted">{{ t('approve.total') }}</dt>
         <dd class="tabular-nums text-text">
-          {{ plan.totals.estimate ? '~' : '' }}{{ formatBytes(plan.totals.bytes_reclaimable) }}
+          {{ formatEstimate(plan.totals.bytes_reclaimable, plan.totals.estimate) }}
         </dd>
       </div>
       <div>
@@ -89,7 +90,7 @@ const groups = computed(() => {
             <div class="flex shrink-0 items-center gap-3">
               <RiskBadge :risk="item.risk" />
               <span class="w-20 text-right text-caption tabular-nums text-muted">
-                {{ item.estimate ? '~' : '' }}{{ formatBytes(item.bytes_reclaimable) }}
+                {{ formatEstimate(item.bytes_reclaimable, item.estimate) }}
               </span>
             </div>
           </li>

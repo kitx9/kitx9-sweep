@@ -14,7 +14,7 @@ describe('EntryStateBadge', () => {
   it('marks an item still in trash as pending', () => {
     expect(badge({ item_id: 'i', path: '/a', outcome: 'trashed', ticket })).toEqual({
       tone: 'pending',
-      text: 'Trashed (1.0 KiB)',
+      text: 'Trashed (1.02 KB)',
     });
   });
   it('marks restored, purged and left-in-trash items', () => {

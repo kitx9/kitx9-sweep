@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronRight } from 'lucide-vue-next';
 import { computed, shallowRef, watch, type CSSProperties } from 'vue';
-import { formatSize } from '../../format';
+import { formatEstimate } from '../../format';
 import { t, tp } from '../../i18n';
 import { describeNode, type MapColor, type TreemapNode } from './treemap';
 import { squarify, type Rect } from './squarify';
@@ -26,18 +26,16 @@ const emit = defineEmits<{
  */
 const openId = defineModel<string | null>('openId', { default: null });
 
-/* Block colours are the `--kx-map-*` tokens; the fallbacks stand in until
-   style.css defines them. Text on orange and teal is dark for contrast. */
-const ON_LIGHT = 'var(--kx-map-ink, #ffffff)';
-const ON_DARK = 'var(--kx-map-ink-dark, #1d1d1f)';
+/* Block colours are the `--kx-map-*` tokens of style.css: the macOS system
+   colours, blue being the accent. Text on orange and teal is dark for contrast. */
 const PALETTE: Record<MapColor, { fill: string; ink: string }> = {
-  blue: { fill: 'var(--kx-map-blue, #0a84ff)', ink: ON_LIGHT },
-  green: { fill: 'var(--kx-map-green, #30d158)', ink: ON_LIGHT },
-  orange: { fill: 'var(--kx-map-orange, #ff9f0a)', ink: ON_DARK },
-  pink: { fill: 'var(--kx-map-pink, #ff375f)', ink: ON_LIGHT },
-  purple: { fill: 'var(--kx-map-purple, #bf5af2)', ink: ON_LIGHT },
-  teal: { fill: 'var(--kx-map-teal, #40c8e0)', ink: ON_DARK },
-  gray: { fill: 'var(--kx-map-gray, #8e8e93)', ink: ON_LIGHT },
+  blue: { fill: 'var(--kx-map-blue)', ink: 'var(--kx-map-blue-fg)' },
+  green: { fill: 'var(--kx-map-green)', ink: 'var(--kx-map-green-fg)' },
+  orange: { fill: 'var(--kx-map-orange)', ink: 'var(--kx-map-orange-fg)' },
+  pink: { fill: 'var(--kx-map-pink)', ink: 'var(--kx-map-pink-fg)' },
+  purple: { fill: 'var(--kx-map-purple)', ink: 'var(--kx-map-purple-fg)' },
+  teal: { fill: 'var(--kx-map-teal)', ink: 'var(--kx-map-teal-fg)' },
+  gray: { fill: 'var(--kx-map-gray)', ink: 'var(--kx-map-gray-fg)' },
 };
 /** Blocks without a colour take these, in the order of the design's series. */
 const SERIES: MapColor[] = ['blue', 'orange', 'pink', 'teal', 'gray', 'purple'];
@@ -99,7 +97,7 @@ const blocks = computed(() =>
     const state = describeNode(node);
     const color = PALETTE[node.colorToken ?? SERIES[node.position % SERIES.length]];
     const count = node.children?.length ?? 0;
-    const size = `~${formatSize(Math.max(0, node.sizeBytes))}`;
+    const size = formatEstimate(Math.max(0, node.sizeBytes));
     const selected = props.selectedId === node.id;
     const path = state.paths[0];
     return {
@@ -208,7 +206,7 @@ function pressEnter(node: TreemapNode): void {
         data-part="crumb-root"
         @click="openId = null"
       >
-        {{ t('treemap.all') }} · ~{{ formatSize(totalBytes) }}
+        {{ t('treemap.all') }} · {{ formatEstimate(totalBytes) }}
       </button>
       <template v-for="group in trail" :key="group.id">
         <ChevronRight class="size-3 shrink-0 text-subtle" :stroke-width="1.75" aria-hidden="true" />
