@@ -189,8 +189,8 @@ the `kx-select` class.
 tokens.
 
 The consumer flow (Smart Scan, Scanning, Results, Cleaned) has its own views next to the shared components. In
-`components/results/`, `ResultsView` is the Results screen: a header with the total found (always `~`, decimal units
-such as `~1.04 GB`), a Map/List `SegmentedControl`, and a bottom bar that stays put while the items scroll. List shows
+`components/results/`, `ResultsView` is the Results screen: a header with the total found (a decimal size with its
+`~`), a Map/List `SegmentedControl`, and a bottom bar that stays put while the items scroll. List shows
 `ResultsList`: one row per item, grouped by tool, named by the title the backend gives it (else its rule in words,
 never the rule id), with what happens if it is removed, its path one click away, and a "Check first" badge on
 `user_data` items, which start unticked. Items the engine will not plan are locked and say why. Map is a `map` slot

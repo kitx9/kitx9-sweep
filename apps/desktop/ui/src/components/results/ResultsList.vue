@@ -5,8 +5,8 @@ import type { ConsumerItem } from '../../api/consumer';
 import type { Category } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
+import { formatDecimalBytes } from '../cleaned/format';
 import { groupItems } from '../scan/groups';
-import { formatSize } from './format';
 import ResultRow from './ResultRow.vue';
 
 /** A line icon per tool category; the other categories get a folder. */
@@ -46,7 +46,7 @@ const groups = computed(() => groupItems(state.items as ConsumerItem[]));
         />
         <h2 class="text-body font-semibold text-text">{{ t(`category.${group.category}`) }}</h2>
         <span class="text-caption text-muted">{{ tp('scan.itemCount', group.items.length) }}</span>
-        <span class="ml-auto text-caption text-muted">{{ formatSize(group.bytes) }}</span>
+        <span class="ml-auto text-caption text-muted">~{{ formatDecimalBytes(group.bytes) }}</span>
       </header>
       <ul class="list-none">
         <ResultRow

@@ -2,8 +2,8 @@
 import { computed } from 'vue';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
+import { formatDecimalBytes } from '../cleaned/format';
 import Button from '../ui/Button.vue';
-import { formatSize } from './format';
 
 const { selectedItems, selectedBytes } = useCleanFlow();
 const emit = defineEmits<{ clean: [] }>();
@@ -11,7 +11,7 @@ const emit = defineEmits<{ clean: [] }>();
 const summary = computed(() =>
   selectedItems.value.length === 0
     ? t('results.bar.none')
-    : tp('results.bar.selected', selectedItems.value.length, { size: formatSize(selectedBytes.value) }),
+    : tp('results.bar.selected', selectedItems.value.length, { size: formatDecimalBytes(selectedBytes.value) }),
 );
 </script>
 

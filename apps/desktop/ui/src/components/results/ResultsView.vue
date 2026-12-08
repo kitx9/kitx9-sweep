@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { LayoutPanelLeft, List } from 'lucide-vue-next';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t } from '../../i18n';
+import { formatDecimalBytes } from '../cleaned/format';
 import Button from '../ui/Button.vue';
 import EmptyState from '../ui/EmptyState.vue';
 import SegmentedControl from '../ui/SegmentedControl.vue';
@@ -11,7 +12,6 @@ import type { SegmentedOption } from '../ui/types';
 import CleanBar from './CleanBar.vue';
 import CleanConfirmSheet from './CleanConfirmSheet.vue';
 import ResultsList from './ResultsList.vue';
-import { formatSize } from './format';
 
 type View = 'map' | 'list';
 
@@ -27,7 +27,7 @@ const confirmOpen = ref(false);
 
 const items = computed(() => state.items);
 const title = computed(() =>
-  t('results.title', { size: formatSize(items.value.reduce((sum, item) => sum + item.bytes_reclaimable, 0)) }),
+  t('results.title', { size: formatDecimalBytes(items.value.reduce((sum, item) => sum + item.bytes_reclaimable, 0)) }),
 );
 </script>
 

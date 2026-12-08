@@ -109,6 +109,8 @@ describe('ResultsView', () => {
     expect(row('derived-data').get('[data-testid="consequence"]').text()).toBe(
       'The next Xcode build of each project starts from scratch.',
     );
+    // Sizes from the scan keep their ~.
+    expect(row('derived-data').text()).toContain('~440 MB');
     // No title from the backend: the rule in words, never the rule id.
     expect(row('npm-cache').get('label').text()).toBe('Npm cache');
     expect(wrapper.text()).not.toContain('node.npm-cache');

@@ -5,9 +5,10 @@ import { cleanSelected, type CleanResult, type ConsumerItem } from '../../api/co
 import { formatApiError } from '../../api/errors';
 import { isCheckFirst, useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
+import { formatDecimalBytes } from '../cleaned/format';
 import Button from '../ui/Button.vue';
 import Sheet from '../ui/Sheet.vue';
-import { formatSize, itemTitle } from './format';
+import { itemTitle } from './format';
 
 /** The items the user ticked. The sheet cleans exactly these. */
 const props = defineProps<{ items: ConsumerItem[] }>();
@@ -19,7 +20,7 @@ const router = useRouter();
 /** Risky items: the user has to confirm they looked at them. */
 const checkFirst = computed(() => props.items.filter(isCheckFirst));
 const bytes = computed(() => props.items.reduce((sum, item) => sum + item.bytes_reclaimable, 0));
-const title = computed(() => tp('results.confirm.title', props.items.length, { size: formatSize(bytes.value) }));
+const title = computed(() => tp('results.confirm.title', props.items.length, { size: formatDecimalBytes(bytes.value) }));
 
 const checked = ref(false);
 const submitting = ref(false);
@@ -63,7 +64,7 @@ async function confirm(): Promise<void> {
       <ul class="list-none rounded-control bg-surface-2 px-3 py-2">
         <li v-for="item in checkFirst" :key="item.id" class="flex justify-between gap-3">
           <span class="min-w-0 truncate">{{ itemTitle(item) }}</span>
-          <span class="shrink-0 text-muted">{{ formatSize(item.bytes_reclaimable) }}</span>
+          <span class="shrink-0 text-muted">~{{ formatDecimalBytes(item.bytes_reclaimable) }}</span>
         </li>
       </ul>
       <label class="flex items-start gap-2">

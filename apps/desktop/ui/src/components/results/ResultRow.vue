@@ -5,9 +5,10 @@ import type { ConsumerItem } from '../../api/consumer';
 import { isCheckFirst } from '../../composables/useCleanFlow';
 import { formatPath } from '../../format';
 import { t } from '../../i18n';
+import { formatDecimalBytes } from '../cleaned/format';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
-import { formatSize, itemTitle } from './format';
+import { itemTitle } from './format';
 
 const props = defineProps<{ item: ConsumerItem; included: boolean }>();
 const emit = defineEmits<{ toggle: [included: boolean] }>();
@@ -64,7 +65,7 @@ const pathsLabel = computed(() =>
       </div>
       <div class="flex items-center gap-1">
         <span class="text-body font-medium" :class="included ? 'text-text' : 'text-muted'">
-          {{ formatSize(item.bytes_reclaimable) }}
+          ~{{ formatDecimalBytes(item.bytes_reclaimable) }}
         </span>
         <Button
           size="sm"

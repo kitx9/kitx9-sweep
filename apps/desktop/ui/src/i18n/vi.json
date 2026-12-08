@@ -208,7 +208,7 @@
     "locked": "Đã khóa"
   },
   "results": {
-    "title": "Tìm thấy {size} có thể dọn",
+    "title": "Tìm thấy ~{size} có thể dọn",
     "subtitle": "Chúng tôi đã chọn những gì an toàn để xóa. Các mục gắn nhãn \"Kiểm tra trước\" sẽ bị bỏ qua cho đến khi bạn đánh dấu chọn.",
     "checkFirst": "Kiểm tra trước",
     "emptyAction": "Quét lại",
@@ -225,14 +225,14 @@
     },
     "bar": {
       "none": "Chưa chọn mục nào",
-      "selected_one": "Đã chọn {size} · {count} mục",
-      "selected_other": "Đã chọn {size} · {count} mục",
+      "selected_one": "Đã chọn ~{size} · {count} mục",
+      "selected_other": "Đã chọn ~{size} · {count} mục",
       "note": "Chuyển vào thùng rác. Bạn có thể hoàn tác trong Lịch sử.",
       "clean": "Dọn dẹp"
     },
     "confirm": {
-      "title_one": "Chuyển {size} ({count} mục) vào thùng rác?",
-      "title_other": "Chuyển {size} ({count} mục) vào thùng rác?",
+      "title_one": "Chuyển ~{size} ({count} mục) vào thùng rác?",
+      "title_other": "Chuyển ~{size} ({count} mục) vào thùng rác?",
       "body": "Bạn có thể hoàn tác việc này trong Lịch sử.",
       "checkFirstTitle": "Kiểm tra những mục này trước khi dọn",
       "checkFirstBody": "Bạn đã đánh dấu chọn những mục có thể vẫn còn đáng giữ. Hãy xem từng mục trước khi tiếp tục.",
