@@ -1,0 +1,580 @@
+//! The consumer flow (Smart Scan, Scanning, Results, Cleaned): scan progress,
+//! disk space and the one-click clean.
+//!
+//! The one-click clean is the only place that approves a plan without the
+//! typed code (ADR 0011). It exists only in this GUI process, as a Tauri
+//! command; the CLI agent commands and the MCP server have no such path, so a
+//! plan an agent makes still needs the code. The plan is built here from the
+//! items the user ticked, holds only moves to the trash (native cleanup
+//! commands cannot be undone and are left out), and is recorded as approved
+//! `by: gui` with method `gui_confirm`.
+
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use kitx9_sweep_core::i18n::{self, format, text};
+use kitx9_sweep_core::output::{
+    CleanResultView, CleanSkippedView, DiskSpaceView, ErrorView, ScanProgress, ScanView,
+};
+use kitx9_sweep_core::{
+    Approval, ApprovalMethod, ApprovedBy, ErrorCode, Item, ItemId, Lang, Plan, PlanAction, Risk,
+    RunEntry, RunOutcome, Timestamp,
+};
+use kitx9_sweep_engine::Engine;
+use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
+use kitx9_sweep_engine::usecases::scan::{ScanRequest, ScanStep};
+
+use crate::commands::{map_engine_error, render_scan};
+
+/// The plain-language title of an item; the rule id when the rule has none.
+pub(crate) fn item_title(lang: Lang, item: &Item) -> String {
+    i18n::lookup(lang, &item.rule.title_key()).unwrap_or_else(|| item.rule.to_string())
+}
+
+fn to_u32(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+/// Scans and stores the scan like `scan`, sending `on_progress` one update
+/// per location checked and a last one when the results are ready.
+pub(crate) fn scan_stream_inner(
+    engine: &Engine,
+    lang: Lang,
+    on_progress: &(dyn Fn(ScanProgress) + Sync),
+) -> Result<ScanView, ErrorView> {
+    let total = AtomicU32::new(0);
+    let on_step = |step: &ScanStep<'_>| {
+        total.store(to_u32(step.total), Ordering::Relaxed);
+        on_progress(ScanProgress {
+            done: to_u32(step.done),
+            total: to_u32(step.total),
+            current_label: i18n::lookup(lang, &step.rule.title_key())
+                .unwrap_or_else(|| step.rule.to_string()),
+            found_bytes: step.found_bytes,
+        });
+    };
+    let items = engine
+        .scan_and_save_with_progress(&ScanRequest::default(), &on_step)
+        .map_err(|e| map_engine_error(lang, &e))?;
+    let view = render_scan(engine, lang, &items)?;
+    let total = total.load(Ordering::Relaxed);
+    on_progress(ScanProgress {
+        done: total,
+        total,
+        current_label: text(lang, "scan.progress.finishing"),
+        found_bytes: view.totals.bytes.bytes_reclaimable,
+    });
+    Ok(view)
+}
+
+/// Size, free space and mount point of the volume holding the home folder.
+pub(crate) fn disk_space_inner(engine: &Engine, lang: Lang) -> Result<DiskSpaceView, ErrorView> {
+    let space = engine
+        .home_disk_space()
+        .map_err(|e| map_engine_error(lang, &e))?;
+    Ok(DiskSpaceView {
+        total_bytes: space.total_bytes,
+        free_bytes: space.free_bytes,
+        mount: space.mount.display().to_string(),
+    })
+}
+
+/// The in-app confirmation: the user pressed Clean on a plan built in this
+/// window. Approves only plans that move items to the trash, and items of
+/// risk `user_data` only after the user confirmed they checked them.
+struct GuiConfirmApprover {
+    confirmed_check_first: bool,
+}
+
+impl Approver for GuiConfirmApprover {
+    fn request(&self, plan: &Plan, now: Timestamp) -> PortResult<ApprovalDecision> {
+        let refused = plan.items.iter().any(|pi| {
+            !matches!(pi.action, PlanAction::Trash)
+                || (pi.item.risk == Risk::UserData && !self.confirmed_check_first)
+        });
+        if refused {
+            return Ok(ApprovalDecision::Denied);
+        }
+        Ok(ApprovalDecision::Approved(
+            Approval::new(
+                plan.plan_hash.clone(),
+                ApprovedBy::Gui,
+                now,
+                plan.expires_at,
+            )
+            .with_method(ApprovalMethod::GuiConfirm),
+        ))
+    }
+}
+
+fn skip_reason(lang: Lang, entry: &RunEntry) -> String {
+    match &entry.outcome {
+        RunOutcome::Skipped { reason } => text(lang, reason.message_key()),
+        RunOutcome::Failed { code } => format(lang, "clean.skipped_failed", &[("code", code)]),
+        // Not reported as skipped by `apply`.
+        RunOutcome::Trashed { .. } | RunOutcome::NativeCommandRan { .. } => String::new(),
+    }
+}
+
+fn titles(lang: Lang, items: &[&Item]) -> String {
+    items
+        .iter()
+        .map(|i| item_title(lang, i))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Builds a plan from the ticked items, approves it by the in-app
+/// confirmation and applies it.
+///
+/// * Items of risk `user_data` ("Check first") need `confirmed_check_first`;
+///   without it nothing is planned and the error names them.
+/// * Items whose rule cleans with a native command (not undoable) are left
+///   out of the plan and reported in `skipped`.
+/// * Everything else goes through the same checks as any plan: selection
+///   rules, re-verification at apply time, audit first, trash only.
+pub(crate) fn clean_selected_inner(
+    engine: &Engine,
+    lang: Lang,
+    item_ids: &[String],
+    confirmed_check_first: bool,
+) -> Result<CleanResultView, ErrorView> {
+    let scanned: Vec<Item> = engine
+        .latest_scan()
+        .map_err(|e| map_engine_error(lang, &e))?
+        .map(|record| record.items)
+        .unwrap_or_default();
+    let mut selected: Vec<&Item> = Vec::new();
+    for id in item_ids {
+        if let Some(item) = scanned.iter().find(|i| &i.id.0 == id)
+            && !selected.iter().any(|s| s.id == item.id)
+        {
+            selected.push(item);
+        }
+    }
+
+    let unchecked: Vec<&Item> = selected
+        .iter()
+        .copied()
+        .filter(|i| i.risk == Risk::UserData)
+        .collect();
+    if !unchecked.is_empty() && !confirmed_check_first {
+        let mut view = ErrorView::new(lang, ErrorCode::ApprovalDenied, &[]);
+        view.message = format(
+            lang,
+            "clean.check_first",
+            &[("items", &titles(lang, &unchecked))],
+        );
+        return Err(view);
+    }
+
+    let native: Vec<&Item> = selected
+        .iter()
+        .copied()
+        .filter(|i| !matches!(engine.action_for(i), PlanAction::Trash))
+        .collect();
+    let mut skipped: Vec<CleanSkippedView> = native
+        .iter()
+        .map(|i| CleanSkippedView {
+            id: i.id.0.clone(),
+            title: item_title(lang, i),
+            reason: text(lang, "clean.skipped_native"),
+        })
+        .collect();
+    // Ids not in the scan stay in, so the engine names them in its error.
+    let to_trash: Vec<ItemId> = item_ids
+        .iter()
+        .filter(|id| !native.iter().any(|n| &n.id.0 == *id))
+        .map(|id| ItemId(id.clone()))
+        .collect();
+    if to_trash.is_empty() && !native.is_empty() {
+        let mut view = ErrorView::new(lang, ErrorCode::EmptySelection, &[]);
+        view.message = format(
+            lang,
+            "clean.nothing_to_trash",
+            &[("items", &titles(lang, &native))],
+        );
+        return Err(view);
+    }
+
+    let free_before = engine.home_disk_space().map(|d| d.free_bytes).ok();
+    let plan = engine
+        .plan_selected(&to_trash)
+        .map_err(|e| map_engine_error(lang, &e))?
+        .plan;
+    engine
+        .approve_plan(
+            &plan,
+            &GuiConfirmApprover {
+                confirmed_check_first,
+            },
+        )
+        .map_err(|e| map_engine_error(lang, &e))?;
+    let report = engine
+        .apply_plan(&plan)
+        .map_err(|e| map_engine_error(lang, &e))?;
+    let free_after = engine.home_disk_space().map(|d| d.free_bytes).ok();
+
+    skipped.extend(report.skipped.iter().map(|entry| {
+        let title = plan
+            .items
+            .iter()
+            .find(|pi| pi.item.id == entry.item_id)
+            .map(|pi| item_title(lang, &pi.item))
+            .unwrap_or_else(|| entry.path.clone());
+        CleanSkippedView {
+            id: entry.item_id.0.clone(),
+            title,
+            reason: skip_reason(lang, entry),
+        }
+    }));
+    Ok(CleanResultView {
+        run_id: report.run_id,
+        moved_bytes: report.pending_trash,
+        item_count: (plan.items.len() - report.skipped.len()) as u64,
+        skipped,
+        // A reading that failed repeats the other one, never a made-up gain.
+        free_before: free_before.or(free_after).unwrap_or(0),
+        free_after: free_after.or(free_before).unwrap_or(0),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+    use std::sync::Mutex;
+
+    use kitx9_sweep_core::audit::AuditEvent;
+    use kitx9_sweep_core::{Os, PlanHash};
+    use kitx9_sweep_engine::ports::StateStore;
+    use kitx9_sweep_engine::testing::FakeWorld;
+    use kitx9_sweep_engine::usecases::approve::GUI_CONFIRM_TTL_MS;
+    use kitx9_sweep_rules::{PathVars, RuleSet, Var};
+
+    use super::*;
+    use crate::commands::{
+        ApplyResult, apply_inner, approve_inner, create_plan_inner, runs_inner, scan_inner,
+    };
+    use kitx9_sweep_engine::usecases::attempts::ApprovalAttempts;
+
+    fn rules() -> RuleSet {
+        let src = r#"
+[[rule]]
+id = "go.build-cache"
+category = "go"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.go.build-cache.reason"
+paths.linux = ["{cache}/go-build"]
+
+[[rule]]
+id = "go.mod-cache"
+category = "go"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.go.mod-cache.reason"
+paths.linux = ["{home}/go/pkg/mod"]
+
+[rule.native]
+program = "go"
+args = ["clean", "-modcache"]
+
+[[rule]]
+id = "xcode.archives"
+category = "xcode"
+risk = "user_data"
+scope = "global"
+reason_key = "rule.xcode.archives.reason"
+paths.linux = ["{home}/Archives"]
+"#;
+        RuleSet::from_sources([("test.toml", src)]).expect("valid test rules")
+    }
+
+    fn world() -> FakeWorld {
+        let vars = PathVars::new(Os::Linux)
+            .with(Var::Home, "/home/u")
+            .with(Var::Cache, "/home/u/.cache")
+            .with(Var::Config, "/home/u/.config")
+            .with(Var::Data, "/home/u/.local/share")
+            .with(Var::Temp, "/tmp");
+        let w = FakeWorld::with(vars, rules());
+        w.fs.add_file("/home/u/.cache/go-build/a.obj", 4096);
+        w.fs.add_file("/home/u/go/pkg/mod/m.zip", 8192);
+        w.fs.add_file("/home/u/Archives/app.xcarchive", 16384);
+        w
+    }
+
+    /// Scans and returns the item id of each rule, by rule id.
+    fn scan_ids(engine: &Engine) -> std::collections::HashMap<String, String> {
+        scan_inner(engine, Lang::En)
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|i| (i.rule.to_string(), i.id.0))
+            .collect()
+    }
+
+    fn trashed_paths(w: &FakeWorld) -> BTreeSet<String> {
+        w.trash
+            .tickets()
+            .iter()
+            .map(|t| t.original_path.clone())
+            .collect()
+    }
+
+    #[test]
+    fn user_data_needs_check_first_or_nothing_happens() {
+        let w = world();
+        let ids = scan_ids(&w.engine);
+        let pick = vec![ids["go.build-cache"].clone(), ids["xcode.archives"].clone()];
+
+        let err = clean_selected_inner(&w.engine, Lang::En, &pick, false).unwrap_err();
+        assert_eq!(err.code, ErrorCode::ApprovalDenied);
+        let en_title = text(Lang::En, "rule.xcode.archives.title");
+        assert!(err.message.contains(&en_title), "{}", err.message);
+        let vi = clean_selected_inner(&w.engine, Lang::Vi, &pick, false).unwrap_err();
+        let vi_title = text(Lang::Vi, "rule.xcode.archives.title");
+        assert!(vi.message.contains(&vi_title), "{}", vi.message);
+        assert_ne!(en_title, vi_title);
+        // Refused before planning: no plan, approval, run or trash move.
+        assert!(w.engine.list_plans().unwrap().is_empty());
+        assert!(w.trash.tickets().is_empty());
+        assert!(runs_inner(&w.engine, Lang::En).unwrap().runs.is_empty());
+
+        let done = clean_selected_inner(&w.engine, Lang::En, &pick, true).unwrap();
+        assert_eq!(done.item_count, 2);
+        assert_eq!(done.moved_bytes, 4096 + 16384);
+        assert!(done.skipped.is_empty());
+        assert_eq!(
+            trashed_paths(&w),
+            BTreeSet::from([
+                "/home/u/.cache/go-build".to_owned(),
+                "/home/u/Archives".to_owned()
+            ])
+        );
+    }
+
+    #[test]
+    fn the_approver_refuses_unconfirmed_user_data_and_native_commands() {
+        let w = world();
+        let ids = scan_ids(&w.engine);
+        let all: Vec<ItemId> = ids.values().map(|id| ItemId(id.clone())).collect();
+        let plan = w.engine.plan_selected(&all).unwrap().plan;
+        let now = w.engine.now();
+        for confirmed in [false, true] {
+            let approver = GuiConfirmApprover {
+                confirmed_check_first: confirmed,
+            };
+            assert_eq!(
+                approver.request(&plan, now).unwrap(),
+                ApprovalDecision::Denied
+            );
+        }
+    }
+
+    #[test]
+    fn native_commands_are_left_out_and_reported_as_skipped() {
+        let w = world();
+        let ids = scan_ids(&w.engine);
+        let pick = vec![ids["go.build-cache"].clone(), ids["go.mod-cache"].clone()];
+
+        let done = clean_selected_inner(&w.engine, Lang::En, &pick, false).unwrap();
+        assert_eq!(done.item_count, 1);
+        assert_eq!(done.moved_bytes, 4096);
+        assert_eq!(done.skipped.len(), 1);
+        let skipped = &done.skipped[0];
+        assert_eq!(skipped.id, ids["go.mod-cache"]);
+        assert_eq!(skipped.title, text(Lang::En, "rule.go.mod-cache.title"));
+        assert_eq!(skipped.reason, text(Lang::En, "clean.skipped_native"));
+        // No native command ran and the plan holds only the trash move.
+        assert!(w.tools.calls().is_empty(), "{:?}", w.tools.calls());
+        let run = w.state.load_run(&done.run_id).unwrap();
+        let plan = w.engine.load_plan(&run.plan_hash).unwrap();
+        assert_eq!(plan.items.len(), 1);
+        assert!(matches!(plan.items[0].action, PlanAction::Trash));
+        assert!(w.fs.exists("/home/u/go/pkg/mod/m.zip"));
+
+        // Only native items: nothing to move, nothing planned.
+        let w = world();
+        let ids = scan_ids(&w.engine);
+        let err = clean_selected_inner(&w.engine, Lang::En, &[ids["go.mod-cache"].clone()], true)
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::EmptySelection);
+        assert!(
+            err.message
+                .contains(&text(Lang::En, "rule.go.mod-cache.title"))
+        );
+        assert!(w.engine.list_plans().unwrap().is_empty());
+        assert!(w.tools.calls().is_empty());
+    }
+
+    #[test]
+    fn the_run_and_audit_log_record_the_in_app_confirmation() {
+        let w = world();
+        let ids = scan_ids(&w.engine);
+        let done =
+            clean_selected_inner(&w.engine, Lang::En, &[ids["go.build-cache"].clone()], false)
+                .unwrap();
+
+        let run = w.state.load_run(&done.run_id).unwrap();
+        assert_eq!(run.approved_by, Some(ApprovedBy::Gui));
+        assert_eq!(run.approval_method, Some(ApprovalMethod::GuiConfirm));
+        assert!(!run.auto);
+        let approval = w.state.load_approval(&run.plan_hash).unwrap().unwrap();
+        assert_eq!(approval.by, ApprovedBy::Gui);
+        assert_eq!(approval.method, Some(ApprovalMethod::GuiConfirm));
+        // The confirmation is for this clean only, not a day-long approval.
+        assert_eq!(approval.expires_at, approval.at.plus_ms(GUI_CONFIRM_TTL_MS));
+        assert!(w.audit.records().iter().any(|r| r.event
+            == AuditEvent::PlanApproved {
+                plan_hash: run.plan_hash.clone(),
+                by: ApprovedBy::Gui,
+                policy_hash: None,
+                method: Some(ApprovalMethod::GuiConfirm),
+            }));
+        let listed = runs_inner(&w.engine, Lang::En).unwrap().runs;
+        assert_eq!(listed[0].approval_method, Some(ApprovalMethod::GuiConfirm));
+        let json = serde_json::to_value(&listed[0]).unwrap();
+        assert_eq!(json["approved_by"], "gui");
+        assert_eq!(json["approval_method"], "gui_confirm");
+    }
+
+    #[test]
+    fn other_plans_still_need_the_typed_code() {
+        let w = world();
+        let ids = scan_ids(&w.engine);
+        // A plan made the agent way (or on the Plan page) waits for the code.
+        let plan =
+            create_plan_inner(&w.engine, Lang::En, &[ids["go.build-cache"].clone()]).unwrap();
+        clean_selected_inner(&w.engine, Lang::En, &[ids["xcode.archives"].clone()], true).unwrap();
+        let hash = plan.plan_hash.as_str();
+        assert!(matches!(
+            apply_inner(&w.engine, Lang::En, hash).unwrap(),
+            ApplyResult::Pending(_)
+        ));
+        assert!(
+            w.state
+                .load_approval(&PlanHash(hash.to_owned()))
+                .unwrap()
+                .is_none()
+        );
+        // The typed code still works and records no method.
+        approve_inner(
+            &w.engine,
+            Lang::En,
+            &ApprovalAttempts::default(),
+            hash,
+            &plan.confirmation_code,
+        )
+        .unwrap();
+        let ApplyResult::Applied(report) = apply_inner(&w.engine, Lang::En, hash).unwrap() else {
+            panic!("approved plan applies");
+        };
+        let run = w.state.load_run(&report.run_id).unwrap();
+        assert_eq!(run.approval_method, None);
+    }
+
+    #[test]
+    fn a_stale_selection_is_refused_by_the_engine() {
+        let w = world();
+        let no_scan = clean_selected_inner(&w.engine, Lang::En, &["x".into()], false).unwrap_err();
+        assert_eq!(no_scan.code, ErrorCode::NotFound);
+        scan_ids(&w.engine);
+        let stale = clean_selected_inner(&w.engine, Lang::En, &["x".into()], false).unwrap_err();
+        assert_eq!(stale.code, ErrorCode::EmptySelection);
+        let empty = clean_selected_inner(&w.engine, Lang::En, &[], false).unwrap_err();
+        assert_eq!(empty.code, ErrorCode::EmptySelection);
+        assert!(w.trash.tickets().is_empty());
+    }
+
+    #[test]
+    fn clean_reports_free_space_before_and_after() {
+        let w = world();
+        w.fs.set_free_bytes(1_000);
+        let ids = scan_ids(&w.engine);
+        let done =
+            clean_selected_inner(&w.engine, Lang::En, &[ids["go.build-cache"].clone()], false)
+                .unwrap();
+        assert_eq!((done.free_before, done.free_after), (1_000, 1_000));
+        let json = serde_json::to_value(&done).unwrap();
+        let keys: BTreeSet<&str> = json
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(|k| k.as_str())
+            .collect();
+        assert_eq!(
+            keys,
+            BTreeSet::from([
+                "run_id",
+                "moved_bytes",
+                "item_count",
+                "skipped",
+                "free_before",
+                "free_after"
+            ])
+        );
+    }
+
+    #[test]
+    fn scan_stream_reports_each_location_in_plain_language() {
+        let w = world();
+        let updates: Mutex<Vec<ScanProgress>> = Mutex::new(Vec::new());
+        let view =
+            scan_stream_inner(&w.engine, Lang::Vi, &|p| updates.lock().unwrap().push(p)).unwrap();
+        let updates = updates.into_inner().unwrap();
+        let total = updates[0].total;
+        assert_eq!(total, 3, "one location per rule here");
+        assert_eq!(
+            updates.len(),
+            total as usize + 1,
+            "each location, then done"
+        );
+        for (n, u) in updates.iter().take(total as usize).enumerate() {
+            assert_eq!(u.done, n as u32 + 1);
+            assert!(!u.current_label.contains('.'), "{}", u.current_label);
+        }
+        assert!(
+            updates
+                .iter()
+                .any(|u| u.current_label == text(Lang::Vi, "rule.go.build-cache.title"))
+        );
+        let last = updates.last().unwrap();
+        assert_eq!((last.done, last.total), (total, total));
+        assert_eq!(
+            last.current_label,
+            text(Lang::Vi, "scan.progress.finishing")
+        );
+        assert_eq!(last.found_bytes, view.totals.bytes.bytes_reclaimable);
+        // Stored like `scan`, so a selection can be planned from it.
+        assert_eq!(view, scan_inner(&w.engine, Lang::Vi).unwrap());
+        let go = view
+            .items
+            .iter()
+            .find(|i| i.rule.as_str() == "go.build-cache")
+            .unwrap();
+        assert_eq!(go.title, Some(text(Lang::Vi, "rule.go.build-cache.title")));
+        assert_ne!(go.title, Some(text(Lang::En, "rule.go.build-cache.title")));
+        assert_eq!(
+            go.consequence,
+            Some(text(Lang::Vi, "rule.go.build-cache.consequence"))
+        );
+        assert_eq!(view.groups.len(), 2);
+        assert_eq!(view.groups[0].title, text(Lang::Vi, "category.go"));
+    }
+
+    #[test]
+    fn disk_space_reads_the_home_volume() {
+        let w = world();
+        w.fs.set_free_bytes(7);
+        w.fs.set_total_bytes(70);
+        let view = disk_space_inner(&w.engine, Lang::En).unwrap();
+        assert_eq!(
+            view,
+            DiskSpaceView {
+                total_bytes: 70,
+                free_bytes: 7,
+                mount: "/".into()
+            }
+        );
+    }
+}

@@ -527,5 +527,144 @@
         "safety": "Bật tự động duyệt hoặc nới rộng giới hạn cần mã hiển thị ở đây. Tắt hoặc thu hẹp thì có hiệu lực ngay."
       }
     }
+  },
+  "history": {
+    "title": "Lịch sử",
+    "subtitle": "Các lần dọn dẹp trước đây, dung lượng còn trong Thùng rác và hoàn tác.",
+    "loading": "Đang tải lịch sử...",
+    "errorTitle": "Không thể tải lịch sử",
+    "retry": "Thử lại",
+    "emptyTitle": "Chưa có lần dọn dẹp nào",
+    "emptyBody": "Các lần dọn dẹp sẽ hiện ở đây để bạn có thể hoàn tác hoặc dọn sạch Thùng rác.",
+    "emptyAction": "Mở Quét thông minh",
+    "technicalDetails": "Chi tiết kỹ thuật",
+    "movedToTrash": "Đã chuyển ~{size} vào Thùng rác",
+    "itemCount_one": "{count} mục",
+    "itemCount_other": "{count} mục",
+    "stillInTrash": "Còn ~{size} trong Thùng rác",
+    "noneInTrash": "Không còn gì trong Thùng rác",
+    "statusUndone": "Đã hoàn tác",
+    "statusFailed": "Thất bại",
+    "approved": {
+      "app": "Trong ứng dụng",
+      "agentCode": "Qua tác tử có mã",
+      "autoApprove": "Tự động duyệt"
+    },
+    "relative": {
+      "justNow": "Vừa xong",
+      "minutesAgo_one": "{count} phút trước",
+      "minutesAgo_other": "{count} phút trước",
+      "hoursAgo_one": "{count} giờ trước",
+      "hoursAgo_other": "{count} giờ trước",
+      "yesterday": "Hôm qua",
+      "daysAgo_one": "{count} ngày trước",
+      "daysAgo_other": "{count} ngày trước"
+    },
+    "undo": {
+      "button": "Hoàn tác",
+      "undoing": "Đang hoàn tác...",
+      "dismiss": "Đóng",
+      "restored_one": "Đã khôi phục {count} mục.",
+      "restored_other": "Đã khôi phục {count} mục.",
+      "gone_one": "{count} mục đã không còn trong Thùng rác.",
+      "gone_other": "{count} mục đã không còn trong Thùng rác.",
+      "notUndoable_one": "{count} mục không thể hoàn tác.",
+      "notUndoable_other": "{count} mục không thể hoàn tác.",
+      "skipped_one": "Đã để lại {count} mục trong Thùng rác.",
+      "skipped_other": "Đã để lại {count} mục trong Thùng rác.",
+      "failed_one": "Không thể khôi phục {count} mục.",
+      "failed_other": "Không thể khôi phục {count} mục.",
+      "nothing": "Không còn gì trong Thùng rác để khôi phục."
+    },
+    "purge": {
+      "button": "Dọn sạch Thùng rác",
+      "confirmTitle": "Xóa vĩnh viễn Thùng rác?",
+      "confirmBody": "Các mục ứng dụng đã chuyển vào Thùng rác sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.",
+      "confirmNote": "Các mục mới dọn trong 72 giờ qua vẫn được giữ an toàn cho đến hết thời gian lưu giữ.",
+      "cancel": "Hủy",
+      "confirm": "Dọn sạch Thùng rác",
+      "confirming": "Đang dọn Thùng rác...",
+      "dismiss": "Đóng",
+      "resultTitle": "Đã dọn Thùng rác",
+      "resultPurged_one": "Đã xóa vĩnh viễn {count} mục ({size}).",
+      "resultPurged_other": "Đã xóa vĩnh viễn {count} mục ({size}).",
+      "resultNothing": "Chưa có mục nào trong Thùng rác đủ điều kiện để xóa.",
+      "resultSkippedYoung_one": "Đã giữ lại {count} mục mới dọn còn trong khoảng an toàn 72 giờ.",
+      "resultSkippedYoung_other": "Đã giữ lại {count} mục mới dọn còn trong khoảng an toàn 72 giờ.",
+      "resultSkippedIdentity_one": "Đã để lại {count} mục trong Thùng rác vì không xác minh được.",
+      "resultSkippedIdentity_other": "Đã để lại {count} mục trong Thùng rác vì không xác minh được."
+    }
+  },
+  "smartScan": {
+    "title": "Quét thông minh",
+    "subtitle": "Tìm bộ nhớ đệm, tệp build và nhật ký cũ có thể dọn an toàn. Mọi thứ đều vào Thùng rác trước để bạn có thể hoàn tác bất cứ lúc nào.",
+    "illustrationLabel": "Minh họa ổ đĩa đang được dọn sạch",
+    "diskSpace": "Còn trống ~{free} trên {total}",
+    "diskSpaceWithMount": "{mount} · Còn trống ~{free} trên {total}",
+    "highlights": {
+      "caches": "Bộ nhớ đệm ứng dụng và công cụ lập trình",
+      "builds": "Tệp build tạm thời",
+      "logs": "Nhật ký cũ và báo cáo sự cố"
+    },
+    "scanButton": "Quét",
+    "scanHint": "Không có gì thay đổi trên ổ đĩa cho đến khi bạn nhấn Dọn dẹp.",
+    "seeLastResults": "Xem kết quả gần nhất"
+  },
+  "cleaned": {
+    "headline": "Đã chuyển ~{size} vào Thùng rác",
+    "subtitle": "Dọn sạch Thùng rác để lấy lại dung lượng vĩnh viễn. Đổi ý? Hoàn tác sẽ đưa mọi tệp về đúng vị trí cũ.",
+    "itemCount_one": "Đã chuyển {count} mục vào Thùng rác",
+    "itemCount_other": "Đã chuyển {count} mục vào Thùng rác",
+    "space": {
+      "title": "Dung lượng trống sau khi dọn Thùng rác",
+      "transition": "{before} → {after}",
+      "barLabel": "Ổ đĩa: đã dùng {used}, ~{trash} trong Thùng rác, còn trống {after} sau khi dọn Thùng rác",
+      "used": "Đã dùng {size}",
+      "freeNow": "Trống hiện tại {size}",
+      "inTrash": "Trong Thùng rác ~{size}",
+      "freeAfter": "Trống sau khi dọn Thùng rác {size}"
+    },
+    "skipped": {
+      "title_one": "Đã bỏ qua {count} mục",
+      "title_other": "Đã bỏ qua {count} mục"
+    },
+    "actions": {
+      "undo": "Hoàn tác",
+      "undoing": "Đang hoàn tác…",
+      "emptyTrash": "Dọn sạch Thùng rác",
+      "done": "Xong"
+    },
+    "emptyConfirm": {
+      "title": "Dọn sạch Thùng rác vĩnh viễn?",
+      "body": "Thao tác này sẽ xóa vĩnh viễn các mục đủ điều kiện khỏi Thùng rác và không thể hoàn tác.",
+      "cancel": "Hủy",
+      "confirm": "Xóa vĩnh viễn",
+      "confirming": "Đang dọn sạch…"
+    },
+    "undoResult": {
+      "title": "Đã khôi phục tệp",
+      "restored_one": "Đã khôi phục {count} mục về vị trí ban đầu.",
+      "restored_other": "Đã khôi phục {count} mục về vị trí ban đầu.",
+      "nothing": "Không còn mục nào trong Thùng rác để khôi phục.",
+      "gone_one": "{count} mục đã không còn trong Thùng rác.",
+      "gone_other": "{count} mục đã không còn trong Thùng rác.",
+      "failed_one": "Không thể khôi phục {count} mục.",
+      "failed_other": "Không thể khôi phục {count} mục.",
+      "notUndoable_one": "{count} mục không thể hoàn tác.",
+      "notUndoable_other": "{count} mục không thể hoàn tác.",
+      "leftInTrash_one": "{count} mục được giữ lại trong Thùng rác vì không còn khớp.",
+      "leftInTrash_other": "{count} mục được giữ lại trong Thùng rác vì không còn khớp.",
+      "backHome": "Quay lại Quét thông minh"
+    },
+    "purgeResult": {
+      "title": "Đã dọn Thùng rác",
+      "purged_one": "Đã xóa vĩnh viễn {count} mục ({size}).",
+      "purged_other": "Đã xóa vĩnh viễn {count} mục ({size}).",
+      "nothing": "Chưa có mục nào trong Thùng rác đủ điều kiện để xóa vĩnh viễn.",
+      "skippedYoung_one": "{count} mục mới chuyển vẫn được giữ trong Thùng rác trong thời gian an toàn 72 giờ.",
+      "skippedYoung_other": "{count} mục mới chuyển vẫn được giữ trong Thùng rác trong thời gian an toàn 72 giờ.",
+      "skippedIdentity_one": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh.",
+      "skippedIdentity_other": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh."
+    }
   }
 }

@@ -20,6 +20,17 @@
           "type": "string",
           "const": "plan_approved"
         },
+        "method": {
+          "description": "`gui_confirm` when the human approved in the desktop app by the\nin-app confirmation (ADR 0011); absent for a typed code.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApprovalMethod"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "plan_hash": {
           "$ref": "#/$defs/PlanHash"
         },
@@ -218,6 +229,13 @@
     "at"
   ],
   "$defs": {
+    "ApprovalMethod": {
+      "description": "How the human said yes, when it was not by typing the plan's code.\n\n`gui_confirm`: the user built the plan in the desktop app and pressed\nClean after the in-app confirmation (ADR 0011). Only the desktop app's own\nclean command records it; a plan made anywhere else still needs the typed\ncode. An approval without a method was given by typing the code.",
+      "type": "string",
+      "enum": [
+        "gui_confirm"
+      ]
+    },
     "ApprovedBy": {
       "description": "The channel that produced an approval: `tty`, `tui`, `gui` or `policy`.\n\n`policy` means the auto-approve policy covered the plan at apply time\n(ADR 0010); the run and the audit record carry the policy hash next to\nit. Agent surfaces (`kitx9-sweep agent …`, MCP) have no variant on\npurpose: they cannot approve.",
       "type": "string",

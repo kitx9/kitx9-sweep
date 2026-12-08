@@ -4,8 +4,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ApprovedBy, FileIdentity, ItemId, PlanHash, PolicyHash, RUN_SCHEMA_VERSION, Timestamp,
-    schema_tag, schema_tag_version,
+    ApprovalMethod, ApprovedBy, FileIdentity, ItemId, PlanHash, PolicyHash, RUN_SCHEMA_VERSION,
+    Timestamp, schema_tag, schema_tag_version,
 };
 
 /// Run id: unique per apply, sortable by start time. The form is
@@ -223,6 +223,10 @@ pub struct Run {
     /// Whether the run started without a human approving this plan.
     #[serde(default)]
     pub auto: bool,
+    /// How the human approved, when not by a typed code: `gui_confirm` for
+    /// the in-app confirmation of a plan built in the desktop app (ADR 0011).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_method: Option<ApprovalMethod>,
 }
 
 impl Run {
@@ -238,6 +242,7 @@ impl Run {
             approved_by: None,
             policy_hash: None,
             auto: false,
+            approval_method: None,
         }
     }
 
@@ -291,5 +296,28 @@ impl ApplyReport {
                 .cloned()
                 .collect(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// History reads run files written by earlier versions.
+    #[test]
+    fn a_run_written_before_the_approval_method_still_loads() {
+        let old = serde_json::json!({
+            "schema": "kitx9-sweep/run@4",
+            "id": "run-1",
+            "plan_hash": "a".repeat(64),
+            "started_at": 0,
+            "status": "completed",
+            "entries": [],
+            "approved_by": "gui",
+            "auto": false,
+        });
+        let run: Run = serde_json::from_value(old).unwrap();
+        assert_eq!(run.approved_by, Some(ApprovedBy::Gui));
+        assert_eq!(run.approval_method, None);
     }
 }

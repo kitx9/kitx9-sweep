@@ -39,6 +39,27 @@ impl From<ApprovedBy> for String {
     }
 }
 
+/// How the human said yes, when it was not by typing the plan's code.
+///
+/// `gui_confirm`: the user built the plan in the desktop app and pressed
+/// Clean after the in-app confirmation (ADR 0011). Only the desktop app's own
+/// clean command records it; a plan made anywhere else still needs the typed
+/// code. An approval without a method was given by typing the code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalMethod {
+    GuiConfirm,
+}
+
+impl ApprovalMethod {
+    /// The JSON value: `gui_confirm`.
+    pub const fn code(self) -> &'static str {
+        match self {
+            ApprovalMethod::GuiConfirm => "gui_confirm",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Approval {
     pub schema: String,
@@ -46,6 +67,9 @@ pub struct Approval {
     pub by: ApprovedBy,
     pub at: Timestamp,
     pub expires_at: Timestamp,
+    /// Absent when the human typed the plan's confirmation code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<ApprovalMethod>,
 }
 
 impl Approval {
@@ -56,7 +80,14 @@ impl Approval {
             by,
             at,
             expires_at,
+            method: None,
         }
+    }
+
+    /// The same approval, given by `method` instead of a typed code.
+    pub fn with_method(mut self, method: ApprovalMethod) -> Self {
+        self.method = Some(method);
+        self
     }
 
     /// An approval is valid for exactly one plan hash, until it expires.
@@ -138,6 +169,33 @@ mod tests {
         );
         assert!(serde_json::from_str::<ApprovedBy>("\"agent\"").is_err());
         assert!(serde_json::from_str::<ApprovedBy>("\"policy:ab\"").is_err());
+    }
+
+    #[test]
+    fn the_method_is_written_only_for_in_app_confirmation() {
+        let h = PlanHash("a".repeat(64));
+        let typed = Approval::new(h.clone(), ApprovedBy::Gui, Timestamp(0), Timestamp(9));
+        let json = serde_json::to_value(&typed).unwrap();
+        assert!(json.get("method").is_none());
+        assert_eq!(json["schema"], "kitx9-sweep/approval@2");
+
+        let confirmed = typed.with_method(ApprovalMethod::GuiConfirm);
+        let json = serde_json::to_value(&confirmed).unwrap();
+        assert_eq!(json["by"], "gui");
+        assert_eq!(json["method"], "gui_confirm");
+        assert_eq!(serde_json::from_value::<Approval>(json).unwrap(), confirmed);
+        // Records written before the method existed still load.
+        let old = serde_json::json!({
+            "schema": "kitx9-sweep/approval@1",
+            "plan_hash": h.as_str(),
+            "by": "tty",
+            "at": 0,
+            "expires_at": 9,
+        });
+        assert_eq!(
+            serde_json::from_value::<Approval>(old).unwrap().method,
+            None
+        );
     }
 
     #[test]
