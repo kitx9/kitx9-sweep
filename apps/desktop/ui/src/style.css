@@ -114,6 +114,8 @@
   /* Data colours: the system colours of macOS, for treemap blocks and the
      like. Blue is the accent. `-fg` is the text on a block: dark on orange
      and teal (bright in both themes), white on the others. */
+  --kx-blue: #007aff;
+  --kx-blue-fg: #ffffff;
   --kx-green: #34c759;
   --kx-green-fg: #ffffff;
   --kx-orange: #ff9500;
@@ -128,10 +130,11 @@
   --kx-gray-fg: #ffffff;
 
   /* Results map blocks, in the design's series order. Aliases of the data
-     colours above, so the themes only redefine those; blue is the accent, so
-     the user's accent colour wins. */
-  --kx-map-blue: var(--kx-accent);
-  --kx-map-blue-fg: var(--kx-accent-fg);
+     colours above, so the themes only redefine those. Blue is the fixed
+     system blue, not the accent: a teal accent would make it match the teal
+     block. */
+  --kx-map-blue: var(--kx-blue);
+  --kx-map-blue-fg: var(--kx-blue-fg);
   --kx-map-green: var(--kx-green);
   --kx-map-green-fg: var(--kx-green-fg);
   --kx-map-orange: var(--kx-orange);
@@ -227,6 +230,7 @@
   --kx-fill-muted: #5f5f66;
   --kx-fill-free: #38383b;
 
+  --kx-blue: #0a84ff;
   --kx-green: #30d158;
   --kx-orange: #ff9f0a;
   --kx-pink: #ff375f;
