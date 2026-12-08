@@ -507,5 +507,77 @@
         "safety": "Turning auto-approve on or giving it more room needs the code shown here. Turning it off or narrowing it applies at once."
       }
     }
+  },
+  "smartScan": {
+    "title": "Smart Scan",
+    "subtitle": "Find caches, build files, and old logs your computer can safely let go of. Everything goes to Trash first, so you can undo anytime.",
+    "illustrationLabel": "Illustration of a drive being swept clean",
+    "diskSpace": "~{free} free of {total}",
+    "diskSpaceWithMount": "{mount} · ~{free} free of {total}",
+    "highlights": {
+      "caches": "App and developer caches",
+      "builds": "Temporary build files",
+      "logs": "Old logs and crash reports"
+    },
+    "scanButton": "Scan",
+    "scanHint": "Nothing changes on your disk until you press Clean.",
+    "seeLastResults": "See last results"
+  },
+  "cleaned": {
+    "headline": "~{size} moved to Trash",
+    "subtitle": "Empty the Trash to get the space back for good. Changed your mind? Undo puts every file back where it was.",
+    "itemCount_one": "{count} item moved to Trash",
+    "itemCount_other": "{count} items moved to Trash",
+    "space": {
+      "title": "Free space after emptying Trash",
+      "transition": "{before} → {after}",
+      "barLabel": "Disk: {used} used, ~{trash} in Trash, {after} free after emptying Trash",
+      "used": "Used {size}",
+      "freeNow": "Free space now {size}",
+      "inTrash": "In Trash ~{size}",
+      "freeAfter": "Free after emptying Trash {size}"
+    },
+    "skipped": {
+      "title_one": "Skipped {count} item",
+      "title_other": "Skipped {count} items"
+    },
+    "actions": {
+      "undo": "Undo",
+      "undoing": "Undoing…",
+      "emptyTrash": "Empty Trash",
+      "done": "Done"
+    },
+    "emptyConfirm": {
+      "title": "Empty Trash permanently?",
+      "body": "This permanently deletes eligible items from Trash and cannot be undone.",
+      "cancel": "Cancel",
+      "confirm": "Empty Trash permanently",
+      "confirming": "Emptying…"
+    },
+    "undoResult": {
+      "title": "Files restored",
+      "restored_one": "Restored {count} item back to its original location.",
+      "restored_other": "Restored {count} items back to their original location.",
+      "nothing": "No items were left in Trash to restore.",
+      "gone_one": "{count} item was already gone from Trash.",
+      "gone_other": "{count} items were already gone from Trash.",
+      "failed_one": "{count} item could not be restored.",
+      "failed_other": "{count} items could not be restored.",
+      "notUndoable_one": "{count} item could not be undone.",
+      "notUndoable_other": "{count} items could not be undone.",
+      "leftInTrash_one": "{count} item was left in Trash because it no longer matched.",
+      "leftInTrash_other": "{count} items were left in Trash because they no longer matched.",
+      "backHome": "Back to Smart Scan"
+    },
+    "purgeResult": {
+      "title": "Trash emptied",
+      "purged_one": "Permanently removed {count} item ({size}).",
+      "purged_other": "Permanently removed {count} items ({size}).",
+      "nothing": "No items in Trash were eligible to delete permanently yet.",
+      "skippedYoung_one": "{count} recent item stayed in Trash during the 72-hour safety window.",
+      "skippedYoung_other": "{count} recent items stayed in Trash during the 72-hour safety window.",
+      "skippedIdentity_one": "{count} item stayed in Trash because it could not be verified.",
+      "skippedIdentity_other": "{count} items stayed in Trash because they could not be verified."
+    }
   }
 }
