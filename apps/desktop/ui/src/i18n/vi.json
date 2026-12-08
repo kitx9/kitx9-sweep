@@ -167,6 +167,26 @@
       "empty": "Không có gì để hiển thị"
     }
   },
+  "treemap": {
+    "label": "Bản đồ dung lượng. Ô càng to thì chiếm càng nhiều chỗ.",
+    "levelLabel": "Cấp bản đồ",
+    "all": "Tất cả đã tìm thấy",
+    "hint": "Ô càng to thì chiếm càng nhiều chỗ. Nhấp vào một ô để xem chi tiết.",
+    "hintInside": "Nhấp vào một ô để xem. Ô bị mờ là ô đã bị bỏ ra.",
+    "openHint": "Nhấp đúp để mở",
+    "leftOut": "đã bị bỏ ra"
+  },
+  "details": {
+    "label": "Chi tiết",
+    "empty": "Nhấp vào một ô trong bản đồ để xem đó là gì.",
+    "lookInside": "Xem bên trong",
+    "paths": "Đường dẫn",
+    "morePaths_one": "Hiện thêm {count} đường dẫn",
+    "morePaths_other": "Hiện thêm {count} đường dẫn",
+    "fewerPaths": "Thu gọn",
+    "include": "Bao gồm khi dọn dẹp",
+    "checkFirst": "Kiểm tra trước"
+  },
   "scan": {
     "title": "Quét",
     "subtitle": "Quét chỉ đọc bộ nhớ đệm, tệp build và tệp cũ có thể dọn dẹp.",
