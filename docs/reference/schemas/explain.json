@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ExplainView",
-  "description": "`kitx9-sweep/explain@4`: why an item is or is not in a plan.",
+  "description": "`kitx9-sweep/explain@5`: why an item is or is not in a plan.",
   "type": "object",
   "properties": {
     "in_plan": {
@@ -116,7 +116,7 @@
       "type": "string"
     },
     "ItemView": {
-      "description": "`kitx9-sweep/item@4`: an item as shown to agents and humans.",
+      "description": "`kitx9-sweep/item@5`: an item as shown to agents and humans.",
       "type": "object",
       "properties": {
         "bytes_logical": {
@@ -172,6 +172,11 @@
         },
         "id": {
           "$ref": "#/$defs/ItemId"
+        },
+        "needs_terminal": {
+          "description": "Cleaned by its tool's own command, which cannot be undone, not by a\nmove to the trash. The one-click clean never runs it, so the app\nlocks the item.",
+          "type": "boolean",
+          "default": false
         },
         "path": {
           "type": "string"

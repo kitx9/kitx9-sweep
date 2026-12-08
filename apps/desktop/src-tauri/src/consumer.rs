@@ -372,6 +372,22 @@ paths.linux = ["{home}/Archives"]
     }
 
     #[test]
+    fn scan_items_of_native_command_rules_need_terminal() {
+        let w = world();
+        let view = scan_inner(&w.engine, Lang::En).unwrap();
+        let flagged: BTreeSet<&str> = view
+            .items
+            .iter()
+            .filter(|i| i.needs_terminal)
+            .map(|i| i.rule.as_str())
+            .collect();
+        assert_eq!(flagged, BTreeSet::from(["go.mod-cache"]));
+        let path = view.items.iter().find(|i| i.needs_terminal).unwrap();
+        let explained = w.engine.explain(&path.path).unwrap().view(Lang::En);
+        assert!(explained.item.unwrap().needs_terminal);
+    }
+
+    #[test]
     fn native_commands_are_left_out_and_reported_as_skipped() {
         let w = world();
         let ids = scan_ids(&w.engine);

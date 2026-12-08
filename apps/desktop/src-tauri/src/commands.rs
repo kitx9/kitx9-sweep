@@ -197,7 +197,8 @@ pub(crate) fn render_scan(
         .iter()
         .map(|e| e.as_ref().map(Excluded::from))
         .collect();
-    Ok(ScanView::render(items, &excluded, lang))
+    let actions: Vec<_> = items.iter().map(|i| engine.action_for(i)).collect();
+    Ok(ScanView::render(items, &excluded, &actions, lang))
 }
 
 pub(crate) fn explain_inner(
@@ -1581,6 +1582,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "contains_protected".into(),
                 "selected".into(),
                 "plannable".into(),
+                "needs_terminal".into(),
             ])
         );
 
@@ -1651,6 +1653,7 @@ paths.windows = ["{home}/Downloads/archive"]
                 "contains_protected".into(),
                 "selected".into(),
                 "plannable".into(),
+                "needs_terminal".into(),
                 "action".into(),
                 "undoable".into(),
             ])
