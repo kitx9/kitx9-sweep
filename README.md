@@ -217,7 +217,7 @@ command instead of deleting files, and marks the item as not undoable.
 
 ## Status
 
-Early development (0.0.1). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
+Early development (0.0.2). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
 `runs`, `undo`, `purge`, `doctor`, `policy show|auto on|auto off`, `tui` (Scan, Plan, Approve and Runs screens),
 `agent scan|plan|apply|status|policy`, and the desktop app (`apps/desktop/`, with Smart Scan, Scanning, Results Map and
 List, Cleaned, History, Settings > Advanced with Scan, Plan, Approve, Runs, Doctor and auto-approve, plus a tray icon).
