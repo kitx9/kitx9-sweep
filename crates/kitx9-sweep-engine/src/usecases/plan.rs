@@ -206,14 +206,15 @@ impl Exclusion {
 }
 
 impl Explanation {
-    /// The `explain@4` document: the one conversion every surface uses.
+    /// The `explain@5` document: the one conversion every surface uses.
     pub fn view(&self, lang: Lang) -> ExplainView {
         let reasons: Vec<Excluded> = self.reasons.iter().map(Excluded::from).collect();
         ExplainView::new(
             &self.path,
             self.item
                 .as_ref()
-                .map(|i| (i, self.selection.as_ref().map(Excluded::from))),
+                .zip(self.action.as_ref())
+                .map(|(i, a)| (i, self.selection.as_ref().map(Excluded::from), a)),
             self.plan_hash.clone(),
             &reasons,
             lang,
@@ -235,6 +236,8 @@ pub struct Explanation {
     /// Why a human selection of the item would not be planned; `None` when
     /// it would be. See [`Engine::selection_exclusions`].
     pub selection: Option<Exclusion>,
+    /// What the rules do to the item; present exactly when `item` is.
+    pub action: Option<PlanAction>,
 }
 
 impl Engine {
@@ -530,6 +533,7 @@ impl Engine {
                         plan_hash: None,
                         reasons: vec![why.clone()],
                         selection: Some(why),
+                        action: None,
                     })
                 }
                 _ => Err(EngineError::Port(crate::PortError::NotFound(
@@ -577,6 +581,7 @@ impl Engine {
             plan_hash,
             reasons,
             selection,
+            action: Some(self.action_for(item)),
         })
     }
 

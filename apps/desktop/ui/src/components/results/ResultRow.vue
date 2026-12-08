@@ -2,7 +2,7 @@
 import { computed, ref, useId } from 'vue';
 import { ChevronRight, Lock } from 'lucide-vue-next';
 import type { ConsumerItem } from '../../api/consumer';
-import { isCheckFirst } from '../../composables/useCleanFlow';
+import { isCheckFirst, isLocked } from '../../composables/useCleanFlow';
 import { formatPath } from '../../format';
 import { t } from '../../i18n';
 import { formatEstimate } from '../../format';
@@ -16,11 +16,15 @@ const emit = defineEmits<{ toggle: [included: boolean] }>();
 const boxId = useId();
 const pathsId = useId();
 
-/** An item the engine would not plan: its box is off and cannot be ticked. */
-const locked = computed(() => !props.item.plannable);
+/** An item the clean cannot take: its box is off and cannot be ticked. */
+const locked = computed(() => isLocked(props.item));
 const checkFirst = computed(() => isCheckFirst(props.item));
 const title = computed(() => itemTitle(props.item));
-const exclusion = computed(() => props.item.exclusion?.message || t('results.list.locked'));
+/** Why it is locked. The engine's own reason wins over the Terminal note. */
+const exclusion = computed(() => {
+  if (!props.item.plannable) return props.item.exclusion?.message || t('results.list.locked');
+  return t('results.list.needsTerminal');
+});
 /** The item's path, shortened to `~`. A list, so more paths can join it. */
 const paths = computed(() => [formatPath(props.item.path)]);
 

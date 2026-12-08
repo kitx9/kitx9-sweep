@@ -177,6 +177,31 @@ describe('ResultsView', () => {
     expect(router.currentRoute.value.path).toBe('/cleaned');
   });
 
+  it('locks an item that needs a command in Terminal and never sends it to the clean', async () => {
+    vi.mocked(invoke).mockResolvedValue(cleanResult);
+    flow.setItems(items.map((i) => (i.id === 'npm-cache' ? { ...i, needs_terminal: true } : i)));
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    const row = wrapper.get('[data-item-id="npm-cache"]');
+    const box = row.get('input');
+    expect(box.attributes('disabled')).toBeDefined();
+    expect((box.element as HTMLInputElement).checked).toBe(false);
+    expect(row.get('[data-testid="exclusion"]').text()).toBe(
+      'Needs a command in Terminal; see Settings > Advanced',
+    );
+    // The map toggles through the flow, not the row's box.
+    flow.setIncluded('npm-cache', true);
+    expect(flow.state.included.has('npm-cache')).toBe(false);
+
+    await wrapper.get('[data-action="clean"]').trigger('click');
+    await wrapper.get('[role="dialog"]').findAll('button')[1]!.trigger('click');
+    await flushPromises();
+    expect(invoke).toHaveBeenCalledWith('clean_selected', {
+      itemIds: ['derived-data'],
+      confirmedCheckFirst: false,
+    });
+  });
+
   it('lets a Check first item through only after it is confirmed, and says so to the backend', async () => {
     vi.mocked(invoke).mockResolvedValue(cleanResult);
     const { wrapper, router } = await openView();

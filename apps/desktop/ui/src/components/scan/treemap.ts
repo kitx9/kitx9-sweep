@@ -25,6 +25,8 @@ export interface TreemapNode {
   itemCount?: number;
   /** Losing it costs the user something: it starts left out and says "Check first". */
   risky?: boolean;
+  /** Cannot join the clean because it needs a command in Terminal. A group is locked when all its children are. */
+  needsTerminal?: boolean;
 }
 
 /** The `--kx-map-*` colours: the macOS system colours of the design tokens. */
@@ -38,6 +40,8 @@ export interface NodeState {
   canOpen: boolean;
   excluded: ExcludedState;
   risky: boolean;
+  /** The node cannot be included; it counts as left out. */
+  needsTerminal: boolean;
   paths: string[];
   itemCount: number;
 }
@@ -48,21 +52,25 @@ export function describeNode(node: TreemapNode): NodeState {
   if (children.length === 0) {
     return {
       canOpen: false,
-      excluded: node.excluded ? 'excluded' : 'included',
+      excluded: node.excluded || node.needsTerminal ? 'excluded' : 'included',
       risky: node.risky === true,
+      needsTerminal: node.needsTerminal === true,
       paths: node.paths ?? [],
       itemCount: node.itemCount ?? 1,
     };
   }
   const kids = children.map(describeNode);
+  const needsTerminal = node.needsTerminal ?? kids.every((kid) => kid.needsTerminal);
+  // Locked children do not make a group "partly": it cannot do better without them.
+  const open = needsTerminal ? [] : kids.filter((kid) => !kid.needsTerminal);
   let excluded: ExcludedState;
-  if (node.excluded === true) {
+  if (needsTerminal || node.excluded === true) {
     excluded = 'excluded';
   } else if (node.excluded === false) {
     excluded = 'included';
-  } else if (kids.every((kid) => kid.excluded === 'excluded')) {
+  } else if (open.every((kid) => kid.excluded === 'excluded')) {
     excluded = 'excluded';
-  } else if (kids.some((kid) => kid.excluded !== 'included')) {
+  } else if (open.some((kid) => kid.excluded !== 'included')) {
     excluded = 'partly';
   } else {
     excluded = 'included';
@@ -71,6 +79,7 @@ export function describeNode(node: TreemapNode): NodeState {
     canOpen: children.length > 1,
     excluded,
     risky: node.risky ?? kids.some((kid) => kid.risky),
+    needsTerminal,
     paths: node.paths ?? kids.flatMap((kid) => kid.paths),
     itemCount: node.itemCount ?? children.length,
   };

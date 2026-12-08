@@ -21,6 +21,11 @@ export function isCheckFirst(item: ConsumerItem): boolean {
   return item.risk === 'user_data';
 }
 
+/** The one-click clean never runs native cleanup commands, nor what the engine will not plan. */
+export function isLocked(item: ConsumerItem): boolean {
+  return !item.plannable || item.needs_terminal === true;
+}
+
 export function useCleanFlow() {
   const selectedItems = computed(() => state.items.filter((i) => state.included.has(i.id)));
   const selectedBytes = computed(() =>
@@ -39,12 +44,14 @@ export function useCleanFlow() {
     setProgress(p: ScanProgress | null) {
       state.progress = p;
     },
-    /** Store scan results; plannable, non-risky items start included. */
+    /** Store scan results; unlocked, non-risky items start included. */
     setItems(items: ConsumerItem[]) {
       state.items = items;
-      state.included = new Set(items.filter((i) => i.plannable && !isCheckFirst(i)).map((i) => i.id));
+      state.included = new Set(items.filter((i) => !isLocked(i) && !isCheckFirst(i)).map((i) => i.id));
     },
     setIncluded(id: string, included: boolean) {
+      // A locked item never joins the clean, whichever view asks.
+      if (included && state.items.some((i) => i.id === id && isLocked(i as ConsumerItem))) return;
       const next = new Set(state.included);
       if (included) next.add(id);
       else next.delete(id);

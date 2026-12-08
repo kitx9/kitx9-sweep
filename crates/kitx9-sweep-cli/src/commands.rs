@@ -3,7 +3,7 @@
 
 use kitx9_sweep_core::i18n::LangSource;
 use kitx9_sweep_core::output::Excluded;
-use kitx9_sweep_core::{ErrorCode, ExitCode, Item, Lang};
+use kitx9_sweep_core::{ErrorCode, ExitCode, Item, Lang, PlanAction};
 use kitx9_sweep_engine::usecases::scan::{ScanRequest, ScanScope};
 use kitx9_sweep_engine::{Engine, EngineError};
 
@@ -17,13 +17,13 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
         Err(e) => return output::error(lang, ErrorCode::Internal, &[("detail", &e.to_string())]),
     };
     let result: Result<(), EngineError> = match &cli.command {
-        Command::Scan(args) => scan(&engine, args).map(|(items, excluded)| {
-            output::print_scan(&items, &excluded, lang, cli.json);
+        Command::Scan(args) => scan(&engine, args).map(|(items, excluded, actions)| {
+            output::print_scan(&items, &excluded, &actions, lang, cli.json);
         }),
         Command::Agent {
             action: AgentCommand::Scan(args),
-        } => scan(&engine, args).map(|(items, excluded)| {
-            output::print_scan(&items, &excluded, lang, true);
+        } => scan(&engine, args).map(|(items, excluded, actions)| {
+            output::print_scan(&items, &excluded, &actions, lang, true);
         }),
         Command::Plan(args) => return cmd::plan::run(&engine, args, lang, cli.json),
         Command::Agent {
@@ -69,19 +69,21 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
     }
 }
 
+/// The items of a scan, with each one's selection exclusion and action.
+type Scanned = (Vec<Item>, Vec<Option<Excluded>>, Vec<PlanAction>);
+
 /// Scans, stores the result, and asks the engine which items a human
-/// selection could not plan (`item@4` `plannable`).
-fn scan(
-    engine: &Engine,
-    args: &ScanArgs,
-) -> Result<(Vec<Item>, Vec<Option<Excluded>>), EngineError> {
+/// selection could not plan (`item@5` `plannable`) and what the rules do to
+/// each (`needs_terminal`).
+fn scan(engine: &Engine, args: &ScanArgs) -> Result<Scanned, EngineError> {
     let items = engine.scan_and_save(&scan_request(args))?;
     let excluded = engine
         .selection_exclusions(&items)?
         .iter()
         .map(|e| e.as_ref().map(Excluded::from))
         .collect();
-    Ok((items, excluded))
+    let actions = items.iter().map(|i| engine.action_for(i)).collect();
+    Ok((items, excluded, actions))
 }
 
 fn scan_request(args: &ScanArgs) -> ScanRequest {

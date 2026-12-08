@@ -678,6 +678,7 @@
     "list": {
       "label": "Found items",
       "locked": "Cannot be cleaned",
+      "needsTerminal": "Needs a command in Terminal; see Settings > Advanced",
       "showPaths": "Show the path of {title}",
       "hidePaths": "Hide the path of {title}"
     },

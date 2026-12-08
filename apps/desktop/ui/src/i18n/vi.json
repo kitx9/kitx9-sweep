@@ -678,6 +678,7 @@
     "list": {
       "label": "Các mục tìm thấy",
       "locked": "Không thể dọn",
+      "needsTerminal": "Cần chạy lệnh trong Terminal; xem Cài đặt > Nâng cao",
       "showPaths": "Hiện đường dẫn của {title}",
       "hidePaths": "Ẩn đường dẫn của {title}"
     },
