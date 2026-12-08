@@ -231,6 +231,7 @@ mod tests {
             finished_at: None,
             plan_hash: PlanHash("abcdef1234567890".into()),
             approved_by: Some(ApprovedBy::Tty),
+            approval_method: None,
             items: 1,
             freed: 0,
             pending_trash: 2048,

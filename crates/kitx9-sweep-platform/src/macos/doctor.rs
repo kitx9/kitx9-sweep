@@ -16,6 +16,12 @@ pub fn volume_space(path: &Path) -> PortResult<VolumeSpace> {
     crate::unix::fs::volume_space(path)
 }
 
+/// Where the volume holding `path` is mounted. The home folder lives on the
+/// Data volume (`/System/Volumes/Data`), which `statfs` names directly.
+pub fn volume_mount_point(path: &Path) -> PortResult<PathBuf> {
+    crate::unix::fs::mount_point_by_statfs(path)
+}
+
 pub fn check_full_disk_access() -> Option<FullDiskAccessStatus> {
     let home = crate::common::env::env_path("HOME")?;
     let candidates: Vec<PathBuf> = TCC_PROBE_SUBDIRS.iter().map(|sub| home.join(sub)).collect();

@@ -57,4 +57,8 @@ pub trait FileSystem: Send + Sync {
 
     /// Total bytes of the volume containing `path`.
     fn volume_total_bytes(&self, path: &Path) -> PortResult<u64>;
+
+    /// Where the volume containing `path` is mounted (`/`,
+    /// `/System/Volumes/Data`, `C:\`). A link at `path` is not followed.
+    fn volume_mount_point(&self, path: &Path) -> PortResult<PathBuf>;
 }

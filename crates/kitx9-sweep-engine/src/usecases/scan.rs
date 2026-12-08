@@ -121,6 +121,23 @@ impl Default for ScanBudget {
     }
 }
 
+/// One location checked during a scan, reported by
+/// [`Engine::scan_with_progress`] once per candidate path (including paths
+/// that turned out not to exist), in increasing `done` order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScanStep<'a> {
+    /// Locations checked so far, this one included.
+    pub done: usize,
+    /// Locations this scan checks.
+    pub total: usize,
+    /// The rule the location belongs to.
+    pub rule: &'a RuleId,
+    pub path: &'a Path,
+    /// Reclaimable bytes found so far. Nested items are not yet deducted,
+    /// so it can be a little above the final total.
+    pub found_bytes: u64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ScanRequest {
     pub scope: ScanScope,
@@ -156,6 +173,17 @@ impl Engine {
         &self,
         request: &ScanRequest,
         budget: ScanBudget,
+    ) -> Result<Vec<Item>, EngineError> {
+        self.scan_with_progress(request, budget, &|_| {})
+    }
+
+    /// [`Engine::scan_with`], calling `on_step` after each location is
+    /// checked. Calls are serialized, so `done` only grows.
+    pub fn scan_with_progress(
+        &self,
+        request: &ScanRequest,
+        budget: ScanBudget,
+        on_step: &(dyn Fn(&ScanStep<'_>) + Sync),
     ) -> Result<Vec<Item>, EngineError> {
         let ports = self.ports();
         let guard = self.guard(&ports.state.state_dir(), &[])?;
@@ -215,6 +243,9 @@ impl Engine {
         }
         let next = AtomicUsize::new(0);
         let found: Mutex<Vec<(usize, Item)>> = Mutex::new(Vec::new());
+        // (locations done, bytes found); held while `on_step` runs.
+        let progress: Mutex<(usize, u64)> = Mutex::new((0, 0));
+        let total = candidates.len();
         let workers = budget.threads.clamp(1, candidates.len().max(1));
         std::thread::scope(|scope| {
             for _ in 0..workers {
@@ -224,9 +255,23 @@ impl Engine {
                         let Some((path, rule)) = candidates.get(i) else {
                             break;
                         };
-                        if let Some(item) = ctx.measure(path, rule, native.get(&i).copied()) {
+                        let measured = ctx.measure(path, rule, native.get(&i).copied());
+                        let bytes = measured
+                            .as_ref()
+                            .map_or(0, |item| item.bytes.bytes_reclaimable);
+                        if let Some(item) = measured {
                             found.lock().unwrap().push((i, item));
                         }
+                        let mut p = progress.lock().unwrap();
+                        p.0 += 1;
+                        p.1 = p.1.saturating_add(bytes);
+                        on_step(&ScanStep {
+                            done: p.0,
+                            total,
+                            rule: &rule.id,
+                            path,
+                            found_bytes: p.1,
+                        });
                     }
                 });
             }
@@ -793,6 +838,47 @@ mod tests {
         assert_eq!(it.bytes.bytes_reclaimable, 12288);
         assert!(it.selected);
         assert!(!it.bytes.estimate);
+    }
+
+    #[test]
+    fn progress_reports_every_location_in_order() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 5000);
+        let steps: Mutex<Vec<(usize, usize, String, u64)>> = Mutex::new(Vec::new());
+        let items = w
+            .engine
+            .scan_with_progress(
+                &global(),
+                ScanBudget {
+                    threads: 4,
+                    ..ScanBudget::default()
+                },
+                &|s: &ScanStep<'_>| {
+                    steps.lock().unwrap().push((
+                        s.done,
+                        s.total,
+                        s.rule.as_str().to_owned(),
+                        s.found_bytes,
+                    ))
+                },
+            )
+            .unwrap();
+        let steps = steps.into_inner().unwrap();
+        let total = steps[0].1;
+        assert_eq!(steps.len(), total, "one step per location");
+        assert!(total >= w.engine.rules().for_os(w.engine.os()).count());
+        for (n, step) in steps.iter().enumerate() {
+            assert_eq!(step.0, n + 1, "done only grows");
+            assert_eq!(step.1, total);
+        }
+        assert!(steps.iter().any(|s| s.2 == "go.build-cache"));
+        let last = steps.last().unwrap();
+        assert_eq!(
+            last.3,
+            items.iter().map(|i| i.bytes.bytes_reclaimable).sum::<u64>()
+        );
+        // The same scan without progress finds the same items.
+        assert_eq!(w.engine.scan(&global()).unwrap(), items);
     }
 
     #[test]
