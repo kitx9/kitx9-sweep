@@ -112,7 +112,7 @@
   --kx-fill-free: #e6e6eb;
 
   /* Data colours: the system colours of macOS, for treemap blocks and the
-     like. Blue is the accent. `-fg` is the text on a block: dark on orange
+     like. `-fg` is the text on a block: dark on orange
      and teal (bright in both themes), white on the others. */
   --kx-blue: #007aff;
   --kx-blue-fg: #ffffff;
