@@ -507,5 +507,20 @@
         "safety": "Bật tự động duyệt hoặc nới rộng giới hạn cần mã hiển thị ở đây. Tắt hoặc thu hẹp thì có hiệu lực ngay."
       }
     }
+  },
+  "smartScan": {
+    "title": "Quét thông minh",
+    "subtitle": "Tìm bộ nhớ đệm, tệp build và nhật ký cũ có thể dọn an toàn. Mọi thứ đều vào Thùng rác trước để bạn có thể hoàn tác bất cứ lúc nào.",
+    "illustrationLabel": "Minh họa ổ đĩa đang được dọn sạch",
+    "diskSpace": "Còn trống ~{free} trên {total}",
+    "diskSpaceWithMount": "{mount} · Còn trống ~{free} trên {total}",
+    "highlights": {
+      "caches": "Bộ nhớ đệm ứng dụng và công cụ lập trình",
+      "builds": "Tệp build tạm thời",
+      "logs": "Nhật ký cũ và báo cáo sự cố"
+    },
+    "scanButton": "Quét",
+    "scanHint": "Không có gì thay đổi trên ổ đĩa cho đến khi bạn nhấn Dọn dẹp.",
+    "seeLastResults": "Xem kết quả gần nhất"
   }
 }
