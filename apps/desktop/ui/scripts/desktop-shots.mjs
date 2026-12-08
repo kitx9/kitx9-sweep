@@ -30,12 +30,9 @@ const data = {
   doctor: read('doctor'),
 };
 
-const GIB = 1024 ** 3;
-
-// The doctor and the overview come from the machine that renders the images
-// (disk size, snapshots, permissions, paths). Both are replaced by fixed demo
-// values, so the images are the same on every machine and show no real data.
-const demoVolume = { total_bytes: 494 * GIB, free_bytes: 61 * GIB };
+// The doctor comes from the machine that renders the images (disk size,
+// snapshots, permissions, paths). It is replaced by fixed demo values, so the
+// images are the same on every machine and show no real data.
 function demoDoctor(recorded) {
   const total = '494.0 GiB';
   const free = '61.0 GiB';
@@ -64,25 +61,7 @@ function demoDoctor(recorded) {
   };
 }
 
-// A scan, one plan waiting for approval and one run with bytes in the trash.
-// The clock is fixed to just after the run, so "26 min ago" never changes.
-const run = data.runs.runs[0];
-const NOW_MS = run.started_at + 20 * 60 * 1000;
 data.doctor = demoDoctor(data.doctor);
-data.overview = demoOverview(data);
-function demoOverview(d) {
-  const recent = d.runs.runs.slice(0, 3);
-  return {
-    schema: 'kitx9-sweep/overview@1',
-    home_volume: demoVolume,
-    latest_scan: { created_at: run.started_at - 6 * 60 * 1000, totals: d.scan.totals },
-    pending_trash_bytes: recent.reduce((sum, r) => sum + r.pending_trash, 0),
-    permission: 'ok',
-    plans_waiting_for_approval: 1,
-    recent_runs: recent,
-    runs_skipped: 0,
-  };
-}
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const server = createServer((req, res) => {
@@ -102,7 +81,7 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 // registers, answered from the recorded output.
 function installMock(d) {
   // Only the approve scene starts from an approved plan.
-  const state = { approved: location.hash.startsWith('#/approve') };
+  const state = { approved: location.hash.startsWith('#/advanced/approve') };
   const plan = (status) => ({ ...d.plan, status });
   const handlers = {
     get_language: () => 'en',
@@ -120,7 +99,6 @@ function installMock(d) {
     },
     runs: () => d.runs,
     doctor: () => d.doctor,
-    overview: () => d.overview,
     // Auto-approve starts off; the Settings scene turns it on and stops at the code.
     get_policy: () => ({
       state: 'off',
@@ -155,19 +133,13 @@ function installMock(d) {
 }
 
 const browser = await chromium.launch();
-const planUrl = `${base}#/plan?hash=${data.plan.plan_hash}`;
-const approveUrl = `${base}#/approve?hash=${data.plan.plan_hash}`;
+const planUrl = `${base}#/advanced/plan?hash=${data.plan.plan_hash}`;
+const approveUrl = `${base}#/advanced/approve?hash=${data.plan.plan_hash}`;
 
 const scenes = [
   {
-    name: 'home',
-    url: `${base}#/`,
-    wait: '[data-part="run"]',
-    clock: NOW_MS,
-  },
-  {
     name: 'scan',
-    url: `${base}#/scan`,
+    url: `${base}#/advanced/scan`,
     wait: 'section[data-group] li',
   },
   { name: 'plan', url: planUrl, wait: 'text=' + data.plan.confirmation_code },
@@ -186,7 +158,7 @@ const scenes = [
   },
   {
     name: 'runs',
-    url: `${base}#/runs`,
+    url: `${base}#/advanced/runs`,
     wait: 'table tbody tr',
     act: async (page) => {
       await page.locator('table tbody tr').first().click();
@@ -199,12 +171,15 @@ const scenes = [
       if (clipped > 0) throw new Error(`the runs table is ${clipped}px wider than its box`);
     },
   },
-  { name: 'doctor', url: `${base}#/doctor`, wait: '[data-testid="doctor-check"]' },
+  { name: 'doctor', url: `${base}#/advanced/doctor`, wait: '[data-testid="doctor-check"]' },
   {
     name: 'settings',
     url: `${base}#/settings`,
-    wait: '[data-testid="policy-switch"]',
+    wait: '[data-testid="advanced-toggle"]',
     act: async (page) => {
+      // Auto-approve sits in Advanced, which is closed by default.
+      await page.click('[data-testid="advanced-toggle"]');
+      await page.waitForSelector('[data-testid="policy-switch"]');
       await page.click('[data-testid="policy-switch"]');
       await page.waitForSelector('[data-testid="policy-code-panel"]');
       for (const [i, ch] of [...'7C2'].entries()) {
@@ -226,7 +201,6 @@ try {
     for (const scene of scenes) {
       const page = await context.newPage();
       await page.addInitScript(installMock, data);
-      if (scene.clock) await page.clock.setFixedTime(scene.clock);
       await page.goto(scene.url);
       await page.waitForSelector(scene.wait, { timeout: 15000 });
       if (scene.act) await scene.act(page);

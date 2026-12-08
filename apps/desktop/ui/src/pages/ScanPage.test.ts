@@ -21,8 +21,8 @@ function makeRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/scan', name: 'scan', component: ScanPage },
-      { path: '/plan', name: 'plan', component: PlanPage },
+      { path: '/advanced/scan', name: 'scan', component: ScanPage },
+      { path: '/advanced/plan', name: 'plan', component: PlanPage },
     ],
   });
 }
@@ -98,7 +98,7 @@ describe('ScanPage', () => {
   it('hides protected items and never preselects user_data', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -131,7 +131,7 @@ describe('ScanPage', () => {
       items: [archives, sampleScan.items[0]!],
     });
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -165,7 +165,7 @@ describe('ScanPage', () => {
       items: [young, sampleScan.items[0]!],
     });
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -199,7 +199,7 @@ describe('ScanPage', () => {
     vi.mocked(explain).mockResolvedValue(explainResult);
 
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -230,7 +230,7 @@ describe('ScanPage', () => {
     vi.mocked(createPlan).mockResolvedValue(planResult);
 
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
 
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
@@ -250,7 +250,7 @@ describe('ScanPage', () => {
   it('groups items per tool, largest group first, with a size summary', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
     await flushPromises();
@@ -281,7 +281,7 @@ describe('ScanPage', () => {
     });
     vi.mocked(createPlan).mockRejectedValue(new Error('stop'));
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
     await flushPromises();
@@ -302,7 +302,7 @@ describe('ScanPage', () => {
   it('collapses and expands a group with aria-expanded', async () => {
     vi.mocked(scan).mockResolvedValue(sampleScan);
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
     await flushPromises();
@@ -328,7 +328,7 @@ describe('ScanPage', () => {
     };
     vi.mocked(scan).mockResolvedValue({ ...sampleScan, items: [sampleScan.items[0]!, locked] });
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
     const wrapper = mount(ScanPage, { global: { plugins: [router] } });
     await flushPromises();
@@ -353,7 +353,7 @@ describe('ScanPage', () => {
       totals: { items: 0, bytes_logical: 0, bytes_reclaimable: 0, estimate: false },
     });
     const router = makeRouter();
-    await router.push('/scan');
+    await router.push('/advanced/scan');
     await router.isReady();
 
     const emptyWrapper = mount(ScanPage, { global: { plugins: [router] } });

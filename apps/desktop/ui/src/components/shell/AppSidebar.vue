@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import type { PermissionHealth } from '../../composables/useHealth';
-import { t, tp } from '../../i18n';
+import { t } from '../../i18n';
 import LanguageSwitch from './LanguageSwitch.vue';
-import { NAV_GROUPS } from './nav';
+import { NAV_ITEMS, type NavItem } from './nav';
 import PermissionDot from './PermissionDot.vue';
 
 defineProps<{
-  /** Plans waiting for approval; `null` when unknown (no badge). */
-  pendingCount: number | null;
   permission: PermissionHealth;
 }>();
+
+const route = useRoute();
+
+/** An item is current on its own page and on the pages that belong to it. */
+function isCurrent(item: NavItem): boolean {
+  return route.name === item.name || item.alsoCurrent?.includes(String(route.name)) === true;
+}
 </script>
 
 <template>
@@ -25,47 +30,30 @@ defineProps<{
       </span>
     </div>
 
-    <nav :aria-label="t('app.navLabel')" class="flex flex-1 flex-col gap-4 overflow-y-auto px-2.5 pb-3">
-      <div v-for="group in NAV_GROUPS" :key="group.key" class="flex flex-col gap-px">
-        <h2 :id="`nav-${group.key}`" class="px-2.5 pb-1 text-caption font-semibold text-subtle">
-          {{ t(group.labelKey) }}
-        </h2>
-        <ul :aria-labelledby="`nav-${group.key}`" class="flex flex-col gap-px">
-          <li v-for="item in group.items" :key="item.name">
-            <RouterLink v-slot="{ href, navigate, isActive, isExactActive }" :to="item.to" custom>
-              <a
-                :href="href"
-                :data-nav="item.name"
-                :aria-current="(item.exact ? isExactActive : isActive) ? 'page' : undefined"
-                class="flex h-7 cursor-default items-center gap-2 rounded-control px-2.5 text-body text-text transition-colors duration-150 ease-native"
-                :class="
-                  (item.exact ? isExactActive : isActive)
-                    ? 'bg-sidebar-active'
-                    : 'hover:bg-sidebar-hover'
-                "
-                @click="navigate"
-              >
-                <component
-                  :is="item.icon"
-                  class="size-4 shrink-0 text-accent"
-                  :stroke-width="1.5"
-                  aria-hidden="true"
-                />
-                <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
-                <span
-                  v-if="item.pendingBadge && pendingCount !== null && pendingCount > 0"
-                  data-testid="approve-badge"
-                  class="min-w-5 rounded-full bg-pending-soft px-1.5 text-center text-caption font-semibold text-pending tabular-nums"
-                  :aria-label="tp('app.approveBadge', pendingCount)"
-                  :title="tp('app.approveBadge', pendingCount)"
-                >
-                  {{ pendingCount }}
-                </span>
-              </a>
-            </RouterLink>
-          </li>
-        </ul>
-      </div>
+    <!-- One list. An item marked `bottom` sits at the bottom, above the footer. -->
+    <nav :aria-label="t('app.navLabel')" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pb-3">
+      <ul class="flex flex-1 flex-col gap-px">
+        <li v-for="item in NAV_ITEMS" :key="item.name" :class="item.bottom ? 'mt-auto' : undefined">
+          <RouterLink v-slot="{ href, navigate }" :to="item.to" custom>
+            <a
+              :href="href"
+              :data-nav="item.name"
+              :aria-current="isCurrent(item) ? 'page' : undefined"
+              class="flex h-7 cursor-default items-center gap-2 rounded-control px-2.5 text-body text-text transition-colors duration-150 ease-native"
+              :class="isCurrent(item) ? 'bg-sidebar-active' : 'hover:bg-sidebar-hover'"
+              @click="navigate"
+            >
+              <component
+                :is="item.icon"
+                class="size-4 shrink-0 text-accent"
+                :stroke-width="1.5"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+            </a>
+          </RouterLink>
+        </li>
+      </ul>
     </nav>
 
     <footer class="flex shrink-0 flex-col gap-3 px-5 py-4">

@@ -1,0 +1,235 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import type { ConsumerItem } from '../../api/consumer';
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), Channel: class {} }));
+
+import { invoke } from '@tauri-apps/api/core';
+import { useCleanFlow } from '../../composables/useCleanFlow';
+import { currentLang } from '../../i18n';
+import ResultsView from './ResultsView.vue';
+
+const MB = 1_000_000;
+
+function item(id: string, bytes: number, extra: Partial<ConsumerItem> = {}): ConsumerItem {
+  return {
+    schema: 'kitx9-sweep/item@3',
+    id,
+    path: `/Users/u/Library/${id}`,
+    category: 'xcode',
+    risk: 'regenerable',
+    bytes_logical: bytes,
+    bytes_reclaimable: bytes,
+    estimate: true,
+    reason: 'Reason',
+    cost: null,
+    rule: `xcode.${id}`,
+    held_by: [],
+    selected: true,
+    plannable: true,
+    ...extra,
+  };
+}
+
+const items = [
+  item('derived-data', 440 * MB, {
+    title: 'Xcode build files',
+    consequence: 'The next Xcode build of each project starts from scratch.',
+  }),
+  item('npm-cache', 189 * MB, { category: 'node', rule: 'node.npm-cache' }),
+  item('archives', 157 * MB, { rule: 'xcode.archives', risk: 'user_data', title: 'Xcode archives' }),
+  item('device-support', 12 * MB, { plannable: false, exclusion: { code: 'held', message: 'Held by Xcode' } }),
+];
+
+const cleanResult = {
+  run_id: 'run-1',
+  moved_bytes: 440 * MB,
+  item_count: 1,
+  skipped: [],
+  free_before: 1,
+  free_after: 2,
+};
+
+const flow = useCleanFlow();
+const mounted: VueWrapper[] = [];
+
+async function openView(slots: Record<string, string> = {}) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { render: () => null } },
+      { path: '/results', component: ResultsView },
+      { path: '/cleaned', component: { render: () => null } },
+    ],
+  });
+  await router.push('/results');
+  const wrapper = mount(ResultsView, { attachTo: document.body, global: { plugins: [router] }, slots });
+  mounted.push(wrapper);
+  return { wrapper, router };
+}
+
+async function showList(wrapper: VueWrapper) {
+  await wrapper.get('[data-value="list"]').trigger('click');
+}
+
+beforeEach(() => {
+  currentLang.value = 'en';
+  vi.mocked(invoke).mockReset();
+  flow.reset();
+  flow.setItems(items);
+  flow.setPhase('results');
+});
+
+afterEach(() => {
+  while (mounted.length) mounted.pop()!.unmount();
+  document.body.innerHTML = '';
+});
+
+describe('ResultsView', () => {
+  it('names the total found and switches between the map slot and the list', async () => {
+    const { wrapper } = await openView({ map: '<div data-slot="map">Space map</div>' });
+    expect(wrapper.get('h1').text()).toBe('We found ~798 MB to clean');
+    expect(wrapper.find('[data-slot="map"]').exists()).toBe(true);
+    expect(wrapper.find('[data-part="results-list"]').exists()).toBe(false);
+
+    await wrapper.get('[data-value="list"]').trigger('click');
+    expect(wrapper.find('[data-slot="map"]').exists()).toBe(false);
+    const groups = wrapper.findAll('[data-part="results-list"] [data-group]');
+    expect(groups.map((g) => g.attributes('data-group'))).toEqual(['xcode', 'node']);
+    expect(groups[0]!.get('h2').text()).toBe('Xcode');
+  });
+
+  it('names rows by their title, marks Check first items and locks items the engine will not plan', async () => {
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    const row = (id: string) => wrapper.get(`[data-item-id="${id}"]`);
+
+    expect(row('derived-data').get('label').text()).toBe('Xcode build files');
+    expect(row('derived-data').get('[data-testid="consequence"]').text()).toBe(
+      'The next Xcode build of each project starts from scratch.',
+    );
+    // Sizes from the scan keep their ~.
+    expect(row('derived-data').text()).toContain('~440 MB');
+    // No title from the backend: the rule in words, never the rule id.
+    expect(row('npm-cache').get('label').text()).toBe('Npm cache');
+    expect(wrapper.text()).not.toContain('node.npm-cache');
+
+    expect(row('archives').get('[data-testid="check-first"]').text()).toBe('Check first');
+    expect(row('derived-data').find('[data-testid="check-first"]').exists()).toBe(false);
+
+    expect(row('device-support').get('input').attributes('disabled')).toBeDefined();
+    expect(row('device-support').get('[data-testid="exclusion"]').text()).toBe('Held by Xcode');
+  });
+
+  it('shows the path of a row on request', async () => {
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    const row = wrapper.get('[data-item-id="derived-data"]');
+    const toggle = row.get('button[aria-expanded]');
+    expect(row.get('ul').isVisible()).toBe(false);
+    expect(toggle.attributes('aria-label')).toBe('Show the path of Xcode build files');
+
+    await toggle.trigger('click');
+    expect(row.get('ul').isVisible()).toBe(true);
+    expect(row.get('ul').text()).toBe('/Users/u/Library/derived-data');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+  });
+
+  it('updates the Clean bar as rows are ticked', async () => {
+    const { wrapper } = await openView();
+    const summary = () => wrapper.get('[data-part="clean-bar"] [data-part="summary"]').text();
+    // Plannable, non-risky items start ticked; the Check first and the locked item do not.
+    expect(summary()).toBe('~629 MB selected · 2 items');
+    const clean = wrapper.get('[data-action="clean"]');
+
+    await showList(wrapper);
+    await wrapper.get('[data-item-id="derived-data"] input').setValue(false);
+    expect(summary()).toBe('~189 MB selected · 1 item');
+
+    await wrapper.get('[data-item-id="archives"] input').setValue(true);
+    expect(summary()).toBe('~346 MB selected · 2 items');
+
+    await wrapper.get('[data-item-id="npm-cache"] input').setValue(false);
+    await wrapper.get('[data-item-id="archives"] input').setValue(false);
+    expect(summary()).toBe('Nothing selected');
+    expect(clean.attributes('disabled')).toBeDefined();
+  });
+
+  it('cleans the ticked items after the confirmation and opens the Cleaned screen', async () => {
+    vi.mocked(invoke).mockResolvedValue(cleanResult);
+    const { wrapper, router } = await openView();
+    await wrapper.get('[data-action="clean"]').trigger('click');
+
+    const dialog = wrapper.get('[role="dialog"]');
+    expect(dialog.get('h2').text()).toBe('Move ~629 MB (2 items) to Trash?');
+    expect(dialog.find('[data-testid="check-first"]').exists()).toBe(false);
+    await dialog.findAll('button')[1]!.trigger('click');
+    await flushPromises();
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith('clean_selected', {
+      itemIds: ['derived-data', 'npm-cache'],
+      confirmedCheckFirst: false,
+    });
+    expect(flow.state.result).toEqual(cleanResult);
+    expect(flow.state.phase).toBe('cleaned');
+    expect(router.currentRoute.value.path).toBe('/cleaned');
+  });
+
+  it('lets a Check first item through only after it is confirmed, and says so to the backend', async () => {
+    vi.mocked(invoke).mockResolvedValue(cleanResult);
+    const { wrapper, router } = await openView();
+    await showList(wrapper);
+    await wrapper.get('[data-item-id="archives"] input').setValue(true);
+    await wrapper.get('[data-action="clean"]').trigger('click');
+
+    const dialog = wrapper.get('[role="dialog"]');
+    expect(dialog.get('h2').text()).toBe('Move ~786 MB (3 items) to Trash?');
+    expect(dialog.findAll('[data-testid="check-first"] li').map((li) => li.text())).toEqual([
+      'Xcode archives~157 MB',
+    ]);
+    const clean = dialog.findAll('button')[1]!;
+    expect(clean.attributes('disabled')).toBeDefined();
+
+    await clean.trigger('click');
+    expect(invoke).not.toHaveBeenCalled();
+
+    await dialog.get('[data-testid="check-first"] input').setValue(true);
+    expect(clean.attributes('disabled')).toBeUndefined();
+    await clean.trigger('click');
+    await flushPromises();
+
+    expect(invoke).toHaveBeenCalledWith('clean_selected', {
+      itemIds: ['derived-data', 'npm-cache', 'archives'],
+      confirmedCheckFirst: true,
+    });
+    expect(router.currentRoute.value.path).toBe('/cleaned');
+  });
+
+  it('shows a failed clean inside the confirmation and keeps the selection', async () => {
+    vi.mocked(invoke).mockRejectedValue({ code: 'held', message: 'Files are in use' });
+    const { wrapper, router } = await openView();
+    await wrapper.get('[data-action="clean"]').trigger('click');
+    await wrapper.get('[role="dialog"]').findAll('button')[1]!.trigger('click');
+    await flushPromises();
+
+    const alert = wrapper.get('[role="alert"]');
+    expect(alert.text()).toBe('Files are in use (held)');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    expect(flow.state.phase).toBe('results');
+    expect(flow.state.result).toBeNull();
+    expect(router.currentRoute.value.path).toBe('/results');
+  });
+
+  it('says so when the scan found nothing', async () => {
+    flow.setItems([]);
+    const { wrapper, router } = await openView();
+    expect(wrapper.get('[data-state="empty"]').text()).toContain('Nothing to clean was found.');
+    expect(wrapper.find('[data-action="clean"]').exists()).toBe(false);
+
+    await wrapper.get('[data-state="empty"] button').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/');
+  });
+});

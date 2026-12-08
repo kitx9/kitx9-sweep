@@ -11,6 +11,35 @@ export function shortHash(hash: string): string {
   return hash.slice(0, 12);
 }
 
+const SIZE_UNITS = ['KB', 'MB', 'GB', 'TB'];
+/** Digits after the point for each unit, as Finder shows them: 12 KB, 1.5 MB, 882.9 MB, 1.04 GB. */
+const SIZE_DIGITS = [0, 1, 2, 2];
+
+/**
+ * A size in decimal units the way Finder shows it: 842 MiB is "882.9 MB". The
+ * other surfaces keep the binary units of `formatBytes` (i18n).
+ */
+export function formatSize(bytes: number): string {
+  if (bytes < 1000) {
+    return `${bytes} B`;
+  }
+  let unit = 0;
+  while (unit < SIZE_UNITS.length - 1 && bytes >= 1000 ** (unit + 2)) {
+    unit += 1;
+  }
+  for (;;) {
+    // Rounding on the byte count keeps 1,450,000 bytes at "1.5 MB", where
+    // rounding the float itself would give "1.4 MB".
+    const digits = SIZE_DIGITS[unit];
+    const ticks = Math.round(bytes / 10 ** (3 * (unit + 1) - digits));
+    // 999.5 KB rounds to 1000 KB, which is shown as 1 MB.
+    if (ticks < 10 ** (digits + 3) || unit === SIZE_UNITS.length - 1) {
+      return `${ticks / 10 ** digits} ${SIZE_UNITS[unit]}`;
+    }
+    unit += 1;
+  }
+}
+
 /** Home directory reported by the backend; used to shorten paths to `~`. */
 export const homeDir = ref<string | null>(null);
 

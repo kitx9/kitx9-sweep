@@ -8,7 +8,9 @@
       "runs": "Runs",
       "home": "Home",
       "doctor": "Doctor",
-      "settings": "Settings"
+      "settings": "Settings",
+      "smartScan": "Smart Scan",
+      "history": "History"
     },
     "navLabel": "Main navigation",
     "navGroups": {
@@ -224,7 +226,8 @@
     "emptyBody": "The scan is finished and found nothing to remove.",
     "back": "Back",
     "errorTitle": "Scan failed",
-    "retry": "Try again"
+    "retry": "Try again",
+    "comingSoon": "The scan progress screen is coming soon."
   },
   "explain": {
     "title": "Item details",
@@ -525,6 +528,10 @@
         "asksProtected": "Protected items, always.",
         "safety": "Turning auto-approve on or giving it more room needs the code shown here. Turning it off or narrowing it applies at once."
       }
+    },
+    "advanced": {
+      "title": "Advanced",
+      "hint": "For developers and AI agents."
     }
   },
   "history": {
@@ -592,7 +599,8 @@
       "resultSkippedYoung_other": "Kept {count} recent items still within the 72-hour safety window.",
       "resultSkippedIdentity_one": "Left {count} item in Trash because it could not be verified.",
       "resultSkippedIdentity_other": "Left {count} items in Trash because they could not be verified."
-    }
+    },
+    "comingSoon": "The history of past cleanups is coming soon."
   },
   "smartScan": {
     "title": "Smart Scan",
@@ -607,7 +615,8 @@
     },
     "scanButton": "Scan",
     "scanHint": "Nothing changes on your disk until you press Clean.",
-    "seeLastResults": "See last results"
+    "seeLastResults": "See last results",
+    "comingSoon": "Smart Scan is coming soon."
   },
   "cleaned": {
     "headline": "~{size} moved to Trash",
@@ -664,6 +673,64 @@
       "skippedYoung_other": "{count} recent items stayed in Trash during the 72-hour safety window.",
       "skippedIdentity_one": "{count} item stayed in Trash because it could not be verified.",
       "skippedIdentity_other": "{count} items stayed in Trash because they could not be verified."
+    },
+    "title": "Cleaned",
+    "comingSoon": "The summary after a cleanup is coming soon."
+  },
+  "results": {
+    "title": "We found ~{size} to clean",
+    "subtitle": "We picked what is safe to remove. Items marked \"Check first\" are left out until you tick them.",
+    "checkFirst": "Check first",
+    "emptyAction": "Scan again",
+    "view": {
+      "label": "View",
+      "map": "Map",
+      "list": "List"
+    },
+    "list": {
+      "label": "Found items",
+      "locked": "Cannot be cleaned",
+      "showPaths": "Show the path of {title}",
+      "hidePaths": "Hide the path of {title}"
+    },
+    "bar": {
+      "none": "Nothing selected",
+      "selected_one": "~{size} selected · {count} item",
+      "selected_other": "~{size} selected · {count} items",
+      "note": "Moves to Trash. You can undo it from History.",
+      "clean": "Clean"
+    },
+    "confirm": {
+      "title_one": "Move ~{size} ({count} item) to Trash?",
+      "title_other": "Move ~{size} ({count} items) to Trash?",
+      "body": "You can undo this from History.",
+      "checkFirstTitle": "Check these items before you clean",
+      "checkFirstBody": "You ticked items that may be worth keeping. Look at each one before you continue.",
+      "checked": "I checked these",
+      "cancel": "Cancel",
+      "clean": "Clean",
+      "cleaning": "Cleaning...",
+      "failed": "Could not clean the selected items."
     }
+  },
+  "treemap": {
+    "label": "Space map. Bigger block means more space.",
+    "levelLabel": "Map level",
+    "all": "All found",
+    "hint": "Bigger block means more space. Click a block to see details.",
+    "hintInside": "Click a block to see it. Faded means left out.",
+    "openHint": "Double-click to open",
+    "leftOut": "left out"
+  },
+  "details": {
+    "label": "Details",
+    "empty": "Click a block in the map to see what it is.",
+    "lookInside": "Look inside",
+    "paths": "Paths",
+    "morePaths_one": "Show {count} more path",
+    "morePaths_other": "Show {count} more paths",
+    "fewerPaths": "Show less",
+    "include": "Include in clean",
+    "checkFirst": "Check first"
   }
 }
