@@ -98,6 +98,26 @@
       "empty": "Nothing to show"
     }
   },
+  "treemap": {
+    "label": "Space map. Bigger block means more space.",
+    "levelLabel": "Map level",
+    "all": "All found",
+    "hint": "Bigger block means more space. Click a block to see details.",
+    "hintInside": "Click a block to see it. Faded means left out.",
+    "openHint": "Double-click to open",
+    "leftOut": "left out"
+  },
+  "details": {
+    "label": "Details",
+    "empty": "Click a block in the map to see what it is.",
+    "lookInside": "Look inside",
+    "paths": "Paths",
+    "morePaths_one": "Show {count} more path",
+    "morePaths_other": "Show {count} more paths",
+    "fewerPaths": "Show less",
+    "include": "Include in clean",
+    "checkFirst": "Check first"
+  },
   "scan": {
     "title": "Scan",
     "subtitle": "Read-only scan of cleanable caches, build artifacts, and old files.",

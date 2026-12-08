@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { currentLang } from './i18n';
-import { formatPath, formatTime, homeDir } from './format';
+import { formatPath, formatSize, formatTime, homeDir } from './format';
 
 afterEach(() => {
   currentLang.value = 'en';
@@ -39,5 +39,34 @@ describe('formatTime', () => {
     currentLang.value = 'vi';
     expect(formatTime(ts)).toBe(expected);
     expect(formatTime(ts)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{2}:\d{2}$/);
+  });
+});
+
+describe('formatSize', () => {
+  it('shows decimal units like Finder', () => {
+    expect(formatSize(0)).toBe('0 B');
+    expect(formatSize(999)).toBe('999 B');
+    expect(formatSize(1000)).toBe('1 KB');
+    expect(formatSize(12_345)).toBe('12 KB');
+    expect(formatSize(1_500_000)).toBe('1.5 MB');
+    expect(formatSize(12_345_678)).toBe('12.3 MB');
+    expect(formatSize(842 * 1024 ** 2)).toBe('882.9 MB');
+    expect(formatSize(883_000_000)).toBe('883 MB');
+    expect(formatSize(1_040_000_000)).toBe('1.04 GB');
+    expect(formatSize(123_456_789_012)).toBe('123.46 GB');
+    expect(formatSize(1_500_000_000_000)).toBe('1.5 TB');
+  });
+
+  it('rounds on the byte count, half up', () => {
+    expect(formatSize(1_449_999)).toBe('1.4 MB');
+    expect(formatSize(1_450_000)).toBe('1.5 MB');
+  });
+
+  it('moves up a unit when rounding reaches 1000', () => {
+    expect(formatSize(999_499)).toBe('999 KB');
+    expect(formatSize(999_500)).toBe('1 MB');
+    expect(formatSize(999_999_999)).toBe('1 GB');
+    expect(formatSize(999_994_999_999)).toBe('999.99 GB');
+    expect(formatSize(999_995_000_000)).toBe('1 TB');
   });
 });
