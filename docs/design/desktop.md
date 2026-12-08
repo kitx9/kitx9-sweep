@@ -203,6 +203,15 @@ the `kx-select` class.
 `StateBlock` (loading, error, empty) stays for page states that need a retry; its error variant uses the `danger`
 tokens.
 
+The consumer flow (Smart Scan, Scanning, Results, Cleaned) has its own views next to the shared components. In
+`components/results/`, `ResultsView` is the Results screen: a header with the total found (a decimal size with its
+`~`), a Map/List `SegmentedControl`, and a bottom bar that stays put while the items scroll. List shows
+`ResultsList`: one row per item, grouped by tool, named by the title the backend gives it (else its rule in words,
+never the rule id), with what happens if it is removed, its path one click away, and a "Check first" badge on
+`user_data` items, which start unticked. Items the engine will not plan are locked and say why. Map is a `map` slot
+for the space map. `CleanBar` shows the ticked size and count; `CleanConfirmSheet` (a `Sheet`) asks before the clean,
+and when a "Check first" item is ticked it lists those items and keeps Clean off until "I checked these" is ticked.
+
 ## Writing
 
 * Every user-facing string goes through an i18n key in `src/i18n/en.json` and `vi.json` (real Vietnamese), or the
