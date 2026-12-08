@@ -77,6 +77,14 @@ and a plan the policy approves must also match, item by item, what its
 rules find on disk at apply time.
 See [ADR 0010](0010-auto-approve-policy.md).
 
+## Amendment: in-app confirmation in the desktop app (2026-12-08)
+
+A plan the user builds and confirms in the desktop app's one-click clean is
+approved without the typed code and recorded as `by: gui` with `method:
+gui_confirm`. It holds only trash moves, and `user_data` items need an
+explicit "checked first" confirmation. Plans made anywhere else still need the
+code or the policy. See [ADR 0011](0011-in-app-confirmation.md).
+
 ## Consequences
 
 * Editing a plan file in any way invalidates its approval.

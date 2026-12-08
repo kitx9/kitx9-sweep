@@ -23,7 +23,7 @@ it('listRuns invokes runs', async () => {
 
 it('getRunDetail invokes run_detail with runId', async () => {
   const detail: RunDetail = {
-    schema: 'kitx9-sweep/run-detail@1',
+    schema: 'kitx9-sweep/run-detail@2',
     id: 'run-1',
     started_at: 1_796_515_200_000,
     plan_hash: 'a'.repeat(64),

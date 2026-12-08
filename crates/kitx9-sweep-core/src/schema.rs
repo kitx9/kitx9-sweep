@@ -4,8 +4,9 @@
 use schemars::{Schema, schema_for};
 
 use crate::output::{
-    DoctorView, ErrorView, ExplainView, ItemView, OverviewView, PlanView, PolicyView,
-    PurgeReportView, RunDetailView, RunsView, ScanView, StatusView, UndoReportView,
+    CleanResultView, DiskSpaceView, DoctorView, ErrorView, ExplainView, ItemView, OverviewView,
+    PlanView, PolicyView, PurgeReportView, RunDetailView, RunsView, ScanProgress, ScanView,
+    StatusView, UndoReportView,
 };
 use crate::{
     ApplyReport, Approval, PendingApproval, Plan, Policy, Run, ScanRecord, audit::AuditRecord,
@@ -35,6 +36,10 @@ pub fn all() -> Vec<(&'static str, Schema)> {
         ("overview", schema_for!(OverviewView)),
         ("policy", schema_for!(Policy)),
         ("policy-status", schema_for!(PolicyView)),
+        // Desktop app only: the consumer flow (ADR 0011).
+        ("scan-progress", schema_for!(ScanProgress)),
+        ("disk-space", schema_for!(DiskSpaceView)),
+        ("clean-result", schema_for!(CleanResultView)),
     ]
 }
 
@@ -111,7 +116,7 @@ mod tests {
     #[test]
     fn schemas_generate() {
         let all = super::all();
-        assert_eq!(all.len(), 21);
+        assert_eq!(all.len(), 24);
         for (name, schema) in all {
             let json = serde_json::to_value(&schema).unwrap();
             assert!(json.is_object(), "{name}");

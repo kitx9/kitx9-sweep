@@ -118,6 +118,7 @@ impl Engine {
             finished_at: run.finished_at,
             plan_hash: run.plan_hash.clone(),
             approved_by,
+            approval_method: run.approval_method,
             items: run.entries.len() as u64,
             freed,
             pending_trash,

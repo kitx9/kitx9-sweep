@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 use std::mem::MaybeUninit;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use kitx9_sweep_core::{FileIdentity, Timestamp};
 use kitx9_sweep_engine::ports::{DirEntry, EntryKind, FileSystem, FsMeta, PortError, PortResult};
@@ -88,6 +88,71 @@ impl FileSystem for NativeFileSystem {
     fn volume_total_bytes(&self, path: &Path) -> PortResult<u64> {
         volume_space(path).map(|space| space.total_bytes)
     }
+
+    fn volume_mount_point(&self, path: &Path) -> PortResult<PathBuf> {
+        crate::native::doctor::volume_mount_point(path)
+    }
+}
+
+/// `path`, or its parent when `path` is a symlink: volume queries never
+/// follow a link.
+fn unlinked(path: &Path) -> PortResult<&Path> {
+    let meta = fs::symlink_metadata(path).map_err(|e| map_err(path, e))?;
+    Ok(if meta.file_type().is_symlink() {
+        match path.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        }
+    } else {
+        path
+    })
+}
+
+/// The mount point of the volume holding `path`: the outermost ancestor
+/// still on the same device (`st_dev`). Links are never followed.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub(crate) fn mount_point_by_device(path: &Path) -> PortResult<PathBuf> {
+    let start = unlinked(path)?;
+    let dev = fs::symlink_metadata(start)
+        .map_err(|e| map_err(start, e))?
+        .dev();
+    let mut mount = start.to_path_buf();
+    while let Some(parent) = mount.parent() {
+        if parent.as_os_str().is_empty() {
+            break;
+        }
+        match fs::symlink_metadata(parent) {
+            Ok(m) if m.dev() == dev => mount = parent.to_path_buf(),
+            _ => break,
+        }
+    }
+    Ok(mount)
+}
+
+/// The mount point of the volume holding `path`, as `statfs` reports it.
+/// Links are never followed.
+#[cfg(target_os = "macos")]
+pub(crate) fn mount_point_by_statfs(path: &Path) -> PortResult<PathBuf> {
+    use std::ffi::CStr;
+    use std::os::unix::ffi::OsStringExt;
+
+    let query = unlinked(path)?;
+    let c_path = CString::new(query.as_os_str().as_bytes())
+        .map_err(|_| PortError::Io(format!("path contains interior NUL: {}", path.display())))?;
+    let mut stat = MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: `c_path` is a valid NUL-terminated C string and `stat` points to
+    // writable, properly aligned storage for `libc::statfs`.
+    let rc = unsafe { libc::statfs(c_path.as_ptr(), stat.as_mut_ptr()) };
+    if rc != 0 {
+        return Err(map_err(query, std::io::Error::last_os_error()));
+    }
+    // SAFETY: `libc::statfs` returned 0, so `stat` has been initialized by the OS.
+    let stat = unsafe { stat.assume_init() };
+    // SAFETY: the OS fills `f_mntonname` with a NUL-terminated string.
+    let name = unsafe { CStr::from_ptr(stat.f_mntonname.as_ptr()) };
+    Ok(PathBuf::from(std::ffi::OsString::from_vec(
+        name.to_bytes().to_vec(),
+    )))
 }
 
 /// Queries total and available bytes on the volume containing `path` using `libc::statvfs`.
@@ -207,6 +272,40 @@ pub fn lock_exclusive(path: &Path) -> PortResult<File> {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn volume_mount_point_is_an_ancestor_on_the_same_device() {
+        let tmp = std::env::temp_dir().canonicalize().unwrap();
+        let mount = NativeFileSystem
+            .volume_mount_point(&tmp)
+            .expect("mount point of temp_dir");
+        assert!(mount.is_absolute(), "{}", mount.display());
+        assert!(
+            tmp.starts_with(&mount) || mount.ends_with("Data"),
+            "{}",
+            mount.display()
+        );
+        let dev = |p: &Path| fs::symlink_metadata(p).unwrap().dev();
+        assert_eq!(dev(&mount), dev(&tmp));
+        // The walk-by-device fallback agrees on the device.
+        let walked = mount_point_by_device(&tmp).unwrap();
+        assert_eq!(dev(&walked), dev(&tmp));
+        let root = NativeFileSystem.volume_mount_point(Path::new("/")).unwrap();
+        assert_eq!(root, Path::new("/"));
+    }
+
+    #[test]
+    fn volume_mount_point_does_not_follow_a_link() {
+        let dir = std::env::temp_dir().join(format!("kitx9-mount-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let link = dir.join("to-root");
+        std::os::unix::fs::symlink("/", &link).unwrap();
+        let via_link = NativeFileSystem.volume_mount_point(&link).unwrap();
+        let of_dir = NativeFileSystem.volume_mount_point(&dir).unwrap();
+        assert_eq!(via_link, of_dir);
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn volume_free_and_space_succeed_for_temp_dir() {

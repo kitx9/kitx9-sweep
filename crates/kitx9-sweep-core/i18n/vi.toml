@@ -342,6 +342,36 @@ downloads = "Tải xuống"
 large_old = "Tệp lớn và cũ"
 other = "Khác"
 
+
+[category_note]
+xcode = "Tệp build và tệp hỗ trợ thiết bị; Xcode tự tạo lại phần lớn."
+node = "Gói đã tải; được cài lại khi dự án cần."
+rust = "Tệp tải về cho dự án Rust; được tải lại khi bạn build."
+go = "Tệp build và tệp tải về của Go; được tạo lại hoặc tải lại khi bạn build."
+python = "Gói đã tải; được tải lại khi bạn cài đặt."
+java = "Tệp tải về của công cụ build; được tải lại khi bạn build."
+package_manager = "Gói đã tải; được tải lại khi cần."
+containers = "Dữ liệu container không dùng; bị xoá hẳn."
+simulators = "Bộ nhớ đệm và trình giả lập không còn dùng."
+browser = "Bộ nhớ đệm web và trình duyệt kiểm thử; thông tin đăng nhập vẫn được giữ."
+app_cache = "Bộ nhớ đệm ứng dụng; ứng dụng tự tạo lại khi cần."
+system_cache = "Bộ nhớ đệm hệ thống; tự tạo lại."
+logs = "Nhật ký và báo cáo sự cố cũ; chỉ cần khi xử lý sự cố."
+temp = "Tệp tạm cũ; ứng dụng tự tạo lại phần cần thiết."
+project_build = "Kết quả build trong dự án; tự tạo lại ở lần build tiếp theo."
+downloads = "Tệp bạn đã tải về; hãy kiểm tra trước khi dọn."
+large_old = "Tệp lớn lâu không mở; hãy kiểm tra trước khi dọn."
+other = "Mục khác; xem chi tiết từng mục."
+
+[clean]
+check_first = "Một số mục cần kiểm tra trước: {items}. Hãy xác nhận bạn đã kiểm tra, rồi nhấn Dọn dẹp lần nữa."
+nothing_to_trash = "Không mục nào đã chọn có thể chuyển vào Thùng rác từ đây: {items}."
+skipped_native = "Chỉ dọn được bằng công cụ riêng của nó và không hoàn tác được. Hãy dọn trong Cài đặt > Nâng cao."
+skipped_failed = "Không chuyển được vào Thùng rác ({code})."
+
+[scan.progress]
+finishing = "Đang hoàn tất"
+
 [plan_status]
 pending = "Chờ phê duyệt"
 approved = "Đã phê duyệt"
@@ -355,194 +385,290 @@ failed = "Thất bại"
 undone = "Đã hoàn tác"
 
 [rule.xcode.derived-data]
+title = "Tệp build của Xcode"
+consequence = "Tự tạo lại ở lần build tiếp theo."
 reason = "Xcode build products and indexes; Xcode rebuilds them."  # TODO(vi)
 cost = "The next Xcode build of each project starts from scratch."  # TODO(vi)
 
 [rule.xcode.archives]
+title = "Bản lưu trữ Xcode cũ"
+consequence = "Các bản build ứng dụng cũ; mất hẳn khi dọn sạch Thùng rác."
 reason = "Signed Xcode archive bundles (.xcarchive) from past releases."  # TODO(vi)
 cost = "Archived builds and debug symbols (dSYMs) are moved to trash; rebuild from source if needed."  # TODO(vi)
 
 [rule.xcode.device-support]
+title = "Tệp hỗ trợ iPhone và thiết bị"
+consequence = "Tải lại khi bạn kết nối thiết bị lần sau."
 reason = "Symbol caches extracted for connected iOS, watchOS, tvOS, and visionOS devices."  # TODO(vi)
 cost = "Xcode re-extracts or downloads device symbols the next time a device connects."  # TODO(vi)
 
 [rule.simulators.xcode-unavailable]
+title = "Trình giả lập không còn dùng"
+consequence = "Bị xoá hẳn; không hoàn tác được."
 reason = "Simulator devices whose runtime is no longer installed; removed via xcrun simctl."  # TODO(vi)
 cost = "Unavailable simulator device state and data are permanently deleted."  # TODO(vi)
 
 [rule.simulators.caches]
+title = "Bộ nhớ đệm của trình giả lập"
+consequence = "Tự tạo lại khi trình giả lập khởi động lần sau."
 reason = "CoreSimulator shared caches; Simulator rebuilds them on demand."  # TODO(vi)
 cost = "The next simulator boot for each runtime takes longer while caches rebuild."  # TODO(vi)
 
 [rule.package-manager.homebrew]
+title = "Tệp tải về của Homebrew"
+consequence = "Tải lại nếu bạn cài lại gói."
 reason = "Downloaded Homebrew formula and cask archives cleaned via brew cleanup."  # TODO(vi)
 cost = "Outdated downloads and old formula versions are deleted and must be redownloaded if reinstalled."  # TODO(vi)
 
 [rule.package-manager.cocoapods]
+title = "Tệp tải về của CocoaPods"
+consequence = "Tải lại ở lần cài gói tiếp theo."
 reason = "CocoaPods downloaded pod archive and spec cache."  # TODO(vi)
 cost = "The next pod install downloads cached pods again."  # TODO(vi)
 
 [rule.package-manager.swiftpm]
+title = "Gói Swift đã tải"
+consequence = "Tải lại ở lần build tiếp theo."
 reason = "Swift Package Manager repository and manifest download cache."  # TODO(vi)
 cost = "The next swift build or package resolve downloads dependencies again."  # TODO(vi)
 
 [rule.package-manager.nuget]
+title = "Gói NuGet đã tải"
+consequence = "Tải lại ở lần cài gói tiếp theo."
 reason = ".NET NuGet global package cache and HTTP metadata caches."  # TODO(vi)
 cost = "The next dotnet restore downloads NuGet packages again."  # TODO(vi)
 
 [rule.node.npm-cache]
+title = "Gói npm đã tải"
+consequence = "Tải lại ở lần cài gói tiếp theo."
 reason = "npm content-addressable package download and npx cache."  # TODO(vi)
 cost = "The next npm install or npx run downloads packages again."  # TODO(vi)
 
 [rule.node.pnpm-store]
+title = "Kho gói pnpm"
+consequence = "Tải lại ở lần cài gói tiếp theo."
 reason = "pnpm content-addressable package store."  # TODO(vi)
 cost = "The next pnpm install downloads packages again."  # TODO(vi)
 
 [rule.node.yarn-cache]
+title = "Gói Yarn đã tải"
+consequence = "Tải lại ở lần cài gói tiếp theo."
 reason = "Yarn downloaded package cache."  # TODO(vi)
 cost = "The next yarn install downloads packages again."  # TODO(vi)
 
 [rule.node.bun-cache]
+title = "Gói Bun đã tải"
+consequence = "Tải lại ở lần cài gói tiếp theo."
 reason = "Bun package install cache."  # TODO(vi)
 cost = "The next bun install downloads packages again."  # TODO(vi)
 
 [rule.python.pip-cache]
+title = "Gói pip đã tải"
+consequence = "Tải lại ở lần cài gói tiếp theo."
 reason = "pip wheel and HTTP package download cache."  # TODO(vi)
 cost = "The next pip install downloads and builds uncached wheels again."  # TODO(vi)
 
 [rule.python.uv-cache]
+title = "Gói uv đã tải"
+consequence = "Tải lại ở lần cài gói tiếp theo."
 reason = "uv package and wheel cache."  # TODO(vi)
 cost = "The next uv install or sync downloads packages again."  # TODO(vi)
 
 [rule.python.poetry-cache]
+title = "Gói Poetry đã tải"
+consequence = "Tải lại ở lần cài gói tiếp theo."
 reason = "Poetry HTTP and package artifact cache."  # TODO(vi)
 cost = "The next poetry install downloads package artifacts again."  # TODO(vi)
 
 [rule.go.build-cache]
+title = "Tệp build của Go"
+consequence = "Tự tạo lại ở lần build tiếp theo."
 reason = "Go build cache; go rebuilds it on demand."  # TODO(vi)
 cost = "The next go build recompiles every package."  # TODO(vi)
 
 [rule.go.mod-cache]
+title = "Module Go đã tải"
+consequence = "Tải lại ở lần build tiếp theo."
 reason = "Go module download cache cleaned via go clean -modcache."  # TODO(vi)
 cost = "The next go build or go mod download fetches Go modules again."  # TODO(vi)
 
 [rule.rust.cargo-registry]
+title = "Crate Rust đã tải"
+consequence = "Tải lại ở lần build tiếp theo."
 reason = "Cargo downloaded crate archives and unpacked registry sources."  # TODO(vi)
 cost = "The next cargo build downloads crates from the registry again."  # TODO(vi)
 
 [rule.rust.cargo-git]
+title = "Phụ thuộc Git của Rust"
+consequence = "Tải lại ở lần build tiếp theo."
 reason = "Cargo cloned Git dependency repositories and checkouts."  # TODO(vi)
 cost = "The next cargo build clones Git dependencies again."  # TODO(vi)
 
 [rule.java.gradle-cache]
+title = "Tệp tải về của Gradle"
+consequence = "Tải lại ở lần build tiếp theo."
 reason = "Gradle dependency caches and downloaded wrapper distributions."  # TODO(vi)
 cost = "The next Gradle build downloads dependencies and wrapper distributions again."  # TODO(vi)
 
 [rule.java.maven-repository]
+title = "Tệp tải về của Maven"
+consequence = "Tải lại ở lần build tiếp theo."
 reason = "Maven local repository cache of downloaded artifacts."  # TODO(vi)
 cost = "The next Maven build downloads dependencies again."  # TODO(vi)
 
 [rule.containers.docker-system]
+title = "Dữ liệu Docker không dùng"
+consequence = "Bị xoá hẳn; image sẽ được tải lại khi cần."
 reason = "Stopped Docker containers, dangling images, unused networks, and build cache."  # TODO(vi)
 cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Docker Desktop or WSL virtual disk images still need compaction to shrink on the host."  # TODO(vi)
 
 [rule.containers.podman-system]
+title = "Dữ liệu Podman không dùng"
+consequence = "Bị xoá hẳn; image sẽ được tải lại khi cần."
 reason = "Stopped Podman containers, dangling images, unused networks, and build cache."  # TODO(vi)
 cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Podman machine disk images still need compaction to shrink on the host."  # TODO(vi)
 
 [rule.browser.playwright]
+title = "Trình duyệt kiểm thử Playwright"
+consequence = "Tải lại ở lần cài tiếp theo."
 reason = "Downloaded browser binaries managed by Playwright."  # TODO(vi)
 cost = "The next playwright install downloads browser binaries again."  # TODO(vi)
 
 [rule.browser.puppeteer]
+title = "Trình duyệt kiểm thử Puppeteer"
+consequence = "Tải lại ở lần cài tiếp theo."
 reason = "Downloaded browser binaries managed by Puppeteer."  # TODO(vi)
 cost = "The next puppeteer browsers install downloads browser binaries again."  # TODO(vi)
 
 [rule.browser.chrome-cache]
+title = "Bộ nhớ đệm Chrome"
+consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
 reason = "Google Chrome web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
 cost = "Chrome fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
 
 [rule.browser.edge-cache]
+title = "Bộ nhớ đệm Edge"
+consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
 reason = "Microsoft Edge web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
 cost = "Edge fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
 
 [rule.browser.brave-cache]
+title = "Bộ nhớ đệm Brave"
+consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
 reason = "Brave web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
 cost = "Brave fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
 
 [rule.browser.firefox-cache]
+title = "Bộ nhớ đệm Firefox"
+consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
 reason = "Firefox disk and startup cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
 cost = "Firefox fetches cached web assets and rebuilds startup caches on next launch."  # TODO(vi)
 
 [rule.browser.safari-cache]
+title = "Bộ nhớ đệm Safari"
+consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
 reason = "Safari WebKit cache directories; bookmarks, history, cookies, and logins are untouched."  # TODO(vi)
 cost = "Safari fetches cached web assets again on next visit."  # TODO(vi)
 
 [rule.app-cache.vscode]
+title = "Bộ nhớ đệm VS Code"
+consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
 reason = "Visual Studio Code cache, cached extension packages, and GPU cache directories."  # TODO(vi)
 cost = "VS Code rebuilds code caches and reloads cached assets on next launch."  # TODO(vi)
 
 [rule.app-cache.cursor]
+title = "Bộ nhớ đệm Cursor"
+consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
 reason = "Cursor cache, cached extension packages, and GPU cache directories."  # TODO(vi)
 cost = "Cursor rebuilds code caches and reloads cached assets on next launch."  # TODO(vi)
 
 [rule.app-cache.jetbrains]
+title = "Bộ nhớ đệm IDE JetBrains"
+consequence = "Dự án được lập chỉ mục lại khi bạn mở lần sau."
 reason = "JetBrains IDE caches and indexes."  # TODO(vi)
 cost = "JetBrains IDEs re-index projects on next open."  # TODO(vi)
 
 [rule.app-cache.slack]
+title = "Bộ nhớ đệm Slack"
+consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
 reason = "Slack Electron web, code, and GPU cache directories."  # TODO(vi)
 cost = "Slack re-downloads cached media and rebuilds script caches on next launch."  # TODO(vi)
 
 [rule.app-cache.discord]
+title = "Bộ nhớ đệm Discord"
+consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
 reason = "Discord Electron web, code, and GPU cache directories."  # TODO(vi)
 cost = "Discord re-downloads cached media and rebuilds script caches on next launch."  # TODO(vi)
 
 [rule.app-cache.teams]
+title = "Bộ nhớ đệm Teams"
+consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
 reason = "Microsoft Teams web, code, and GPU cache directories."  # TODO(vi)
 cost = "Teams re-downloads cached assets and rebuilds script caches on next launch."  # TODO(vi)
 
 [rule.app-cache.user-apps]
+title = "Bộ nhớ đệm ứng dụng"
+consequence = "Ứng dụng tự tạo lại khi cần."
 reason = "Per-application regenerable cache directory."  # TODO(vi)
 cost = "The owning application regenerates its cache when needed."  # TODO(vi)
 
 [rule.system-cache.thumbnails]
+title = "Bộ nhớ đệm ảnh thu nhỏ"
+consequence = "Ảnh thu nhỏ được tạo lại khi bạn duyệt thư mục."
 reason = "Desktop thumbnail and icon cache files."  # TODO(vi)
 cost = "The file manager regenerates thumbnails as folders are viewed."  # TODO(vi)
 
 [rule.system-cache.shader-cache]
+title = "Bộ nhớ đệm shader đồ hoạ"
+consequence = "Tự tạo lại khi ứng dụng chạy lần sau."
 reason = "User-level GPU shader cache files."  # TODO(vi)
 cost = "Applications recompile graphics shaders on next run."  # TODO(vi)
 
 [rule.system-cache.fontconfig]
+title = "Bộ nhớ đệm phông chữ"
+consequence = "Tự tạo lại khi ứng dụng khởi động lần sau."
 reason = "User-level font configuration cache."  # TODO(vi)
 cost = "Applications rebuild the font cache on next launch."  # TODO(vi)
 
 [rule.logs.vscode]
+title = "Nhật ký VS Code"
+consequence = "Nhật ký cũ chỉ cần khi xử lý sự cố."
 reason = "Visual Studio Code diagnostic log files."  # TODO(vi)
 cost = "Past VS Code session logs will no longer be available for troubleshooting."  # TODO(vi)
 
 [rule.logs.cursor]
+title = "Nhật ký Cursor"
+consequence = "Nhật ký cũ chỉ cần khi xử lý sự cố."
 reason = "Cursor diagnostic log files."  # TODO(vi)
 cost = "Past Cursor session logs will no longer be available for troubleshooting."  # TODO(vi)
 
 [rule.logs.jetbrains]
+title = "Nhật ký IDE JetBrains"
+consequence = "Nhật ký cũ chỉ cần khi xử lý sự cố."
 reason = "JetBrains IDE diagnostic log files."  # TODO(vi)
 cost = "Past JetBrains IDE session logs will no longer be available for troubleshooting."  # TODO(vi)
 
 [rule.logs.user-apps]
+title = "Nhật ký ứng dụng"
+consequence = "Nhật ký cũ chỉ cần khi xử lý sự cố."
 reason = "Per-application diagnostic log files."  # TODO(vi)
 cost = "Past application logs will no longer be available for troubleshooting."  # TODO(vi)
 
 [rule.logs.crash-reports]
+title = "Báo cáo sự cố"
+consequence = "Báo cáo cũ chỉ cần khi xử lý sự cố."
 reason = "User-level application crash reports and dump files."  # TODO(vi)
 cost = "Past crash reports will no longer be available for debugging."  # TODO(vi)
 
 [rule.temp.windows-user-temp]
+title = "Tệp tạm cũ"
+consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
 reason = "Windows user temporary files (%TEMP%) older than 7 days."  # TODO(vi)
 cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)
 
 [rule.temp.windows-local-temp]
+title = "Tệp tạm cũ của ứng dụng"
+consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
 reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."  # TODO(vi)
 cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)
 

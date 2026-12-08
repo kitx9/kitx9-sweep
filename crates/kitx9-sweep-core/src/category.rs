@@ -62,4 +62,9 @@ impl Category {
     pub fn label_key(self) -> String {
         format!("category.{}", self.code())
     }
+
+    /// Message key of the one-line, plain-language note for the group.
+    pub fn note_key(self) -> String {
+        format!("category_note.{}", self.code())
+    }
 }
