@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan Results</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+</head>
+<body>
+<div class="app">
+<div id="nav" data-active="scan"></div>
+
+<main class="main">
+<div style="flex: 1; padding: 26px 40px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
+<div class="rise" style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em">Your Mac can free up 1.04 GB</h1>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--label2)">We picked what is safe to remove. These files come back on their own when an app needs them.</p>
+</div>
+<div class="seg" role="group" aria-label="View">
+<button type="button" id="view-map" aria-pressed="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="18" rx="2"/><rect x="15" y="3" width="6" height="8" rx="2"/><rect x="15" y="13" width="6" height="8" rx="2"/></svg>Map</button>
+<button type="button" id="view-list" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>List</button>
+</div>
+</div>
+
+<div id="map-view" style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<nav aria-label="Map level" style="display: flex; align-items: center; gap: 6px; font-size: 13px; min-height: 26px">
+<button type="button" id="crumb-root" style="border: 0; background: transparent; font: inherit; font-weight: 600; padding: 3px 6px; border-radius: 6px; cursor: pointer">All found · 1.04 GB</button>
+<span id="crumb-zoom" style="display: none; align-items: center; gap: 6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--label2)" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><b id="crumb-name"></b></span>
+<span id="hint" style="margin-left: auto; font-size: 12px; color: var(--label2)"></span>
+</nav>
+<div style="padding: 4px; border-radius: 16px; background: var(--fill); border: 1px solid var(--line)">
+<div id="map" class="zoom" role="group" aria-label="Space map. Bigger block means more space." style="position: relative; height: 392px"></div>
+</div>
+<div id="legend" role="group" aria-label="Legend" style="display: flex; flex-wrap: wrap; gap: 4px"></div>
+</div>
+<aside id="inspector" class="rise" aria-label="Details" style="flex: 1 1 260px; box-sizing: border-box; padding: 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; align-self: flex-start"></aside>
+</div>
+
+<div id="list-view" hidden role="group" aria-label="Found items" style="border-radius: 12px; background: var(--card); border: 1px solid var(--line); overflow: hidden"></div>
+</div>
+
+<div style="position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 20px; padding: 14px 40px; background: var(--bar); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border-top: 1px solid var(--line)">
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+<b id="summary" style="font-size: 15px; font-variant-numeric: tabular-nums"></b>
+<span style="font-size: 12px; color: var(--label2)">Moves to Trash. You can undo it from History.</span>
+</div>
+<a class="cta" href="cleaned.html" style="padding: 10px 34px; border-radius: 999px; background: linear-gradient(180deg, #3D9BFF, #0A6CFF); color: #FFFFFF; font-size: 15px; font-weight: 700; box-shadow: 0 6px 20px rgba(10,132,255,0.35)">Clean</a>
+</div>
+</main>
+</div>
+
+<script>
+// Sample data from the README screenshots' scan, in decimal MB.
+var TOTAL = 1040, W = 720, H = 392;
+var ITEMS = {
+  xb: { name: 'Xcode build files', clean: 'Xcode build files', effect: 'the next Xcode build of each project starts from scratch.', review: false, color: 'var(--blue)', size: 440 },
+  npm: { name: 'npm download cache', clean: 'the npm download cache', effect: 'the next npm install downloads packages again.', review: false, color: 'var(--orange)', size: 189 },
+  rust: { name: 'Rust crate downloads', clean: 'Rust crate downloads', effect: 'the next cargo build downloads crates again.', review: false, color: 'var(--pink)', size: 189 },
+  pip: { name: 'Python pip cache', clean: 'the Python pip cache', effect: 'the next pip install downloads wheels again.', review: false, color: 'var(--teal)', size: 63 },
+  logs: { name: 'Old crash reports', clean: 'old crash reports', effect: 'past crash logs are gone for troubleshooting.', review: false, color: 'var(--gray)', size: 2 },
+  archives: { name: 'Xcode archives', clean: 'Xcode archives', effect: 'archived builds and debug symbols (dSYMs) go to Trash; rebuild from source if needed.', review: true, color: 'var(--purple)', size: 157 }
+};
+var ICON = {
+  xcode: 'M14 4l6 6-3 3-6-6zM11 7l-7 7 3 3 7-7',
+  node: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5',
+  rust: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+  py: 'M8 6l-6 6 6 6M16 6l6 6-6 6',
+  logs: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'
+};
+var GROUPS = [
+  { id: 'xcode', name: 'Xcode', color: 'var(--blue)', fg: '#FFFFFF', kids: [
+    { id: 'dd', name: 'DerivedData', item: 'xb', path: '~/Library/Developer/Xcode/DerivedData', size: 440, color: 'var(--blue)', fg: '#FFFFFF' },
+    { id: 'ar', name: 'Archives', item: 'archives', path: '~/Library/Developer/Xcode/Archives', size: 157, color: 'var(--purple)', fg: '#FFFFFF' }] },
+  { id: 'node', name: 'Node.js', color: 'var(--orange)', fg: '#1D1D1F', kids: [
+    { id: 'npm', name: '_cacache', item: 'npm', path: '~/.npm/_cacache', size: 189, color: 'var(--orange)', fg: '#1D1D1F' }] },
+  { id: 'rust', name: 'Rust', color: 'var(--pink)', fg: '#FFFFFF', kids: [
+    { id: 'rc', name: 'registry/cache', item: 'rust', path: '~/.cargo/registry/cache', size: 126, color: 'var(--pink)', fg: '#FFFFFF' },
+    { id: 'rs', name: 'registry/src', item: 'rust', path: '~/.cargo/registry/src', size: 63, color: 'var(--purple)', fg: '#FFFFFF' }] },
+  { id: 'py', name: 'Python', color: 'var(--teal)', fg: '#1D1D1F', kids: [
+    { id: 'pip', name: 'pip', item: 'pip', path: '~/Library/Caches/pip', size: 63, color: 'var(--teal)', fg: '#1D1D1F' }] },
+  { id: 'logs', name: 'Logs', color: 'var(--gray)', fg: '#FFFFFF', kids: [
+    { id: 'dr', name: 'DiagnosticReports', item: 'logs', path: '~/Library/Logs/DiagnosticReports', size: 2, color: 'var(--gray)', fg: '#FFFFFF' }] }
+];
+GROUPS.forEach(function (g) {
+  g.group = true; g.icon = ICON[g.id];
+  g.size = g.kids.reduce(function (s, k) { return s + k.size; }, 0);
+  g.kids.forEach(function (k) { k.icon = ICON.folder; k.parent = g; });
+});
+var LIST_ORDER = ['xb', 'npm', 'rust', 'pip', 'logs', 'archives'];
+
+var state = { off: { archives: true }, view: 'map', zoom: null, pick: 'xcode' };
+
+function isOn(id) { return !state.off[id]; }
+function leaves(n) { return n.group ? n.kids : [n]; }
+function itemIds(n) {
+  var ids = [];
+  leaves(n).forEach(function (k) { if (ids.indexOf(k.item) < 0) ids.push(k.item); });
+  return ids;
+}
+function pct(v) { return Math.max(1, Math.round(v / TOTAL * 100)) + '%'; }
+function svgIcon(d, size) {
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+}
+
+// Squarified treemap. Tiny items get a minimum share so they stay clickable.
+function squarify(nodes) {
+  var total = nodes.reduce(function (s, n) { return s + n.size; }, 0);
+  var rest = nodes.slice().sort(function (a, b) { return b.size - a.size; })
+    .map(function (n) { return { n: n, a: Math.max(n.size, total * 0.02) }; });
+  var scale = W * H / rest.reduce(function (s, r) { return s + r.a; }, 0);
+  rest.forEach(function (r) { r.a *= scale; });
+  var x = 0, y = 0, w = W, h = H, out = [];
+  function worst(row, s) {
+    var sum = 0, mx = 0, mn = Infinity;
+    row.forEach(function (r) { sum += r.a; mx = Math.max(mx, r.a); mn = Math.min(mn, r.a); });
+    return Math.max(s * s * mx / (sum * sum), (sum * sum) / (s * s * mn));
+  }
+  while (rest.length) {
+    var s = Math.min(w, h), row = [rest[0]], i = 1;
+    while (i < rest.length && worst(row.concat([rest[i]]), s) <= worst(row, s)) { row.push(rest[i]); i++; }
+    rest = rest.slice(row.length);
+    var sum = row.reduce(function (t, r) { return t + r.a; }, 0);
+    if (w >= h) {
+      var cw = sum / h, yy = y;
+      row.forEach(function (r) { var rh = r.a / cw; out.push({ n: r.n, x: x, y: yy, w: cw, h: rh }); yy += rh; });
+      x += cw; w -= cw;
+    } else {
+      var rh = sum / w, xx = x;
+      row.forEach(function (r) { var rw = r.a / rh; out.push({ n: r.n, x: xx, y: y, w: rw, h: rh }); xx += rw; });
+      y += rh; h -= rh;
+    }
+  }
+  return out;
+}
+
+var cells = {}; // tile elements by node id, kept between renders so positions animate
+
+function currentNodes() {
+  var zg = state.zoom && GROUPS.filter(function (g) { return g.id === state.zoom; })[0];
+  return { zg: zg, nodes: zg ? zg.kids : GROUPS };
+}
+
+function renderMap() {
+  var cur = currentNodes(), map = document.getElementById('map');
+  var rects = squarify(cur.nodes), seen = {};
+  rects.forEach(function (r, idx) {
+    var n = r.n, ids = itemIds(n), onCount = ids.filter(isOn).length, picked = state.pick === n.id;
+    seen[n.id] = true;
+    var cell = cells[n.id];
+    if (!cell) {
+      cell = document.createElement('div');
+      cell.className = 'cell';
+      var showIcon = r.w >= 110 && r.h >= 70, showName = r.w >= 70 && r.h >= 34;
+      var showSub = r.w >= 180 && r.h >= 90, showSize = r.w >= 56 && r.h >= 62;
+      var sub = n.group ? (n.kids.length > 1 ? n.kids.length + ' folders · double-click to open' : '') : n.path;
+      var big = r.w > 260 && r.h > 160 ? '30px' : '17px';
+      cell.innerHTML =
+        '<button type="button" class="tile" style="background-color:' + n.color + ';color:' + n.fg + ';animation-delay:' + (idx * 0.05) + 's">' +
+        '<span style="display:flex;align-items:center;gap:9px;min-width:0">' +
+        (showIcon ? '<span style="width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.26);display:flex;align-items:center;justify-content:center;flex:none">' + svgIcon(n.icon, 15) + '</span>' : '') +
+        (showName ? '<span style="display:flex;flex-direction:column;gap:1px;min-width:0"><b style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + n.name + '</b>' +
+          (showSub && sub ? '<span style="font-size:11px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + sub + '</span>' : '') + '</span>' : '') +
+        '</span>' +
+        (showSize ? '<span style="display:flex;align-items:baseline;gap:6px"><b style="font-size:' + big + ';font-weight:700;white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums">' + n.size + ' MB</b><span style="font-size:11px;font-weight:600;opacity:.75">' + pct(n.size) + '</span></span>' : '') +
+        '</button>';
+      var btn = cell.firstChild;
+      btn.addEventListener('click', function () { state.pick = n.id; render(); });
+      btn.addEventListener('dblclick', function () { if (n.group && n.kids.length > 1) zoomTo(n.id); });
+      map.appendChild(cell);
+      cells[n.id] = cell;
+    }
+    cell.style.left = (r.x / W * 100) + '%';
+    cell.style.top = (r.y / H * 100) + '%';
+    cell.style.width = (r.w / W * 100) + '%';
+    cell.style.height = (r.h / H * 100) + '%';
+    cell.style.zIndex = picked ? 2 : 1;
+    var b = cell.firstChild;
+    b.setAttribute('aria-pressed', picked);
+    b.setAttribute('aria-label', n.name + ', ' + n.size + ' MB' + (onCount ? '' : ', left out'));
+    b.style.opacity = onCount === ids.length ? 1 : (onCount ? 0.7 : 0.3);
+    b.style.boxShadow = picked
+      ? '0 0 0 2px var(--bg), 0 0 0 5px rgba(10,132,255,0.6), 0 10px 24px rgba(0,0,0,0.2)'
+      : '0 1px 2px rgba(0,0,0,0.12), inset 0 0 0 0.5px rgba(255,255,255,0.3)';
+  });
+  Object.keys(cells).forEach(function (id) { if (!seen[id]) { cells[id].remove(); delete cells[id]; } });
+
+  document.getElementById('legend').innerHTML = rects.map(function (r) {
+    var n = r.n, on = itemIds(n).filter(isOn).length;
+    return '<button type="button" class="chip" data-pick="' + n.id + '" aria-pressed="' + (state.pick === n.id) + '" style="display:flex;align-items:center;gap:7px;border:0;border-radius:7px;padding:5px 9px;background:' + (state.pick === n.id ? 'var(--sel)' : 'transparent') + ';color:var(--label);font:inherit;font-size:12px;cursor:pointer">' +
+      '<span style="width:9px;height:9px;border-radius:50%;background:' + n.color + ';opacity:' + (on ? 1 : 0.3) + '" aria-hidden="true"></span>' + n.name +
+      '<span style="color:var(--label2);font-variant-numeric:tabular-nums">' + n.size + ' MB</span></button>';
+  }).join('');
+
+  var root = document.getElementById('crumb-root');
+  root.disabled = !cur.zg;
+  root.style.color = cur.zg ? 'var(--blue)' : 'var(--label)';
+  document.getElementById('crumb-zoom').style.display = cur.zg ? 'flex' : 'none';
+  document.getElementById('crumb-name').textContent = cur.zg ? cur.zg.name + ' · ' + cur.zg.size + ' MB' : '';
+  document.getElementById('hint').textContent = cur.zg ? 'Click a folder to see it. Faded = left out.' : 'Bigger block = more space. Click to see details.';
+}
+
+function renderInspector() {
+  var cur = currentNodes();
+  var n = cur.nodes.filter(function (x) { return x.id === state.pick; })[0] || cur.nodes[0];
+  var folders = leaves(n);
+  var sub = n.group ? folders.length + (folders.length > 1 ? ' folders' : ' folder') : 'Folder in ' + n.parent.name;
+  var canZoom = n.group && n.kids.length > 1;
+  document.getElementById('inspector').innerHTML =
+    '<div style="display:flex;align-items:center;gap:10px">' +
+      '<span style="width:34px;height:34px;border-radius:50%;background-color:' + n.color + ';background-image:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,0) 60%);color:' + n.fg + ';display:flex;align-items:center;justify-content:center;flex:none" aria-hidden="true">' + svgIcon(n.icon, 17) + '</span>' +
+      '<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:15px">' + n.name + '</b><span style="font-size:12px;color:var(--label2)">' + sub + '</span></div>' +
+    '</div>' +
+    '<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px"><b style="font-size:26px;white-space:nowrap;font-variant-numeric:tabular-nums">' + n.size + ' MB</b><span style="font-size:12px;color:var(--label2)">' + pct(n.size) + ' of what was found</span></div>' +
+    '<div style="height:6px;border-radius:3px;background:var(--fill)"><div style="height:6px;border-radius:3px;width:' + pct(n.size) + ';background:' + n.color + ';transition:width .45s ease"></div></div>' +
+    (canZoom ? '<button type="button" class="btn" data-zoom="' + n.id + '" style="display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:var(--fill);color:var(--label);font:inherit;font-size:13px;font-weight:600;cursor:pointer">Look inside · ' + n.kids.length + ' folders' + svgIcon('M9 6l6 6-6 6', 12) + '</button>' : '') +
+    '<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:11px;font-weight:600;color:var(--label2)">Folders</span>' +
+      folders.map(function (k) {
+        return '<div style="display:flex;align-items:center;gap:8px"><code style="flex:1;min-width:0;font-size:11px;overflow-wrap:anywhere">' + k.path + '</code>' +
+          '<button type="button" aria-label="Show ' + k.path + ' in Finder" style="border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:var(--card);color:var(--label);font:inherit;font-size:11px;cursor:pointer;flex:none">Finder</button></div>';
+      }).join('') +
+    '</div>' +
+    '<div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px">' +
+      itemIds(n).map(function (id) {
+        var it = ITEMS[id];
+        return '<label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">' +
+          '<input type="checkbox" data-item="' + id + '"' + (isOn(id) ? ' checked' : '') + ' style="width:16px;height:16px;margin:1px 0 0;accent-color:var(--blue);flex:none">' +
+          '<span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;font-weight:600">Clean ' + it.clean +
+          (it.review ? ' <span style="font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--fill);color:var(--label2)">Check first</span>' : '') +
+          '</span><span style="font-size:12px;color:var(--label2)">If removed, ' + it.effect + '</span></span></label>';
+      }).join('') +
+    '</div>';
+}
+
+function renderList() {
+  var paths = {};
+  GROUPS.forEach(function (g) { g.kids.forEach(function (k) { (paths[k.item] = paths[k.item] || []).push(k.path); }); });
+  document.getElementById('list-view').innerHTML = LIST_ORDER.map(function (id, i) {
+    var it = ITEMS[id];
+    return '<label class="row" style="display:flex;align-items:center;gap:14px;padding:12px 18px;border-top:1px solid var(--line);cursor:pointer">' +
+      '<input type="checkbox" data-item="' + id + '"' + (isOn(id) ? ' checked' : '') + ' style="width:17px;height:17px;accent-color:var(--blue);flex:none">' +
+      '<span style="width:30px;height:30px;border-radius:8px;background:' + it.color + ';flex:none" aria-hidden="true"></span>' +
+      '<span style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">' + it.name + '</span>' +
+      '<code style="font-size:11px;color:var(--label2);overflow-wrap:anywhere">' + paths[id].join('&nbsp;&nbsp; ') + '</code></span>' +
+      '<span style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:' + (isOn(id) ? 'var(--label)' : 'var(--label2)') + '">' + it.size + ' MB</span></label>';
+  }).join('');
+}
+
+function render() {
+  var isMap = state.view === 'map';
+  document.getElementById('map-view').hidden = !isMap;
+  document.getElementById('map-view').style.display = isMap ? 'flex' : 'none';
+  document.getElementById('list-view').hidden = isMap;
+  document.getElementById('view-map').setAttribute('aria-pressed', isMap);
+  document.getElementById('view-list').setAttribute('aria-pressed', !isMap);
+  if (isMap) { renderMap(); renderInspector(); } else { renderList(); }
+  var total = 0, count = 0;
+  LIST_ORDER.forEach(function (id) { if (isOn(id)) { total += ITEMS[id].size; count++; } });
+  document.getElementById('summary').textContent = total.toLocaleString('en-US') + ' MB selected · ' + count + ' items';
+}
+
+function replayMap() {
+  var map = document.getElementById('map');
+  map.classList.remove('zoom'); void map.offsetWidth; map.classList.add('zoom');
+}
+function zoomTo(gid) {
+  var g = GROUPS.filter(function (x) { return x.id === gid; })[0];
+  state.zoom = gid; state.pick = g.kids[0].id; replayMap(); render();
+}
+
+document.getElementById('view-map').addEventListener('click', function () { state.view = 'map'; render(); });
+document.getElementById('view-list').addEventListener('click', function () { state.view = 'list'; render(); });
+document.getElementById('crumb-root').addEventListener('click', function () {
+  state.pick = state.zoom || 'xcode'; state.zoom = null; replayMap(); render();
+});
+document.addEventListener('click', function (e) {
+  var chip = e.target.closest('[data-pick]');
+  if (chip) { state.pick = chip.getAttribute('data-pick'); render(); }
+  var z = e.target.closest('[data-zoom]');
+  if (z) zoomTo(z.getAttribute('data-zoom'));
+});
+document.addEventListener('change', function (e) {
+  var id = e.target.getAttribute && e.target.getAttribute('data-item');
+  if (id) { state.off[id] = !e.target.checked; render(); }
+});
+render();
+</script>
+</body>
+</html>

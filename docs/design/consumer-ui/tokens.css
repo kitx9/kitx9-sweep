@@ -1,6 +1,6 @@
 /*
- * Consumer UI redesign: colour and motion tokens used by the canvas in ./canvas.
- * Reference only. When implementing, map these onto the existing --kx-* tokens in
+ * Consumer UI redesign: colour and motion tokens used by the prototype in ./prototype.
+ * When implementing, map these onto the existing --kx-* tokens in
  * apps/desktop/ui/src/style.css instead of adding a second palette (see README.md).
  */
 

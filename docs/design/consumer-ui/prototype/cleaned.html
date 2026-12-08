@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cleaned</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+</head>
+<body>
+<div class="app">
+<div id="nav" data-active="history"></div>
+
+<main class="main" style="padding: 40px; align-items: center; justify-content: center; gap: 28px">
+<svg class="pop" width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="Done">
+<circle cx="56" cy="56" r="52" fill="var(--green)" opacity="0.16"/>
+<circle cx="56" cy="56" r="40" fill="var(--green)"/>
+<path class="tick" d="M38 57l12 12 24-26" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<div class="rise" style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; animation-delay: .2s">
+<h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em">883 MB moved to Trash</h1>
+<p style="margin: 0; max-width: 460px; font-size: 15px; line-height: 1.5; color: var(--label2)">Empty the Trash to get the space back for good. Changed your mind? Undo puts every file back where it was.</p>
+</div>
+
+<div class="rise" style="width: 100%; max-width: 520px; box-sizing: border-box; padding: 18px 20px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; animation-delay: .3s">
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: var(--label2)">Free space after emptying Trash</span><b style="font-variant-numeric: tabular-nums">65.5 → 66.4 GB</b></div>
+<div role="img" aria-label="Disk: 464.5 GB used, 0.9 GB more free after emptying Trash" style="display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--fill)">
+<span style="width: 87.6%; background: var(--gray); opacity: 0.55"></span><span class="grow" style="width: 0.2%; min-width: 4px; background: var(--green)"></span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--label2)"><span>Used 464.5 GB</span><span>In Trash 0.9 GB</span><span>Free after emptying 66.4 GB</span></div>
+</div>
+
+<div class="rise" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; animation-delay: .4s">
+<a class="btn" href="results.html" style="padding: 9px 24px; border-radius: 999px; background: var(--fill); border: 1px solid var(--line); color: var(--label); font-size: 14px; font-weight: 600">Undo</a>
+<a class="btn" href="smart-scan.html" style="padding: 9px 24px; border-radius: 999px; background: linear-gradient(180deg, #3D9BFF, #0A6CFF); color: #FFFFFF; font-size: 14px; font-weight: 700; box-shadow: 0 6px 20px rgba(10,132,255,0.35)">Empty Trash</a>
+</div>
+<a class="rise" href="smart-scan.html" style="font-size: 13px; animation-delay: .5s">Back to Smart Scan</a>
+</main>
+</div>
+</body>
+</html>

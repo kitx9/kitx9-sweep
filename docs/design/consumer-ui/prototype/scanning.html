@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanning</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+</head>
+<body>
+<div class="app">
+<div id="nav" data-active="scan"></div>
+
+<main class="main" style="padding: 18px 40px 40px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<h1 style="margin: 0 auto 0 0; font-size: 22px; font-weight: 700">Scanning your Mac</h1>
+<a href="smart-scan.html" style="padding: 6px 16px; border-radius: 7px; background: var(--fill); border: 1px solid var(--line); color: var(--label); font-size: 13px">Stop</a>
+</div>
+<div style="height: 6px; border-radius: 3px; background: var(--fill); margin-top: 16px; overflow: hidden"><div class="bar" style="width: 77%; height: 6px; border-radius: 3px; background-color: var(--blue)"></div></div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 64px; padding: 36px 0">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 22px">
+<div role="img" aria-label="Scan 77 percent done, 786 MB found so far" style="position: relative; width: 280px; height: 280px">
+<svg width="280" height="280" viewBox="0 0 260 260" aria-hidden="true" style="position: absolute; inset: 0">
+<defs><filter id="gl" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+<circle cx="130" cy="130" r="104" fill="none" stroke="var(--label2)" stroke-opacity="0.14" stroke-width="10"/>
+<circle class="ring" cx="130" cy="130" r="104" fill="none" stroke="var(--blue)" stroke-width="10" stroke-linecap="round" stroke-dasharray="503.2 653.5" transform="rotate(-90 130 130)"/>
+<circle class="head" cx="26.8" cy="117" r="9" fill="var(--blue)" opacity="0.55" filter="url(#gl)"/>
+</svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px">
+<div style="display: flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; line-height: 1"><span style="font-size: 64px; font-weight: 300; letter-spacing: -0.03em">77</span><span style="font-size: 34px; font-weight: 300; color: var(--label2)">%</span></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--label2)"><span style="padding: 2px 8px; border-radius: 999px; background: var(--sel); color: var(--label); font-weight: 600; font-variant-numeric: tabular-nums">786 MB</span>found</div>
+</div>
+</div>
+<div style="max-width: 260px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--label2)"><svg class="spin" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--label2)" stroke-opacity="0.3" stroke-width="3"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round"/></svg><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Scanning <code>~/.cargo/registry</code>…</span></div>
+</div>
+
+<div style="flex: 0 1 360px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 12px; font-weight: 600; color: var(--label2); margin-bottom: 6px">Looking in</div>
+<div class="rise" style="display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; background: var(--card); font-size: 14px"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--green)"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>Xcode<span style="margin-left: auto; font-variant-numeric: tabular-nums">597 MB</span></div>
+<div class="rise" style="display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; background: var(--card); font-size: 14px; animation-delay: .08s"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--green)"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>Node.js<span style="margin-left: auto; font-variant-numeric: tabular-nums">189 MB</span></div>
+<div class="rise" style="display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; background: var(--sel); font-size: 14px; animation-delay: .16s"><svg class="spin" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--fill)" stroke-width="3"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round"/></svg>Rust<span style="margin-left: auto">Scanning…</span></div>
+<div class="rise" style="display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; background: var(--card); font-size: 14px; color: var(--label2); animation-delay: .24s"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--gray)" stroke-width="2" opacity="0.5"/></svg>Python<span style="margin-left: auto">Waiting</span></div>
+<div class="rise" style="display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; background: var(--card); font-size: 14px; color: var(--label2); animation-delay: .32s"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="var(--gray)" stroke-width="2" opacity="0.5"/></svg>Logs and reports<span style="margin-left: auto">Waiting</span></div>
+<a href="results.html" style="margin-top: 14px; font-size: 13px">Skip to results (prototype)</a>
+</div>
+</div>
+</main>
+</div>
+</body>
+</html>

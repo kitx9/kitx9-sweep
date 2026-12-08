@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Scan</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="app.js"></script>
+</head>
+<body>
+<div class="app">
+<div id="nav" data-active="scan"></div>
+
+<main class="main" style="padding: 18px 40px 40px">
+<div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 12px; color: var(--label2)">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--label2)" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 12h.01"/></svg>Macintosh HD · 65.5 GB free of 530 GB
+</div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 56px; padding: 28px 0">
+<svg class="float" width="320" height="290" viewBox="0 0 340 300" role="img" aria-label="Illustration: a drive with dust being swept away into sparkles">
+<defs>
+<linearGradient id="dk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5AA2FF"/><stop offset="1" stop-color="#2D6BE0"/></linearGradient>
+<linearGradient id="tp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8FC1FF"/><stop offset="1" stop-color="#5A8FF0"/></linearGradient>
+<linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#BF5AF2"/><stop offset="1" stop-color="#FF375F"/></linearGradient>
+</defs>
+<ellipse cx="170" cy="266" rx="120" ry="14" fill="rgba(0,0,0,0.18)"/>
+<rect x="60" y="150" width="220" height="96" rx="22" fill="url(#dk)"/>
+<rect x="60" y="96" width="220" height="66" rx="22" fill="url(#tp)"/>
+<circle cx="248" cy="129" r="7" fill="#FFFFFF" opacity="0.9"/><circle cx="248" cy="200" r="7" fill="#30D158"/>
+<rect x="84" y="123" width="120" height="12" rx="6" fill="rgba(255,255,255,0.35)"/>
+<rect x="84" y="194" width="86" height="12" rx="6" fill="rgba(255,255,255,0.9)"/><rect x="174" y="194" width="40" height="12" rx="6" fill="rgba(255,255,255,0.3)"/>
+<path d="M70 72 C 130 22, 220 22, 290 66" fill="none" stroke="url(#sw)" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 14"/>
+<circle cx="98" cy="58" r="5" fill="#BF5AF2"/><circle cx="132" cy="40" r="3.5" fill="#FF9F0A"/><circle cx="202" cy="34" r="4" fill="#FF375F"/>
+<path d="M298 38l5 12 12 5-12 5-5 12-5-12-12-5 12-5z" fill="#FFD60A"/>
+<path d="M40 112l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#64D2FF"/>
+</svg>
+
+<div style="flex: 0 1 380px; display: flex; flex-direction: column; gap: 16px">
+<h1 class="rise" style="margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.02em">Smart Scan</h1>
+<p class="rise" style="margin: 0; font-size: 16px; line-height: 1.5; color: var(--label2); animation-delay: .08s">Find caches and leftovers your Mac can safely let go of. One click to clean, one click to undo.</p>
+<div style="display: flex; flex-direction: column; gap: 14px; margin-top: 6px; font-size: 14px">
+<div class="rise" style="display: flex; align-items: center; gap: 12px; animation-delay: .16s"><span style="width: 30px; height: 30px; border-radius: 8px; background: var(--purple); display: flex; align-items: center; justify-content: center" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg></span>App and developer caches</div>
+<div class="rise" style="display: flex; align-items: center; gap: 12px; animation-delay: .24s"><span style="width: 30px; height: 30px; border-radius: 8px; background: var(--orange); display: flex; align-items: center; justify-content: center" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg></span>Old logs and crash reports</div>
+<div class="rise" style="display: flex; align-items: center; gap: 12px; animation-delay: .32s"><span style="width: 30px; height: 30px; border-radius: 8px; background: var(--green); display: flex; align-items: center; justify-content: center" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>Everything goes to Trash first</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 22px">
+<a class="scan-btn" href="scanning.html" aria-label="Start Smart Scan" style="width: 100px; height: 100px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #3D9BFF, #0A6CFF); color: #FFFFFF; font-size: 18px; font-weight: 700">Scan</a>
+<span style="font-size: 12px; color: var(--label2)">Last scan 26 min ago · nothing changes until you press Clean</span>
+</div>
+</main>
+</div>
+</body>
+</html>
