@@ -116,6 +116,7 @@ function onToggle(event: Event): void {
           class="mt-px"
           :checked="view.excluded !== 'excluded'"
           :indeterminate="view.excluded === 'partly'"
+          :disabled="view.needsTerminal"
           data-part="include"
           @change="onToggle"
         />
@@ -124,6 +125,9 @@ function onToggle(event: Event): void {
           <Badge v-if="view.risky" data-part="check-first">{{ t('details.checkFirst') }}</Badge>
         </span>
       </label>
+      <p v-if="view.needsTerminal" class="text-caption text-muted" data-part="needs-terminal">
+        {{ t('results.list.needsTerminal') }}
+      </p>
     </template>
 
     <p v-else class="text-body text-subtle">{{ t('details.empty') }}</p>

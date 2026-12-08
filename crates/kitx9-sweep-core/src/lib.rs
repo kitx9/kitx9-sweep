@@ -79,13 +79,15 @@ pub const PLAN_SCHEMA_VERSION: u32 = 3;
 /// `approval_method` in run listings (`runs@3`, `run-detail@2`). Plain
 /// language titles added `title` and `consequence` to `item@4` (so `scan`,
 /// `plan-view` and `explain` moved to 4) and the `groups` list to `scan@4`.
+/// Version 5 of `item` added `needs_terminal`, so `scan`, `plan-view` and
+/// `explain` moved to 5.
 pub fn schema_version(kind: &str) -> u32 {
     match kind {
         "run" => RUN_SCHEMA_VERSION,
         "plan" => PLAN_SCHEMA_VERSION,
         "error" => 5,
         "audit" => 4,
-        "item" | "scan" | "plan-view" | "explain" => 4,
+        "item" | "scan" | "plan-view" | "explain" => 5,
         "scan-record" | "runs" => 3,
         "purge" | "apply" | "status" | "doctor" | "approval" | "run-detail" => 2,
         _ => SCHEMA_VERSION,

@@ -645,7 +645,7 @@ export interface ErrorView {
   schema: string;
 }
 /**
- * `kitx9-sweep/explain@4`: why an item is or is not in a plan.
+ * `kitx9-sweep/explain@5`: why an item is or is not in a plan.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ExplainView".
@@ -670,7 +670,7 @@ export interface ExplainView {
   schema: string;
 }
 /**
- * `kitx9-sweep/item@4`: an item as shown to agents and humans.
+ * `kitx9-sweep/item@5`: an item as shown to agents and humans.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ItemView".
@@ -697,6 +697,12 @@ export interface ItemView {
   exclusion?: ReasonView | null;
   held_by: HeldBy[];
   id: ItemId;
+  /**
+   * Cleaned by its tool's own command, which cannot be undone, not by a
+   * move to the trash. The one-click clean never runs it, so the app
+   * locks the item.
+   */
+  needs_terminal?: boolean;
   path: string;
   /**
    * Whether the engine would plan this item if a human selected it.
@@ -865,7 +871,7 @@ export interface PolicyGapView {
   message: string;
 }
 /**
- * `kitx9-sweep/plan-view@4`: a plan with rendered text, the confirmation code
+ * `kitx9-sweep/plan-view@5`: a plan with rendered text, the confirmation code
  * a human retypes to approve, and any shortfall against `--free`.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
@@ -925,6 +931,12 @@ export interface PlanItemView {
   exclusion?: ReasonView | null;
   held_by: HeldBy[];
   id: ItemId;
+  /**
+   * Cleaned by its tool's own command, which cannot be undone, not by a
+   * move to the trash. The one-click clean never runs it, so the app
+   * locks the item.
+   */
+  needs_terminal?: boolean;
   path: string;
   /**
    * Whether the engine would plan this item if a human selected it.
@@ -1239,7 +1251,7 @@ export interface ScanRecord {
   schema: string;
 }
 /**
- * `kitx9-sweep/scan@4`: result of a scan.
+ * `kitx9-sweep/scan@5`: result of a scan.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ScanView".

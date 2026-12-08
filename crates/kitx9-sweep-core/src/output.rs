@@ -43,7 +43,7 @@ pub struct Excluded {
     pub message_key: &'static str,
 }
 
-/// `kitx9-sweep/item@4`: an item as shown to agents and humans.
+/// `kitx9-sweep/item@5`: an item as shown to agents and humans.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ItemView {
     pub schema: String,
@@ -78,12 +78,23 @@ pub struct ItemView {
     /// false.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exclusion: Option<ReasonView>,
+    /// Cleaned by its tool's own command, which cannot be undone, not by a
+    /// move to the trash. The one-click clean never runs it, so the app
+    /// locks the item.
+    #[serde(default)]
+    pub needs_terminal: bool,
 }
 
 impl ItemView {
     /// Renders `item`. `exclusion` is the engine's answer to "would a human
-    /// selection of this item be planned"; `None` means it would.
-    pub fn render(item: &Item, exclusion: Option<Excluded>, lang: Lang) -> Self {
+    /// selection of this item be planned"; `None` means it would. `action`
+    /// is what the rules do to it (`Engine::action_for`).
+    pub fn render(
+        item: &Item,
+        exclusion: Option<Excluded>,
+        action: &PlanAction,
+        lang: Lang,
+    ) -> Self {
         Self {
             schema: schema_tag("item"),
             id: item.id.clone(),
@@ -104,6 +115,7 @@ impl ItemView {
                 code: e.code.to_owned(),
                 message: i18n::text(lang, e.message_key),
             }),
+            needs_terminal: matches!(action, PlanAction::NativeCommand { .. }),
         }
     }
 }
@@ -128,7 +140,7 @@ impl ScanGroupView {
     }
 }
 
-/// `kitx9-sweep/scan@4`: result of a scan.
+/// `kitx9-sweep/scan@5`: result of a scan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ScanView {
     pub schema: String,
@@ -141,15 +153,23 @@ pub struct ScanView {
 
 impl ScanView {
     /// `exclusions[i]` is the engine's exclusion for `items[i]`
-    /// (`Engine::selection_exclusions`).
-    pub fn render(items: &[Item], exclusions: &[Option<Excluded>], lang: Lang) -> Self {
+    /// (`Engine::selection_exclusions`) and `actions[i]` its action
+    /// (`Engine::action_for`).
+    pub fn render(
+        items: &[Item],
+        exclusions: &[Option<Excluded>],
+        actions: &[PlanAction],
+        lang: Lang,
+    ) -> Self {
         debug_assert_eq!(items.len(), exclusions.len());
+        debug_assert_eq!(items.len(), actions.len());
         Self {
             schema: schema_tag("scan"),
             items: items
                 .iter()
                 .zip(exclusions.iter().copied())
-                .map(|(i, e)| ItemView::render(i, e, lang))
+                .zip(actions)
+                .map(|((i, e), a)| ItemView::render(i, e, a, lang))
                 .collect(),
             totals: Totals::of(items),
             groups: {
@@ -228,7 +248,7 @@ pub struct PlanItemView {
     pub undoable: bool,
 }
 
-/// `kitx9-sweep/plan-view@4`: a plan with rendered text, the confirmation code
+/// `kitx9-sweep/plan-view@5`: a plan with rendered text, the confirmation code
 /// a human retypes to approve, and any shortfall against `--free`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PlanView {
@@ -291,7 +311,7 @@ impl PlanView {
                 .iter()
                 .map(|p| PlanItemView {
                     // A planned item was plannable when the plan was made.
-                    item: ItemView::render(&p.item, None, lang),
+                    item: ItemView::render(&p.item, None, &p.action, lang),
                     action: p.action.clone(),
                     undoable: p.action.undoable(),
                 })
@@ -475,7 +495,7 @@ pub struct ReasonView {
     pub message: String,
 }
 
-/// `kitx9-sweep/explain@4`: why an item is or is not in a plan.
+/// `kitx9-sweep/explain@5`: why an item is or is not in a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ExplainView {
     pub schema: String,
@@ -497,24 +517,23 @@ pub struct ExplainView {
 
 impl ExplainView {
     /// Builds the view from the facts `explain` found: the scanned `item`
-    /// (when the path is one) with the engine's selection exclusion for it,
+    /// (when the path is one) with the engine's selection exclusion and action
+    /// for it,
     /// the newest plan that holds it, and the reasons it is not in a plan.
     /// The engine's `Explanation::view` is the one caller.
     pub fn new(
         path: &str,
-        item: Option<(&Item, Option<Excluded>)>,
+        item: Option<(&Item, Option<Excluded>, &PlanAction)>,
         plan_hash: Option<PlanHash>,
         reasons: &[Excluded],
         lang: Lang,
     ) -> Self {
-        let (item, selection) = match item {
-            Some((i, e)) => (Some(i), e),
-            None => (None, None),
-        };
+        let view = item.map(|(i, e, a)| ItemView::render(i, e, a, lang));
+        let item = item.map(|(i, ..)| i);
         Self {
             schema: schema_tag("explain"),
             path: path.to_owned(),
-            item: item.map(|i| ItemView::render(i, selection, lang)),
+            item: view,
             rule: item.map(|i| i.rule.clone()),
             risk: item.map(|i| i.risk),
             in_plan: plan_hash.is_some(),
