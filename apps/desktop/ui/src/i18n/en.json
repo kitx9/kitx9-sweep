@@ -507,5 +507,72 @@
         "safety": "Turning auto-approve on or giving it more room needs the code shown here. Turning it off or narrowing it applies at once."
       }
     }
+  },
+  "history": {
+    "title": "History",
+    "subtitle": "Past cleans, what is still in Trash, and undo.",
+    "loading": "Loading history...",
+    "errorTitle": "Could not load history",
+    "retry": "Try again",
+    "emptyTitle": "No cleans yet",
+    "emptyBody": "Past cleans appear here so you can undo them or empty the Trash.",
+    "emptyAction": "Go to Smart Scan",
+    "technicalDetails": "Technical details",
+    "movedToTrash": "~{size} moved to Trash",
+    "itemCount_one": "{count} item",
+    "itemCount_other": "{count} items",
+    "stillInTrash": "~{size} still in Trash",
+    "noneInTrash": "Nothing left in Trash",
+    "statusUndone": "Undone",
+    "statusFailed": "Failed",
+    "approved": {
+      "app": "In app",
+      "agentCode": "By an agent with code",
+      "autoApprove": "Auto-approve"
+    },
+    "relative": {
+      "justNow": "Just now",
+      "minutesAgo_one": "{count} minute ago",
+      "minutesAgo_other": "{count} minutes ago",
+      "hoursAgo_one": "{count} hour ago",
+      "hoursAgo_other": "{count} hours ago",
+      "yesterday": "Yesterday",
+      "daysAgo_one": "{count} day ago",
+      "daysAgo_other": "{count} days ago"
+    },
+    "undo": {
+      "button": "Undo",
+      "undoing": "Undoing...",
+      "dismiss": "Dismiss",
+      "restored_one": "Restored {count} item.",
+      "restored_other": "Restored {count} items.",
+      "gone_one": "{count} item was already gone from Trash.",
+      "gone_other": "{count} items were already gone from Trash.",
+      "notUndoable_one": "{count} item could not be undone.",
+      "notUndoable_other": "{count} items could not be undone.",
+      "skipped_one": "{count} item was left in Trash.",
+      "skipped_other": "{count} items were left in Trash.",
+      "failed_one": "{count} item could not be restored.",
+      "failed_other": "{count} items could not be restored.",
+      "nothing": "Nothing left in Trash to restore."
+    },
+    "purge": {
+      "button": "Empty Trash",
+      "confirmTitle": "Empty Trash permanently?",
+      "confirmBody": "Items moved to Trash by this app will be permanently deleted. This cannot be undone.",
+      "confirmNote": "Items cleaned in the last 72 hours are kept safe until the retention window passes.",
+      "cancel": "Cancel",
+      "confirm": "Empty Trash",
+      "confirming": "Emptying Trash...",
+      "dismiss": "Dismiss",
+      "resultTitle": "Trash emptied",
+      "resultPurged_one": "Permanently removed {count} item ({size}).",
+      "resultPurged_other": "Permanently removed {count} items ({size}).",
+      "resultNothing": "No items in Trash were ready to remove yet.",
+      "resultSkippedYoung_one": "Kept {count} recent item still within the 72-hour safety window.",
+      "resultSkippedYoung_other": "Kept {count} recent items still within the 72-hour safety window.",
+      "resultSkippedIdentity_one": "Left {count} item in Trash because it could not be verified.",
+      "resultSkippedIdentity_other": "Left {count} items in Trash because they could not be verified."
+    }
   }
 }
