@@ -207,6 +207,42 @@
     "groupShare": "{percent}% of everything found",
     "locked": "Locked"
   },
+  "results": {
+    "title": "We found {size} to clean",
+    "subtitle": "We picked what is safe to remove. Items marked \"Check first\" are left out until you tick them.",
+    "checkFirst": "Check first",
+    "emptyAction": "Scan again",
+    "view": {
+      "label": "View",
+      "map": "Map",
+      "list": "List"
+    },
+    "list": {
+      "label": "Found items",
+      "locked": "Cannot be cleaned",
+      "showPaths": "Show the path of {title}",
+      "hidePaths": "Hide the path of {title}"
+    },
+    "bar": {
+      "none": "Nothing selected",
+      "selected_one": "{size} selected · {count} item",
+      "selected_other": "{size} selected · {count} items",
+      "note": "Moves to Trash. You can undo it from History.",
+      "clean": "Clean"
+    },
+    "confirm": {
+      "title_one": "Move {size} ({count} item) to Trash?",
+      "title_other": "Move {size} ({count} items) to Trash?",
+      "body": "You can undo this from History.",
+      "checkFirstTitle": "Check these items before you clean",
+      "checkFirstBody": "You ticked items that may be worth keeping. Look at each one before you continue.",
+      "checked": "I checked these",
+      "cancel": "Cancel",
+      "clean": "Clean",
+      "cleaning": "Cleaning...",
+      "failed": "Could not clean the selected items."
+    }
+  },
   "explain": {
     "title": "Item details",
     "panelLabel": "Item explanation",
