@@ -5,7 +5,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::approval::ApprovedBy;
+use crate::approval::{ApprovalMethod, ApprovedBy};
 use crate::display;
 use crate::i18n::{self, Lang};
 use crate::{
@@ -43,7 +43,7 @@ pub struct Excluded {
     pub message_key: &'static str,
 }
 
-/// `kitx9-sweep/item@3`: an item as shown to agents and humans.
+/// `kitx9-sweep/item@4`: an item as shown to agents and humans.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ItemView {
     pub schema: String,
@@ -53,6 +53,14 @@ pub struct ItemView {
     pub risk: Risk,
     #[serde(flatten)]
     pub bytes: Bytes,
+    /// Short, plain-language name for people who are not developers, e.g.
+    /// "Xcode build files". The rule id stays in `rule`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// One line on what cleaning it means, e.g. "Rebuilds automatically the
+    /// next time you build."
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consequence: Option<String>,
     pub reason: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<String>,
@@ -83,6 +91,8 @@ impl ItemView {
             category: item.category,
             risk: item.risk,
             bytes: item.bytes,
+            title: i18n::lookup(lang, &item.rule.title_key()),
+            consequence: i18n::lookup(lang, &item.rule.consequence_key()),
             reason: i18n::text(lang, &item.reason_key),
             cost: item.cost_key.as_deref().map(|k| i18n::text(lang, k)),
             rule: item.rule.clone(),
@@ -98,12 +108,35 @@ impl ItemView {
     }
 }
 
-/// `kitx9-sweep/scan@3`: result of a scan.
+/// A group of scan items (one category) in plain language.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ScanGroupView {
+    pub category: Category,
+    /// The category's name, e.g. "Xcode".
+    pub title: String,
+    /// One line on what cleaning the group means.
+    pub consequence: String,
+}
+
+impl ScanGroupView {
+    pub fn render(category: Category, lang: Lang) -> Self {
+        Self {
+            category,
+            title: i18n::text(lang, &category.label_key()),
+            consequence: i18n::text(lang, &category.note_key()),
+        }
+    }
+}
+
+/// `kitx9-sweep/scan@4`: result of a scan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ScanView {
     pub schema: String,
     pub items: Vec<ItemView>,
     pub totals: Totals,
+    /// One entry per category that has items, in order of first appearance.
+    #[serde(default)]
+    pub groups: Vec<ScanGroupView>,
 }
 
 impl ScanView {
@@ -119,8 +152,71 @@ impl ScanView {
                 .map(|(i, e)| ItemView::render(i, e, lang))
                 .collect(),
             totals: Totals::of(items),
+            groups: {
+                let mut seen: Vec<Category> = Vec::new();
+                for item in items {
+                    if !seen.contains(&item.category) {
+                        seen.push(item.category);
+                    }
+                }
+                seen.into_iter()
+                    .map(|c| ScanGroupView::render(c, lang))
+                    .collect()
+            },
         }
     }
+}
+
+/// One step of a scan in progress, streamed to the desktop app at least once
+/// per location checked. Not a stored document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ScanProgress {
+    /// Locations checked so far.
+    pub done: u32,
+    /// Locations to check in this scan.
+    pub total: u32,
+    /// Plain-language name of the place just checked, in the selected
+    /// language.
+    pub current_label: String,
+    /// Reclaimable bytes found so far; an estimate until the scan ends.
+    pub found_bytes: u64,
+}
+
+/// Size and free space of the volume that holds the user's home directory.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DiskSpaceView {
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+    /// Where the volume is mounted, e.g. `/`, `/System/Volumes/Data` or `C:\`.
+    pub mount: String,
+}
+
+/// An item a one-click clean left alone, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CleanSkippedView {
+    /// The item id.
+    pub id: String,
+    /// The item's plain-language title.
+    pub title: String,
+    /// Why it was left alone, in the selected language.
+    pub reason: String,
+}
+
+/// Result of the desktop app's one-click clean (ADR 0011). Trashed bytes are
+/// pending in the trash until it is emptied; nothing here is "freed".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CleanResultView {
+    pub run_id: RunId,
+    /// Bytes moved to the trash.
+    pub moved_bytes: u64,
+    /// Items moved to the trash.
+    pub item_count: u64,
+    pub skipped: Vec<CleanSkippedView>,
+    /// Free bytes on the home volume before the clean.
+    pub free_before: u64,
+    /// Free bytes on the home volume after the clean (the trash still holds
+    /// what was moved).
+    pub free_after: u64,
 }
 
 /// One item of a plan as shown to agents and humans.
@@ -132,7 +228,7 @@ pub struct PlanItemView {
     pub undoable: bool,
 }
 
-/// `kitx9-sweep/plan-view@3`: a plan with rendered text, the confirmation code
+/// `kitx9-sweep/plan-view@4`: a plan with rendered text, the confirmation code
 /// a human retypes to approve, and any shortfall against `--free`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PlanView {
@@ -379,7 +475,7 @@ pub struct ReasonView {
     pub message: String,
 }
 
-/// `kitx9-sweep/explain@3`: why an item is or is not in a plan.
+/// `kitx9-sweep/explain@4`: why an item is or is not in a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ExplainView {
     pub schema: String,
@@ -480,6 +576,10 @@ pub struct RunSummaryView {
     pub plan_hash: PlanHash,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approved_by: Option<ApprovedBy>,
+    /// `gui_confirm` when the human approved by the in-app confirmation
+    /// (ADR 0011); absent for a typed code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_method: Option<ApprovalMethod>,
     pub items: u64,
     pub freed: u64,
     /// Bytes still in the trash, in entries not yet restored or purged.
@@ -496,7 +596,7 @@ pub struct SkippedRunView {
     pub file: String,
 }
 
-/// `kitx9-sweep/runs@2`: recorded runs, newest first, and the run files that
+/// `kitx9-sweep/runs@3`: recorded runs, newest first, and the run files that
 /// could not be read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RunsView {
@@ -515,7 +615,7 @@ impl RunsView {
     }
 }
 
-/// `kitx9-sweep/run-detail@1`: one run with the outcome and trash state of
+/// `kitx9-sweep/run-detail@2`: one run with the outcome and trash state of
 /// every entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RunDetailView {

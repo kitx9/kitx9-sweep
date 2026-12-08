@@ -5,6 +5,7 @@ mod chrome;
 #[cfg(test)]
 mod command_names;
 mod commands;
+mod consumer;
 mod lang;
 mod tray;
 
@@ -48,6 +49,9 @@ pub fn run() {
             commands::set_language,
             commands::get_home_dir,
             commands::scan,
+            commands::scan_stream,
+            commands::disk_space,
+            commands::clean_selected,
             commands::explain,
             commands::create_plan,
             commands::list_plans,

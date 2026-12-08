@@ -33,7 +33,9 @@ use kitx9_sweep_core::{
 
 use crate::error::SelectionError;
 use crate::usecases::guard::{Guard, GuardVerdict};
-use crate::usecases::scan::{MIN_AGE_KEY, ScanRequest, is_inside, same_components};
+use crate::usecases::scan::{
+    MIN_AGE_KEY, ScanBudget, ScanRequest, ScanStep, is_inside, same_components,
+};
 use crate::{Engine, EngineError};
 
 /// A stored scan older than this is not reused.
@@ -204,7 +206,7 @@ impl Exclusion {
 }
 
 impl Explanation {
-    /// The `explain@3` document: the one conversion every surface uses.
+    /// The `explain@4` document: the one conversion every surface uses.
     pub fn view(&self, lang: Lang) -> ExplainView {
         let reasons: Vec<Excluded> = self.reasons.iter().map(Excluded::from).collect();
         ExplainView::new(
@@ -238,7 +240,17 @@ pub struct Explanation {
 impl Engine {
     /// Runs a scan and stores it as the latest scan.
     pub fn scan_and_save(&self, request: &ScanRequest) -> Result<Vec<Item>, EngineError> {
-        let items = self.scan(request)?;
+        self.scan_and_save_with_progress(request, &|_| {})
+    }
+
+    /// [`Engine::scan_and_save`], reporting each location checked to
+    /// `on_step` (see [`Engine::scan_with_progress`]).
+    pub fn scan_and_save_with_progress(
+        &self,
+        request: &ScanRequest,
+        on_step: &(dyn Fn(&ScanStep<'_>) + Sync),
+    ) -> Result<Vec<Item>, EngineError> {
+        let items = self.scan_with_progress(request, ScanBudget::default(), on_step)?;
         let record = ScanRecord::new(self.ports().clock.now(), items.clone());
         self.ports().state.save_scan(&record)?;
         Ok(items)
@@ -400,7 +412,7 @@ impl Engine {
 
     /// The action the rules give `item`: its rule's native command, or a
     /// move to the trash.
-    pub(crate) fn action_for(&self, item: &Item) -> PlanAction {
+    pub fn action_for(&self, item: &Item) -> PlanAction {
         match self.rules().get(&item.rule).and_then(|r| r.native.as_ref()) {
             Some(n) => PlanAction::NativeCommand {
                 program: n.program.clone(),

@@ -266,6 +266,11 @@ mod tests {
                 if let Some(k) = &rule.cost_key {
                     assert!(cat.contains_key(k), "missing `{k}` in `{lang}` catalog");
                 }
+                // The plain-language title and consequence the desktop app
+                // shows instead of the rule id.
+                for k in [rule.id.title_key(), rule.id.consequence_key()] {
+                    assert!(cat.contains_key(&k), "missing `{k}` in `{lang}` catalog");
+                }
             }
         }
     }

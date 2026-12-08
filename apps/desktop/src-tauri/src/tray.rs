@@ -421,6 +421,7 @@ mod tests {
             finished_at: Some(Timestamp(1_700_000_005_000)),
             plan_hash: PlanHash("a".repeat(64)),
             approved_by: Some(ApprovedBy::Gui),
+            approval_method: None,
             items: 3,
             freed,
             pending_trash,
