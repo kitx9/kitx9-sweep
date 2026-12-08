@@ -1,7 +1,7 @@
 # Desktop design system
 
-The desktop app (`apps/desktop/ui`) should feel like a calm, precise tool that a careful developer trusts, and like a
-native app on the system it runs on: quiet chrome, the system font, the system accent where the OS gives one, short
+The desktop app (`apps/desktop/ui`) is for people who are not developers: scan, look, clean, undo. It should feel
+like a calm, precise tool they can trust, and like a native app on the system it runs on: quiet chrome, the system font, the system accent where the OS gives one, short
 eased motion. These rules apply to every page and component. When a page needs something this document does not cover, add it here in
 the same change.
 
@@ -10,7 +10,7 @@ the same change.
 * **Calm.** Neutral surfaces, one accent, generous whitespace. No gradients, glows, coloured icon tiles or pulse on
   buttons. Two gauges carry data and stay: the progress ring and the treemap. No marketing words and no fake urgency.
 * **Honest.** Never show a number the engine did not give. Sizes from a scan are estimates and keep their `~`.
-  Trashed bytes are "pending in trash", never "freed". When a value is unknown, say so (for example "Disk access not
+  Trashed bytes are "moved to Trash" or "pending in Trash", never "freed". When a value is unknown, say so (for example "Disk access not
   checked") rather than guessing.
 * **Colour carries meaning, never alone.** Every coloured state also has text (a badge label, a legend entry, an
   `aria-label`).
@@ -85,6 +85,7 @@ CSS. Pages use the token utilities only.
 | `fill-muted`, `fill-free` | SegmentedBar: space in use that the app does not touch; free space. |
 | `chart-1` … `chart-5` | SegmentedBar series for a breakdown by category, in order. |
 | `green`, `orange`, `pink`, `purple`, `teal`, `gray` (+ `-fg`) | Data colours for treemap blocks: the macOS system colours, light and dark. Blue is `accent` (text on it: `accent-fg`). `-fg` is the text on a block: dark on orange and teal, white on the others. |
+| `--kx-map-blue` … `--kx-map-gray` (+ `-fg`) | The Results map blocks (`Treemap.vue`). Plain CSS variables, not utilities: aliases of the data colours above, with `--kx-map-blue` the accent, so the user's accent colour wins. |
 | `scrim` | Backdrop behind a modal dialog. |
 
 Every text token passes WCAG AA (4.5:1) on `bg`, `surface` and `surface-2`, and every `*-soft` pair passes on its
@@ -203,14 +204,56 @@ the `kx-select` class.
 `StateBlock` (loading, error, empty) stays for page states that need a retry; its error variant uses the `danger`
 tokens.
 
-The consumer flow (Smart Scan, Scanning, Results, Cleaned) has its own views next to the shared components. In
-`components/results/`, `ResultsView` is the Results screen: a header with the total found (a decimal size with its
-`~`), a Map/List `SegmentedControl`, and a bottom bar that stays put while the items scroll. List shows
-`ResultsList`: one row per item, grouped by tool, named by the title the backend gives it (else its rule in words,
-never the rule id), with what happens if it is removed, its path one click away, and a "Check first" badge on
-`user_data` items, which start unticked. Items the engine will not plan are locked and say why. Map is a `map` slot
-for the space map. `CleanBar` shows the ticked size and count; `CleanConfirmSheet` (a `Sheet`) asks before the clean,
-and when a "Check first" item is ticked it lists those items and keeps Clean off until "I checked these" is ticked.
+## Consumer flow
+
+The main flow, for people who are not developers, has no plan, approval or hash words. Each step is a view in
+`components/<step>/`, routed directly from `router.ts`; the flow's state (phase, scan progress, items, the ticked
+ids, disk space, the clean result) lives in `composables/useCleanFlow.ts`, one instance for the app. The toolbar keeps
+the Smart Scan title on every step; each step has its own heading.
+
+1. **Smart Scan** (`/`, `smartscan/SmartScanView`): a line illustration, three lines on what gets cleaned, one round
+   Scan button (flat accent fill, no pulse) and the free space of the home volume in the corner. "See last results"
+   appears while results are still in the flow.
+2. **Scanning** (`/scanning`, `scanning/ScanningView`): `scan_stream` reports each place checked. The progress ring
+   (`ProgressRing`) and a thin bar show the percent, a badge the size found so far (`~`), one live status line, and
+   the list of places, each ticked once a later one is reported. Stop goes back to Smart Scan; a scan that finds
+   nothing stays here with an empty state.
+3. **Results** (`/results`, `pages/ResultsPage` around `results/ResultsView`): a header with the total found (`~`), a
+   Map/List `SegmentedControl` (Map first, the default), and the Clean bar.
+   * **Map** (`results/ResultsMap`): `scan/Treemap` and `scan/DetailsPane` side by side. `results/mapNodes.ts` builds
+     the tree from the flow's items: one block per tool group (Xcode, Node.js, Rust, Python, Logs, then the others),
+     largest first, opening into its items; a group of one item is that item. Colours follow the design's series
+     (Xcode blue, Node.js orange, Rust pink, Python teal, Logs grey, other groups green or purple), and "Check first"
+     items are purple. Click inspects a block in the Details pane; double-click, Enter or "Look inside" opens a group,
+     and the breadcrumb goes back. Including or leaving out happens with the Details pane checkbox, through
+     `useCleanFlow().setIncluded` (on a group it ticks every item that is not locked); left-out blocks fade. Items that
+     need a terminal or that the engine will not plan are locked.
+   * **List** (`results/ResultsList`): one row per item, grouped by tool, named by the title the backend gives it
+     (else its rule in words, never the rule id), with what happens if it is removed, its path one click away, and a
+     "Check first" badge on `user_data` items, which start unticked. Locked items say why.
+   * `CleanBar` shows the ticked size and count. `CleanConfirmSheet` (a `Sheet`) asks before the clean; when a "Check
+     first" item is ticked it lists those items and keeps Clean off until "I checked these" is ticked. Pressing Clean
+     there is the human approval for a plan built in the app ([ADR 0011](../adr/0011-in-app-confirmation.md)):
+     `clean_selected` approves and applies it in one step. Plans made by an agent (CLI, MCP) still need the typed
+     code.
+4. **Cleaned** (`/cleaned`, `cleaned/CleanedView`): a check mark, the size moved to Trash, free space now and after
+   emptying Trash, items the clean left alone and why, and Undo, Empty Trash (after an inline confirmation) and Done.
+   Undo restores the run and shows what came back; Done resets the flow and returns to Smart Scan. Trash plus Undo is
+   the safety net.
+
+**History** (`/history`, `history/HistoryView`) lists past cleans, newest first, in plain words: when, how much was
+moved to Trash and how much is still there, how it was approved (in the app, by an agent with a code, by the
+auto-approve policy), with Undo per run and Empty Trash. Hashes and run ids stay under "Technical details".
+
+**Settings > Advanced** is the home of the developer and agent pages: Scan, Plan, Approve, Runs and Doctor
+(`/advanced/*`), and the auto-approve policy. The disclosure is closed by default and says who it is for. The tray
+still opens Approve at `/advanced/approve`.
+
+**Sizes.** Every screen formats sizes with `formatSize` in `src/format.ts`: decimal units as Finder shows them, three
+significant digits, no trailing zeros (842 MiB reads `883 MB`). Sizes from a scan use `formatEstimate`, which adds the
+`~`. No other size formatter exists.
+
+`flow.test.ts` walks the whole flow with the Tauri commands mocked.
 
 ## Writing
 

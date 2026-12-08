@@ -1,10 +1,25 @@
-# Consumer UI redesign (proposal)
+# Consumer UI redesign
 
 A redesign of the desktop app for people who are not developers: scan, look, clean, undo. The agent workflow (plans,
 typed approval codes, MCP) stays in the product but moves out of this first screen set; it gets its own design later.
 
-Status: **proposal, not implemented**. Nothing here changes [desktop.md](../desktop.md) until the open decisions below
-are settled and that document is updated in the same change as the code.
+Status: **implemented** in `apps/desktop/ui` (the wave that ended with the flow wired together). The rules of the app
+live in [desktop.md](../desktop.md), "Consumer flow"; this folder stays the visual reference. The open decisions
+below were settled as follows:
+
+* **Clean in the app is the approval** for a plan the user builds and confirms in the GUI
+  ([ADR 0011](../../adr/0011-in-app-confirmation.md)): `clean_selected` approves with `method: gui_confirm` and
+  applies in one step. Plans made by an agent (CLI, MCP) still need the typed code. Trash plus Undo is the safety net.
+* **Flat decoration.** The progress ring and the treemap stay because they carry data; the Scan button has a flat
+  accent fill with no gradient or pulse, the ring has no glow, icons sit on no coloured tiles. The accent is the
+  system accent token (`--kx-map-blue` is the accent). Lucide icons, stroke 1.5 to 1.75. UI chrome motion stays at
+  150 to 220 ms; only the ring and the treemap draw in longer.
+* **`~` kept.** Sizes from a scan show `~` (`~883 MB`); trashed bytes are "moved to Trash" or "pending in Trash",
+  never "freed". Sizes are decimal, as Finder shows them, everywhere in the app.
+* **Sidebar:** Smart Scan, History, Settings. Plan, Approve, Runs, Doctor and the auto-approve policy moved under
+  Settings > Advanced, closed by default.
+
+The table "Conflicts with the current rules" below records the questions as they stood before implementation.
 
 ## See it
 
@@ -54,7 +69,7 @@ Sidebar: Smart Scan, History, Settings. Nothing else for this audience.
   move smoothly when a group opens. Everything stops under `prefers-reduced-motion`.
 * **Icons:** hand-drawn inline line SVGs in the prototype. In the app, use the Lucide equivalents (see below).
 
-## Conflicts with the current rules (decide before implementing)
+## Conflicts with the current rules (settled, see Status)
 
 | Current rule ([desktop.md](../desktop.md), README, threat model) | This design | Suggested resolution |
 | --- | --- | --- |
@@ -67,22 +82,24 @@ Sidebar: Smart Scan, History, Settings. Nothing else for this audience.
 | Motion 150 to 220 ms. | Up to 1.6 s for the ring and map. | Allow longer motion only for data drawing in (ring, treemap); keep UI chrome at 150 to 220 ms. |
 | Sidebar: Home, Scan, Plan, Approve, Runs, Doctor, Settings. | Smart Scan, History, Settings. | A "simple" mode for this audience, or move Plan, Approve and Doctor under an Advanced or Agents section. |
 
-## Where it lands in the code
+## Where it landed in the code
 
-* `apps/desktop/ui/src/components/shell/nav.ts`, `AppSidebar.vue`: the shorter sidebar.
-* `apps/desktop/ui/src/components/scan/*`: Results Map and List; a new treemap component next to `SegmentedBar`.
-* `apps/desktop/ui/src/components/CategorySummary.vue`: replaced by the treemap and the Details pane.
-* `apps/desktop/ui/src/style.css`: map the `tokens.css` colours onto existing `--kx-*` tokens rather than adding a
-  second palette.
-* New pages: Smart Scan (start), Scanning (progress), Cleaned (result with Undo).
+* `apps/desktop/ui/src/components/shell/nav.ts`, `AppSidebar.vue`: the shorter sidebar; Settings > Advanced.
+* `apps/desktop/ui/src/components/smartscan/`, `scanning/`, `results/`, `cleaned/`, `history/`: one view per screen,
+  routed from `router.ts`; shared flow state in `composables/useCleanFlow.ts`.
+* `apps/desktop/ui/src/components/scan/Treemap.vue`, `DetailsPane.vue`, `squarify.ts`: the Map, fed by
+  `components/results/mapNodes.ts`.
+* `apps/desktop/ui/src/style.css`: the `tokens.css` colours mapped onto the existing `--kx-*` tokens, plus the
+  `--kx-map-*` aliases for the treemap.
+* `apps/desktop/ui/src/format.ts`: `formatSize` and `formatEstimate`, the one size format of the app.
 
 ## Not designed yet
 
 * First run: asking for Full Disk Access.
-* Nothing found to clean.
-* History page (past cleans with Undo) and Settings.
-* The inline confirmation when a "Check first" item is ticked.
 * The agent and MCP view.
+
+Built without a prototype screen, following desktop.md: nothing found to clean (an empty state on Scanning), the
+History page, Settings with its Advanced section, and the confirmation when a "Check first" item is ticked.
 
 ## Files
 
