@@ -508,6 +508,21 @@
       }
     }
   },
+  "smartScan": {
+    "title": "Smart Scan",
+    "subtitle": "Find caches, build files, and old logs your computer can safely let go of. Everything goes to Trash first, so you can undo anytime.",
+    "illustrationLabel": "Illustration of a drive being swept clean",
+    "diskSpace": "~{free} free of {total}",
+    "diskSpaceWithMount": "{mount} · ~{free} free of {total}",
+    "highlights": {
+      "caches": "App and developer caches",
+      "builds": "Temporary build files",
+      "logs": "Old logs and crash reports"
+    },
+    "scanButton": "Scan",
+    "scanHint": "Nothing changes on your disk until you press Clean.",
+    "seeLastResults": "See last results"
+  },
   "cleaned": {
     "headline": "~{size} moved to Trash",
     "subtitle": "Empty the Trash to get the space back for good. Changed your mind? Undo puts every file back where it was.",
