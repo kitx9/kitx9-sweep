@@ -6,8 +6,12 @@ import type { Category } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
 import { formatDecimalBytes } from '../cleaned/format';
-import { groupItems } from '../scan/groups';
+import { groupItems, type ScanGroup } from '../scan/groups';
 import ResultRow from './ResultRow.vue';
+
+interface ResultGroup extends Omit<ScanGroup, 'items'> {
+  items: ConsumerItem[];
+}
 
 /** A line icon per tool category; the other categories get a folder. */
 const ICON: Partial<Record<Category, LucideIcon>> = {
@@ -22,9 +26,10 @@ const { state, setIncluded } = useCleanFlow();
 
 /**
  * Rows grouped by tool, largest group first. The flow hands out its items
- * read-only; grouping only reads them, so the type is widened for the helper.
+ * read-only; grouping only reads them, so the type is widened for the helper
+ * and narrowed back to ConsumerItem for the rows.
  */
-const groups = computed(() => groupItems(state.items as ConsumerItem[]));
+const groups = computed(() => groupItems(state.items as ConsumerItem[]) as ResultGroup[]);
 </script>
 
 <template>
