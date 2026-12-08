@@ -1,0 +1,95 @@
+/*
+ * Consumer UI redesign: colour and motion tokens used by the canvas in ./canvas.
+ * Reference only. When implementing, map these onto the existing --kx-* tokens in
+ * apps/desktop/ui/src/style.css instead of adding a second palette (see README.md).
+ */
+
+/* Light (also "auto" when the system is light) */
+.th-light,
+.th-auto {
+  --wall: radial-gradient(circle at 8% 12%, #9cc2ff, transparent 45%),
+    radial-gradient(circle at 15% 85%, #f4b6d6, transparent 45%), #d9ddea; /* desktop behind the translucent sidebar */
+  --bg: #f5f5f7;                    /* content column */
+  --side: rgba(236, 236, 242, 0.55); /* translucent sidebar */
+  --bar: rgba(245, 245, 247, 0.78);  /* sticky bottom bar */
+  --card: #ffffff;
+  --line: rgba(0, 0, 0, 0.08);
+  --fill: rgba(0, 0, 0, 0.05);
+  --sel: rgba(0, 0, 0, 0.08);
+  --label: #1d1d1f;
+  --label2: #5e5e63;
+  /* macOS system colours */
+  --blue: #007aff;
+  --green: #34c759;
+  --orange: #ff9500;
+  --pink: #ff2d55;
+  --purple: #af52de;
+  --teal: #30b0c7;
+  --gray: #8e8e93;
+}
+
+/* Dark (also "auto" when the system is dark) */
+.th-dark {
+  --wall: radial-gradient(circle at 8% 12%, #1c3a78, transparent 45%),
+    radial-gradient(circle at 15% 85%, #4a1f5c, transparent 45%), #101218;
+  --bg: #1e1e20;
+  --side: rgba(40, 40, 46, 0.55);
+  --bar: rgba(30, 30, 32, 0.78);
+  --card: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.08);
+  --fill: rgba(255, 255, 255, 0.06);
+  --sel: rgba(255, 255, 255, 0.1);
+  --label: #f5f5f7;
+  --label2: #a1a1a6;
+  --blue: #0a84ff;
+  --green: #30d158;
+  --orange: #ff9f0a;
+  --pink: #ff375f;
+  --purple: #bf5af2;
+  --teal: #40c8e0;
+  --gray: #8e8e93;
+}
+
+@media (prefers-color-scheme: dark) {
+  .th-auto {
+    --wall: radial-gradient(circle at 8% 12%, #1c3a78, transparent 45%),
+      radial-gradient(circle at 15% 85%, #4a1f5c, transparent 45%), #101218;
+    --bg: #1e1e20;
+    --side: rgba(40, 40, 46, 0.55);
+    --bar: rgba(30, 30, 32, 0.78);
+    --card: rgba(255, 255, 255, 0.05);
+    --line: rgba(255, 255, 255, 0.08);
+    --fill: rgba(255, 255, 255, 0.06);
+    --sel: rgba(255, 255, 255, 0.1);
+    --label: #f5f5f7;
+    --label2: #a1a1a6;
+    --blue: #0a84ff;
+    --green: #30d158;
+    --orange: #ff9f0a;
+    --pink: #ff375f;
+    --purple: #bf5af2;
+    --teal: #40c8e0;
+  }
+}
+
+/* Treemap and chart series, in order: Xcode builds, Node.js, Rust, Python, Logs, Xcode archives */
+/* var(--blue), var(--orange), var(--pink), var(--teal), var(--gray), var(--purple) */
+/* Text on orange and teal blocks: #1d1d1f; on the others: #ffffff */
+
+/* Motion */
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes pulse { /* Scan button */
+  0%   { box-shadow: 0 0 0 0 rgba(10, 132, 255, 0.45), 0 10px 30px rgba(10, 132, 255, 0.35); }
+  100% { box-shadow: 0 0 0 28px rgba(10, 132, 255, 0), 0 10px 30px rgba(10, 132, 255, 0.35); }
+}
+@keyframes draw { from { stroke-dasharray: 0 999; } } /* progress ring draws in */
+@keyframes breathe { 50% { opacity: 0.25; } }          /* glow at the ring head */
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.rise { animation: rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ring { animation: draw 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Treemap cells move with left/top/width/height transitions, 0.45s, same curve. */
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
