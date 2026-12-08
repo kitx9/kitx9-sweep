@@ -1,7 +1,6 @@
-// Render the README desktop screenshots: the real UI in headless Chromium with
-// the Tauri IPC replaced by recorded engine output.
-// Usage: node scripts/desktop-shots.mjs --dist <dir> --data <dir> --out <dir>
-// <data> holds the JSON the CLI printed (see scripts/screenshots-desktop.sh).
+// Render the README desktop screenshots: the real Vue UI in headless Chromium
+// with the Tauri IPC answered from realistic fixed demo data.
+// Usage: node scripts/desktop-shots.mjs --dist <dir> --out <dir>
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
@@ -13,32 +12,269 @@ const args = Object.fromEntries(
     return acc;
   }, []),
 );
-const { dist, data: dataDir, out } = args;
-if (!dist || !dataDir || !out) {
-  console.error('usage: desktop-shots.mjs --dist <dir> --data <dir> --out <dir>');
+const { dist, out } = args;
+if (!dist || !out) {
+  console.error('usage: desktop-shots.mjs --dist <dir> --out <dir>');
   process.exit(2);
 }
 
-const read = (name) => JSON.parse(readFileSync(join(dataDir, `${name}.json`), 'utf8'));
-const data = {
-  scan: read('scan'),
-  plan: read('plan'),
-  pending: read('pending'),
-  runs: read('runs'),
-  run: read('run'),
-  undo: read('undo'),
-  doctor: read('doctor'),
-};
+const GB = 1_000_000_000;
+const MB = 1_000_000;
+const NOW = Date.UTC(2026, 11, 8, 12, 0, 0);
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
 
-// The doctor comes from the machine that renders the images (disk size,
-// snapshots, permissions, paths). It is replaced by fixed demo values, so the
-// images are the same on every machine and show no real data.
-function demoDoctor(recorded) {
-  const total = '494.0 GiB';
-  const free = '61.0 GiB';
-  const usedPercent = Math.round(((494 - 61) / 494) * 100);
+function makeItem({
+  id,
+  rule,
+  category,
+  risk,
+  path,
+  bytes,
+  title,
+  consequence,
+  reason,
+  cost,
+  needsTerminal = false,
+  plannable = true,
+  selected = true,
+}) {
   return {
-    ...recorded,
+    schema: 'kitx9-sweep/item@5',
+    id,
+    rule,
+    category,
+    risk,
+    path,
+    bytes_logical: bytes,
+    bytes_reclaimable: bytes,
+    estimate: true,
+    plannable,
+    selected,
+    held_by: [],
+    contains_protected: false,
+    needs_terminal: needsTerminal,
+    title,
+    consequence,
+    reason,
+    cost,
+  };
+}
+
+const scanItems = [
+  makeItem({
+    id: 'xcode-derived-data',
+    rule: 'xcode.derived_data',
+    category: 'xcode',
+    risk: 'regenerable',
+    path: '~/Library/Developer/Xcode/DerivedData',
+    bytes: 4.62 * GB,
+    title: 'Xcode build files',
+    consequence: 'Rebuilds automatically the next time you build.',
+    reason: 'Temporary compiler output and indexes created by Xcode.',
+    cost: 'The next Xcode build takes longer while indexes rebuild.',
+  }),
+  makeItem({
+    id: 'xcode-archives',
+    rule: 'xcode.archives',
+    category: 'xcode',
+    risk: 'user_data',
+    path: '~/Library/Developer/Xcode/Archives',
+    bytes: 1.85 * GB,
+    title: 'Xcode archives',
+    consequence: 'Saved app builds for release. Check before removing.',
+    reason: 'Archived app bundles and debug symbols from past releases.',
+    cost: 'Old release archives and dSYMs are lost if not backed up.',
+    selected: false,
+  }),
+  makeItem({
+    id: 'xcode-device-support',
+    rule: 'xcode.device_support',
+    category: 'xcode',
+    risk: 'redownload',
+    path: '~/Library/Developer/Xcode/iOS DeviceSupport',
+    bytes: 1.14 * GB,
+    title: 'Xcode device support',
+    consequence: 'Downloaded again when you connect a device.',
+    reason: 'Debug symbols copied from iOS devices.',
+    cost: 'Xcode copies symbols again when you plug in a device.',
+  }),
+  makeItem({
+    id: 'node-npm-cache',
+    rule: 'node.npm_cache',
+    category: 'node',
+    risk: 'redownload',
+    path: '~/.npm/_cacache',
+    bytes: 2.38 * GB,
+    title: 'npm package cache',
+    consequence: 'Packages are fetched again on the next install.',
+    reason: 'Downloaded npm tarballs kept for offline reuse.',
+    cost: 'Future npm installs download packages from the registry again.',
+  }),
+  makeItem({
+    id: 'node-pnpm-store',
+    rule: 'node.pnpm_store',
+    category: 'node',
+    risk: 'redownload',
+    path: '~/Library/pnpm/store',
+    bytes: 1.12 * GB,
+    title: 'pnpm package store',
+    consequence: 'Cleaned by pnpm in Terminal; cannot be undone.',
+    reason: 'Content-addressable store managed by pnpm.',
+    cost: 'Requires running pnpm store prune in Terminal.',
+    needsTerminal: true,
+    selected: false,
+  }),
+  makeItem({
+    id: 'rust-cargo-cache',
+    rule: 'rust.cargo_registry_cache',
+    category: 'rust',
+    risk: 'redownload',
+    path: '~/.cargo/registry/cache',
+    bytes: 1.64 * GB,
+    title: 'Cargo crate cache',
+    consequence: 'Crates are downloaded again on the next build.',
+    reason: 'Compressed crate archives downloaded by Cargo.',
+    cost: 'Cargo downloads crates again on the next build.',
+  }),
+  makeItem({
+    id: 'rust-cargo-src',
+    rule: 'rust.cargo_registry_src',
+    category: 'rust',
+    risk: 'regenerable',
+    path: '~/.cargo/registry/src',
+    bytes: 890 * MB,
+    title: 'Cargo extracted sources',
+    consequence: 'Unpacked again automatically when Cargo builds.',
+    reason: 'Unpacked Rust crate sources.',
+    cost: 'Cargo unpacks sources again on the next build.',
+  }),
+  makeItem({
+    id: 'python-pip-cache',
+    rule: 'python.pip_cache',
+    category: 'python',
+    risk: 'redownload',
+    path: '~/Library/Caches/pip',
+    bytes: 940 * MB,
+    title: 'pip download cache',
+    consequence: 'Wheels are downloaded again on the next pip install.',
+    reason: 'Cached Python wheels and HTTP responses.',
+    cost: 'Future pip installs download wheels again.',
+  }),
+  makeItem({
+    id: 'python-uv-cache',
+    rule: 'python.uv_cache',
+    category: 'python',
+    risk: 'redownload',
+    path: '~/.cache/uv',
+    bytes: 620 * MB,
+    title: 'uv package cache',
+    consequence: 'Packages are fetched again when needed.',
+    reason: 'Cached Python packages and build wheels for uv.',
+    cost: 'Future uv installs fetch packages again.',
+  }),
+  makeItem({
+    id: 'logs-crash-reports',
+    rule: 'logs.macos_diagnostic_reports',
+    category: 'logs',
+    risk: 'regenerable',
+    path: '~/Library/Logs/DiagnosticReports',
+    bytes: 340 * MB,
+    title: 'Old crash reports',
+    consequence: 'Crash reports older than 14 days.',
+    reason: 'Diagnostic logs saved by macOS after app crashes.',
+    cost: 'Older crash logs will no longer be available for debugging.',
+  }),
+];
+
+const totalScanBytes = scanItems.reduce((sum, item) => sum + item.bytes_reclaimable, 0);
+
+const demoData = {
+  now: NOW,
+  disk: {
+    mount: '/',
+    total_bytes: 500 * GB,
+    free_bytes: 64.2 * GB,
+  },
+  scan: {
+    schema: 'kitx9-sweep/scan@5',
+    items: scanItems,
+    totals: {
+      items: scanItems.length,
+      bytes_logical: totalScanBytes,
+      bytes_reclaimable: totalScanBytes,
+      estimate: true,
+    },
+    groups: [
+      { category: 'xcode', title: 'Xcode', consequence: 'Build files and device support rebuild or redownload.' },
+      { category: 'node', title: 'Node.js', consequence: 'Package caches redownload on the next install.' },
+      { category: 'rust', title: 'Rust', consequence: 'Cargo caches redownload or unpack on the next build.' },
+      { category: 'python', title: 'Python', consequence: 'Cached wheels redownload on the next install.' },
+      { category: 'logs', title: 'Logs', consequence: 'Old diagnostic logs and crash reports.' },
+    ],
+  },
+  scanProgress: [
+    { done: 2, total: 12, current_label: 'Xcode build files', found_bytes: 4.62 * GB },
+    { done: 4, total: 12, current_label: 'Xcode archives', found_bytes: 6.47 * GB },
+    { done: 6, total: 12, current_label: 'npm package cache', found_bytes: 8.85 * GB },
+    { done: 8, total: 12, current_label: 'Cargo crate cache', found_bytes: 10.49 * GB },
+    { done: 8, total: 12, current_label: 'pip download cache', found_bytes: 10.49 * GB },
+  ],
+  cleanResult: {
+    run_id: 'run-1796731200000-a1b2',
+    moved_bytes: 12.57 * GB,
+    item_count: 8,
+    skipped: [],
+    free_before: 64.2 * GB,
+    free_after: 64.2 * GB,
+  },
+  runs: {
+    schema: 'kitx9-sweep/runs@3',
+    runs: [
+      {
+        id: 'run-1796724000000-a1b2',
+        plan_hash: '8f3c2a1b4e5d6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8',
+        started_at: NOW - 2 * HOUR_MS,
+        finished_at: NOW - 2 * HOUR_MS + 4200,
+        status: 'completed',
+        items: 8,
+        pending_trash: 12.57 * GB,
+        freed: 0,
+        approved_by: 'gui',
+        approval_method: 'gui_confirm',
+        undone: false,
+      },
+      {
+        id: 'run-1796637600000-c3d4',
+        plan_hash: '4b1e9c2d3a5f60718293a4b5c6d7e8f901a2b3c4d5e6f708192a3b4c5d6e7f80',
+        started_at: NOW - 26 * HOUR_MS,
+        finished_at: NOW - 26 * HOUR_MS + 1800,
+        status: 'completed',
+        items: 4,
+        pending_trash: 1.84 * GB,
+        freed: 0,
+        approved_by: 'policy',
+        approval_method: null,
+        undone: false,
+      },
+      {
+        id: 'run-1796299200000-e5f6',
+        plan_hash: '9d4e7f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6',
+        started_at: NOW - 5 * DAY_MS,
+        finished_at: NOW - 5 * DAY_MS + 2500,
+        status: 'completed',
+        items: 6,
+        pending_trash: 0,
+        freed: 3.42 * GB,
+        approved_by: 'tty',
+        approval_method: null,
+        undone: false,
+      },
+    ],
+  },
+  doctor: {
+    schema: 'kitx9-sweep/doctor@2',
+    schema_version: 2,
     os: 'macos',
     lang: 'en',
     lang_source: 'default',
@@ -53,17 +289,20 @@ function demoDoctor(recorded) {
       {
         code: 'home_volume_space',
         status: 'ok',
-        message: `Home volume has ${free} free of ${total} (${usedPercent}% used).`,
+        message: 'Home volume has 64.2 GB free of 500 GB (87% used).',
       },
     ],
     state_dir: '~/Library/Application Support/kitx9-sweep',
     config_dir: '~/Library/Application Support/kitx9-sweep',
-  };
-}
+  },
+};
 
-data.doctor = demoDoctor(data.doctor);
-
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const types = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+};
 const server = createServer((req, res) => {
   const rel = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try {
@@ -77,48 +316,66 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
-// Runs in the page before the app starts: the commands the desktop backend
-// registers, answered from the recorded output.
-function installMock(d) {
-  // Only the approve scene starts from an approved plan.
-  const state = { approved: location.hash.startsWith('#/advanced/approve') };
-  const plan = (status) => ({ ...d.plan, status });
+// Runs in the page before the app starts: answers every Tauri command from the
+// demo data, and fixes Date.now() so relative dates in History are stable.
+function installMock({ d, holdScan }) {
+  Date.now = () => d.now;
+
   const handlers = {
     get_language: () => 'en',
     get_home_dir: () => null,
+    disk_space: () => d.disk,
     scan: () => d.scan,
-    explain: () => Promise.reject({ code: 'not_found', message: 'not recorded' }),
-    create_plan: () => d.plan,
-    list_plans: () => [plan('pending')],
-    get_plan: () => plan(state.approved ? 'approved' : 'pending'),
-    approval_status: () => ({ attempts_left: 3, locked: false }),
-    approve: () => ({ by: 'gui', at: Date.now() }),
-    apply: () => {
-      state.approved = false;
-      return d.pending;
+    scan_stream: (a) => {
+      if (holdScan) {
+        return new Promise(() => {
+          setTimeout(() => {
+            for (const update of d.scanProgress) {
+              a?.onProgress?.onmessage?.(update);
+            }
+          }, 20);
+        });
+      }
+      return d.scan;
     },
+    clean_selected: () => d.cleanResult,
     runs: () => d.runs,
     doctor: () => d.doctor,
-    // Auto-approve starts off; the Settings scene turns it on and stops at the code.
+    approval_status: () => ({ attempts_left: 3, locked: false }),
     get_policy: () => ({
       state: 'off',
       message: 'Auto-approve is off: every plan waits for a human to type its code.',
     }),
     propose_policy: (a) => ({
-      policy: { ...a.settings, schema: 'kitx9-sweep/policy@1', created_at: Date.now(), approved_by: 'gui' },
+      policy: { ...a.settings, schema: 'kitx9-sweep/policy@1', created_at: d.now, approved_by: 'gui' },
       current: null,
       widens: true,
       code: '7C2F',
     }),
     policy_gaps: () => [],
-    run_detail: () => d.run,
-    undo: () => d.undo,
-    purge: () => ({ schema: 'kitx9-sweep/purge@1', purged: [], freed: 0, skipped: [] }),
+    undo: () => ({
+      schema: 'kitx9-sweep/undo@1',
+      run_id: d.cleanResult.run_id,
+      restored_count: 8,
+      gone_count: 0,
+      not_undoable_count: 0,
+      skipped_count: 0,
+      failed_count: 0,
+      entries: [],
+    }),
+    purge: () => ({
+      schema: 'kitx9-sweep/purge@1',
+      purged_items: 0,
+      freed_bytes: 0,
+      skipped_young: 0,
+      skipped_identity: 0,
+    }),
     // The macOS layout (traffic-light inset, sheets from the toolbar). A
     // headless page cannot show the sidebar material, so the window is
     // reported opaque and the sidebar gets its solid fallback colour.
     window_look: () => ({ os: 'macos', translucent: false }),
   };
+
   let callbacks = 0;
   window.__TAURI_INTERNALS__ = {
     transformCallback: () => ++callbacks,
@@ -132,79 +389,104 @@ function installMock(d) {
   };
 }
 
-const browser = await chromium.launch();
-const planUrl = `${base}#/advanced/plan?hash=${data.plan.plan_hash}`;
-const approveUrl = `${base}#/advanced/approve?hash=${data.plan.plan_hash}`;
+async function runScanToResults(page) {
+  await page.waitForSelector('[data-action="scan"]', { timeout: 15000 });
+  await page.click('[data-action="scan"]');
+  await page.waitForSelector('[data-page="results"] [data-part="results-map"]', { timeout: 15000 });
+}
 
 const scenes = [
   {
-    name: 'scan',
-    url: `${base}#/advanced/scan`,
-    wait: 'section[data-group] li',
+    name: 'smart-scan',
+    url: `${base}#/`,
+    wait: '[data-part="disk-space"]',
   },
-  { name: 'plan', url: planUrl, wait: 'text=' + data.plan.confirmation_code },
   {
-    name: 'approve',
-    url: approveUrl,
-    wait: '[data-testid="approved"]',
+    name: 'scanning',
+    url: `${base}#/scanning`,
+    holdScan: true,
+    wait: '[data-part="places"] li[data-state="active"]',
+  },
+  {
+    name: 'results-map',
+    url: `${base}#/`,
+    wait: '[data-part="disk-space"]',
     act: async (page) => {
-      await page.getByRole('button').filter({ hasText: /apply/i }).first().click();
-      await page.waitForSelector('[data-testid="waiting"]');
-      // One character per box; the page moves focus on by itself.
-      for (const [i, ch] of [...data.plan.confirmation_code].entries()) {
-        await page.fill(`[data-testid="code-input-${i}"]`, ch);
-      }
+      await runScanToResults(page);
     },
   },
   {
-    name: 'runs',
-    url: `${base}#/advanced/runs`,
-    wait: 'table tbody tr',
+    name: 'results-list',
+    url: `${base}#/`,
+    wait: '[data-part="disk-space"]',
     act: async (page) => {
-      await page.locator('table tbody tr').first().click();
-      await page.waitForSelector('text=' + data.run.id);
-      // The runs table must fit its box without scrolling, with the drawer open.
-      const clipped = await page.evaluate(() => {
-        const box = document.querySelector('table').parentElement;
-        return box.scrollWidth - box.clientWidth;
-      });
-      if (clipped > 0) throw new Error(`the runs table is ${clipped}px wider than its box`);
+      await runScanToResults(page);
+      await page.getByRole('radio', { name: 'List' }).click();
+      await page.waitForSelector('[data-part="results-list"] [data-locked="true"]');
     },
   },
-  { name: 'doctor', url: `${base}#/advanced/doctor`, wait: '[data-testid="doctor-check"]' },
   {
-    name: 'settings',
+    name: 'clean-confirm',
+    url: `${base}#/`,
+    wait: '[data-part="disk-space"]',
+    act: async (page) => {
+      await runScanToResults(page);
+      // Switch to List and tick the "Check first" item (Xcode archives) so the
+      // confirmation sheet shows the Check first warning.
+      await page.getByRole('radio', { name: 'List' }).click();
+      await page.waitForSelector('[data-item-id="xcode-archives"]');
+      await page.locator('[data-item-id="xcode-archives"] input[type="checkbox"]').check();
+      await page.click('[data-action="clean"]');
+      await page.waitForSelector('[data-testid="check-first"]');
+    },
+  },
+  {
+    name: 'cleaned',
+    url: `${base}#/`,
+    wait: '[data-part="disk-space"]',
+    act: async (page) => {
+      await runScanToResults(page);
+      await page.click('[data-action="clean"]');
+      await page.waitForSelector('dialog, [role="dialog"]');
+      await page.locator('[role="dialog"] button').filter({ hasText: /^Clean/ }).click();
+      await page.waitForSelector('[data-view="cleaned"] [data-part="space-card"]');
+    },
+  },
+  {
+    name: 'history',
+    url: `${base}#/history`,
+    wait: '[data-part="history-row"]',
+  },
+  {
+    name: 'settings-advanced',
     url: `${base}#/settings`,
     wait: '[data-testid="advanced-toggle"]',
     act: async (page) => {
-      // Auto-approve sits in Advanced, which is closed by default.
       await page.click('[data-testid="advanced-toggle"]');
       await page.waitForSelector('[data-testid="policy-switch"]');
-      await page.click('[data-testid="policy-switch"]');
-      await page.waitForSelector('[data-testid="policy-code-panel"]');
-      for (const [i, ch] of [...'7C2'].entries()) {
-        await page.fill(`[data-testid="code-input-${i}"]`, ch);
-      }
     },
   },
 ];
 
+const browser = await chromium.launch();
+
 try {
   for (const scheme of ['light', 'dark']) {
     const context = await browser.newContext({
-      viewport: { width: 1600, height: 1000 },
-      deviceScaleFactor: 1.125, // 1600 px * 1.125 = 1800 px wide
+      viewport: { width: 1280, height: 860 },
+      deviceScaleFactor: 1.5, // 1280 x 860 -> 1920 x 1290 crisp PNGs
       colorScheme: scheme,
+      reducedMotion: 'reduce',
       locale: 'en-US',
       timezoneId: 'UTC',
     });
     for (const scene of scenes) {
       const page = await context.newPage();
-      await page.addInitScript(installMock, data);
+      await page.addInitScript(installMock, { d: demoData, holdScan: Boolean(scene.holdScan) });
       await page.goto(scene.url);
       await page.waitForSelector(scene.wait, { timeout: 15000 });
       if (scene.act) await scene.act(page);
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(250);
       const file = join(out, `desktop-${scene.name}${scheme === 'dark' ? '-dark' : ''}.png`);
       await page.screenshot({ path: file });
       console.log(`wrote ${file}`);
