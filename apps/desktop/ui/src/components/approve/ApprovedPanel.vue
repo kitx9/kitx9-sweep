@@ -47,7 +47,7 @@ const emit = defineEmits<{ apply: [] }>();
           <dd class="font-mono text-text">{{ report.run_id }}</dd>
         </div>
       </dl>
-      <router-link to="/runs" class="mt-3 inline-block text-body text-accent underline">
+      <router-link to="/advanced/runs" class="mt-3 inline-block text-body text-accent underline">
         {{ t('approve.viewRuns') }}
       </router-link>
     </div>

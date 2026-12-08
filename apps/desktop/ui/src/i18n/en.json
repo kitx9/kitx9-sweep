@@ -2,23 +2,16 @@
   "app": {
     "title": "kitx9-sweep",
     "nav": {
+      "smartScan": "Smart Scan",
+      "history": "History",
+      "settings": "Settings",
       "scan": "Scan",
       "plan": "Plan",
       "approve": "Approve",
       "runs": "Runs",
-      "home": "Home",
-      "doctor": "Doctor",
-      "settings": "Settings"
+      "doctor": "Doctor"
     },
-    "navLabel": "Main navigation",
-    "navGroups": {
-      "overview": "Overview",
-      "clean": "Clean",
-      "history": "History",
-      "system": "System"
-    },
-    "approveBadge_one": "{count} plan waiting for approval",
-    "approveBadge_other": "{count} plans waiting for approval"
+    "navLabel": "Main navigation"
   },
   "theme": {
     "label": "Theme",
@@ -40,75 +33,13 @@
     "missing": "Disk access missing",
     "unknown": "Disk access not checked"
   },
-  "home": {
-    "title": "Home",
-    "subtitle": "What is on this disk, and what is waiting on you.",
-    "scanButton": "Scan",
-    "loading": "Loading overview...",
-    "errorTitle": "Could not load the overview",
-    "retry": "Try again",
-    "disk": {
-      "title": "Disk",
-      "foundOf": "found to clean, of {free} free on this disk",
-      "found": "found to clean",
-      "noScan": "No scan yet, so there is nothing to estimate.",
-      "noScanAction": "Run a scan",
-      "noVolume": "The operating system did not report the size of this disk.",
-      "other": "Other data",
-      "reclaimable": "Reclaimable (estimate)",
-      "pending": "Pending in trash",
-      "free": "Free"
-    },
-    "tiles": {
-      "waiting": "Waiting for your approval",
-      "waitingHint": "Plans you have not approved yet. Nothing runs until you do.",
-      "waitingNone": "No plans are waiting.",
-      "waitingAction": "Go to Approve",
-      "trash": "In the trash",
-      "trashHint": "Pending in trash. Purging the trash frees this space.",
-      "trashAction": "Open Runs",
-      "lastScan": "Last scan",
-      "never": "Never",
-      "neverHint": "No scan has been stored yet.",
-      "lastScanHint_one": "{time} · {items} item",
-      "lastScanHint_other": "{time} · {items} items"
-    },
-    "relative": {
-      "justNow": "just now",
-      "minutesAgo": "{n} min ago",
-      "hoursAgo": "{n} h ago",
-      "daysAgo": "{n} d ago"
-    },
-    "health": {
-      "title": "Health",
-      "open": "Open Doctor",
-      "unavailable": "The health checks could not be run.",
-      "check": {
-        "full_disk_access": "Disk access",
-        "local_snapshots": "Local snapshots",
-        "state_dir_writable": "State folder",
-        "home_volume_space": "Free space"
-      }
-    },
-    "runs": {
-      "title": "Recent runs",
-      "open": "All runs",
-      "emptyTitle": "No runs yet",
-      "emptyBody": "Applied plans will show up here.",
-      "items_one": "{n} item",
-      "items_other": "{n} items",
-      "pending": "{size} pending in trash"
-    },
-    "autoApprove": {
-      "label": "Auto-approve",
-      "on": "On",
-      "off": "Off",
-      "expired": "Expired",
-      "invalid": "Unreadable",
-      "hintOn": "Safe plans run without a code.",
-      "hintOff": "Every plan waits for your code.",
-      "action": "Settings"
-    }
+  "scanning": {
+    "title": "Scanning",
+    "comingSoon": "The scan progress screen is coming soon."
+  },
+  "results": {
+    "title": "Results",
+    "comingSoon": "The results screen is coming soon."
   },
   "doctor": {
     "title": "Doctor",
@@ -453,6 +384,10 @@
     "loading": "Loading settings…",
     "errorTitle": "Could not load the settings",
     "retry": "Retry",
+    "advanced": {
+      "title": "Advanced",
+      "hint": "For developers and AI agents."
+    },
     "autoApprove": {
       "title": "Auto-approve",
       "subtitle": "Let safe cleanups run without typing a code each time.",
@@ -573,7 +508,8 @@
       "resultSkippedYoung_other": "Kept {count} recent items still within the 72-hour safety window.",
       "resultSkippedIdentity_one": "Left {count} item in Trash because it could not be verified.",
       "resultSkippedIdentity_other": "Left {count} items in Trash because they could not be verified."
-    }
+    },
+    "comingSoon": "The history of past cleanups is coming soon."
   },
   "smartScan": {
     "title": "Smart Scan",
@@ -588,7 +524,8 @@
     },
     "scanButton": "Scan",
     "scanHint": "Nothing changes on your disk until you press Clean.",
-    "seeLastResults": "See last results"
+    "seeLastResults": "See last results",
+    "comingSoon": "Smart Scan is coming soon."
   },
   "cleaned": {
     "headline": "~{size} moved to Trash",
@@ -645,6 +582,8 @@
       "skippedYoung_other": "{count} recent items stayed in Trash during the 72-hour safety window.",
       "skippedIdentity_one": "{count} item stayed in Trash because it could not be verified.",
       "skippedIdentity_other": "{count} items stayed in Trash because they could not be verified."
-    }
+    },
+    "title": "Cleaned",
+    "comingSoon": "The summary after a cleanup is coming soon."
   }
 }
