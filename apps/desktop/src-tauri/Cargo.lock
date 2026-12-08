@@ -1864,7 +1864,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-core"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "blake3",
  "schemars 1.2.3",
@@ -1876,7 +1876,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-desktop"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "kitx9-sweep-core",
  "kitx9-sweep-engine",
@@ -1894,7 +1894,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-engine"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "kitx9-sweep-core",
  "kitx9-sweep-rules",
@@ -1903,7 +1903,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-platform"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "kitx9-sweep-core",
  "kitx9-sweep-engine",
@@ -1920,7 +1920,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-rules"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "kitx9-sweep-core",
  "serde",

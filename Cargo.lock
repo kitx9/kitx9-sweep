@@ -716,7 +716,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-cli"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "clap",
  "crossterm",
@@ -733,7 +733,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-core"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "blake3",
  "schemars",
@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-engine"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "kitx9-sweep-core",
  "kitx9-sweep-engine",
@@ -755,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-mcp"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "kitx9-sweep-core",
  "kitx9-sweep-engine",
@@ -764,7 +764,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-platform"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "kitx9-sweep-core",
  "kitx9-sweep-engine",
@@ -781,7 +781,7 @@ dependencies = [
 
 [[package]]
 name = "kitx9-sweep-rules"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "kitx9-sweep-core",
  "serde",
@@ -2344,7 +2344,7 @@ checksum = "f17a85883d4e6d00e8a97c586de764dabcc06133f7f1d55dce5cdc070ad7fe59"
 
 [[package]]
 name = "xtask"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "clap",
  "kitx9-sweep-cli",
