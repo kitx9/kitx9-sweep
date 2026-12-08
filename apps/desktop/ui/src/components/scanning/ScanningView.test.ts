@@ -1,0 +1,272 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import type { ItemView, ScanView } from '../../api/types.gen';
+import { useCleanFlow } from '../../composables/useCleanFlow';
+import { currentLang } from '../../i18n';
+import ScanningView from './ScanningView.vue';
+
+/** Stands in for the Tauri channel that `scanStream` reports progress on. */
+const { invoke, Channel } = vi.hoisted(() => {
+  class Channel {
+    onmessage: ((progress: unknown) => void) | null = null;
+  }
+  return { invoke: vi.fn(), Channel };
+});
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke, Channel }));
+
+const item: ItemView = {
+  schema: 'kitx9-sweep/item@3',
+  id: 'xcode-1',
+  path: '/Users/u/Library/Developer/Xcode/DerivedData',
+  category: 'xcode',
+  risk: 'regenerable',
+  bytes_logical: 626_000_000,
+  bytes_reclaimable: 626_000_000,
+  estimate: true,
+  reason: 'Xcode build files',
+  cost: 'Rebuilds the next time you build',
+  rule: 'xcode.derived-data',
+  held_by: [],
+  selected: false,
+  plannable: true,
+};
+
+const scanView: ScanView = {
+  schema: 'kitx9-sweep/scan@3',
+  totals: {
+    items: 1,
+    bytes_logical: item.bytes_logical,
+    bytes_reclaimable: item.bytes_reclaimable,
+    estimate: true,
+  },
+  items: [item],
+};
+
+const emptyScan: ScanView = {
+  schema: 'kitx9-sweep/scan@3',
+  totals: { items: 0, bytes_logical: 0, bytes_reclaimable: 0, estimate: false },
+  items: [],
+};
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+let wrapper: VueWrapper | undefined;
+
+/** Mounts the view on `/scanning` and hands back the channel of the scan it started. */
+async function mountScanning() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['/', '/scanning', '/results'].map((path) => ({ path, component: ScanningView })),
+  });
+  await router.push('/scanning');
+  await router.isReady();
+  const push = vi.spyOn(router, 'push');
+  wrapper = mount(ScanningView, { global: { plugins: [router] } });
+  const args = vi.mocked(invoke).mock.calls.at(-1)?.[1] as { onProgress: InstanceType<typeof Channel> };
+  return { wrapper, push, channel: args.onProgress };
+}
+
+function report(
+  channel: InstanceType<typeof Channel>,
+  done: number,
+  total: number,
+  currentLabel: string,
+  foundBytes: number,
+): void {
+  channel.onmessage?.({ done, total, current_label: currentLabel, found_bytes: foundBytes });
+}
+
+function places(view: VueWrapper) {
+  return view.findAll('[data-part="places"] li').map((row) => ({
+    state: row.attributes('data-state'),
+    label: row.get('[data-part="place-label"]').text(),
+    size: row.get('[data-part="place-size"]').text(),
+  }));
+}
+
+const text = (view: VueWrapper, part: string) => view.get(`[data-part="${part}"]`).text();
+
+beforeEach(() => {
+  vi.mocked(invoke).mockImplementation(() => deferred<ScanView>().promise);
+});
+
+afterEach(() => {
+  wrapper?.unmount();
+  wrapper = undefined;
+  useCleanFlow().reset();
+  currentLang.value = 'en';
+  vi.mocked(invoke).mockReset();
+});
+
+describe('ScanningView', () => {
+  it('starts one scan on mount and moves the ring, the percent and the found size', async () => {
+    const { wrapper: view, channel } = await mountScanning();
+    const flow = useCleanFlow();
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke.mock.calls[0][0]).toBe('scan_stream');
+    expect(flow.state.phase).toBe('scanning');
+    expect(view.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('0');
+    expect(text(view, 'percent')).toBe('0');
+    expect(text(view, 'status')).toBe('Scanning…');
+
+    report(channel, 3, 12, 'Xcode', 626_000_000);
+    await flushPromises();
+
+    expect(text(view, 'percent')).toBe('25');
+    expect(text(view, 'found')).toBe('~626 MB');
+    expect(view.get('[role="progressbar"]').attributes()).toMatchObject({
+      'aria-valuenow': '25',
+      'aria-valuetext': '25 percent done, ~626 MB found so far',
+    });
+    expect(text(view, 'status')).toBe('Scanning Xcode…');
+    expect(flow.state.progress).toMatchObject({ done: 3, total: 12, found_bytes: 626_000_000 });
+
+    report(channel, 11, 12, 'Xcode', 1_043_000_000);
+    await flushPromises();
+
+    // Never 100 % before the last location.
+    expect(text(view, 'percent')).toBe('91');
+    expect(text(view, 'found')).toBe('~1.04 GB');
+  });
+
+  it('lists the places in turn and ticks each one once a later place is reported', async () => {
+    const { wrapper: view, channel } = await mountScanning();
+    expect(places(view)).toEqual([]);
+
+    report(channel, 1, 6, 'Xcode', 626_000_000);
+    report(channel, 2, 6, 'Xcode', 640_000_000);
+    report(channel, 3, 6, 'Node.js', 825_000_000);
+    report(channel, 4, 6, 'Logs', 825_000_000);
+    report(channel, 5, 6, 'Rust', 825_000_000);
+    await flushPromises();
+
+    expect(places(view)).toEqual([
+      { state: 'done', label: 'Xcode', size: '~640 MB' },
+      { state: 'done', label: 'Node.js', size: '~185 MB' },
+      { state: 'done', label: 'Logs', size: 'Nothing here' },
+      { state: 'active', label: 'Rust', size: 'Scanning…' },
+    ]);
+    expect(text(view, 'status')).toBe('Scanning Rust…');
+
+    // Several workers scan at once, so an earlier place can be reported again.
+    report(channel, 6, 6, 'Xcode', 900_000_000);
+    await flushPromises();
+
+    expect(places(view)[0]).toEqual({ state: 'done', label: 'Xcode', size: '~715 MB' });
+    expect(places(view).at(-1)).toEqual({ state: 'active', label: 'Rust', size: 'Scanning…' });
+    expect(text(view, 'status')).toBe('Scanning Rust…');
+  });
+
+  it('stores the items and opens the results when the scan finds something', async () => {
+    const scan = deferred<ScanView>();
+    vi.mocked(invoke).mockReturnValueOnce(scan.promise);
+    const { push } = await mountScanning();
+    const flow = useCleanFlow();
+
+    scan.resolve(scanView);
+    await flushPromises();
+
+    expect(flow.state.items).toEqual(scanView.items);
+    expect(flow.state.included.has('xcode-1')).toBe(true);
+    expect(flow.state.phase).toBe('results');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/results');
+  });
+
+  it('stays on a calm empty state with a way back when nothing is found', async () => {
+    const scan = deferred<ScanView>();
+    vi.mocked(invoke).mockReturnValueOnce(scan.promise);
+    const { wrapper: view, channel, push } = await mountScanning();
+    const flow = useCleanFlow();
+
+    report(channel, 4, 4, 'Logs', 0);
+    scan.resolve(emptyScan);
+    await flushPromises();
+
+    expect(push).not.toHaveBeenCalled();
+    expect(flow.state.phase).toBe('idle');
+    expect(view.get('[data-part="empty"]').text()).toContain('Nothing to clean');
+
+    await view.get('[data-action="back"]').trigger('click');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/');
+  });
+
+  it('shows the error and retries the scan when asked', async () => {
+    const first = deferred<ScanView>();
+    const second = deferred<ScanView>();
+    vi.mocked(invoke).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const { wrapper: view, push } = await mountScanning();
+    const flow = useCleanFlow();
+
+    first.reject(new Error('Permission denied'));
+    await flushPromises();
+
+    expect(flow.state.phase).toBe('error');
+    expect(flow.state.error).toBe('Permission denied');
+    const alert = view.get('[role="alert"]');
+    expect(alert.text()).toContain('Scan failed');
+    expect(alert.text()).toContain('Permission denied');
+
+    await alert.get('button').trigger('click');
+    await flushPromises();
+
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(flow.state.phase).toBe('scanning');
+    expect(flow.state.error).toBeNull();
+
+    second.resolve(scanView);
+    await flushPromises();
+
+    expect(flow.state.items).toEqual(scanView.items);
+    expect(flow.state.phase).toBe('results');
+    expect(push).toHaveBeenCalledWith('/results');
+  });
+
+  it('returns home on cancel and ignores late progress and results', async () => {
+    const scan = deferred<ScanView>();
+    vi.mocked(invoke).mockReturnValueOnce(scan.promise);
+    const { wrapper: view, channel, push } = await mountScanning();
+    const flow = useCleanFlow();
+
+    await view.get('[data-action="cancel"]').trigger('click');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/');
+    expect(flow.state.phase).toBe('idle');
+
+    report(channel, 4, 4, 'Xcode', 500_000_000);
+    scan.resolve(scanView);
+    await flushPromises();
+
+    expect(flow.state.progress).toBeNull();
+    expect(flow.state.items).toEqual([]);
+    expect(flow.state.phase).toBe('idle');
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores late errors after cancel', async () => {
+    const scan = deferred<ScanView>();
+    vi.mocked(invoke).mockReturnValueOnce(scan.promise);
+    const { wrapper: view, push } = await mountScanning();
+    const flow = useCleanFlow();
+
+    await view.get('[data-action="cancel"]').trigger('click');
+    scan.reject(new Error('Late failure'));
+    await flushPromises();
+
+    expect(flow.state.phase).toBe('idle');
+    expect(flow.state.error).toBeNull();
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+});

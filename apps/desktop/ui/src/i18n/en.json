@@ -207,6 +207,25 @@
     "groupShare": "{percent}% of everything found",
     "locked": "Locked"
   },
+  "scanning": {
+    "title": "Scanning your computer",
+    "stop": "Stop",
+    "foundSize": "~{size}",
+    "found": "found",
+    "ringLabel": "Scan",
+    "ringValue": "{percent} percent done, {size} found so far",
+    "status": "Scanning {label}…",
+    "statusGeneric": "Scanning…",
+    "lookingIn": "Looking in",
+    "placeScanning": "Scanning…",
+    "placeDone": "Done",
+    "placeNothing": "Nothing here",
+    "emptyTitle": "Nothing to clean",
+    "emptyBody": "The scan is finished and found nothing to remove.",
+    "back": "Back",
+    "errorTitle": "Scan failed",
+    "retry": "Try again"
+  },
   "explain": {
     "title": "Item details",
     "panelLabel": "Item explanation",
