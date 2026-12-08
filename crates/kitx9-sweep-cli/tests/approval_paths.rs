@@ -3,6 +3,7 @@
 //! can reach it.
 
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use clap::CommandFactory;
@@ -147,6 +148,38 @@ fn approve_has_no_bypass_flag() {
 #[test]
 fn mcp_exposes_no_approval_tool() {
     assert!(!kitx9_sweep_mcp::TOOLS.iter().any(|t| mentions_approval(t)));
+}
+
+/// The in-app confirmation (ADR 0011) belongs to the desktop app alone: no
+/// source of the command line or the MCP server can mark an approval so.
+#[test]
+fn no_cli_or_mcp_source_can_record_an_in_app_confirmation() {
+    fn check(dir: &Path, seen: &mut usize) {
+        for entry in std::fs::read_dir(dir).expect("read src dir") {
+            let entry = entry.expect("dir entry");
+            let kind = entry.file_type().expect("file type");
+            let path = entry.path();
+            // Never follow links.
+            if kind.is_dir() {
+                check(&path, seen);
+            } else if kind.is_file() && path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).expect("read source");
+                for banned in ["GuiConfirm", "with_method"] {
+                    assert!(
+                        !text.contains(banned),
+                        "{} names `{banned}`",
+                        path.display()
+                    );
+                }
+                *seen += 1;
+            }
+        }
+    }
+    let cli = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut seen = 0;
+    check(&cli.join("src"), &mut seen);
+    check(&cli.join("../kitx9-sweep-mcp/src"), &mut seen);
+    assert!(seen > 1, "no source files found");
 }
 
 fn approve_with_piped_stdin(target: &str, typed: &str) -> std::process::Output {

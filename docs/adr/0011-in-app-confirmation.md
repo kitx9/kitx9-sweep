@@ -26,6 +26,10 @@ user ticked and confirmed in the app has been looked at.
   same marker, so a clean confirmed in the app is always distinguishable from
   a typed-code approval, which has no method.
 * Limits of this path, enforced in the backend:
+  * The engine accepts `gui_confirm` only with `by: gui` and only for a plan
+    of trash moves, and lets it live for one minute. It means "clean now": if
+    the apply does not start, no approval is left for another surface (such as
+    `agent apply`) to use later.
   * Items of risk `user_data` ("Check first") need `confirmed_check_first`;
     otherwise nothing is planned and the error names them.
   * Native cleanup commands cannot be undone, so they are never in a plan
@@ -50,3 +54,5 @@ user ticked and confirmed in the app has been looked at.
   the code is shown on screen; the trash, `undo`, the protected list and the
   audit log bound the damage as before.
 * Reports and audits can count in-app cleans separately by `gui_confirm`.
+* A program that can drive the app's window can press Clean without typing
+  anything. This is the same accepted risk as faking a terminal.

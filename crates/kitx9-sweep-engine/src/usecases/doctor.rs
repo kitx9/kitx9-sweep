@@ -45,7 +45,9 @@ impl Engine {
         let space = self
             .home_volume_space()
             .map_err(|e| crate::EngineError::Port(crate::PortError::Io(e)))?;
-        let mount = self.ports().fs.volume_mount_point(&home)?;
+        // The mount point is only a label: without it, name the folder asked
+        // about rather than lose the sizes.
+        let mount = self.ports().fs.volume_mount_point(&home).unwrap_or(home);
         Ok(HomeDiskSpace {
             total_bytes: space.total_bytes,
             free_bytes: space.free_bytes,

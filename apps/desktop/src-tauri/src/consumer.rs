@@ -232,7 +232,8 @@ pub(crate) fn clean_selected_inner(
         moved_bytes: report.pending_trash,
         item_count: (plan.items.len() - report.skipped.len()) as u64,
         skipped,
-        free_before: free_before.unwrap_or(0),
+        // A reading that failed repeats the other one, never a made-up gain.
+        free_before: free_before.or(free_after).unwrap_or(0),
         free_after: free_after.or(free_before).unwrap_or(0),
     })
 }
@@ -246,6 +247,7 @@ mod tests {
     use kitx9_sweep_core::{Os, PlanHash};
     use kitx9_sweep_engine::ports::StateStore;
     use kitx9_sweep_engine::testing::FakeWorld;
+    use kitx9_sweep_engine::usecases::approve::GUI_CONFIRM_TTL_MS;
     use kitx9_sweep_rules::{PathVars, RuleSet, Var};
 
     use super::*;
@@ -420,6 +422,8 @@ paths.linux = ["{home}/Archives"]
         let approval = w.state.load_approval(&run.plan_hash).unwrap().unwrap();
         assert_eq!(approval.by, ApprovedBy::Gui);
         assert_eq!(approval.method, Some(ApprovalMethod::GuiConfirm));
+        // The confirmation is for this clean only, not a day-long approval.
+        assert_eq!(approval.expires_at, approval.at.plus_ms(GUI_CONFIRM_TTL_MS));
         assert!(w.audit.records().iter().any(|r| r.event
             == AuditEvent::PlanApproved {
                 plan_hash: run.plan_hash.clone(),
