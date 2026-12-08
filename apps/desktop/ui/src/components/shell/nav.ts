@@ -1,64 +1,46 @@
 import {
   History,
-  House,
   ListChecks,
   ScanSearch,
   Settings,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
 } from 'lucide-vue-next';
 import type { Component } from 'vue';
 
 export interface NavItem {
-  /** Route name. */
+  /** Route name of the item's page. */
   name: string;
   to: string;
   labelKey: string;
   icon: Component;
-  /** Match the path exactly (Home is `/`, a prefix of every path). */
-  exact?: boolean;
-  /** Shows the count of plans waiting for approval. */
-  pendingBadge?: boolean;
+  /** Route names of other pages that keep this item current: steps of a flow it starts. */
+  alsoCurrent?: string[];
+  /** Pinned to the bottom of the sidebar, above the footer. */
+  bottom?: boolean;
 }
 
-export interface NavGroup {
-  key: string;
-  labelKey: string;
-  items: NavItem[];
-}
+/** The sidebar: Smart Scan, History and Settings, and nothing else. */
+export const NAV_ITEMS: NavItem[] = [
+  // Smart Scan stays current through Scanning and Results. Cleaned is the
+  // newest entry of History, as in the design.
+  {
+    name: 'smart-scan',
+    to: '/',
+    labelKey: 'app.nav.smartScan',
+    icon: Sparkles,
+    alsoCurrent: ['scanning', 'results'],
+  },
+  { name: 'history', to: '/history', labelKey: 'app.nav.history', icon: History, alsoCurrent: ['cleaned'] },
+  { name: 'settings', to: '/settings', labelKey: 'app.nav.settings', icon: Settings, bottom: true },
+];
 
-export const NAV_GROUPS: NavGroup[] = [
-  {
-    key: 'overview',
-    labelKey: 'app.navGroups.overview',
-    items: [{ name: 'home', to: '/', labelKey: 'app.nav.home', icon: House, exact: true }],
-  },
-  {
-    key: 'clean',
-    labelKey: 'app.navGroups.clean',
-    items: [
-      { name: 'scan', to: '/scan', labelKey: 'app.nav.scan', icon: ScanSearch },
-      { name: 'plan', to: '/plan', labelKey: 'app.nav.plan', icon: ListChecks },
-      {
-        name: 'approve',
-        to: '/approve',
-        labelKey: 'app.nav.approve',
-        icon: ShieldCheck,
-        pendingBadge: true,
-      },
-    ],
-  },
-  {
-    key: 'history',
-    labelKey: 'app.navGroups.history',
-    items: [{ name: 'runs', to: '/runs', labelKey: 'app.nav.runs', icon: History }],
-  },
-  {
-    key: 'system',
-    labelKey: 'app.navGroups.system',
-    items: [
-      { name: 'doctor', to: '/doctor', labelKey: 'app.nav.doctor', icon: Stethoscope },
-      { name: 'settings', to: '/settings', labelKey: 'app.nav.settings', icon: Settings },
-    ],
-  },
+/** The developer and agent pages, linked from Settings > Advanced. */
+export const ADVANCED_ITEMS: NavItem[] = [
+  { name: 'scan', to: '/advanced/scan', labelKey: 'app.nav.scan', icon: ScanSearch },
+  { name: 'plan', to: '/advanced/plan', labelKey: 'app.nav.plan', icon: ListChecks },
+  { name: 'approve', to: '/advanced/approve', labelKey: 'app.nav.approve', icon: ShieldCheck },
+  { name: 'runs', to: '/advanced/runs', labelKey: 'app.nav.runs', icon: History },
+  { name: 'doctor', to: '/advanced/doctor', labelKey: 'app.nav.doctor', icon: Stethoscope },
 ];
