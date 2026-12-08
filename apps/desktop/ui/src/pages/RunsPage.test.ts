@@ -111,7 +111,7 @@ describe('RunsPage', () => {
     const wrapper = mount(RunsPage);
     await flushPromises();
     const strip = wrapper.find('[data-testid="runs-summary"]');
-    expect(strip.text()).toContain('2.0 KiB');
+    expect(strip.text()).toContain('2.05 KB');
     expect(strip.text()).toContain('1');
     expect(strip.text()).toContain('of 2 runs');
   });
@@ -126,8 +126,8 @@ describe('RunsPage', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]?.text()).toContain('run-2026-02');
     expect(rows[0]?.text()).toContain('Completed');
-    expect(rows[0]?.text()).toContain('4.0 KiB');
-    expect(rows[0]?.text()).toContain('2.0 KiB');
+    expect(rows[0]?.text()).toContain('4.1 KB');
+    expect(rows[0]?.text()).toContain('2.05 KB');
 
     expect(rows[1]?.text()).toContain('run-2026-01');
     expect(rows[1]?.text()).toContain('Undone');
@@ -156,7 +156,7 @@ describe('RunsPage', () => {
     expect(getRunDetail).toHaveBeenCalledWith('run-2026-02');
     expect(wrapper.text()).toContain('Run details');
     expect(wrapper.text()).toContain('/home/u/.cache/go-build');
-    expect(wrapper.text()).toContain('Trashed (2.0 KiB)');
+    expect(wrapper.text()).toContain('Trashed (2.05 KB)');
     expect(wrapper.text()).toContain('/home/u/go/pkg/mod');
     expect(wrapper.text()).toContain('Native command (exit 0)');
   });
@@ -174,7 +174,7 @@ describe('RunsPage', () => {
     await wrapper.findAll('tbody tr')[0]!.trigger('click');
     await flushPromises();
     expect(wrapper.find('aside').text()).toContain('Restored');
-    expect(wrapper.find('aside').text()).not.toContain('Trashed (2.0 KiB)');
+    expect(wrapper.find('aside').text()).not.toContain('Trashed (2.05 KB)');
   });
 
   it('requires confirm dialog for undo, shows results, and reloads runs', async () => {
@@ -282,7 +282,7 @@ describe('RunsPage', () => {
     expect(purgeTrash).toHaveBeenCalledWith();
     expect(listRuns).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('Purged 1 item and freed 2.0 KiB.');
+    expect(wrapper.text()).toContain('Purged 1 item and freed 2.05 KB.');
     expect(wrapper.text()).toContain('Skipped 1 item');
   });
 

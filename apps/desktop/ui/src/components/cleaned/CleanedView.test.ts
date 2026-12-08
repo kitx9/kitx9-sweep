@@ -14,7 +14,7 @@ import { useCleanFlow } from '../../composables/useCleanFlow';
 import { currentLang } from '../../i18n';
 import viCatalog from '../../i18n/vi.json';
 import CleanedView from './CleanedView.vue';
-import { formatDecimalBytes, humanizeSkippedTitle } from './format';
+import { humanizeSkippedTitle } from './wording';
 
 const MB = 1_000_000;
 const GB = 1_000_000_000;
@@ -74,13 +74,13 @@ describe('CleanedView', () => {
     const text = wrapper.text();
     expect(wrapper.get('[data-part="headline"]').text()).toBe('~1.5 GB moved to Trash');
     expect(text).not.toMatch(/freed/i);
-    expect(wrapper.get('[data-part="free-transition"]').text()).toBe('65.5 GB → 67.0 GB');
+    expect(wrapper.get('[data-part="free-transition"]').text()).toBe('65.5 GB → 67 GB');
     expect(wrapper.get('[data-part="space-free-now"]').text()).toContain('Free space now 65.5 GB');
     expect(wrapper.get('[data-part="space-in-trash"]').text()).toContain('In Trash ~1.5 GB');
     expect(wrapper.get('[data-part="space-free-after"]').text()).toContain(
-      'Free after emptying Trash 67.0 GB',
+      'Free after emptying Trash 67 GB',
     );
-    expect(wrapper.get('[data-part="space-used"]').text()).toContain('Used 463.9 GB');
+    expect(wrapper.get('[data-part="space-used"]').text()).toContain('Used 464 GB');
     expect(wrapper.find('[data-part="disk-bar"]').exists()).toBe(true);
     expect(wrapper.find('[data-part="skipped"]').exists()).toBe(false);
     wrapper.unmount();
@@ -240,16 +240,7 @@ describe('CleanedView', () => {
   });
 });
 
-describe('cleaned format helpers', () => {
-  it('formats decimal sizes like Finder', () => {
-    expect(formatDecimalBytes(0)).toBe('0 B');
-    expect(formatDecimalBytes(512)).toBe('512 B');
-    expect(formatDecimalBytes(1_500)).toBe('1.5 KB');
-    expect(formatDecimalBytes(883 * MB)).toBe('883 MB');
-    expect(formatDecimalBytes(65.5 * GB)).toBe('65.5 GB');
-    expect(formatDecimalBytes(464.5 * GB)).toBe('464.5 GB');
-  });
-
+describe('cleaned wording', () => {
   it('humanizes fallback skipped titles without showing raw rule ids', () => {
     expect(humanizeSkippedTitle('Xcode build files', 'xcode.derived_data')).toBe('Xcode build files');
     expect(humanizeSkippedTitle('', 'xcode.derived_data')).toBe('Xcode derived data');

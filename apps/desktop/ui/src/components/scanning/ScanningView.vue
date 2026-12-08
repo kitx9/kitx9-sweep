@@ -6,7 +6,7 @@ import { scanStream, type ConsumerItem, type ScanProgress } from '../../api/cons
 import { formatApiError } from '../../api/errors';
 import type { ScanView } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
-import { formatDecimalBytes } from '../../format';
+import { formatSize } from '../../format';
 import { t } from '../../i18n';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
@@ -50,7 +50,7 @@ const percent = computed(() => {
 });
 
 function sizeText(bytes: number): string {
-  return t('scanning.foundSize', { size: formatDecimalBytes(bytes) });
+  return t('scanning.foundSize', { size: formatSize(bytes) });
 }
 
 const foundText = computed(() => sizeText(progress.value?.found_bytes ?? 0));

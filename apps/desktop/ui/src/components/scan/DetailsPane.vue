@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronRight } from 'lucide-vue-next';
 import { computed, ref, useId, watch } from 'vue';
-import { formatSize } from '../../format';
+import { formatEstimate } from '../../format';
 import { t, tp } from '../../i18n';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
@@ -21,7 +21,7 @@ const emit = defineEmits<{
 
 const view = computed(() =>
   props.node
-    ? { ...describeNode(props.node), size: `~${formatSize(Math.max(0, props.node.sizeBytes))}` }
+    ? { ...describeNode(props.node), size: formatEstimate(Math.max(0, props.node.sizeBytes)) }
     : null,
 );
 

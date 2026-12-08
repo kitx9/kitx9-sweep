@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { formatBytes, t } from '../../i18n';
+import { t } from '../../i18n';
+import { formatEstimate, formatSize } from '../../format';
 import type { Segment, SegmentTone } from './types';
 
 const props = withDefaults(
@@ -43,7 +44,7 @@ const rows = computed(() =>
       ...segment,
       bytes,
       toneClass: TONE_CLASS[segment.tone ?? SERIES[index % SERIES.length]],
-      size: `${segment.estimate ? '~' : ''}${formatBytes(bytes)}`,
+      size: formatEstimate(bytes, segment.estimate === true),
     };
   }),
 );
@@ -65,7 +66,7 @@ const ariaLabel = computed(() => {
       ? [t('ui.segmentedBar.empty')]
       : rows.value.map((row) => t('ui.segmentedBar.label', { label: row.label, size: row.size }));
   if (props.showTotal) {
-    parts.push(t('ui.segmentedBar.total', { size: formatBytes(props.total) }));
+    parts.push(t('ui.segmentedBar.total', { size: formatSize(props.total) }));
   }
   return props.label ? `${props.label}. ${parts.join(', ')}` : parts.join(', ');
 });
@@ -97,7 +98,7 @@ const ariaLabel = computed(() => {
           <span class="font-medium text-text tabular-nums">{{ row.size }}</span>
         </li>
         <li v-if="showTotal" class="ml-auto text-muted tabular-nums" data-part="total">
-          {{ t('ui.segmentedBar.total', { size: formatBytes(total) }) }}
+          {{ t('ui.segmentedBar.total', { size: formatSize(total) }) }}
         </li>
       </ul>
     </figcaption>

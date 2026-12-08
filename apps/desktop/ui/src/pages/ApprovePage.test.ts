@@ -209,7 +209,7 @@ describe('ApprovePage', () => {
     expect(applyPlan).toHaveBeenCalledWith(HASH);
     const rep = w.get('[data-testid="report"]');
     expect(rep.text()).toContain('run-42');
-    expect(rep.text()).toContain('2.0 KiB');
+    expect(rep.text()).toContain('2.05 KB');
     expect(rep.get('a').attributes('href')).toBe('/advanced/runs');
   });
 

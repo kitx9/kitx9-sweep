@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { DesktopPlanView } from '../../api/plans';
 import { formatRelativeExpiry, formatTime, shortHash } from '../../format';
-import { formatBytes, t, tp } from '../../i18n';
+import { t, tp } from '../../i18n';
+import { formatEstimate } from '../../format';
 import PlanStatusChip from '../PlanStatusChip.vue';
 
 defineProps<{
@@ -58,7 +59,7 @@ function relativeCreated(createdAt: number): string {
           <div class="flex items-center justify-between gap-2 text-xs tabular-nums text-text">
             <span>{{ itemCount(plan.totals.items) }}</span>
             <span>
-              {{ plan.totals.estimate ? '~' : '' }}{{ formatBytes(plan.totals.bytes_reclaimable) }}
+              {{ formatEstimate(plan.totals.bytes_reclaimable, plan.totals.estimate) }}
             </span>
           </div>
           <div class="flex flex-col gap-0.5 text-xs tabular-nums text-muted">

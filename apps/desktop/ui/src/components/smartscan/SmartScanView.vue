@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { diskSpace, type DiskSpace } from '../../api/consumer';
 import { useCleanFlow } from '../../composables/useCleanFlow';
+import { formatSize } from '../../format';
 import { t } from '../../i18n';
 
 const router = useRouter();
@@ -12,35 +13,12 @@ const flow = useCleanFlow();
 const disk = ref<DiskSpace | null>(null);
 let disposed = false;
 
-/** Decimal byte formatting (base 1000), matching system file managers. */
-function formatDecimalBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) {
-    return '0 B';
-  }
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  if (bytes < 1000) {
-    return `${Math.round(bytes)} B`;
-  }
-  let value = bytes;
-  let idx = 0;
-  while (value >= 1000 && idx < units.length - 1) {
-    value /= 1000;
-    idx += 1;
-  }
-  if (value >= 999.5 && idx < units.length - 1) {
-    value /= 1000;
-    idx += 1;
-  }
-  const formatted = value >= 100 ? String(Math.round(value)) : value.toFixed(1).replace(/\.0$/, '');
-  return `${formatted} ${units[idx]}`;
-}
-
 const diskLabel = computed(() => {
   if (!disk.value || disk.value.total_bytes <= 0) {
     return null;
   }
-  const free = formatDecimalBytes(disk.value.free_bytes);
-  const total = formatDecimalBytes(disk.value.total_bytes);
+  const free = formatSize(disk.value.free_bytes);
+  const total = formatSize(disk.value.total_bytes);
   const mount = disk.value.mount.trim();
   if (mount && mount !== '/') {
     return t('smartScan.diskSpaceWithMount', { mount, free, total });

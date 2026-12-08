@@ -5,7 +5,7 @@ import type { ConsumerItem } from '../../api/consumer';
 import { isCheckFirst } from '../../composables/useCleanFlow';
 import { formatPath } from '../../format';
 import { t } from '../../i18n';
-import { formatDecimalBytes } from '../cleaned/format';
+import { formatEstimate } from '../../format';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
 import { itemTitle } from './format';
@@ -65,7 +65,7 @@ const pathsLabel = computed(() =>
       </div>
       <div class="flex items-center gap-1">
         <span class="text-body font-medium" :class="included ? 'text-text' : 'text-muted'">
-          ~{{ formatDecimalBytes(item.bytes_reclaimable) }}
+          {{ formatEstimate(item.bytes_reclaimable) }}
         </span>
         <Button
           size="sm"

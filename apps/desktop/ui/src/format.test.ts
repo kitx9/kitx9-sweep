@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { currentLang } from './i18n';
-import { formatDecimalBytes, formatPath, formatSize, formatTime, homeDir } from './format';
+import { formatEstimate, formatPath, formatSize, formatTime, homeDir } from './format';
 
 afterEach(() => {
   currentLang.value = 'en';
@@ -42,58 +42,46 @@ describe('formatTime', () => {
   });
 });
 
-describe('formatDecimalBytes', () => {
-  it('uses decimal units with three significant digits', () => {
-    expect(formatDecimalBytes(842)).toBe('842 B');
-    expect(formatDecimalBytes(8_150)).toBe('8.15 KB');
-    expect(formatDecimalBytes(81_500)).toBe('81.5 KB');
-    expect(formatDecimalBytes(815_000)).toBe('815 KB');
+describe('formatSize', () => {
+  it('uses decimal units with three significant digits, like Finder', () => {
+    expect(formatSize(842)).toBe('842 B');
+    expect(formatSize(1000)).toBe('1 KB');
+    expect(formatSize(1_500)).toBe('1.5 KB');
+    expect(formatSize(8_150)).toBe('8.15 KB');
+    expect(formatSize(81_500)).toBe('81.5 KB');
+    expect(formatSize(815_000)).toBe('815 KB');
     // 842 MiB, as the design README rounds it.
-    expect(formatDecimalBytes(842 * 1024 * 1024)).toBe('883 MB');
-    expect(formatDecimalBytes(1_043_000_000)).toBe('1.04 GB');
-    expect(formatDecimalBytes(12_340_000_000)).toBe('12.3 GB');
-    expect(formatDecimalBytes(123_000_000_000)).toBe('123 GB');
-    expect(formatDecimalBytes(1_230_000_000_000)).toBe('1.23 TB');
+    expect(formatSize(842 * 1024 * 1024)).toBe('883 MB');
+    expect(formatSize(1_043_000_000)).toBe('1.04 GB');
+    expect(formatSize(12_340_000_000)).toBe('12.3 GB');
+    expect(formatSize(65_500_000_000)).toBe('65.5 GB');
+    expect(formatSize(123_000_000_000)).toBe('123 GB');
+    expect(formatSize(1_230_000_000_000)).toBe('1.23 TB');
+  });
+
+  it('drops trailing zeros', () => {
+    expect(formatSize(20_000_000_000)).toBe('20 GB');
+    expect(formatSize(1_500_000)).toBe('1.5 MB');
+    expect(formatSize(2_000)).toBe('2 KB');
   });
 
   it('carries a value that rounds up to 1000 into the next unit', () => {
-    expect(formatDecimalBytes(999_600)).toBe('1.00 MB');
-    expect(formatDecimalBytes(999_949_999)).toBe('1.00 GB');
+    expect(formatSize(999_499)).toBe('999 KB');
+    expect(formatSize(999_600)).toBe('1 MB');
+    expect(formatSize(999_949_999)).toBe('1 GB');
   });
 
   it('shows zero and unknown sizes as 0 B', () => {
-    expect(formatDecimalBytes(0)).toBe('0 B');
-    expect(formatDecimalBytes(-5)).toBe('0 B');
-    expect(formatDecimalBytes(Number.NaN)).toBe('0 B');
-    expect(formatDecimalBytes(Number.POSITIVE_INFINITY)).toBe('0 B');
+    expect(formatSize(0)).toBe('0 B');
+    expect(formatSize(-5)).toBe('0 B');
+    expect(formatSize(Number.NaN)).toBe('0 B');
+    expect(formatSize(Number.POSITIVE_INFINITY)).toBe('0 B');
   });
 });
 
-describe('formatSize', () => {
-  it('shows decimal units like Finder', () => {
-    expect(formatSize(0)).toBe('0 B');
-    expect(formatSize(999)).toBe('999 B');
-    expect(formatSize(1000)).toBe('1 KB');
-    expect(formatSize(12_345)).toBe('12 KB');
-    expect(formatSize(1_500_000)).toBe('1.5 MB');
-    expect(formatSize(12_345_678)).toBe('12.3 MB');
-    expect(formatSize(842 * 1024 ** 2)).toBe('882.9 MB');
-    expect(formatSize(883_000_000)).toBe('883 MB');
-    expect(formatSize(1_040_000_000)).toBe('1.04 GB');
-    expect(formatSize(123_456_789_012)).toBe('123.46 GB');
-    expect(formatSize(1_500_000_000_000)).toBe('1.5 TB');
-  });
-
-  it('rounds on the byte count, half up', () => {
-    expect(formatSize(1_449_999)).toBe('1.4 MB');
-    expect(formatSize(1_450_000)).toBe('1.5 MB');
-  });
-
-  it('moves up a unit when rounding reaches 1000', () => {
-    expect(formatSize(999_499)).toBe('999 KB');
-    expect(formatSize(999_500)).toBe('1 MB');
-    expect(formatSize(999_999_999)).toBe('1 GB');
-    expect(formatSize(999_994_999_999)).toBe('999.99 GB');
-    expect(formatSize(999_995_000_000)).toBe('1 TB');
+describe('formatEstimate', () => {
+  it('keeps the ~ of a scan estimate', () => {
+    expect(formatEstimate(842 * 1024 * 1024)).toBe('~883 MB');
+    expect(formatEstimate(0)).toBe('~0 B');
   });
 });

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { ExplainView } from '../api/types.gen';
 import { formatPath } from '../format';
-import { formatBytes, t } from '../i18n';
+import { t } from '../i18n';
+import { formatEstimate, formatSize } from '../format';
 import RiskBadge from './RiskBadge.vue';
 
 defineProps<{
@@ -70,13 +71,13 @@ const emit = defineEmits<{
         <div>
           <div class="text-xs text-subtle">{{ t('explain.reclaimable') }}</div>
           <div class="mt-0.5 font-semibold tabular-nums">
-            {{ explanation.item.estimate ? '~' : '' }}{{ formatBytes(explanation.item.bytes_reclaimable) }}
+            {{ formatEstimate(explanation.item.bytes_reclaimable, explanation.item.estimate) }}
           </div>
         </div>
         <div>
           <div class="text-xs text-subtle">{{ t('explain.logical') }}</div>
           <div class="mt-0.5 font-semibold tabular-nums">
-            {{ formatBytes(explanation.item.bytes_logical) }}
+            {{ formatSize(explanation.item.bytes_logical) }}
           </div>
         </div>
       </div>

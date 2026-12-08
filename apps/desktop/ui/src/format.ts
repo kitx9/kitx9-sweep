@@ -11,35 +11,6 @@ export function shortHash(hash: string): string {
   return hash.slice(0, 12);
 }
 
-const SIZE_UNITS = ['KB', 'MB', 'GB', 'TB'];
-/** Digits after the point for each unit, as Finder shows them: 12 KB, 1.5 MB, 882.9 MB, 1.04 GB. */
-const SIZE_DIGITS = [0, 1, 2, 2];
-
-/**
- * A size in decimal units the way Finder shows it: 842 MiB is "882.9 MB". The
- * other surfaces keep the binary units of `formatBytes` (i18n).
- */
-export function formatSize(bytes: number): string {
-  if (bytes < 1000) {
-    return `${bytes} B`;
-  }
-  let unit = 0;
-  while (unit < SIZE_UNITS.length - 1 && bytes >= 1000 ** (unit + 2)) {
-    unit += 1;
-  }
-  for (;;) {
-    // Rounding on the byte count keeps 1,450,000 bytes at "1.5 MB", where
-    // rounding the float itself would give "1.4 MB".
-    const digits = SIZE_DIGITS[unit];
-    const ticks = Math.round(bytes / 10 ** (3 * (unit + 1) - digits));
-    // 999.5 KB rounds to 1000 KB, which is shown as 1 MB.
-    if (ticks < 10 ** (digits + 3) || unit === SIZE_UNITS.length - 1) {
-      return `${ticks / 10 ** digits} ${SIZE_UNITS[unit]}`;
-    }
-    unit += 1;
-  }
-}
-
 /** Home directory reported by the backend; used to shorten paths to `~`. */
 export const homeDir = ref<string | null>(null);
 
@@ -128,13 +99,14 @@ export function sortPlanItems(items: PlanItemView[]): PlanItemView[] {
   return [...notUndoable, ...undoable];
 }
 
-const DECIMAL_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
 
 /**
- * A byte count in decimal units (1 KB = 1000 bytes), the way file managers
- * show sizes, with three significant digits: 842 MiB reads `883 MB`.
+ * The one size formatter of the app: decimal units (1 KB = 1000 bytes) the
+ * way Finder shows them, with three significant digits and no trailing zeros.
+ * 842 MiB reads `883 MB`; 1,043,000,000 bytes read `1.04 GB`.
  */
-export function formatDecimalBytes(bytes: number): string {
+export function formatSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return '0 B';
   }
@@ -143,16 +115,25 @@ export function formatDecimalBytes(bytes: number): string {
   }
   let value = bytes;
   let unit = 0;
-  while (value >= 1000 && unit < DECIMAL_UNITS.length - 1) {
+  while (value >= 1000 && unit < SIZE_UNITS.length - 1) {
     value /= 1000;
     unit += 1;
   }
   const digits = value >= 100 ? 0 : value >= 10 ? 1 : 2;
   let text = value.toFixed(digits);
   // `999.6 KB` rounds to `1000 KB`: carry it into the next unit instead.
-  if (text === '1000' && unit < DECIMAL_UNITS.length - 1) {
+  if (text === '1000' && unit < SIZE_UNITS.length - 1) {
     unit += 1;
-    text = '1.00';
+    text = '1';
   }
-  return `${text} ${DECIMAL_UNITS[unit]}`;
+  return `${text.includes('.') ? text.replace(/\.?0+$/, '') : text} ${SIZE_UNITS[unit]}`;
+}
+
+/**
+ * A size measured by a scan: an estimate until it is cleaned, so it keeps its
+ * `~` (pass `estimate: false` for a scan size the engine measured exactly).
+ * Sizes that are known (moved, in Trash, free) use `formatSize`.
+ */
+export function formatEstimate(bytes: number, estimate = true): string {
+  return `${estimate ? '~' : ''}${formatSize(bytes)}`;
 }

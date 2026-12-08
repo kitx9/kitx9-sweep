@@ -12,7 +12,8 @@ import {
   type UndoReport,
 } from '../../api/runs';
 import { formatTime } from '../../format';
-import { formatBytes, t, tp } from '../../i18n';
+import { t, tp } from '../../i18n';
+import { formatSize } from '../../format';
 import StateBlock from '../StateBlock.vue';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
@@ -201,7 +202,7 @@ onMounted(() => {
           {{
             purgeResult.purged_items > 0
               ? tp('history.purge.resultPurged', purgeResult.purged_items, {
-                  size: formatBytes(purgeResult.freed_bytes),
+                  size: formatSize(purgeResult.freed_bytes),
                 })
               : t('history.purge.resultNothing')
           }}
@@ -261,7 +262,7 @@ onMounted(() => {
           <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
               <span class="text-body font-medium text-text" data-part="moved-size">
-                {{ t('history.movedToTrash', { size: formatBytes(movedBytesForRun(run)) }) }}
+                {{ t('history.movedToTrash', { size: formatSize(movedBytesForRun(run)) }) }}
               </span>
               <span class="text-caption text-muted" data-part="item-count">
                 {{ tp('history.itemCount', run.items) }}
@@ -297,7 +298,7 @@ onMounted(() => {
               >
                 {{
                   run.pending_trash > 0
-                    ? t('history.stillInTrash', { size: formatBytes(run.pending_trash) })
+                    ? t('history.stillInTrash', { size: formatSize(run.pending_trash) })
                     : t('history.noneInTrash')
                 }}
               </span>

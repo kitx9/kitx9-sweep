@@ -7,7 +7,10 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 import { invoke } from '@tauri-apps/api/core';
 import { currentLang } from '../../i18n';
+import viCatalog from '../../i18n/vi.json';
 import HistoryView from './HistoryView.vue';
+
+const viHistory = viCatalog.history;
 
 const NOW = 1_796_600_000_000;
 const MINUTE_MS = 60_000;
@@ -86,14 +89,14 @@ describe('HistoryView', () => {
     expect(rows).toHaveLength(3);
 
     // Row 0: in-app clean with pending trash
-    expect(rows[0]!.get('[data-part="moved-size"]').text()).toBe('~4.0 MiB moved to Trash');
+    expect(rows[0]!.get('[data-part="moved-size"]').text()).toBe('~4.19 MB moved to Trash');
     expect(rows[0]!.get('[data-part="item-count"]').text()).toBe('3 items');
     expect(rows[0]!.get('[data-part="approval-label"]').text()).toBe('In app');
     expect(rows[0]!.get('[data-part="relative-date"]').text()).toBe('2 hours ago');
-    expect(rows[0]!.get('[data-part="pending-trash"]').text()).toBe('~4.0 MiB still in Trash');
+    expect(rows[0]!.get('[data-part="pending-trash"]').text()).toBe('~4.19 MB still in Trash');
 
     // Row 1: agent clean with code, nothing left in Trash
-    expect(rows[1]!.get('[data-part="moved-size"]').text()).toBe('~2.0 KiB moved to Trash');
+    expect(rows[1]!.get('[data-part="moved-size"]').text()).toBe('~2.05 KB moved to Trash');
     expect(rows[1]!.get('[data-part="item-count"]').text()).toBe('1 item');
     expect(rows[1]!.get('[data-part="approval-label"]').text()).toBe('By an agent with code');
     expect(rows[1]!.get('[data-part="relative-date"]').text()).toBe('Yesterday');
@@ -200,7 +203,7 @@ describe('HistoryView', () => {
     expect(invoke).toHaveBeenCalledWith('purge');
     expect(wrapper.find('[data-part="purge-confirm"]').exists()).toBe(false);
     const result = wrapper.get('[data-part="purge-result"]');
-    expect(result.text()).toContain('Permanently removed 3 items (4.0 MiB).');
+    expect(result.text()).toContain('Permanently removed 3 items (4.19 MB).');
     expect(result.text()).toContain('Kept 1 recent item');
     expect((wrapper.get('[data-action="empty-trash"]').element as HTMLButtonElement).disabled).toBe(
       true,
@@ -236,15 +239,15 @@ describe('HistoryView', () => {
 
     const wrapper = await mountHistory();
     expect(wrapper.find('[role="alert"]').exists()).toBe(true);
-    expect(wrapper.text()).toContain('Không thể tải lịch sử');
+    expect(wrapper.text()).toContain(viHistory.errorTitle);
 
     await wrapper.get('[role="alert"] button').trigger('click');
     await flushPromises();
 
     const row = wrapper.get('[data-part="history-row"]');
-    expect(row.get('[data-part="moved-size"]').text()).toBe('Đã chuyển ~4.0 MiB vào Thùng rác');
-    expect(row.get('[data-part="approval-label"]').text()).toBe('Trong ứng dụng');
-    expect(row.get('[data-part="relative-date"]').text()).toBe('2 giờ trước');
-    expect(wrapper.get('[data-part="technical-details"]').text()).toBe('Chi tiết kỹ thuật');
+    expect(row.get('[data-part="moved-size"]').text()).toBe(viHistory.movedToTrash.replace('{size}', '4.19 MB'));
+    expect(row.get('[data-part="approval-label"]').text()).toBe(viHistory.approved.app);
+    expect(row.get('[data-part="relative-date"]').text()).toBe(viHistory.relative.hoursAgo_other.replace('{count}', '2'));
+    expect(wrapper.get('[data-part="technical-details"]').text()).toBe(viHistory.technicalDetails);
   });
 });
