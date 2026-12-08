@@ -122,4 +122,15 @@ describe('DetailsPane', () => {
     expect(w.text()).toBe('Click a block in the map to see what it is.');
     expect(w.attributes('aria-label')).toBe('Details');
   });
+
+  it('locks a node that needs a command in Terminal', () => {
+    const w = mount(DetailsPane, {
+      props: { node: { id: 'store', label: 'Package store', sizeBytes: 10, needsTerminal: true } },
+    });
+    const box = w.get('[data-part="include"]');
+    expect(box.attributes('disabled')).toBeDefined();
+    expect((box.element as HTMLInputElement).checked).toBe(false);
+    expect(w.get('[data-part="needs-terminal"]').text()).toContain('Settings > Advanced');
+  });
+
 });
