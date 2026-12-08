@@ -70,7 +70,7 @@ pub fn run(cli: &Cli, lang: Lang, source: LangSource) -> ExitCode {
 }
 
 /// Scans, stores the result, and asks the engine which items a human
-/// selection could not plan (`item@3` `plannable`).
+/// selection could not plan (`item@4` `plannable`).
 fn scan(
     engine: &Engine,
     args: &ScanArgs,

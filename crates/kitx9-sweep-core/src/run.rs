@@ -298,3 +298,26 @@ impl ApplyReport {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// History reads run files written by earlier versions.
+    #[test]
+    fn a_run_written_before_the_approval_method_still_loads() {
+        let old = serde_json::json!({
+            "schema": "kitx9-sweep/run@4",
+            "id": "run-1",
+            "plan_hash": "a".repeat(64),
+            "started_at": 0,
+            "status": "completed",
+            "entries": [],
+            "approved_by": "gui",
+            "auto": false,
+        });
+        let run: Run = serde_json::from_value(old).unwrap();
+        assert_eq!(run.approved_by, Some(ApprovedBy::Gui));
+        assert_eq!(run.approval_method, None);
+    }
+}

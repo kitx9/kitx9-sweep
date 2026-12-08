@@ -206,7 +206,7 @@ impl Exclusion {
 }
 
 impl Explanation {
-    /// The `explain@3` document: the one conversion every surface uses.
+    /// The `explain@4` document: the one conversion every surface uses.
     pub fn view(&self, lang: Lang) -> ExplainView {
         let reasons: Vec<Excluded> = self.reasons.iter().map(Excluded::from).collect();
         ExplainView::new(
