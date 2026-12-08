@@ -1,0 +1,84 @@
+/* Shared layout and motion for the prototype pages. Colours come from ../tokens.css. */
+
+html, body { margin: 0; }
+body {
+  font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  color: var(--label);
+  background: var(--wall);
+}
+a { color: var(--blue); text-decoration: none; }
+code { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+
+.app { min-height: 100vh; display: flex; flex-wrap: wrap; background: var(--wall); }
+.main {
+  flex: 999 1 560px; min-width: 0; box-sizing: border-box;
+  background: var(--bg); display: flex; flex-direction: column;
+}
+
+/* Sidebar */
+.nav {
+  flex: 1 1 200px; max-width: 100%; box-sizing: border-box; padding: 14px 10px;
+  background: var(--side); backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px;
+}
+.nav .lights { display: flex; gap: 8px; padding: 2px 8px 22px; }
+.nav .lights span { width: 12px; height: 12px; border-radius: 50%; }
+.nav a {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px;
+  color: var(--label); font-size: 13px; transition: background .2s ease;
+}
+.nav a:hover { background: var(--fill); }
+.nav a[aria-current="page"] { background: var(--sel); font-weight: 600; }
+.nav a.bottom { margin-top: auto; }
+
+/* Motion */
+@keyframes float { 50% { transform: translateY(-8px); } }
+@keyframes grow { from { width: 0; } }
+@keyframes shine { from { background-position: -200px 0; } to { background-position: 400px 0; } }
+@keyframes zoom { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { opacity: 0; transform: scale(.6); } 60% { transform: scale(1.08); } 100% { opacity: 1; transform: none; } }
+@keyframes tick { from { stroke-dashoffset: 40; } }
+@keyframes fade { from { opacity: 0; } }
+
+.float { animation: float 5s ease-in-out infinite; }
+.scan-btn { animation: pulse 2.2s ease-out infinite; transition: transform .2s ease; }
+.scan-btn:hover { transform: scale(1.05); }
+.spin { animation: spin 1s linear infinite; transform-origin: center; }
+.bar {
+  animation: grow 1.6s cubic-bezier(.2,.8,.2,1) both, shine 1.8s linear infinite;
+  background-image: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  background-size: 200px 100%; background-repeat: no-repeat;
+}
+.head { animation: fade .5s 1.4s both, breathe 2.4s 1.9s ease-in-out infinite; }
+.zoom { animation: zoom .45s cubic-bezier(.2,.8,.2,1) both; }
+.pop { animation: pop .7s cubic-bezier(.2,.8,.2,1) both; transform-origin: center; }
+.tick { stroke-dasharray: 40; animation: tick .5s .45s ease-out both; }
+.grow { animation: grow 1.2s .5s cubic-bezier(.2,.8,.2,1) both; }
+.btn, .cta { transition: transform .2s ease; }
+.btn:hover, .cta:hover { transform: translateY(-1px); }
+
+/* Results */
+.row { transition: background .2s ease; }
+.row:hover { background: var(--fill); }
+.cell {
+  position: absolute; box-sizing: border-box; padding: 3px;
+  transition: left .45s cubic-bezier(.2,.8,.2,1), top .45s cubic-bezier(.2,.8,.2,1),
+    width .45s cubic-bezier(.2,.8,.2,1), height .45s cubic-bezier(.2,.8,.2,1);
+}
+.tile {
+  width: 100%; height: 100%; box-sizing: border-box; border: 0; border-radius: 12px; padding: 12px 14px; overflow: hidden;
+  background-image: linear-gradient(160deg, rgba(255,255,255,.3), rgba(255,255,255,0) 55%);
+  font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;
+  transition: opacity .3s ease, transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease, filter .2s ease;
+  animation: rise .55s cubic-bezier(.2,.8,.2,1) backwards; /* not "both": it would pin opacity at 1 */
+}
+.tile:hover { transform: translateY(-2px); filter: brightness(1.06) saturate(1.05); }
+.tile:active { transform: scale(.98); }
+.chip { transition: background .2s ease; }
+.chip:hover { background: var(--fill); }
+.seg { display: flex; padding: 2px; border-radius: 8px; background: var(--fill); }
+.seg button {
+  display: flex; align-items: center; gap: 6px; border: 0; border-radius: 6px; padding: 5px 12px;
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; background: transparent; color: var(--label);
+}
+.seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
