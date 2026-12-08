@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { currentLang } from './i18n';
-import { formatPath, formatTime, homeDir } from './format';
+import { formatDecimalBytes, formatPath, formatTime, homeDir } from './format';
 
 afterEach(() => {
   currentLang.value = 'en';
@@ -39,5 +39,32 @@ describe('formatTime', () => {
     currentLang.value = 'vi';
     expect(formatTime(ts)).toBe(expected);
     expect(formatTime(ts)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{2}:\d{2}$/);
+  });
+});
+
+describe('formatDecimalBytes', () => {
+  it('uses decimal units with three significant digits', () => {
+    expect(formatDecimalBytes(842)).toBe('842 B');
+    expect(formatDecimalBytes(8_150)).toBe('8.15 KB');
+    expect(formatDecimalBytes(81_500)).toBe('81.5 KB');
+    expect(formatDecimalBytes(815_000)).toBe('815 KB');
+    // 842 MiB, as the design README rounds it.
+    expect(formatDecimalBytes(842 * 1024 * 1024)).toBe('883 MB');
+    expect(formatDecimalBytes(1_043_000_000)).toBe('1.04 GB');
+    expect(formatDecimalBytes(12_340_000_000)).toBe('12.3 GB');
+    expect(formatDecimalBytes(123_000_000_000)).toBe('123 GB');
+    expect(formatDecimalBytes(1_230_000_000_000)).toBe('1.23 TB');
+  });
+
+  it('carries a value that rounds up to 1000 into the next unit', () => {
+    expect(formatDecimalBytes(999_600)).toBe('1.00 MB');
+    expect(formatDecimalBytes(999_949_999)).toBe('1.00 GB');
+  });
+
+  it('shows zero and unknown sizes as 0 B', () => {
+    expect(formatDecimalBytes(0)).toBe('0 B');
+    expect(formatDecimalBytes(-5)).toBe('0 B');
+    expect(formatDecimalBytes(Number.NaN)).toBe('0 B');
+    expect(formatDecimalBytes(Number.POSITIVE_INFINITY)).toBe('0 B');
   });
 });

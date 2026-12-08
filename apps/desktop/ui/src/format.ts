@@ -98,3 +98,32 @@ export function sortPlanItems(items: PlanItemView[]): PlanItemView[] {
   }
   return [...notUndoable, ...undoable];
 }
+
+const DECIMAL_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+
+/**
+ * A byte count in decimal units (1 KB = 1000 bytes), the way file managers
+ * show sizes, with three significant digits: 842 MiB reads `883 MB`.
+ */
+export function formatDecimalBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 B';
+  }
+  if (bytes < 1000) {
+    return `${Math.floor(bytes)} B`;
+  }
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1000 && unit < DECIMAL_UNITS.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  const digits = value >= 100 ? 0 : value >= 10 ? 1 : 2;
+  let text = value.toFixed(digits);
+  // `999.6 KB` rounds to `1000 KB`: carry it into the next unit instead.
+  if (text === '1000' && unit < DECIMAL_UNITS.length - 1) {
+    unit += 1;
+    text = '1.00';
+  }
+  return `${text} ${DECIMAL_UNITS[unit]}`;
+}
