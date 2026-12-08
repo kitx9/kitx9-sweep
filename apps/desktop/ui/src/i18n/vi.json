@@ -574,5 +574,77 @@
       "resultSkippedIdentity_one": "Đã để lại {count} mục trong Thùng rác vì không xác minh được.",
       "resultSkippedIdentity_other": "Đã để lại {count} mục trong Thùng rác vì không xác minh được."
     }
+  },
+  "smartScan": {
+    "title": "Quét thông minh",
+    "subtitle": "Tìm bộ nhớ đệm, tệp build và nhật ký cũ có thể dọn an toàn. Mọi thứ đều vào Thùng rác trước để bạn có thể hoàn tác bất cứ lúc nào.",
+    "illustrationLabel": "Minh họa ổ đĩa đang được dọn sạch",
+    "diskSpace": "Còn trống ~{free} trên {total}",
+    "diskSpaceWithMount": "{mount} · Còn trống ~{free} trên {total}",
+    "highlights": {
+      "caches": "Bộ nhớ đệm ứng dụng và công cụ lập trình",
+      "builds": "Tệp build tạm thời",
+      "logs": "Nhật ký cũ và báo cáo sự cố"
+    },
+    "scanButton": "Quét",
+    "scanHint": "Không có gì thay đổi trên ổ đĩa cho đến khi bạn nhấn Dọn dẹp.",
+    "seeLastResults": "Xem kết quả gần nhất"
+  },
+  "cleaned": {
+    "headline": "Đã chuyển ~{size} vào Thùng rác",
+    "subtitle": "Dọn sạch Thùng rác để lấy lại dung lượng vĩnh viễn. Đổi ý? Hoàn tác sẽ đưa mọi tệp về đúng vị trí cũ.",
+    "itemCount_one": "Đã chuyển {count} mục vào Thùng rác",
+    "itemCount_other": "Đã chuyển {count} mục vào Thùng rác",
+    "space": {
+      "title": "Dung lượng trống sau khi dọn Thùng rác",
+      "transition": "{before} → {after}",
+      "barLabel": "Ổ đĩa: đã dùng {used}, ~{trash} trong Thùng rác, còn trống {after} sau khi dọn Thùng rác",
+      "used": "Đã dùng {size}",
+      "freeNow": "Trống hiện tại {size}",
+      "inTrash": "Trong Thùng rác ~{size}",
+      "freeAfter": "Trống sau khi dọn Thùng rác {size}"
+    },
+    "skipped": {
+      "title_one": "Đã bỏ qua {count} mục",
+      "title_other": "Đã bỏ qua {count} mục"
+    },
+    "actions": {
+      "undo": "Hoàn tác",
+      "undoing": "Đang hoàn tác…",
+      "emptyTrash": "Dọn sạch Thùng rác",
+      "done": "Xong"
+    },
+    "emptyConfirm": {
+      "title": "Dọn sạch Thùng rác vĩnh viễn?",
+      "body": "Thao tác này sẽ xóa vĩnh viễn các mục đủ điều kiện khỏi Thùng rác và không thể hoàn tác.",
+      "cancel": "Hủy",
+      "confirm": "Xóa vĩnh viễn",
+      "confirming": "Đang dọn sạch…"
+    },
+    "undoResult": {
+      "title": "Đã khôi phục tệp",
+      "restored_one": "Đã khôi phục {count} mục về vị trí ban đầu.",
+      "restored_other": "Đã khôi phục {count} mục về vị trí ban đầu.",
+      "nothing": "Không còn mục nào trong Thùng rác để khôi phục.",
+      "gone_one": "{count} mục đã không còn trong Thùng rác.",
+      "gone_other": "{count} mục đã không còn trong Thùng rác.",
+      "failed_one": "Không thể khôi phục {count} mục.",
+      "failed_other": "Không thể khôi phục {count} mục.",
+      "notUndoable_one": "{count} mục không thể hoàn tác.",
+      "notUndoable_other": "{count} mục không thể hoàn tác.",
+      "leftInTrash_one": "{count} mục được giữ lại trong Thùng rác vì không còn khớp.",
+      "leftInTrash_other": "{count} mục được giữ lại trong Thùng rác vì không còn khớp.",
+      "backHome": "Quay lại Quét thông minh"
+    },
+    "purgeResult": {
+      "title": "Đã dọn Thùng rác",
+      "purged_one": "Đã xóa vĩnh viễn {count} mục ({size}).",
+      "purged_other": "Đã xóa vĩnh viễn {count} mục ({size}).",
+      "nothing": "Chưa có mục nào trong Thùng rác đủ điều kiện để xóa vĩnh viễn.",
+      "skippedYoung_one": "{count} mục mới chuyển vẫn được giữ trong Thùng rác trong thời gian an toàn 72 giờ.",
+      "skippedYoung_other": "{count} mục mới chuyển vẫn được giữ trong Thùng rác trong thời gian an toàn 72 giờ.",
+      "skippedIdentity_one": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh.",
+      "skippedIdentity_other": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh."
+    }
   }
 }
