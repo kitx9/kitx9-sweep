@@ -508,6 +508,73 @@
       }
     }
   },
+  "history": {
+    "title": "Lịch sử",
+    "subtitle": "Các lần dọn dẹp trước đây, dung lượng còn trong Thùng rác và hoàn tác.",
+    "loading": "Đang tải lịch sử...",
+    "errorTitle": "Không thể tải lịch sử",
+    "retry": "Thử lại",
+    "emptyTitle": "Chưa có lần dọn dẹp nào",
+    "emptyBody": "Các lần dọn dẹp sẽ hiện ở đây để bạn có thể hoàn tác hoặc dọn sạch Thùng rác.",
+    "emptyAction": "Mở Quét thông minh",
+    "technicalDetails": "Chi tiết kỹ thuật",
+    "movedToTrash": "Đã chuyển ~{size} vào Thùng rác",
+    "itemCount_one": "{count} mục",
+    "itemCount_other": "{count} mục",
+    "stillInTrash": "Còn ~{size} trong Thùng rác",
+    "noneInTrash": "Không còn gì trong Thùng rác",
+    "statusUndone": "Đã hoàn tác",
+    "statusFailed": "Thất bại",
+    "approved": {
+      "app": "Trong ứng dụng",
+      "agentCode": "Qua tác tử có mã",
+      "autoApprove": "Tự động duyệt"
+    },
+    "relative": {
+      "justNow": "Vừa xong",
+      "minutesAgo_one": "{count} phút trước",
+      "minutesAgo_other": "{count} phút trước",
+      "hoursAgo_one": "{count} giờ trước",
+      "hoursAgo_other": "{count} giờ trước",
+      "yesterday": "Hôm qua",
+      "daysAgo_one": "{count} ngày trước",
+      "daysAgo_other": "{count} ngày trước"
+    },
+    "undo": {
+      "button": "Hoàn tác",
+      "undoing": "Đang hoàn tác...",
+      "dismiss": "Đóng",
+      "restored_one": "Đã khôi phục {count} mục.",
+      "restored_other": "Đã khôi phục {count} mục.",
+      "gone_one": "{count} mục đã không còn trong Thùng rác.",
+      "gone_other": "{count} mục đã không còn trong Thùng rác.",
+      "notUndoable_one": "{count} mục không thể hoàn tác.",
+      "notUndoable_other": "{count} mục không thể hoàn tác.",
+      "skipped_one": "Đã để lại {count} mục trong Thùng rác.",
+      "skipped_other": "Đã để lại {count} mục trong Thùng rác.",
+      "failed_one": "Không thể khôi phục {count} mục.",
+      "failed_other": "Không thể khôi phục {count} mục.",
+      "nothing": "Không còn gì trong Thùng rác để khôi phục."
+    },
+    "purge": {
+      "button": "Dọn sạch Thùng rác",
+      "confirmTitle": "Xóa vĩnh viễn Thùng rác?",
+      "confirmBody": "Các mục ứng dụng đã chuyển vào Thùng rác sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.",
+      "confirmNote": "Các mục mới dọn trong 72 giờ qua vẫn được giữ an toàn cho đến hết thời gian lưu giữ.",
+      "cancel": "Hủy",
+      "confirm": "Dọn sạch Thùng rác",
+      "confirming": "Đang dọn Thùng rác...",
+      "dismiss": "Đóng",
+      "resultTitle": "Đã dọn Thùng rác",
+      "resultPurged_one": "Đã xóa vĩnh viễn {count} mục ({size}).",
+      "resultPurged_other": "Đã xóa vĩnh viễn {count} mục ({size}).",
+      "resultNothing": "Chưa có mục nào trong Thùng rác đủ điều kiện để xóa.",
+      "resultSkippedYoung_one": "Đã giữ lại {count} mục mới dọn còn trong khoảng an toàn 72 giờ.",
+      "resultSkippedYoung_other": "Đã giữ lại {count} mục mới dọn còn trong khoảng an toàn 72 giờ.",
+      "resultSkippedIdentity_one": "Đã để lại {count} mục trong Thùng rác vì không xác minh được.",
+      "resultSkippedIdentity_other": "Đã để lại {count} mục trong Thùng rác vì không xác minh được."
+    }
+  },
   "smartScan": {
     "title": "Quét thông minh",
     "subtitle": "Tìm bộ nhớ đệm, tệp build và nhật ký cũ có thể dọn an toàn. Mọi thứ đều vào Thùng rác trước để bạn có thể hoàn tác bất cứ lúc nào.",
