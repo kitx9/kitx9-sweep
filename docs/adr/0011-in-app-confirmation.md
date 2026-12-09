@@ -34,7 +34,7 @@ user ticked and confirmed in the app has been looked at.
     otherwise nothing is planned and the error names them.
   * Native cleanup commands cannot be undone, so they are never in a plan
     built here. Such items are left out and returned as skipped; the user can
-    still clean them through Settings, Advanced (Plan and Approve, typed code).
+    still clean them through Settings, Developer tools (Plan and Approve, typed code).
   * Everything else is unchanged: the selection rules of `plan_selected`,
     the rules check, one approval one apply, re-verification at apply time,
     audit first and trash first. Trash and Undo are the safety net.
@@ -44,6 +44,22 @@ user ticked and confirmed in the app has been looked at.
   every plan made outside this command (by an agent, the CLI or the app's Plan
   page) still needs the typed code or the auto-approve policy
   ([ADR 0010](0010-auto-approve-policy.md)).
+
+## End-user flow (2026-12-09)
+
+Owner decision: end users never deal with plan and approve; that flow is for
+agents (CLI and MCP) only. The desktop app is scan, tick, Clean, items go to the
+Trash, Undo. A selection of only "Rebuilds itself" and "Downloads again" items
+is cleaned at once, with no sheet, and the Cleaned screen leads with Undo (a
+banner offers it on other pages while the items are in the Trash). Only a
+selection that holds "Check first" (`user_data`) items shows one light sheet
+that lists those items with Move to Trash and Cancel; confirming it is what
+sets `confirmed_check_first`, with no extra tick and no code. Plan, Approve,
+Runs, Doctor and the auto-approve settings are reachable only from one
+collapsed "Developer tools" entry at the bottom of Settings, labelled as being
+for agents and the command line, and no consumer screen mentions plans,
+approval codes or policy. The engine's approval for agents (typed code, exit
+75) is unchanged.
 
 ## Consequences
 

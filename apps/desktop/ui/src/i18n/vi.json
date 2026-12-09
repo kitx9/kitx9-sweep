@@ -471,7 +471,7 @@
   },
   "settings": {
     "title": "Cài đặt",
-    "subtitle": "Chọn mức độ kitx9-sweep được tự làm mà không cần hỏi.",
+    "subtitle": "Chọn những gì được quét và giao diện của ứng dụng.",
     "loading": "Đang tải cài đặt…",
     "errorTitle": "Không thể tải cài đặt",
     "retry": "Thử lại",
@@ -529,9 +529,9 @@
         "safety": "Bật tự động duyệt hoặc nới rộng giới hạn cần mã hiển thị ở đây. Tắt hoặc thu hẹp thì có hiệu lực ngay."
       }
     },
-    "advanced": {
-      "title": "Nâng cao",
-      "hint": "Dành cho nhà phát triển và các agent AI."
+    "developer": {
+      "title": "Công cụ cho nhà phát triển",
+      "hint": "Dành cho tác tử AI và dòng lệnh. Bạn không cần dùng để dọn máy."
     }
   },
   "history": {
@@ -553,8 +553,8 @@
     "statusFailed": "Thất bại",
     "approved": {
       "app": "Trong ứng dụng",
-      "agentCode": "Qua tác tử có mã",
-      "autoApprove": "Tự động duyệt"
+      "agentCode": "Qua tác tử",
+      "autoApprove": "Qua tác tử, tự động"
     },
     "relative": {
       "justNow": "Vừa xong",
@@ -671,6 +671,12 @@
       "skippedYoung_other": "{count} mục mới chuyển vẫn được giữ trong Thùng rác trong thời gian an toàn 72 giờ.",
       "skippedIdentity_one": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh.",
       "skippedIdentity_other": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh."
+    },
+    "undoHint": "Bạn có thể hoàn tác cho đến khi dọn sạch Thùng rác.",
+    "banner": {
+      "text": "Đã chuyển ~{size} vào Thùng rác.",
+      "hint": "Bạn có thể hoàn tác.",
+      "dismiss": "Đóng"
     }
   },
   "results": {
@@ -686,7 +692,7 @@
     "list": {
       "label": "Các mục tìm thấy",
       "locked": "Không thể dọn",
-      "needsTerminal": "Cần chạy lệnh trong Terminal; xem Cài đặt > Nâng cao",
+      "needsTerminal": "Cần chạy lệnh trong Terminal nên không được dọn ở đây.",
       "showPaths": "Hiện đường dẫn của {title}",
       "hidePaths": "Ẩn đường dẫn của {title}"
     },
@@ -694,21 +700,17 @@
       "none": "Chưa chọn mục nào",
       "selected_one": "Đã chọn ~{size} · {count} mục",
       "selected_other": "Đã chọn ~{size} · {count} mục",
-      "note": "Chuyển vào thùng rác. Bạn có thể hoàn tác trong Lịch sử.",
+      "note": "Chuyển vào Thùng rác. Bạn có thể hoàn tác.",
       "clean": "Dọn dẹp"
     },
     "confirm": {
-      "title_one": "Chuyển ~{size} ({count} mục) vào thùng rác?",
-      "title_other": "Chuyển ~{size} ({count} mục) vào thùng rác?",
-      "body": "Bạn có thể hoàn tác việc này trong Lịch sử.",
-      "checkFirstTitle": "Kiểm tra những mục này trước khi dọn",
-      "checkFirstBody": "Bạn đã đánh dấu chọn những mục có thể vẫn còn đáng giữ. Hãy xem từng mục trước khi tiếp tục.",
-      "checked": "Tôi đã kiểm tra những mục này",
+      "body": "Những mục này có thể chứa tệp bạn muốn giữ. Chúng sẽ được chuyển vào Thùng rác và bạn có thể hoàn tác.",
       "cancel": "Hủy",
-      "clean": "Dọn dẹp",
-      "cleaning": "Đang dọn dẹp...",
-      "failed": "Không dọn được các mục đã chọn."
-    }
+      "clean": "Chuyển vào Thùng rác",
+      "failed": "Không dọn được các mục đã chọn.",
+      "title": "Xem lại những mục này trước khi chuyển vào Thùng rác"
+    },
+    "cleaning": "Đang chuyển vào Thùng rác…"
   },
   "treemap": {
     "label": "Bản đồ dung lượng. Ô càng to thì chiếm càng nhiều chỗ.",

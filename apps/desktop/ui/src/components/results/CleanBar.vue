@@ -6,6 +6,7 @@ import { formatSize } from '../../format';
 import Button from '../ui/Button.vue';
 
 const { selectedItems, selectedBytes } = useCleanFlow();
+const props = defineProps<{ busy?: boolean }>();
 const emit = defineEmits<{ clean: [] }>();
 
 const summary = computed(() =>
@@ -27,7 +28,7 @@ const summary = computed(() =>
     </div>
     <Button
       variant="primary"
-      :disabled="selectedItems.length === 0"
+      :disabled="selectedItems.length === 0 || props.busy"
       data-action="clean"
       @click="emit('clean')"
     >

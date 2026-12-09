@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { LayoutPanelLeft, List } from 'lucide-vue-next';
+import { LayoutPanelLeft, List, LoaderCircle } from 'lucide-vue-next';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t } from '../../i18n';
 import { formatSize } from '../../format';
@@ -21,19 +21,43 @@ const options = computed<SegmentedOption<View>[]>(() => [
   { value: 'list', label: t('results.view.list'), icon: List },
 ]);
 
-const { state, selectedItems } = useCleanFlow();
+const { state, selectedItems, needsCheckFirstConfirm, cleanSelectedItems } = useCleanFlow();
 const router = useRouter();
 const confirmOpen = ref(false);
+const cleanError = ref<string | null>(null);
+const cleaning = computed(() => state.phase === 'cleaning');
 
 const items = computed(() => state.items);
 const title = computed(() =>
   t('results.title', { size: formatSize(items.value.reduce((sum, item) => sum + item.bytes_reclaimable, 0)) }),
 );
+
+/** Runs the clean and opens the Cleaned screen; a failure stays here, selection kept. */
+async function runClean(confirmedCheckFirst: boolean): Promise<void> {
+  if (cleaning.value) return;
+  confirmOpen.value = false;
+  cleanError.value = null;
+  const failure = await cleanSelectedItems(confirmedCheckFirst);
+  if (failure) {
+    cleanError.value = failure;
+    return;
+  }
+  await router.push('/cleaned');
+}
+
+/** Safe items go to the Trash at once. Only "Check first" items ask once. */
+function onClean(): void {
+  if (needsCheckFirstConfirm.value) {
+    confirmOpen.value = true;
+  } else {
+    void runClean(false);
+  }
+}
 </script>
 
 <template>
   <!-- The header and the found items scroll; the Clean bar stays at the bottom. -->
-  <div class="flex h-full min-h-0 flex-col" data-page="results">
+  <div class="relative flex h-full min-h-0 flex-col" data-page="results">
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <template v-if="items.length > 0">
         <div class="flex shrink-0 flex-wrap items-end gap-4 p-page">
@@ -55,12 +79,31 @@ const title = computed(() =>
         </template>
       </EmptyState>
     </div>
-    <CleanBar v-if="items.length > 0" @clean="confirmOpen = true" />
+    <p
+      v-if="cleanError"
+      role="alert"
+      class="mx-page mb-2 shrink-0 rounded-control bg-danger-soft px-3 py-2 text-danger"
+      data-testid="clean-error"
+    >
+      {{ cleanError }}
+    </p>
+    <CleanBar v-if="items.length > 0" :busy="cleaning" @clean="onClean" />
     <CleanConfirmSheet
       v-if="confirmOpen"
       :items="selectedItems"
       @cancel="confirmOpen = false"
-      @done="confirmOpen = false"
+      @confirm="runClean(true)"
     />
+    <!-- The Cleaning state: the clean runs at once, so this is all there is to wait on. -->
+    <div
+      v-if="cleaning"
+      class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-bg/85"
+      role="status"
+      aria-live="polite"
+      data-part="cleaning"
+    >
+      <LoaderCircle class="size-8 animate-spin text-accent motion-reduce:animate-none" :stroke-width="1.5" aria-hidden="true" />
+      <p class="text-section font-semibold text-text">{{ t('results.cleaning') }}</p>
+    </div>
   </div>
 </template>

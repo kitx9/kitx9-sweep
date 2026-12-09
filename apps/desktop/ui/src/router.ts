@@ -57,7 +57,7 @@ export const routes: RouteRecordRaw[] = [
     component: SettingsPage,
     meta: { titleKey: 'app.nav.settings' },
   },
-  // The developer and agent pages, linked from Settings > Advanced.
+  // The developer and agent pages, linked from Settings > Developer tools.
   {
     path: '/advanced/scan',
     name: 'scan',

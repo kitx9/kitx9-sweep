@@ -8,7 +8,8 @@ import Card from '../components/ui/Card.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
 import { t } from '../i18n';
 
-// Advanced is closed by default. The auto-approve settings load from the
+// Developer tools (for agents and the command line) are closed by default and
+// sit below the end-user settings. The auto-approve settings load from the
 // engine, so they mount the first time it opens and then stay mounted:
 // collapsing the section keeps what was changed in it.
 const advancedOpen = ref(false);
@@ -37,9 +38,9 @@ function toggleAdvanced(): void {
             @click="toggleAdvanced"
           >
             <span class="min-w-0">
-              <span class="block text-text">{{ t('settings.advanced.title') }}</span>
+              <span class="block text-text">{{ t('settings.developer.title') }}</span>
               <span class="mt-0.5 block text-caption font-normal text-muted" data-testid="advanced-hint">
-                {{ t('settings.advanced.hint') }}
+                {{ t('settings.developer.hint') }}
               </span>
             </span>
             <ChevronRight

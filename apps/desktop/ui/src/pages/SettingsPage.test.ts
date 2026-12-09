@@ -53,7 +53,7 @@ function proposal(widens: boolean): PolicyProposal {
   return { policy: doc(), current: null, widens, code: 'AB12' };
 }
 
-/** Mounts Settings as it opens for everyone: Advanced closed. */
+/** Mounts Settings as it opens for everyone: Developer tools closed. */
 async function mountPage() {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -72,7 +72,7 @@ async function openAdvanced(w: Awaited<ReturnType<typeof mountPage>>) {
   await flushPromises();
 }
 
-/** Mounts Settings with Advanced open, where the auto-approve settings are. */
+/** Mounts Settings with Developer tools open, where the auto-approve settings are. */
 async function mountOpenedPage() {
   const w = await mountPage();
   await openAdvanced(w);
@@ -105,12 +105,25 @@ beforeEach(() => {
   vi.mocked(approvalStatus).mockReset().mockResolvedValue({ attempts_left: 3, locked: false });
 });
 
-describe('SettingsPage Advanced', () => {
+describe('SettingsPage Developer tools', () => {
+  it('has no plan, approval or policy wording outside Developer tools', async () => {
+    const w = await mountPage();
+    const outside = w.element.cloneNode(true) as HTMLElement;
+    outside.querySelector('[data-testid="advanced-body"]')!.remove();
+    expect(outside.textContent).not.toMatch(/plan|approv|polic|code|auto-/i);
+    // The entry is one collapsed disclosure at the bottom, labelled as for agents.
+    const sections = w.findAll('[data-page="settings"] section');
+    expect(sections.at(-1)!.attributes('data-section')).toBe('advanced');
+    expect(w.get('[data-testid="advanced-toggle"]').text()).toContain('Developer tools');
+    expect(w.get('[data-testid="advanced-toggle"]').text()).toContain('AI agents and the command line');
+    w.unmount();
+  });
+
   it('is closed until opened, and nothing of auto-approve loads before that', async () => {
     const w = await mountPage();
     const toggle = w.get('[data-testid="advanced-toggle"]');
     expect(toggle.attributes('aria-expanded')).toBe('false');
-    expect(toggle.text()).toContain('For developers and AI agents.');
+    expect(toggle.text()).toContain('For AI agents and the command line.');
     expect(w.find('[data-testid="policy-state"]').exists()).toBe(false);
     expect(getPolicy).not.toHaveBeenCalled();
 
