@@ -59,6 +59,22 @@ pub fn config_root() -> Option<PathBuf> {
     env_path("APPDATA")
 }
 
+/// Install directories tools often live in but a session's `PATH` can lack
+/// (until the user signs in again after installing them).
+pub fn tool_dirs() -> Vec<PathBuf> {
+    env_path("ProgramFiles")
+        .map(|p| {
+            vec![
+                p.join("Docker")
+                    .join("Docker")
+                    .join("resources")
+                    .join("bin"),
+                p.join("RedHat").join("Podman"),
+            ]
+        })
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

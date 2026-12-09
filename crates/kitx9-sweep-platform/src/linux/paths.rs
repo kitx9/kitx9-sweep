@@ -58,6 +58,17 @@ pub fn config_root() -> Option<PathBuf> {
     xdg("XDG_CONFIG_HOME", ".config")
 }
 
+/// Install directories tools often live in but a desktop session's `PATH`
+/// can lack.
+pub fn tool_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(h) = home() {
+        dirs.push(h.join(".local/bin"));
+    }
+    dirs.push(PathBuf::from("/usr/local/bin"));
+    dirs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
