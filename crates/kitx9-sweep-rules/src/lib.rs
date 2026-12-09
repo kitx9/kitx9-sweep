@@ -55,6 +55,7 @@ pub const EMBEDDED_RULES: &[(&str, &str)] = &[
         "project-build.toml",
         include_str!("../rules/project-build.toml"),
     ),
+    ("downloads.toml", include_str!("../rules/downloads.toml")),
 ];
 
 /// The embedded protected list source.

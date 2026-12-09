@@ -709,6 +709,18 @@ consequence = "Downloads again the next time you install pods."
 reason = "Pods folders of iOS and macOS projects you have not touched for two weeks or more."
 cost = "Run pod install again before you build the project; it needs the network."
 
+[rule.temp.macos-user-temp]
+title = "Old temporary files"
+consequence = "Apps recreate the files they need."
+reason = "macOS user temporary files ($TMPDIR) older than 7 days."
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
+
+[rule.downloads.old-installers]
+title = "Old installers in Downloads"
+consequence = "Installer files you may still want; gone for good once Trash is emptied."
+reason = "Installer files (.dmg, .pkg, .exe, .msi, .deb, .rpm, .AppImage) in your Downloads folder older than 30 days."
+cost = "The installers are moved to trash; download them again if you need to reinstall."
+
 [tui]
 coming_soon = "{screen}: coming soon."
 not_tty = "The terminal UI needs an interactive terminal on stdin and stdout."

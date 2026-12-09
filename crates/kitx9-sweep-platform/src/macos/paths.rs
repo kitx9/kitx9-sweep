@@ -20,7 +20,8 @@ pub fn path_vars() -> PathVars {
             .with(Var::Home, &h)
             .with(Var::Cache, h.join("Library/Caches"))
             .with(Var::Config, h.join("Library/Application Support"))
-            .with(Var::Data, h.join("Library/Application Support"));
+            .with(Var::Data, h.join("Library/Application Support"))
+            .with(Var::Downloads, h.join("Downloads"));
     }
     vars.with(
         Var::Temp,
@@ -34,4 +35,19 @@ pub fn state_root() -> Option<PathBuf> {
 
 pub fn config_root() -> Option<PathBuf> {
     app_support()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn path_vars_include_downloads_under_home() {
+        let vars = path_vars();
+        if let Some(home) = home() {
+            assert_eq!(vars.get(Var::Downloads), Some(&home.join("Downloads")));
+        } else {
+            assert_eq!(vars.get(Var::Downloads), None);
+        }
+    }
 }

@@ -7,3 +7,4 @@ pub mod env;
 pub mod host;
 pub mod state;
 pub mod tool;
+pub mod userdirs;
