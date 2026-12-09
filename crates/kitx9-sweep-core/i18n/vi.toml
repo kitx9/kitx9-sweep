@@ -708,6 +708,18 @@ consequence = "Tải lại ở lần cài pod tiếp theo."
 reason = "Thư mục Pods của các dự án iOS và macOS bạn đã không mở trong hai tuần trở lên."
 cost = "Chạy lại pod install trước khi build dự án; cần có mạng."
 
+[rule.temp.macos-user-temp]
+title = "Tệp tạm cũ"
+consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
+reason = "Tệp tạm của người dùng macOS ($TMPDIR) cũ hơn 7 ngày."
+cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xoá; ứng dụng tự tạo lại phần cần thiết."
+
+[rule.downloads.old-installers]
+title = "Bộ cài cũ trong Tải xuống"
+consequence = "Bộ cài bạn có thể còn cần; mất hẳn khi đã dọn thùng rác."
+reason = "Tệp cài đặt (.dmg, .pkg, .exe, .msi, .deb, .rpm, .AppImage) trong thư mục Tải xuống cũ hơn 30 ngày."
+cost = "Các bộ cài được chuyển vào thùng rác; hãy tải lại nếu cần cài lại."
+
 [tui]
 coming_soon = "{screen}: sắp ra mắt."
 not_tty = "Giao diện terminal cần một terminal tương tác ở cả stdin và stdout."

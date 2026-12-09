@@ -28,10 +28,13 @@ pub enum Var {
     AppData,
     /// Windows only: `%LOCALAPPDATA%`.
     LocalAppData,
+    /// The user's Downloads folder: `~/Downloads`, the Windows Known Folder, or
+    /// the localized XDG `XDG_DOWNLOAD_DIR`.
+    Downloads,
 }
 
 impl Var {
-    pub const ALL: [Var; 7] = [
+    pub const ALL: [Var; 8] = [
         Var::Home,
         Var::Cache,
         Var::Config,
@@ -39,6 +42,7 @@ impl Var {
         Var::Temp,
         Var::AppData,
         Var::LocalAppData,
+        Var::Downloads,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -50,6 +54,7 @@ impl Var {
             Var::Temp => "temp",
             Var::AppData => "app_data",
             Var::LocalAppData => "local_app_data",
+            Var::Downloads => "downloads",
         }
     }
 
@@ -178,6 +183,22 @@ mod tests {
         assert!(validate("{home}//x", Os::Linux).is_err());
         assert!(validate("{home}/{cache}", Os::Linux).is_err());
         assert!(validate("relative/x", Os::Linux).is_err());
+        for os in [Os::Macos, Os::Windows, Os::Linux] {
+            assert!(validate("{downloads}/*.dmg", os).is_ok(), "{os}");
+        }
+    }
+
+    #[test]
+    fn downloads_var_round_trips_and_expands() {
+        assert_eq!(Var::from_name("downloads"), Some(Var::Downloads));
+        assert_eq!(Var::Downloads.name(), "downloads");
+        let vars = PathVars::new(Os::Linux).with(Var::Downloads, "/home/u/Téléchargements");
+        assert_eq!(
+            expand("{downloads}/*.deb", &vars).unwrap(),
+            PathBuf::from("/home/u/Téléchargements/*.deb")
+        );
+        let no_value = PathVars::new(Os::Linux);
+        assert!(expand("{downloads}/*.deb", &no_value).is_err());
     }
 
     #[test]

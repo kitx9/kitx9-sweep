@@ -1050,6 +1050,66 @@ linux = ["/tmp/aged"]
         assert!(items[0].selected);
     }
 
+    #[test]
+    fn old_installers_are_never_ticked_and_respect_min_age() {
+        let w = FakeWorld::new();
+        let now = crate::ports::Clock::now(w.clock.as_ref()).unix_ms();
+        for (path, age_days) in [
+            ("/home/u/Downloads/young.dmg", 10),
+            ("/home/u/Downloads/old.dmg", 40),
+            ("/home/u/Downloads/old.AppImage", 40),
+            ("/home/u/Downloads/notes.txt", 400),
+        ] {
+            w.fs.add_file(path, 4096);
+            w.fs.set_mtime(path, Timestamp::from_unix_ms(now - age_days * DAY_MS));
+        }
+        let items = w.engine.scan(&global()).unwrap();
+        let find = |p: &str| items.iter().find(|i| i.path == p).unwrap();
+
+        let young = find("/home/u/Downloads/young.dmg");
+        assert_eq!(young.rule.as_str(), "downloads.old-installers");
+        assert_eq!(young.category, kitx9_sweep_core::Category::Downloads);
+        assert_eq!(young.risk, kitx9_sweep_core::Risk::UserData);
+        assert!(!young.selected);
+        assert_eq!(young.cost_key.as_deref(), Some(MIN_AGE_KEY));
+
+        // Old enough to be eligible, but user data is never ticked by default.
+        let old = find("/home/u/Downloads/old.dmg");
+        assert_eq!(old.risk, kitx9_sweep_core::Risk::UserData);
+        assert!(!old.selected);
+        assert_ne!(old.cost_key.as_deref(), Some(MIN_AGE_KEY));
+        assert!(!find("/home/u/Downloads/old.AppImage").selected);
+
+        assert!(
+            items
+                .iter()
+                .all(|i| i.path != "/home/u/Downloads/notes.txt"),
+            "only installer patterns match"
+        );
+    }
+
+    #[test]
+    fn macos_user_temp_is_age_gated() {
+        let w = FakeWorld::macos();
+        let now = crate::ports::Clock::now(w.clock.as_ref()).unix_ms();
+        for (path, age_days) in [("/tmp/young/f", 2), ("/tmp/stale/f", 20)] {
+            w.fs.add_file(path, 4096);
+            let dir = path.trim_end_matches("/f");
+            for p in [path, dir] {
+                w.fs.set_mtime(p, Timestamp::from_unix_ms(now - age_days * DAY_MS));
+            }
+        }
+        let items = w.engine.scan(&global()).unwrap();
+        let find = |p: &str| {
+            items
+                .iter()
+                .find(|i| i.rule.as_str() == "temp.macos-user-temp" && i.path == p)
+                .unwrap()
+        };
+        assert!(!find("/tmp/young").selected);
+        assert!(find("/tmp/stale").selected);
+    }
+
     fn container_world() -> FakeWorld {
         use kitx9_sweep_rules::RuleSet;
         let rules = RuleSet::from_sources([(

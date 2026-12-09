@@ -78,7 +78,7 @@ it off or narrowing it needs none; `agent policy` only reads it.
 
 * Engine and rules never inspect the host OS. The platform crate reports the
   OS and supplies path variables (`{home}`, `{cache}`, `{config}`, `{data}`,
-  `{temp}`, and on Windows `{app_data}`, `{local_app_data}`).
+  `{temp}`, `{downloads}`, and on Windows `{app_data}`, `{local_app_data}`).
 * Rules declare paths per OS: `paths.macos`, `paths.windows`, `paths.linux`.
   Templates always use `/`; expansion joins components natively.
 * OS code lives only in `kitx9-sweep-platform/src/{macos,windows,linux,unix}/`,

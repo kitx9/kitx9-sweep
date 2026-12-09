@@ -339,7 +339,8 @@ mod tests {
                     .with(Var::Cache, "/Users/user/Library/Caches")
                     .with(Var::Config, "/Users/user/Library/Application Support")
                     .with(Var::Data, "/Users/user/Library/Application Support")
-                    .with(Var::Temp, "/var/folders/xx/yy/T"),
+                    .with(Var::Temp, "/var/folders/xx/yy/T")
+                    .with(Var::Downloads, "/Users/user/Downloads"),
                 "/Users/user/Library/Application Support/kitx9-sweep",
             ),
             (
@@ -351,7 +352,8 @@ mod tests {
                     .with(Var::Data, "C:/Users/user/AppData/Local")
                     .with(Var::Temp, "C:/Users/user/AppData/Local/Temp")
                     .with(Var::AppData, "C:/Users/user/AppData/Roaming")
-                    .with(Var::LocalAppData, "C:/Users/user/AppData/Local"),
+                    .with(Var::LocalAppData, "C:/Users/user/AppData/Local")
+                    .with(Var::Downloads, "C:/Users/user/Downloads"),
                 "C:/Users/user/AppData/Local/kitx9-sweep",
             ),
             (
@@ -361,7 +363,8 @@ mod tests {
                     .with(Var::Cache, "/home/user/.cache")
                     .with(Var::Config, "/home/user/.config")
                     .with(Var::Data, "/home/user/.local/share")
-                    .with(Var::Temp, "/tmp"),
+                    .with(Var::Temp, "/tmp")
+                    .with(Var::Downloads, "/home/user/Downloads"),
                 "/home/user/.local/state/kitx9-sweep",
             ),
         ];

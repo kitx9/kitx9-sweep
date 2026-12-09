@@ -117,6 +117,8 @@ fn run_isolated(args: &[&str]) -> (Output, std::path::PathBuf) {
             ("XDG_CACHE_HOME", &h),
             ("XDG_CONFIG_HOME", &h),
             ("XDG_DATA_HOME", &h),
+            ("TMPDIR", &h),
+            ("TEMP", &h),
         ],
     );
     (out, home)

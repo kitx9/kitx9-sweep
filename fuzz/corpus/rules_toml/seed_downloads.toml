@@ -1,0 +1,39 @@
+# Downloads folder rules (age-gated, never selected automatically).
+
+[[rule]]
+id = "downloads.old-installers"
+category = "downloads"
+risk = "user_data"
+scope = "global"
+min_age_days = 30
+reason_key = "rule.downloads.old-installers.reason"
+cost_key = "rule.downloads.old-installers.cost"
+
+[rule.paths]
+macos = [
+    "{downloads}/*.dmg",
+    "{downloads}/*.pkg",
+    "{downloads}/*.exe",
+    "{downloads}/*.msi",
+    "{downloads}/*.deb",
+    "{downloads}/*.rpm",
+    "{downloads}/*.AppImage",
+]
+windows = [
+    "{downloads}/*.dmg",
+    "{downloads}/*.pkg",
+    "{downloads}/*.exe",
+    "{downloads}/*.msi",
+    "{downloads}/*.deb",
+    "{downloads}/*.rpm",
+    "{downloads}/*.AppImage",
+]
+linux = [
+    "{downloads}/*.dmg",
+    "{downloads}/*.pkg",
+    "{downloads}/*.exe",
+    "{downloads}/*.msi",
+    "{downloads}/*.deb",
+    "{downloads}/*.rpm",
+    "{downloads}/*.AppImage",
+]
