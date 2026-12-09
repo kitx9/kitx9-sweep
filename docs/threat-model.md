@@ -31,6 +31,7 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 | Directories held by live processes | `ProcessProbe` | Skipped at scan and again at apply |
 | The state directory | Protected list (added at runtime) | Never planned |
 | User data (downloads, large old files) | Risk `user_data` | Listed only, never auto-selected, never auto-approved unless a human allowed it in the policy |
+| Paths the user excluded | `settings.json` in the state directory | Added to the protected list at scan, plan and apply (add-only); an unreadable file stops scan, plan and apply |
 | The auto-approve policy | `policy.json` in the state directory | Same file protections as approvals; widening needs a human and the policy's code (control 8) |
 
 ## Controls

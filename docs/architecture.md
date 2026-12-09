@@ -124,8 +124,10 @@ Per-user state directory (`kitx9_sweep_platform::state_dir()`):
 | Windows | `%LOCALAPPDATA%\kitx9-sweep\` |
 | Linux | `$XDG_STATE_HOME/kitx9-sweep/` (default `~/.local/state/kitx9-sweep/`) |
 
-It holds `plans/`, `approvals/`, `runs/`, `policy.json` and `audit.jsonl`, and is itself on
-the protected list. The CLI, MCP server and desktop app share it, so a plan an
+It holds `plans/`, `approvals/`, `runs/`, `policy.json`, `settings.json` and `audit.jsonl`,
+and is itself on the protected list. `settings.json` (`kitx9-sweep/settings@1`) holds the
+user's project roots and exclusions; every exclusion is added to the protected list at scan,
+plan and apply, and an unreadable file stops those steps instead of dropping exclusions. The CLI, MCP server and desktop app share it, so a plan an
 agent creates is visible to every approval surface at once.
 
 ## Exit codes

@@ -272,7 +272,7 @@ impl Engine {
         items: &[Item],
     ) -> Result<Vec<Option<Exclusion>>, EngineError> {
         let now = self.ports().clock.now();
-        let guard = self.guard(&self.ports().state.state_dir(), &[])?;
+        let guard = self.active_guard()?;
         let request = PlanRequest::selection();
         Ok(items
             .iter()
@@ -315,7 +315,7 @@ impl Engine {
         }
         let record = self.latest_scan()?.ok_or(SelectionError::NoScan)?;
         let now = self.ports().clock.now();
-        let guard = self.guard(&self.ports().state.state_dir(), &[])?;
+        let guard = self.active_guard()?;
         let request = PlanRequest::selection();
         let mut seen = HashSet::new();
         let (mut unknown, mut refused, mut picked) = (Vec::new(), Vec::new(), Vec::new());
@@ -440,7 +440,7 @@ impl Engine {
     ) -> Result<PlanOutcome, EngineError> {
         let ports = self.ports();
         let now = ports.clock.now();
-        let guard = self.guard(&ports.state.state_dir(), &[])?;
+        let guard = self.active_guard()?;
         let eligible: Vec<&Item> = items
             .iter()
             .filter(|i| self.exclusions(&guard, i, request, now).is_empty())
@@ -517,7 +517,7 @@ impl Engine {
     pub fn explain(&self, target: &str) -> Result<Explanation, EngineError> {
         let ports = self.ports();
         let now = ports.clock.now();
-        let guard = self.guard(&ports.state.state_dir(), &[])?;
+        let guard = self.active_guard()?;
         let items = self.fresh_scan(&ScanRequest::default())?;
         let os = self.os();
         let Some(item) = items

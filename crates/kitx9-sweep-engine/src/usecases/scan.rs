@@ -186,7 +186,7 @@ impl Engine {
         on_step: &(dyn Fn(&ScanStep<'_>) + Sync),
     ) -> Result<Vec<Item>, EngineError> {
         let ports = self.ports();
-        let guard = self.guard(&ports.state.state_dir(), &[])?;
+        let guard = self.active_guard()?;
         let ctx = Ctx {
             fs: ports.fs.as_ref(),
             probe: ports.process.as_ref(),
@@ -697,7 +697,7 @@ impl Engine {
         items: &[&Item],
     ) -> Result<Vec<NotFromRule>, EngineError> {
         let ports = self.ports();
-        let guard = self.guard(&ports.state.state_dir(), &[])?;
+        let guard = self.active_guard()?;
         let ctx = Ctx {
             fs: ports.fs.as_ref(),
             probe: ports.process.as_ref(),
