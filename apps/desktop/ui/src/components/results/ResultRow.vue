@@ -6,7 +6,7 @@ import { isCheckFirst, isLocked } from '../../composables/useCleanFlow';
 import { formatPath } from '../../format';
 import { t } from '../../i18n';
 import { formatEstimate } from '../../format';
-import Badge from '../ui/Badge.vue';
+import RiskLabel from '../RiskLabel.vue';
 import Button from '../ui/Button.vue';
 import { itemTitle } from './format';
 
@@ -55,9 +55,11 @@ const pathsLabel = computed(() =>
           <label :for="boxId" class="text-body font-medium" :class="locked ? 'text-muted' : 'text-text'">
             {{ title }}
           </label>
-          <Badge v-if="checkFirst" tone="neutral" data-testid="check-first">
-            {{ t('results.checkFirst') }}
-          </Badge>
+          <RiskLabel
+            :risk="item.risk"
+            variant="inline"
+            :data-testid="checkFirst ? 'check-first' : 'risk-label'"
+          />
         </div>
         <p v-if="locked" class="mt-0.5 flex items-start gap-1.5 text-caption text-muted" data-testid="exclusion">
           <Lock class="mt-px size-3.5 shrink-0" :stroke-width="1.75" aria-hidden="true" />

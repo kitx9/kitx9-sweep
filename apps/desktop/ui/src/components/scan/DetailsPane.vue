@@ -3,6 +3,8 @@ import { ChevronRight } from 'lucide-vue-next';
 import { computed, ref, useId, watch } from 'vue';
 import { formatEstimate } from '../../format';
 import { t, tp } from '../../i18n';
+import RevealButton from '../reveal/RevealButton.vue';
+import RiskLabel from '../RiskLabel.vue';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
 import { describeNode, type TreemapNode } from './treemap';
@@ -56,6 +58,9 @@ function onToggle(event: Event): void {
       </header>
 
       <p class="text-figure font-semibold text-text" data-part="size">{{ view.size }}</p>
+      <div v-if="node.risk" class="flex self-start" data-part="risk">
+        <RiskLabel :risk="node.risk" />
+      </div>
       <p v-if="node.consequence" class="text-body text-muted" data-part="consequence">
         {{ node.consequence }}
       </p>
@@ -110,6 +115,8 @@ function onToggle(event: Event): void {
         </template>
       </div>
 
+      <RevealButton v-if="node.revealPath" :path="node.revealPath" />
+
       <label class="flex items-start gap-2.5 border-t border-line pt-3">
         <input
           type="checkbox"
@@ -122,7 +129,7 @@ function onToggle(event: Event): void {
         />
         <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span class="text-body font-medium text-text">{{ t('details.include') }}</span>
-          <Badge v-if="view.risky" data-part="check-first">{{ t('details.checkFirst') }}</Badge>
+          <Badge v-if="view.risky && !node.risk" data-part="check-first">{{ t('details.checkFirst') }}</Badge>
         </span>
       </label>
       <p v-if="view.needsTerminal" class="text-caption text-muted" data-part="needs-terminal">

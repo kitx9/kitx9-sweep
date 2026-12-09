@@ -34,4 +34,6 @@ pub const COMMANDS: &[&str] = &[
     "window_look",
     "full_disk_access",
     "open_full_disk_access_settings",
+    "path_exists",
+    "reveal_path",
 ];

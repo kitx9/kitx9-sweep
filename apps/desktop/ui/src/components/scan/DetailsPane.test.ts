@@ -1,5 +1,10 @@
-import { mount, type VueWrapper } from '@vue/test-utils';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+
+import { invoke } from '@tauri-apps/api/core';
+import { applyWindowLook } from '../../composables/useWindowLook';
 import { currentLang } from '../../i18n';
 import DetailsPane from './DetailsPane.vue';
 import type { TreemapNode } from './treemap';
@@ -8,6 +13,9 @@ const MB = 1_000_000;
 
 beforeEach(() => {
   currentLang.value = 'en';
+  applyWindowLook({ os: 'macos', translucent: false });
+  vi.mocked(invoke).mockReset();
+  vi.mocked(invoke).mockResolvedValue(true);
 });
 
 const derived: TreemapNode = {
@@ -133,4 +141,53 @@ describe('DetailsPane', () => {
     expect(w.get('[data-part="needs-terminal"]').text()).toContain('not cleaned here');
   });
 
+  it('says if it comes back, above what removing it costs', () => {
+    const node: TreemapNode = { ...derived, risk: 'regenerable', revealPath: '/Users/u/Library/D' };
+    const w = mount(DetailsPane, { props: { node } });
+    expect(w.get('[data-part="risk-label"]').text()).toBe('Rebuilds itself');
+    const html = w.html();
+    expect(html.indexOf('data-part="size"')).toBeLessThan(html.indexOf('data-part="risk-label"'));
+    expect(html.indexOf('data-part="risk-label"')).toBeLessThan(
+      html.indexOf('data-part="consequence"'),
+    );
+  });
+
+  it('shows the Check first pill for user data, and no second badge by the checkbox', () => {
+    const node: TreemapNode = { ...archives, risk: 'user_data' };
+    const w = mount(DetailsPane, { props: { node } });
+    expect(w.get('[data-part="risk-label"]').text()).toBe('Check first');
+    expect(w.find('[data-part="check-first"]').exists()).toBe(false);
+  });
+
+  it('offers "Show in Finder" for one item, before "Include in clean"', async () => {
+    const node: TreemapNode = { ...derived, risk: 'regenerable', revealPath: '/Users/u/Library/D' };
+    const w = mount(DetailsPane, { props: { node } });
+    await flushPromises();
+    const reveal = w.get('[data-action="reveal"]');
+    expect(reveal.text()).toBe('Show in Finder');
+    expect(invoke).toHaveBeenCalledWith('path_exists', {
+      path: '/Users/u/Library/D',
+      runId: null,
+    });
+    const html = w.html();
+    expect(html.indexOf('data-action="reveal"')).toBeLessThan(html.indexOf('data-part="include"'));
+    await reveal.trigger('click');
+    expect(invoke).toHaveBeenCalledWith('reveal_path', {
+      path: '/Users/u/Library/D',
+      runId: null,
+    });
+  });
+
+  it('turns "Show in Finder" off when the path is gone', async () => {
+    vi.mocked(invoke).mockResolvedValue(false);
+    const w = mount(DetailsPane, { props: { node: { ...derived, revealPath: '/gone' } } });
+    await flushPromises();
+    expect(w.get('[data-action="reveal"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('shows no label and no reveal button for a group', () => {
+    const w = mount(DetailsPane, { props: { node: xcode } });
+    expect(w.find('[data-part="risk-label"]').exists()).toBe(false);
+    expect(w.find('[data-action="reveal"]').exists()).toBe(false);
+  });
 });
