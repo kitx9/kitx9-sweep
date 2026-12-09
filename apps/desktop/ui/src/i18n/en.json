@@ -614,6 +614,17 @@
       "resultSkippedYoung_other": "Kept {count} recent items still within the 72-hour safety window.",
       "resultSkippedIdentity_one": "Left {count} item in Trash because it could not be verified.",
       "resultSkippedIdentity_other": "Left {count} items in Trash because they could not be verified."
+    },
+    "showItems": "Show items",
+    "hideItems": "Hide items",
+    "itemsLoading": "Loading items...",
+    "itemsError": "Could not load the items of this clean.",
+    "noItems": "Nothing was moved to Trash in this clean.",
+    "revealGone": "This item is no longer there.",
+    "reveal": {
+      "macos": "Show {title} in Finder",
+      "windows": "Show {title} in Explorer",
+      "linux": "Show {title} in folder"
     }
   },
   "smartScan": {
@@ -745,6 +756,17 @@
     "morePaths_other": "Show {count} more paths",
     "fewerPaths": "Show less",
     "include": "Include in clean",
-    "checkFirst": "Check first"
+    "checkFirst": "Check first",
+    "reveal": {
+      "macos": "Show in Finder",
+      "windows": "Show in Explorer",
+      "linux": "Show in folder"
+    },
+    "revealGone": "This folder is no longer there."
+  },
+  "riskLabel": {
+    "regenerable": "Rebuilds itself",
+    "redownload": "Downloads again when needed",
+    "userData": "Check first"
   }
 }

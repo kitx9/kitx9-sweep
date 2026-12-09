@@ -518,6 +518,40 @@ pub fn open_full_disk_access_settings(state: State<'_, AppState>) -> Result<(), 
     })
 }
 
+/// Whether a path this app reported (a scanned item, or an entry of `run_id`)
+/// is still on disk. Anything else is refused.
+#[tauri::command]
+pub async fn path_exists(
+    state: State<'_, AppState>,
+    path: String,
+    run_id: Option<String>,
+) -> Result<bool, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::reveal::path_exists_inner(&engine, lang, &path, run_id.as_deref())
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?
+}
+
+/// Shows a path this app reported in Finder, Explorer or the file manager.
+#[tauri::command]
+pub async fn reveal_path(
+    state: State<'_, AppState>,
+    path: String,
+    run_id: Option<String>,
+) -> Result<(), ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = crate::reveal::reveal_target(&engine, lang, &path, run_id.as_deref())?;
+        crate::reveal::reveal(lang, &target)
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?
+}
+
 #[tauri::command]
 pub fn get_home_dir(state: State<'_, AppState>) -> Option<String> {
     home_dir_of(&state.engine)

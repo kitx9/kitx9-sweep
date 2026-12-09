@@ -8,6 +8,7 @@ mod commands;
 mod consumer;
 mod fda;
 mod lang;
+mod reveal;
 mod tray;
 
 use tauri::Manager;
@@ -78,6 +79,8 @@ pub fn run() {
             commands::window_look,
             commands::full_disk_access,
             commands::open_full_disk_access_settings,
+            commands::path_exists,
+            commands::reveal_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

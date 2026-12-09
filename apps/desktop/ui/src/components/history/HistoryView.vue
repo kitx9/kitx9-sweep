@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { History, RotateCcw, Trash2 } from 'lucide-vue-next';
+import { ChevronRight, History, RotateCcw, Trash2 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { formatApiError } from '../../api/errors';
 import {
+  getRunDetail,
   listRuns,
   purgeTrash,
   undoRun,
@@ -14,6 +15,7 @@ import {
 import { formatTime } from '../../format';
 import { t, tp } from '../../i18n';
 import { formatSize } from '../../format';
+import RevealButton from '../reveal/RevealButton.vue';
 import StateBlock from '../StateBlock.vue';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
@@ -25,6 +27,8 @@ import {
   formatRelativeDate,
   formatUndoOutcomeLines,
   movedBytesForRun,
+  trashedEntries,
+  type TrashedEntry,
 } from './historyHelpers';
 
 interface RowUndoOutcome {
@@ -40,6 +44,36 @@ const actionError = ref<string | null>(null);
 
 const undoingRunId = ref<string | null>(null);
 const undoOutcomes = ref<Record<string, RowUndoOutcome>>({});
+
+/** The items of an expanded run, loaded the first time it opens. */
+interface RowItems {
+  state: 'loading' | 'ready' | 'error';
+  items: TrashedEntry[];
+}
+const expanded = ref<Record<string, RowItems | undefined>>({});
+
+async function toggleItems(run: RunSummary): Promise<void> {
+  if (expanded.value[run.id]) {
+    const next = { ...expanded.value };
+    delete next[run.id];
+    expanded.value = next;
+    return;
+  }
+  expanded.value = { ...expanded.value, [run.id]: { state: 'loading', items: [] } };
+  try {
+    const detail = await getRunDetail(run.id);
+    if (expanded.value[run.id]) {
+      expanded.value = {
+        ...expanded.value,
+        [run.id]: { state: 'ready', items: trashedEntries(detail.entries) },
+      };
+    }
+  } catch {
+    if (expanded.value[run.id]) {
+      expanded.value = { ...expanded.value, [run.id]: { state: 'error', items: [] } };
+    }
+  }
+}
 
 const purgeConfirmOpen = ref(false);
 const purging = ref(false);
@@ -259,6 +293,23 @@ onMounted(() => {
         class="flex flex-col gap-2.5 px-card py-3.5 transition-colors duration-150 ease-native hover:bg-surface-2"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex min-w-0 items-start gap-1.5">
+            <Button
+              size="sm"
+              variant="ghost"
+              :aria-label="t(expanded[run.id] ? 'history.hideItems' : 'history.showItems')"
+              :aria-expanded="expanded[run.id] !== undefined"
+              :aria-controls="`items-${run.id}`"
+              data-action="toggle-items"
+              @click="toggleItems(run)"
+            >
+              <ChevronRight
+                class="size-3.5 transition-transform duration-200 ease-native"
+                :class="expanded[run.id] ? 'rotate-90' : ''"
+                :stroke-width="1.75"
+                aria-hidden="true"
+              />
+            </Button>
           <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
               <span class="text-body font-medium text-text" data-part="moved-size">
@@ -304,6 +355,7 @@ onMounted(() => {
               </span>
             </div>
           </div>
+          </div>
 
           <div v-if="canUndoRun(run)" class="shrink-0">
             <Button
@@ -323,6 +375,38 @@ onMounted(() => {
               {{ undoingRunId === run.id ? t('history.undo.undoing') : t('history.undo.button') }}
             </Button>
           </div>
+        </div>
+
+        <div v-if="expanded[run.id]" :id="`items-${run.id}`" class="pl-8" data-part="run-items">
+          <p v-if="expanded[run.id]!.state === 'loading'" class="text-caption text-muted">
+            {{ t('history.itemsLoading') }}
+          </p>
+          <p v-else-if="expanded[run.id]!.state === 'error'" class="text-caption text-danger">
+            {{ t('history.itemsError') }}
+          </p>
+          <p v-else-if="expanded[run.id]!.items.length === 0" class="text-caption text-muted">
+            {{ t('history.noItems') }}
+          </p>
+          <ul v-else class="flex list-none flex-col">
+            <li
+              v-for="item in expanded[run.id]!.items"
+              :key="item.itemId"
+              class="flex min-h-[30px] items-center justify-between gap-3 border-t border-line first:border-t-0"
+              data-part="run-item"
+            >
+              <span class="min-w-0 truncate text-body text-text">{{ item.title }}</span>
+              <span class="flex shrink-0 items-center gap-2">
+                <span class="text-caption tabular-nums text-muted">{{ formatSize(item.bytes) }}</span>
+                <RevealButton
+                  variant="icon"
+                  :path="item.revealPath"
+                  :run-id="run.id"
+                  :title="item.title"
+                  gone-key="history.revealGone"
+                />
+              </span>
+            </li>
+          </ul>
         </div>
 
         <div

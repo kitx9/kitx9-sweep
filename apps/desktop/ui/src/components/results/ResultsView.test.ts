@@ -118,6 +118,11 @@ describe('ResultsView', () => {
     expect(row('archives').get('[data-testid="check-first"]').text()).toBe('Check first');
     expect(row('derived-data').find('[data-testid="check-first"]').exists()).toBe(false);
 
+    // Every row says, in a few words, whether the item comes back.
+    const label = row('derived-data').get('[data-testid="risk-label"]');
+    expect(label.text()).toBe('Rebuilds itself');
+    expect(label.find('svg').exists()).toBe(true);
+
     expect(row('device-support').get('input').attributes('disabled')).toBeDefined();
     expect(row('device-support').get('[data-testid="exclusion"]').text()).toBe('Held by Xcode');
   });

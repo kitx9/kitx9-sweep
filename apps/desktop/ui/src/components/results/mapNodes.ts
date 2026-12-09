@@ -37,6 +37,8 @@ function itemNode(item: ConsumerItem, included: ReadonlySet<string>, color: MapC
     excluded: !included.has(item.id),
     consequence: item.consequence ?? undefined,
     paths: [formatPath(item.path)],
+    revealPath: item.path,
+    risk: item.risk,
     risky,
     needsTerminal: item.needs_terminal === true,
   };

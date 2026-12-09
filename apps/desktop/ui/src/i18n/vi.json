@@ -614,6 +614,17 @@
       "resultSkippedYoung_other": "Đã giữ lại {count} mục mới dọn còn trong khoảng an toàn 72 giờ.",
       "resultSkippedIdentity_one": "Đã để lại {count} mục trong Thùng rác vì không xác minh được.",
       "resultSkippedIdentity_other": "Đã để lại {count} mục trong Thùng rác vì không xác minh được."
+    },
+    "showItems": "Hiện các mục",
+    "hideItems": "Ẩn các mục",
+    "itemsLoading": "Đang tải các mục...",
+    "itemsError": "Không tải được các mục của lần dọn này.",
+    "noItems": "Lần dọn này không chuyển mục nào vào Thùng rác.",
+    "revealGone": "Mục này không còn nữa.",
+    "reveal": {
+      "macos": "Hiện {title} trong Finder",
+      "windows": "Hiện {title} trong Explorer",
+      "linux": "Hiện {title} trong thư mục"
     }
   },
   "smartScan": {
@@ -745,6 +756,17 @@
     "morePaths_other": "Hiện thêm {count} đường dẫn",
     "fewerPaths": "Thu gọn",
     "include": "Bao gồm khi dọn dẹp",
-    "checkFirst": "Kiểm tra trước"
+    "checkFirst": "Kiểm tra trước",
+    "reveal": {
+      "macos": "Hiện trong Finder",
+      "windows": "Hiện trong Explorer",
+      "linux": "Hiện trong thư mục"
+    },
+    "revealGone": "Thư mục này không còn nữa."
+  },
+  "riskLabel": {
+    "regenerable": "Tự tạo lại",
+    "redownload": "Tải lại khi cần",
+    "userData": "Kiểm tra trước"
   }
 }

@@ -1,3 +1,5 @@
+import type { Risk } from '../../api/types.gen';
+
 /**
  * A block of the Results map and what the Details pane says about it. Labels,
  * consequences and paths arrive already translated.
@@ -21,6 +23,10 @@ export interface TreemapNode {
   consequence?: string;
   /** The paths the node covers. A group lists those of its children. */
   paths?: string[];
+  /** The full path of a single item, for "Show in Finder"; a group has none. */
+  revealPath?: string;
+  /** How risky it is to remove, for the one-line label; a group has none. */
+  risk?: Risk;
   /** How many items are inside. A group counts its children; anything else is one item. */
   itemCount?: number;
   /** Losing it costs the user something: it starts left out and says "Check first". */
