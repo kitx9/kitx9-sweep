@@ -26,6 +26,10 @@
 //! * `bytes_reclaimable` counts allocated blocks. A hardlinked file is
 //!   counted once, and only if every link to it lies inside the item;
 //!   otherwise deleting the item frees nothing for that file.
+//! * A project rule matches a directory named in its `dir_names` only when
+//!   one of its `markers` (such as `Cargo.toml` for `target`) exists beside
+//!   it. The walk never descends into a match, a hidden VCS directory, a
+//!   protected path or a link, and the marker is checked again before apply.
 //! * `estimate` is set where the figure may be an upper or lower bound: on
 //!   macOS (APFS clones and snapshots may share blocks), when the entry
 //!   budget ran out, when part of the tree was unreadable, and for held items
@@ -422,13 +426,17 @@ impl Ctx<'_> {
     }
 
     /// Finds directories named like a project rule's `dir_names` under
-    /// `root`. Matches are not descended into; links, protected paths and
-    /// live-process directories are skipped.
+    /// `root` that have one of the rule's `markers` beside them (a `target`
+    /// with no `Cargo.toml` next to it is never a candidate). Matches are not
+    /// descended into, so a project nested inside a matched directory is
+    /// never counted twice; links, hidden VCS directories, protected paths
+    /// and live-process directories are skipped.
     fn find_project_dirs<'r>(
         &self,
         root: &Path,
         rules: &[&'r RuleDef],
     ) -> Vec<(PathBuf, &'r RuleDef)> {
+        let ci = self.case_insensitive();
         let mut out = Vec::new();
         let mut stack = vec![root.to_owned()];
         let mut visited = 0u64;
@@ -436,23 +444,18 @@ impl Ctx<'_> {
             let Ok(entries) = self.fs.read_dir(&dir) else {
                 continue;
             };
-            for e in entries {
+            let names: Vec<String> = entries.iter().map(|e| entry_name(&e.path)).collect();
+            for (e, name) in entries.into_iter().zip(&names) {
                 visited += 1;
                 if visited > self.budget.max_entries {
                     return out;
                 }
-                if e.meta.kind != EntryKind::Dir {
+                if e.meta.kind != EntryKind::Dir || is_vcs_dir(name, ci) {
                     continue;
                 }
-                let name = e
-                    .path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
                 let rule = rules.iter().copied().find(|r| {
-                    r.dir_names
-                        .iter()
-                        .any(|d| glob::matches(d, &name, self.case_insensitive()))
+                    project_dir_name(r, name, ci)
+                        && has_marker(r, names.iter().map(String::as_str), ci)
                 });
                 if let Some(rule) = rule {
                     out.push((e.path, rule));
@@ -678,7 +681,7 @@ impl Engine {
                 }),
             Scope::Projects => got
                 .last()
-                .is_some_and(|name| rule.dir_names.iter().any(|d| glob::matches(d, name, ci))),
+                .is_some_and(|name| project_dir_name(rule, name, ci)),
         }
     }
 
@@ -686,7 +689,8 @@ impl Engine {
     /// through its rule, as a scan would find it now, and returns the items
     /// that differ. An item differs when its rule does not resolve to its
     /// path now (wildcards listed without following links, or a project
-    /// directory that is missing or a link), when the fresh measurement is
+    /// directory that is missing, a link or without any of its rule's
+    /// markers beside it), when the fresh measurement is
     /// protected, held, inside its rule's minimum age, contains something
     /// protected or another rule's path, names another object, or is larger
     /// than the plan says, or when any rule field (category, risk, reason)
@@ -767,10 +771,12 @@ impl Engine {
                     p.to_str()
                         .is_some_and(|p| same_components(os, p, &item.path))
                 }),
-            Scope::Projects => ctx
-                .fs
-                .symlink_metadata(path)
-                .is_ok_and(|m| m.kind == EntryKind::Dir),
+            Scope::Projects => {
+                ctx.fs
+                    .symlink_metadata(path)
+                    .is_ok_and(|m| m.kind == EntryKind::Dir)
+                    && has_marker_on_disk(ctx.fs, os.case_insensitive(), rule, path)
+            }
         };
         if !resolved {
             return false;
@@ -806,6 +812,61 @@ impl Engine {
             && (native_only.is_some()
                 || within(fresh.bytes.bytes_reclaimable, item.bytes.bytes_reclaimable))
     }
+}
+
+/// Directories of version control systems: never walked for projects.
+const VCS_DIRS: &[&str] = &[".git", ".hg", ".svn", ".bzr", ".jj"];
+
+fn is_vcs_dir(name: &str, ci: bool) -> bool {
+    VCS_DIRS.iter().any(|v| glob::matches(v, name, ci))
+}
+
+fn entry_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Whether `name` is one of a project rule's `dir_names`.
+fn project_dir_name(rule: &RuleDef, name: &str, ci: bool) -> bool {
+    rule.dir_names.iter().any(|d| glob::matches(d, name, ci))
+}
+
+/// Whether one of `rule`'s markers is among `siblings` (entry names of the
+/// matched directory's parent). Markers are plain names, compared with the
+/// OS's case rule. A rule without markers never matches.
+fn has_marker<'a>(
+    rule: &RuleDef,
+    siblings: impl Iterator<Item = &'a str> + Clone,
+    ci: bool,
+) -> bool {
+    rule.markers.iter().any(|m| {
+        siblings.clone().any(|s| {
+            if ci {
+                s.to_lowercase() == m.to_lowercase()
+            } else {
+                s == m
+            }
+        })
+    })
+}
+
+/// [`has_marker`] for `path` as it is on disk now, listing its parent
+/// through the port (links are listed, never followed). Fails closed.
+pub(crate) fn has_marker_on_disk(
+    fs: &dyn FileSystem,
+    ci: bool,
+    rule: &RuleDef,
+    path: &Path,
+) -> bool {
+    let Some(parent) = path.parent() else {
+        return false;
+    };
+    let Ok(entries) = fs.read_dir(parent) else {
+        return false;
+    };
+    let names: Vec<String> = entries.iter().map(|e| entry_name(&e.path)).collect();
+    has_marker(rule, names.iter().map(String::as_str), ci)
 }
 
 /// Whether `a` and `b` name the same path, compared by component with the
@@ -1012,6 +1073,149 @@ native_only = true
         let w = FakeWorld::with(FakeWorld::new().engine.vars().clone(), rules);
         w.fs.add_file("/vm/disk/image", 8192);
         w
+    }
+
+    fn project_world() -> FakeWorld {
+        use kitx9_sweep_rules::RuleSet;
+        let rules = RuleSet::from_sources([(
+            "t.toml",
+            r#"
+[[rule]]
+id = "rust.target"
+category = "rust"
+risk = "regenerable"
+scope = "projects"
+reason_key = "rule.test.reason"
+dir_names = ["target"]
+markers = ["Cargo.toml"]
+
+[[rule]]
+id = "node.modules"
+category = "node"
+risk = "redownload"
+scope = "projects"
+reason_key = "rule.test.reason"
+dir_names = ["node_modules"]
+markers = ["package.json"]
+"#,
+        )])
+        .unwrap();
+        FakeWorld::with(FakeWorld::new().engine.vars().clone(), rules)
+    }
+
+    fn projects(root: &str) -> ScanRequest {
+        ScanRequest {
+            scope: ScanScope::Projects,
+            roots: vec![PathBuf::from(root)],
+        }
+    }
+
+    fn paths(items: &[Item]) -> Vec<&str> {
+        items.iter().map(|i| i.path.as_str()).collect()
+    }
+
+    #[test]
+    fn project_dir_with_marker_is_a_candidate() {
+        let w = project_world();
+        w.fs.add_file("/p/app/Cargo.toml", 100);
+        w.fs.add_file("/p/app/target/debug/app", 5000);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert_eq!(paths(&items), ["/p/app/target"]);
+        assert_eq!(items[0].rule, RuleId::new("rust.target").unwrap());
+        assert_eq!(items[0].bytes.bytes_logical, 5000);
+    }
+
+    #[test]
+    fn project_dir_without_marker_is_never_a_candidate() {
+        let w = project_world();
+        // A `target` with no `Cargo.toml` beside it, and one whose only
+        // `Cargo.toml` is inside it rather than next to it.
+        w.fs.add_file("/p/notes/target/draft.txt", 5000);
+        w.fs.add_file("/p/other/target/Cargo.toml", 10);
+        // The other rule's marker does not count.
+        w.fs.add_file("/p/web/package.json", 10);
+        w.fs.add_file("/p/web/target/x", 10);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert!(items.is_empty(), "{:?}", paths(&items));
+    }
+
+    #[test]
+    fn nested_project_inside_node_modules_is_not_counted_twice() {
+        let w = project_world();
+        w.fs.add_file("/p/web/package.json", 10);
+        w.fs.add_file("/p/web/node_modules/dep/package.json", 10);
+        w.fs.add_file("/p/web/node_modules/dep/node_modules/inner/index.js", 1000);
+        w.fs.add_file("/p/web/node_modules/dep/Cargo.toml", 10);
+        w.fs.add_file("/p/web/node_modules/dep/target/lib", 2000);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert_eq!(paths(&items), ["/p/web/node_modules"]);
+        assert_eq!(items[0].bytes.bytes_logical, 3020);
+    }
+
+    #[test]
+    fn project_walk_skips_vcs_dirs_links_and_protected_paths() {
+        let w = project_world();
+        w.fs.add_file("/p/repo/.git/Cargo.toml", 10);
+        w.fs.add_file("/p/repo/.git/target/x", 10);
+        w.fs.add_file("/p/repo/.git/sub/Cargo.toml", 10);
+        w.fs.add_file("/p/repo/.git/sub/target/x", 10);
+        w.fs.add_file("/p/Cargo.toml", 10);
+        w.fs.add_link("/p/target");
+        w.fs.add_file("/p/secrets/.env/Cargo.toml", 10);
+        w.fs.add_file("/p/secrets/.env/target/x", 10);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert!(items.is_empty(), "{:?}", paths(&items));
+    }
+
+    #[test]
+    fn marker_is_checked_again_before_apply() {
+        use kitx9_sweep_core::run::SkipReason;
+        use kitx9_sweep_core::{Approval, ApprovedBy, Plan, PlanAction, PlanItem, RunOutcome};
+
+        use crate::ports::{Clock, StateStore};
+
+        let w = project_world();
+        w.fs.add_file("/p/app/Cargo.toml", 100);
+        w.fs.add_file("/p/app/target/debug/app", 5000);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert_eq!(items.len(), 1);
+        let refs: Vec<&Item> = items.iter().collect();
+        assert!(w.engine.items_not_from_rules(&refs).unwrap().is_empty());
+
+        // The project around the build output goes away after planning.
+        w.fs.remove_tree(Path::new("/p/app/Cargo.toml"));
+        let differ = w.engine.items_not_from_rules(&refs).unwrap();
+        assert_eq!(differ.len(), 1);
+
+        let now = w.clock.now();
+        let plan = Plan::new(
+            Os::Linux,
+            now,
+            items
+                .into_iter()
+                .map(|item| PlanItem {
+                    item,
+                    action: PlanAction::Trash,
+                })
+                .collect(),
+        );
+        w.state
+            .save_approval(&Approval::new(
+                plan.plan_hash.clone(),
+                ApprovedBy::Tty,
+                now,
+                now.plus_hours(1),
+            ))
+            .unwrap();
+        let report = w.engine.apply_plan(&plan).unwrap();
+        assert!(matches!(
+            report.skipped[0].outcome,
+            RunOutcome::Skipped {
+                reason: SkipReason::Changed
+            }
+        ));
+        assert!(w.trash.tickets().is_empty());
+        assert!(w.fs.exists("/p/app/target/debug/app"));
     }
 
     const DF: &[&str] = &["system", "df"];
