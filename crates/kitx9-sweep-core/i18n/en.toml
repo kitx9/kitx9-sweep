@@ -304,6 +304,7 @@ plan_apply_in_progress = "Another apply of this plan is running. Wait for it to 
 purge_needs_tty = "Purging before the default retention of {hours} hours requires an interactive terminal."
 invalid_policy = "The auto-approve settings are not valid: {detail}"
 policy_needs_approval = "Turning on or widening auto-approve needs a human to type the policy's code in an interactive terminal."
+cancelled = "The scan was stopped before it finished. The previous results are kept."
 audit_unavailable = "The audit log cannot be written, so no action was taken."
 permission_denied = "Permission denied: {detail}"
 partial_run = "Some items were skipped; see the report."

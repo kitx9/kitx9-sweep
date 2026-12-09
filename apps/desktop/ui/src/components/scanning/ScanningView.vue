@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import { CircleCheck, LoaderCircle, Sparkles } from 'lucide-vue-next';
+import { Ban, CircleCheck, LoaderCircle, Sparkles } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { scanStream, type ConsumerItem, type ScanProgress } from '../../api/consumer';
+import {
+  lastScan,
+  scanCancel,
+  scanStream,
+  type ConsumerItem,
+  type ScanProgress,
+} from '../../api/consumer';
 import { formatApiError } from '../../api/errors';
 import type { ScanView } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
@@ -14,7 +20,9 @@ import EmptyState from '../ui/EmptyState.vue';
 import StateBlock from '../StateBlock.vue';
 import ProgressRing from './ProgressRing.vue';
 
-type Stage = 'scanning' | 'empty' | 'error';
+/** `stopping`: Stop was pressed and the engine is winding down; `stopped`: it
+ * did, and nothing from this scan was saved. */
+type Stage = 'scanning' | 'stopping' | 'stopped' | 'empty' | 'error';
 
 /** A place the scan reported, with the bytes it found there (an estimate). */
 interface Place {
@@ -35,8 +43,10 @@ const current = ref<Place | null>(null);
 const placeList = ref<HTMLElement | null>(null);
 /** `found_bytes` of the previous event: the difference is what the reported place found. */
 let foundSoFar = 0;
-/** The scan that may still write; `null` once it was stopped or the view went away. */
+/** The scan that may still write; `null` once it settled or the view went away. */
 let run: object | null = null;
+/** The saved scan a stopped scan left in place; `null` when there is none. */
+const lastResults = ref<ScanView | null>(null);
 /** Follow new rows only while the user has not scrolled up in the list. */
 let follow = true;
 
@@ -141,13 +151,15 @@ async function scan(): Promise<void> {
   run = started;
   stage.value = 'scanning';
   errorMessage.value = '';
+  lastResults.value = null;
   resetPlaces();
   flow.setError(null);
   flow.setProgress(null);
   flow.setPhase('scanning');
   try {
     const result = await scanStream((p) => {
-      if (run !== started) {
+      // After Stop the ring and the list stay as they were.
+      if (run !== started || stage.value !== 'scanning') {
         return;
       }
       flow.setProgress(p);
@@ -156,37 +168,103 @@ async function scan(): Promise<void> {
     if (run !== started) {
       return;
     }
+    run = null;
+    // A scan that finished before Stop reached it was saved: show it.
     finish(result);
   } catch (err) {
     if (run !== started) {
+      return;
+    }
+    run = null;
+    // `stage` changes while the scan runs (Stop); read it fresh.
+    if ((stage.value as Stage) === 'stopping') {
+      await showStopped();
       return;
     }
     fail(err);
   }
 }
 
-/** Leaves the scan. It may still finish in the background; its result is ignored. */
+/** The engine stopped: offer the saved scan, if any, or a new one. */
+async function showStopped(): Promise<void> {
+  flow.reset();
+  try {
+    const saved = await lastScan();
+    lastResults.value = saved && saved.items.length > 0 ? saved : null;
+  } catch {
+    lastResults.value = null;
+  }
+  if (stage.value === 'stopping') {
+    stage.value = 'stopped';
+  }
+}
+
+/** Tells the backend to drop the running scan; a late result is still handled by `scan`. */
+function requestCancel(): void {
+  // Best effort: when it fails the scan simply finishes and is shown.
+  scanCancel().catch(() => undefined);
+}
+
+/** Stop (button or Esc): the engine stops and saves nothing from this scan. */
 function stop(): void {
-  run = null;
+  if (stage.value !== 'scanning' || run === null) {
+    return;
+  }
+  stage.value = 'stopping';
+  requestCancel();
+}
+
+function seeLastResults(): void {
+  const saved = lastResults.value;
+  if (!saved) {
+    return;
+  }
+  flow.setItems(saved.items as ConsumerItem[]);
+  flow.setPhase('results');
+  void router.push('/results');
+}
+
+function goHome(): void {
   flow.reset();
   void router.push('/');
 }
 
-onMounted(() => void scan());
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && stage.value === 'scanning') {
+    event.preventDefault();
+    stop();
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown);
+  void scan();
+});
 
 onBeforeUnmount(() => {
-  run = null;
+  window.removeEventListener('keydown', onKeydown);
+  // Leaving mid-scan stops it, so the previous scan stays the latest one.
+  if (run !== null) {
+    run = null;
+    requestCancel();
+  }
 });
 </script>
 
 <template>
   <div class="flex h-full min-h-0 flex-col gap-4 p-page" data-view="scanning">
-    <template v-if="stage === 'scanning'">
+    <template v-if="stage === 'scanning' || stage === 'stopping'">
       <div class="flex items-center gap-4">
         <h1 class="mr-auto text-[22px] leading-tight font-bold tracking-tight text-text">
           {{ t('scanning.title') }}
         </h1>
-        <Button data-action="cancel" @click="stop">{{ t('scanning.stop') }}</Button>
+        <Button v-if="stage === 'scanning'" data-action="cancel" @click="stop">
+          <Ban class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('scanning.stop') }}
+        </Button>
+        <Button v-else data-action="cancel" disabled loading>
+          {{ t('scanning.stoppingButton') }}
+        </Button>
       </div>
 
       <div class="h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
@@ -197,7 +275,11 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="flex min-h-0 flex-1 flex-wrap items-center justify-center gap-x-16 gap-y-8">
-        <div class="flex flex-col items-center gap-5">
+        <div
+          class="flex flex-col items-center gap-5"
+          :class="stage === 'stopping' ? 'opacity-55 grayscale' : ''"
+          data-part="ring"
+        >
           <ProgressRing :value="percent" :label="t('scanning.ringLabel')" :value-text="ringText">
             <div class="flex items-baseline gap-0.5 leading-none">
               <span class="text-[64px] font-light tracking-[-0.03em] text-text" data-part="percent">
@@ -212,7 +294,17 @@ onBeforeUnmount(() => {
               <span>{{ t('scanning.found') }}</span>
             </div>
           </ProgressRing>
+          <div
+            v-if="stage === 'stopping'"
+            class="flex max-w-[260px] flex-col items-center gap-1 text-center"
+            role="status"
+            data-part="stopping"
+          >
+            <span class="text-body font-semibold text-text">{{ t('scanning.stopping') }}</span>
+            <span class="text-[12px] text-muted">{{ t('scanning.stoppingBody') }}</span>
+          </div>
           <p
+            v-else
             class="flex max-w-[260px] items-center gap-2 text-[12px] text-muted"
             role="status"
             data-part="status"
@@ -270,13 +362,34 @@ onBeforeUnmount(() => {
     </template>
 
     <div
+      v-else-if="stage === 'stopped'"
+      class="flex min-h-0 flex-1 items-center justify-center"
+      data-part="stopped"
+    >
+      <div class="flex max-w-[420px] flex-col items-start gap-2.5" role="status">
+        <h2 class="text-[15px] font-semibold text-text">{{ t('scanning.stoppedTitle') }}</h2>
+        <p class="text-body text-muted">
+          {{ lastResults ? t('scanning.stoppedBody') : t('scanning.stoppedBodyNone') }}
+        </p>
+        <div class="mt-1 flex gap-2">
+          <Button v-if="lastResults" data-action="see-last" @click="seeLastResults">
+            {{ t('scanning.seeLast') }}
+          </Button>
+          <Button variant="primary" data-action="scan-again" @click="scan">
+            {{ t('scanning.again') }}
+          </Button>
+        </div>
+      </div>
+    </div>
+
+    <div
       v-else-if="stage === 'empty'"
       class="flex min-h-0 flex-1 items-center justify-center"
       data-part="empty"
     >
       <EmptyState :title="t('scanning.emptyTitle')" :body="t('scanning.emptyBody')" :icon="Sparkles">
         <template #action>
-          <Button variant="primary" data-action="back" @click="stop">{{ t('scanning.back') }}</Button>
+          <Button variant="primary" data-action="back" @click="goHome">{{ t('scanning.back') }}</Button>
         </template>
       </EmptyState>
     </div>

@@ -108,9 +108,6 @@ pub enum EngineError {
     InvalidPolicy(String),
     /// The change turns on or widens auto-approve, so it needs a human to
     /// type the policy's code through an approver.
-    /// The user settings asked for, or the stored ones, are not valid.
-    #[error("invalid settings: {0}")]
-    InvalidSettings(String),
     #[error("turning on or widening auto-approve needs the policy's code")]
     PolicyNeedsApproval,
     #[error("cannot plan the selection: {0}")]
@@ -128,6 +125,10 @@ pub enum EngineError {
     /// An immediate purge was asked for without an interactive terminal.
     #[error("purging before the default retention requires an interactive terminal")]
     PurgeNeedsTty,
+    /// The scan was stopped, by its token or by a newer scan, and was not
+    /// saved.
+    #[error("the scan was stopped")]
+    Cancelled,
     #[error("audit log unavailable: {0}")]
     AuditUnavailable(String),
     #[error("rules: {0}")]
@@ -146,7 +147,6 @@ impl EngineError {
             EngineError::PendingApproval { .. } => ErrorCode::PendingApproval,
             EngineError::InvalidPolicy(_) => ErrorCode::InvalidPolicy,
             EngineError::PolicyNeedsApproval => ErrorCode::PolicyNeedsApproval,
-            EngineError::InvalidSettings(_) => ErrorCode::InvalidArguments,
             EngineError::ApprovalNeedsTty => ErrorCode::ApprovalNeedsTty,
             EngineError::ApprovalDenied | EngineError::ApprovalLocked => ErrorCode::ApprovalDenied,
             EngineError::Selection(SelectionError::NoScan) => ErrorCode::NotFound,
@@ -155,6 +155,7 @@ impl EngineError {
             EngineError::RunUnreadable(_) => ErrorCode::RunUnreadable,
             EngineError::PlanApplyInProgress(_) => ErrorCode::PlanApplyInProgress,
             EngineError::PurgeNeedsTty => ErrorCode::PurgeNeedsTty,
+            EngineError::Cancelled => ErrorCode::Cancelled,
             EngineError::AuditUnavailable(_) => ErrorCode::AuditUnavailable,
             EngineError::Rules(_) => ErrorCode::Internal,
             EngineError::Port(PortError::PermissionDenied(_)) => ErrorCode::PermissionDenied,
@@ -206,7 +207,7 @@ impl EngineError {
         }
     }
 
-    /// The `error@5` document for this error: the one mapping from engine
+    /// The `error@6` document for this error: the one mapping from engine
     /// errors to JSON, used by the CLI, the TUI and the desktop app.
     pub fn view(&self, lang: Lang) -> ErrorView {
         let args = self.message_args(lang);

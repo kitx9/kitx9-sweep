@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use kitx9_sweep_core::{Approval, Plan, PlanHash, Policy, Run, RunId, ScanRecord, UserSettings};
+use kitx9_sweep_core::{Approval, Plan, PlanHash, Policy, Run, RunId, ScanRecord};
 
 use crate::ports::{PlanLock, PortError, PortResult, StateStore};
 
@@ -34,8 +34,6 @@ struct StateInner {
     scan: Option<ScanRecord>,
     policy: Option<Policy>,
     policy_unreadable: bool,
-    settings: Option<UserSettings>,
-    settings_unreadable: bool,
 }
 
 impl MemoryStateStore {
@@ -53,12 +51,6 @@ impl MemoryStateStore {
     /// next `save_policy`.
     pub fn set_policy_unreadable(&self) {
         self.inner.lock().unwrap().policy_unreadable = true;
-    }
-
-    /// Makes `load_settings` fail, like a corrupt `settings.json`, until the
-    /// next `save_settings`.
-    pub fn set_settings_unreadable(&self) {
-        self.inner.lock().unwrap().settings_unreadable = true;
     }
 
     /// Makes run `id` show up in `list_runs` but fail to load, like a corrupt
@@ -126,21 +118,6 @@ impl StateStore for MemoryStateStore {
             return Err(PortError::Io("policy.json: corrupt".into()));
         }
         Ok(inner.policy.clone())
-    }
-
-    fn save_settings(&self, settings: &UserSettings) -> PortResult<()> {
-        let mut inner = self.inner.lock().unwrap();
-        inner.settings = Some(settings.clone());
-        inner.settings_unreadable = false;
-        Ok(())
-    }
-
-    fn load_settings(&self) -> PortResult<Option<UserSettings>> {
-        let inner = self.inner.lock().unwrap();
-        if inner.settings_unreadable {
-            return Err(PortError::Io("settings.json: corrupt".into()));
-        }
-        Ok(inner.settings.clone())
     }
 
     fn save_scan(&self, scan: &ScanRecord) -> PortResult<()> {

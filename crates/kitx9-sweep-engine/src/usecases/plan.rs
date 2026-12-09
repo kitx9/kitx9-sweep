@@ -34,7 +34,7 @@ use kitx9_sweep_core::{
 use crate::error::SelectionError;
 use crate::usecases::guard::{Guard, GuardVerdict};
 use crate::usecases::scan::{
-    MIN_AGE_KEY, ScanBudget, ScanRequest, ScanStep, is_inside, same_components,
+    CancelToken, MIN_AGE_KEY, ScanBudget, ScanRequest, ScanStep, is_inside, same_components,
 };
 use crate::{Engine, EngineError};
 
@@ -243,20 +243,55 @@ pub struct Explanation {
 impl Engine {
     /// Runs a scan and stores it as the latest scan.
     pub fn scan_and_save(&self, request: &ScanRequest) -> Result<Vec<Item>, EngineError> {
-        self.scan_and_save_with_progress(request, &|_| {})
+        self.scan_and_save_with_progress(request, &CancelToken::new(), &|_| {})
     }
 
     /// [`Engine::scan_and_save`], reporting each location checked to
     /// `on_step` (see [`Engine::scan_with_progress`]).
+    ///
+    /// Only the newest saving scan of this engine (and its clones) saves:
+    /// starting one cancels the one still running, and a scan that was
+    /// cancelled, by `cancel`, [`Engine::cancel_scan`] or a newer scan,
+    /// returns [`EngineError::Cancelled`] and leaves the latest scan as it
+    /// was.
     pub fn scan_and_save_with_progress(
         &self,
         request: &ScanRequest,
+        cancel: &CancelToken,
         on_step: &(dyn Fn(&ScanStep<'_>) + Sync),
     ) -> Result<Vec<Item>, EngineError> {
-        let items = self.scan_with_progress(request, ScanBudget::default(), on_step)?;
+        let generation = {
+            let mut slot = self.scans().lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(older) = slot.current.replace(cancel.clone()) {
+                older.cancel();
+            }
+            slot.generation += 1;
+            slot.generation
+        };
+        let scanned = self.scan_with_progress(request, ScanBudget::default(), cancel, on_step);
+        // Checked and saved under the lock, so an older scan can never save
+        // after a newer one.
+        let mut slot = self.scans().lock().unwrap_or_else(|e| e.into_inner());
+        let newest = slot.generation == generation;
+        if newest {
+            slot.current = None;
+        }
+        let items = scanned?;
+        if !newest || cancel.is_cancelled() {
+            return Err(EngineError::Cancelled);
+        }
         let record = ScanRecord::new(self.ports().clock.now(), items.clone());
         self.ports().state.save_scan(&record)?;
         Ok(items)
+    }
+
+    /// Cancels the saving scan that is running, if any (see
+    /// [`Engine::scan_and_save_with_progress`]). The latest saved scan stays.
+    pub fn cancel_scan(&self) {
+        let slot = self.scans().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(current) = &slot.current {
+            current.cancel();
+        }
     }
 
     /// For each of `items` (one scan), why [`Engine::plan_selected`] would
@@ -272,7 +307,7 @@ impl Engine {
         items: &[Item],
     ) -> Result<Vec<Option<Exclusion>>, EngineError> {
         let now = self.ports().clock.now();
-        let guard = self.active_guard()?;
+        let guard = self.guard(&self.ports().state.state_dir(), &[])?;
         let request = PlanRequest::selection();
         Ok(items
             .iter()
@@ -315,7 +350,7 @@ impl Engine {
         }
         let record = self.latest_scan()?.ok_or(SelectionError::NoScan)?;
         let now = self.ports().clock.now();
-        let guard = self.active_guard()?;
+        let guard = self.guard(&self.ports().state.state_dir(), &[])?;
         let request = PlanRequest::selection();
         let mut seen = HashSet::new();
         let (mut unknown, mut refused, mut picked) = (Vec::new(), Vec::new(), Vec::new());
@@ -440,7 +475,7 @@ impl Engine {
     ) -> Result<PlanOutcome, EngineError> {
         let ports = self.ports();
         let now = ports.clock.now();
-        let guard = self.active_guard()?;
+        let guard = self.guard(&ports.state.state_dir(), &[])?;
         let eligible: Vec<&Item> = items
             .iter()
             .filter(|i| self.exclusions(&guard, i, request, now).is_empty())
@@ -517,7 +552,7 @@ impl Engine {
     pub fn explain(&self, target: &str) -> Result<Explanation, EngineError> {
         let ports = self.ports();
         let now = ports.clock.now();
-        let guard = self.active_guard()?;
+        let guard = self.guard(&ports.state.state_dir(), &[])?;
         let items = self.fresh_scan(&ScanRequest::default())?;
         let os = self.os();
         let Some(item) = items

@@ -253,6 +253,7 @@ export type ErrorCode =
   | "invalid_policy"
   | "policy_needs_approval"
   | "audit_unavailable"
+  | "cancelled"
   | "permission_denied"
   | "partial_run"
   | "not_found"
@@ -446,7 +447,6 @@ export interface Kitx9SweepSchemas {
   ScanProgress: ScanProgress;
   ScanRecord: ScanRecord;
   ScanView: ScanView;
-  UserSettings: UserSettings;
   StatusView: StatusView;
   UndoReportView: UndoReportView;
 }
@@ -634,7 +634,7 @@ export interface DoctorCheckView {
   status: DoctorCheckStatus;
 }
 /**
- * `kitx9-sweep/error@5`: printed on stdout for every failed command.
+ * `kitx9-sweep/error@6`: printed on stdout for every failed command.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ErrorView".
@@ -1282,25 +1282,6 @@ export interface ScanGroupView {
    * The category's name, e.g. "Xcode".
    */
   title: string;
-}
-/**
- * `kitx9-sweep/settings@1`. Unknown fields are rejected.
- *
- * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
- * via the `definition` "UserSettings".
- */
-export interface UserSettings {
-  /**
-   * Paths the user never wants touched. Absolute paths; each one and
-   * everything inside it is protected at scan, at plan and at apply, on
-   * top of the built-in protected list.
-   */
-  exclusions?: string[];
-  /**
-   * Folders the user keeps projects in. Absolute paths.
-   */
-  project_roots?: string[];
-  schema: string;
 }
 /**
  * One plan's state: the body of `agent status` for a single plan.

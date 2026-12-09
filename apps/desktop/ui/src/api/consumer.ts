@@ -40,6 +40,17 @@ export function scanStream(onProgress: (p: ScanProgress) => void): Promise<ScanV
   return invoke<ScanView>('scan_stream', { onProgress: channel });
 }
 
+/** Stops the running scan. The stopped scan is not saved (its `scanStream`
+ * fails with `cancelled`), so the previous scan stays the latest one. */
+export function scanCancel(): Promise<void> {
+  return invoke<void>('scan_cancel');
+}
+
+/** The saved latest scan (what a stopped scan left in place); `null` before the first scan. */
+export function lastScan(): Promise<ScanView | null> {
+  return invoke<ScanView | null>('last_scan');
+}
+
 export function diskSpace(): Promise<DiskSpace> {
   return invoke<DiskSpace>('disk_space');
 }

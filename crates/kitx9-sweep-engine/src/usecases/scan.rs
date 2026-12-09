@@ -34,11 +34,14 @@
 //!   macOS (APFS clones and snapshots may share blocks), when the entry
 //!   budget ran out, when part of the tree was unreadable, and for held items
 //!   that were not walked.
+//! * A scan stops early when its [`CancelToken`] is cancelled: the token is
+//!   checked between locations and for every directory walked, and the scan
+//!   then returns [`EngineError::Cancelled`] instead of a partial result.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use kitx9_sweep_core::{Bytes, HeldBy, Item, ItemId, Os, RuleId, Timestamp};
 use kitx9_sweep_rules::{RuleDef, Scope, glob};
@@ -142,6 +145,36 @@ pub struct ScanStep<'a> {
     pub found_bytes: u64,
 }
 
+/// Stops a running scan. Clones share one flag, so a surface keeps a clone
+/// and cancels from another thread while the scan runs.
+#[derive(Debug, Clone, Default)]
+pub struct CancelToken(Arc<AtomicBool>);
+
+impl CancelToken {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Asks every scan holding this token to stop. It cannot be undone.
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+/// The scans of one engine (and its clones) that may save: each started
+/// [`Engine::scan_and_save_with_progress`] takes the next generation, and
+/// only the newest generation saves.
+#[derive(Debug, Default)]
+pub(crate) struct ScanSlot {
+    pub(crate) generation: u64,
+    /// The token of the newest scan, while it runs.
+    pub(crate) current: Option<CancelToken>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ScanRequest {
     pub scope: ScanScope,
@@ -178,19 +211,24 @@ impl Engine {
         request: &ScanRequest,
         budget: ScanBudget,
     ) -> Result<Vec<Item>, EngineError> {
-        self.scan_with_progress(request, budget, &|_| {})
+        self.scan_with_progress(request, budget, &CancelToken::new(), &|_| {})
     }
 
     /// [`Engine::scan_with`], calling `on_step` after each location is
     /// checked. Calls are serialized, so `done` only grows.
+    ///
+    /// `cancel` is checked between locations and for every directory walked;
+    /// once it is cancelled the scan stops and returns
+    /// [`EngineError::Cancelled`].
     pub fn scan_with_progress(
         &self,
         request: &ScanRequest,
         budget: ScanBudget,
+        cancel: &CancelToken,
         on_step: &(dyn Fn(&ScanStep<'_>) + Sync),
     ) -> Result<Vec<Item>, EngineError> {
         let ports = self.ports();
-        let guard = self.active_guard()?;
+        let guard = self.guard(&ports.state.state_dir(), &[])?;
         let ctx = Ctx {
             fs: ports.fs.as_ref(),
             probe: ports.process.as_ref(),
@@ -198,6 +236,7 @@ impl Engine {
             guard: &guard,
             budget,
             now: ports.clock.now(),
+            cancel,
         };
 
         let mut candidates: BTreeMap<PathBuf, &RuleDef> = BTreeMap::new();
@@ -223,12 +262,18 @@ impl Engine {
                 .filter(|r| r.scope == Scope::Projects)
                 .collect();
             for root in &request.roots {
+                if cancel.is_cancelled() {
+                    break;
+                }
                 for (path, rule) in ctx.find_project_dirs(root, &rules) {
                     candidates.entry(path).or_insert(rule);
                 }
             }
         }
 
+        if cancel.is_cancelled() {
+            return Err(EngineError::Cancelled);
+        }
         let candidates: Vec<(PathBuf, &RuleDef)> = candidates.into_iter().collect();
         // One `system df` per native-only rule; the first path carries it.
         let mut native: HashMap<usize, Option<u64>> = HashMap::new();
@@ -237,6 +282,9 @@ impl Engine {
             let Some(n) = rule.native.as_ref().filter(|n| n.native_only) else {
                 continue;
             };
+            if cancel.is_cancelled() {
+                return Err(EngineError::Cancelled);
+            }
             if !asked.contains_key(rule.id.as_str()) {
                 let figure = self.tool_reclaimable(&n.program);
                 asked.insert(rule.id.as_str(), figure);
@@ -255,11 +303,18 @@ impl Engine {
             for _ in 0..workers {
                 scope.spawn(|| {
                     loop {
+                        if cancel.is_cancelled() {
+                            break;
+                        }
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some((path, rule)) = candidates.get(i) else {
                             break;
                         };
                         let measured = ctx.measure(path, rule, native.get(&i).copied());
+                        if cancel.is_cancelled() {
+                            // The walk may have stopped part way.
+                            break;
+                        }
                         let bytes = measured
                             .as_ref()
                             .map_or(0, |item| item.bytes.bytes_reclaimable);
@@ -280,6 +335,9 @@ impl Engine {
                 });
             }
         });
+        if cancel.is_cancelled() {
+            return Err(EngineError::Cancelled);
+        }
         let mut items = found.into_inner().unwrap();
         items.sort_by_key(|(i, _)| *i);
         let items: Vec<Item> = items.into_iter().map(|(_, item)| item).collect();
@@ -370,6 +428,7 @@ struct Ctx<'a> {
     guard: &'a Guard,
     budget: ScanBudget,
     now: Timestamp,
+    cancel: &'a CancelToken,
 }
 
 /// Result of walking one candidate.
@@ -441,6 +500,9 @@ impl Ctx<'_> {
         let mut stack = vec![root.to_owned()];
         let mut visited = 0u64;
         while let Some(dir) = stack.pop() {
+            if self.cancel.is_cancelled() {
+                return out;
+            }
             let Ok(entries) = self.fs.read_dir(&dir) else {
                 continue;
             };
@@ -577,6 +639,10 @@ impl Ctx<'_> {
         let mut stack = vec![root.to_owned()];
         let mut visited = 0u64;
         while let Some(dir) = stack.pop() {
+            if self.cancel.is_cancelled() {
+                w.partial = true;
+                return;
+            }
             let entries = match self.fs.read_dir(&dir) {
                 Ok(e) => e,
                 Err(PortError::IsLink(_)) => continue,
@@ -701,7 +767,8 @@ impl Engine {
         items: &[&Item],
     ) -> Result<Vec<NotFromRule>, EngineError> {
         let ports = self.ports();
-        let guard = self.active_guard()?;
+        let guard = self.guard(&ports.state.state_dir(), &[])?;
+        let never = CancelToken::new();
         let ctx = Ctx {
             fs: ports.fs.as_ref(),
             probe: ports.process.as_ref(),
@@ -709,6 +776,7 @@ impl Engine {
             guard: &guard,
             budget: ScanBudget::default(),
             now: ports.clock.now(),
+            cancel: &never,
         };
         let os = self.os();
         // Every global candidate as the scanner resolves it now, to find
@@ -914,6 +982,7 @@ mod tests {
                     threads: 4,
                     ..ScanBudget::default()
                 },
+                &CancelToken::new(),
                 &|s: &ScanStep<'_>| {
                     steps.lock().unwrap().push((
                         s.done,
@@ -940,6 +1009,134 @@ mod tests {
         );
         // The same scan without progress finds the same items.
         assert_eq!(w.engine.scan(&global()).unwrap(), items);
+    }
+
+    /// One worker, so steps arrive one location at a time.
+    fn one_thread() -> ScanBudget {
+        ScanBudget {
+            threads: 1,
+            ..ScanBudget::default()
+        }
+    }
+
+    #[test]
+    fn a_cancelled_token_stops_the_walk_inside_an_item() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a/b/c", 5000);
+        let guard = w.engine.guard(Path::new("/state"), &[]).unwrap();
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        let ctx = Ctx {
+            fs: w.fs.as_ref(),
+            probe: w.process.as_ref(),
+            os: w.engine.os(),
+            guard: &guard,
+            budget: one_thread(),
+            now: w.engine.now(),
+            cancel: &cancel,
+        };
+        let walked = ctx.walk(Path::new("/home/u/.cache/go-build"), EntryKind::Dir, 0, 0);
+        assert!(walked.partial);
+        assert_eq!(walked.logical, 0, "no directory was read");
+    }
+
+    #[test]
+    fn a_cancelled_scan_stops_and_returns_cancelled() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 5000);
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        let steps = AtomicUsize::new(0);
+        let out = w
+            .engine
+            .scan_with_progress(&global(), one_thread(), &cancel, &|_| {
+                steps.fetch_add(1, Ordering::Relaxed);
+            });
+        assert!(matches!(out, Err(EngineError::Cancelled)));
+        assert_eq!(steps.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn cancel_mid_scan_returns_quickly_and_keeps_the_previous_scan() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 5000);
+        w.engine.scan_and_save(&global()).unwrap();
+        let before = w.engine.latest_scan().unwrap().unwrap();
+
+        w.fs.add_file("/home/u/.cache/go-build/b", 7000);
+        let cancel = CancelToken::new();
+        let steps = Mutex::new(Vec::new());
+        let out = w
+            .engine
+            .scan_and_save_with_progress(&global(), &cancel, &|s: &ScanStep<'_>| {
+                steps.lock().unwrap().push((s.done, s.total));
+                cancel.cancel();
+            });
+        assert!(matches!(out, Err(EngineError::Cancelled)));
+        let steps = steps.into_inner().unwrap();
+        let total = steps[0].1;
+        assert!(total > 1);
+        assert!(
+            steps.len() <= ScanBudget::default().threads,
+            "each worker stops after its current location: {steps:?}"
+        );
+        assert_eq!(w.engine.latest_scan().unwrap().unwrap(), before);
+    }
+
+    #[test]
+    fn cancel_scan_stops_the_running_saving_scan() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 5000);
+        w.engine.scan_and_save(&global()).unwrap();
+        let before = w.engine.latest_scan().unwrap().unwrap();
+        w.fs.add_file("/home/u/.cache/go-build/b", 7000);
+        // A clone, as each desktop command holds one.
+        let other = w.engine.clone();
+        let out = w
+            .engine
+            .scan_and_save_with_progress(&global(), &CancelToken::new(), &|_| other.cancel_scan());
+        assert!(matches!(out, Err(EngineError::Cancelled)));
+        assert_eq!(w.engine.latest_scan().unwrap().unwrap(), before);
+        // Nothing runs now: cancelling is a no-op and the next scan saves.
+        w.engine.cancel_scan();
+        let items = w.engine.scan_and_save(&global()).unwrap();
+        assert_eq!(w.engine.latest_scan().unwrap().unwrap().items, items);
+        assert_ne!(items, before.items);
+    }
+
+    #[test]
+    fn of_two_overlapping_scans_only_the_last_started_is_saved() {
+        use std::sync::Barrier;
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 5000);
+        let started = Barrier::new(2);
+        let newer_done = Barrier::new(2);
+        let first_step = AtomicBool::new(true);
+        let older = w.engine.clone();
+        let (older_out, newer_items) = std::thread::scope(|s| {
+            let older_scan = s.spawn(|| {
+                older.scan_and_save_with_progress(&global(), &CancelToken::new(), &|_| {
+                    if first_step.swap(false, Ordering::Relaxed) {
+                        started.wait();
+                        newer_done.wait();
+                    }
+                })
+            });
+            started.wait();
+            // The older scan is paused mid-way; the newer one starts, runs
+            // and saves while it waits.
+            w.fs.add_file("/home/u/.cache/go-build/b", 7000);
+            let newer = w.engine.scan_and_save(&global()).unwrap();
+            newer_done.wait();
+            (older_scan.join().unwrap(), newer)
+        });
+        assert!(matches!(older_out, Err(EngineError::Cancelled)));
+        let latest = w.engine.latest_scan().unwrap().unwrap();
+        assert_eq!(latest.items, newer_items);
+        assert!(
+            newer_items.iter().any(|i| i.bytes.bytes_logical == 12_000),
+            "the newer scan saw both files"
+        );
     }
 
     #[test]

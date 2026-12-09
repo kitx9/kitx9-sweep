@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use kitx9_sweep_core::{Approval, Plan, PlanHash, Policy, Run, RunId, ScanRecord, UserSettings};
+use kitx9_sweep_core::{Approval, Plan, PlanHash, Policy, Run, RunId, ScanRecord};
 
 use super::PortResult;
 
@@ -51,14 +51,6 @@ pub trait StateStore: Send + Sync {
     /// that cannot be read or parsed is an error; the engine treats it as
     /// off.
     fn load_policy(&self) -> PortResult<Option<Policy>>;
-
-    /// Replaces the user's settings (`settings.json`). File-backed stores
-    /// write it like the policy: atomically, private, links refused.
-    fn save_settings(&self, settings: &UserSettings) -> PortResult<()>;
-    /// The stored user settings, `None` when there are none. A file that
-    /// cannot be read or parsed is an error; the engine then refuses to
-    /// scan, plan or apply rather than drop the user's exclusions.
-    fn load_settings(&self) -> PortResult<Option<UserSettings>>;
 
     /// Stores the latest scan, replacing the previous one.
     fn save_scan(&self, scan: &ScanRecord) -> PortResult<()>;
