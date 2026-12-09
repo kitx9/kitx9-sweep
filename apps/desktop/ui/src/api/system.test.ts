@@ -3,7 +3,14 @@ import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 import { invoke } from '@tauri-apps/api/core';
-import { getDoctor, getOverview, type Doctor, type Overview } from './system';
+import {
+  getDoctor,
+  getFullDiskAccess,
+  getOverview,
+  openFullDiskAccessSettings,
+  type Doctor,
+  type Overview,
+} from './system';
 
 beforeEach(() => vi.mocked(invoke).mockReset());
 
@@ -36,4 +43,16 @@ it('getOverview invokes overview', async () => {
   vi.mocked(invoke).mockResolvedValue(overview);
   expect(await getOverview()).toEqual(overview);
   expect(invoke).toHaveBeenCalledWith('overview');
+});
+
+it('getFullDiskAccess invokes full_disk_access', async () => {
+  vi.mocked(invoke).mockResolvedValue('denied');
+  expect(await getFullDiskAccess()).toBe('denied');
+  expect(invoke).toHaveBeenCalledWith('full_disk_access');
+});
+
+it('openFullDiskAccessSettings invokes open_full_disk_access_settings', async () => {
+  vi.mocked(invoke).mockResolvedValue(undefined);
+  await openFullDiskAccessSettings();
+  expect(invoke).toHaveBeenCalledWith('open_full_disk_access_settings');
 });

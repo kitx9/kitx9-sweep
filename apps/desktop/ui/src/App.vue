@@ -3,8 +3,10 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import UndoBanner from './components/cleaned/UndoBanner.vue';
+import FullDiskAccessSheet from './components/onboarding/FullDiskAccessSheet.vue';
 import AppHeader from './components/shell/AppHeader.vue';
 import AppSidebar from './components/shell/AppSidebar.vue';
+import { useFullDiskAccessPrompt } from './composables/useFullDiskAccessPrompt';
 import { useHealth } from './composables/useHealth';
 import { initHomeDir } from './format';
 import { initLanguage, languageEpoch, t } from './i18n';
@@ -17,6 +19,14 @@ interface TrayNavigatePayload {
 const router = useRouter();
 const route = useRoute();
 const { permission, refresh: refreshHealth } = useHealth();
+const { visible: fdaVisible, start: startFda, dismiss: dismissFda, finish: finishFda } =
+  useFullDiskAccessPrompt();
+
+/** Access was granted: close the sheet and let the dot catch up. */
+function onFdaDone(): void {
+  finishFda();
+  void refreshHealth();
+}
 
 const title = computed(() => (route.meta.titleKey ? t(route.meta.titleKey) : t('app.title')));
 
@@ -30,6 +40,7 @@ onMounted(async () => {
   void initLanguage();
   void initHomeDir();
   void refreshHealth();
+  void startFda();
   try {
     // The path is the one `open_approve_page` sends from the tray.
     const stop = await listen<TrayNavigatePayload>('tray:navigate', (event) => {
@@ -77,5 +88,10 @@ onUnmounted(() => {
         </RouterView>
       </main>
     </div>
+    <FullDiskAccessSheet
+      v-if="fdaVisible"
+      @dismiss="dismissFda"
+      @done="onFdaDone"
+    />
   </div>
 </template>

@@ -6,6 +6,7 @@ mod chrome;
 mod command_names;
 mod commands;
 mod consumer;
+mod fda;
 mod lang;
 mod tray;
 
@@ -67,12 +68,16 @@ pub fn run() {
             commands::run_detail,
             commands::doctor,
             commands::overview,
+            commands::get_settings,
+            commands::set_settings,
             commands::get_policy,
             commands::propose_policy,
             commands::set_policy,
             commands::policy_gaps,
             commands::turn_off_policy,
             commands::window_look,
+            commands::full_disk_access,
+            commands::open_full_disk_access_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

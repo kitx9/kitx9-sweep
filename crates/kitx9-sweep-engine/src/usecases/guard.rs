@@ -2,7 +2,7 @@
 //! held-path rules.
 //!
 //! A path is refused when it is on the protected list (built-in, the state
-//! directory, user additions), when a running process holds anything at or
+//! directory, user additions, the exclusions in the user's settings), when a running process holds anything at or
 //! under it, or when it is a temp directory named `<process>-<id>` whose
 //! process is alive. The check runs at scan, at plan and again at apply.
 //! It fails closed: if the process list cannot be read, the caller must
@@ -184,6 +184,20 @@ impl Engine {
         Ok(Guard::new(list, self.vars().get(Var::Temp).cloned(), ci))
     }
 
+    /// The guard every scan, plan and apply uses: [`Engine::guard`] for the
+    /// store's state directory, plus every exclusion in the user's settings
+    /// as a protected path. Exclusions only add. Settings that cannot be read
+    /// or do not validate are an error, never an empty list: dropping an
+    /// exclusion silently would expose what the user asked to keep.
+    pub fn active_guard(&self) -> Result<Guard, EngineError> {
+        let settings = self.settings()?;
+        let mut guard = self.guard(&self.ports().state.state_dir(), &[])?;
+        for path in settings.exclusions {
+            guard.list.add_path(path);
+        }
+        Ok(guard)
+    }
+
     /// Runs the policy check for one path with this engine's process probe.
     pub fn guard_check(
         &self,
@@ -311,6 +325,39 @@ mod tests {
         assert!(check(&w, &g, "/tmp/myapp-1000").is_none());
         w.process.add_process(9, "myapp");
         assert!(check(&w, &g, "/tmp/myapp-1000").is_some());
+    }
+
+    #[test]
+    fn exclusions_add_to_the_protected_list_and_never_remove() {
+        use kitx9_sweep_core::UserSettings;
+
+        let w = FakeWorld::new();
+        w.engine
+            .set_settings(UserSettings {
+                exclusions: vec!["/home/u/.cache/keep".into()],
+                ..UserSettings::default()
+            })
+            .unwrap();
+        let g = w.engine.active_guard().unwrap();
+        let v = check(&w, &g, "/home/u/.cache/keep/a.bin").unwrap();
+        assert_eq!(v.reason_key(), "protect.inside");
+        assert!(check(&w, &g, "/home/u/.cache/../.cache/keep").is_some());
+        // An ancestor of an exclusion is refused too: taking it would take
+        // the excluded path with it.
+        assert_eq!(
+            check(&w, &g, "/home/u/.cache").unwrap().reason_key(),
+            "protect.contains"
+        );
+        // Siblings stay cleanable; built-ins stay protected.
+        assert!(check(&w, &g, "/home/u/.cache/go-build").is_none());
+        assert!(check(&w, &g, "/home/u/.ssh/id_ed25519").is_some());
+    }
+
+    #[test]
+    fn unreadable_settings_fail_closed() {
+        let w = FakeWorld::new();
+        w.state.set_settings_unreadable();
+        assert!(w.engine.active_guard().is_err());
     }
 
     #[test]
