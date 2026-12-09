@@ -1,0 +1,482 @@
+<title>Sweep UI Refresh</title>
+<meta name="claude:search" content="Design spec for a macOS disk cleaner desktop app: six annotated window mockups covering Smart Scan home, scanning, results with project build folders, settings, a Full Disk Access sheet and the cleaned and history screens. Native Mac look with translucent sidebar, light and dark modes, plus a token table mapping colours, radii and spacing to Tailwind classes. Reads like a product design handoff or UI spec sheet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work: a design handoff for implementers, calm and exact
+   IDEA a platform design spec sheet: real windows on a desktop wallpaper, notes beside them
+   PICTURE each section is a full native window mockup, scaled to fit, light or dark
+   COLOUR white or near-black page, system blue accent, risk greens/blues/plums inside the app
+   TYPE system font stack throughout (SF Pro on Mac), mono for keys and component names
+   LAYOUT title + controls, then per screen: point-stating heading, window full width, notes in columns */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111113);--ink:light-dark(#1d1d1f,#f2f2f4);--mu:light-dark(#5e5e63,#a1a1a6);--line:light-dark(#e5e5ea,#2c2c30);--ac:light-dark(#007aff,#0a84ff);--panel:light-dark(#f5f5f7,#1a1a1d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700}
+h2{font-size:clamp(22px,2.4vw,28px);line-height:1.15;letter-spacing:-.015em;margin:0 0 6px}
+.lede{color:var(--mu);max-width:68ch;margin:0}
+code,.mono{font:12.5px/1.4 ui-monospace,"SF Mono",Menlo,monospace}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.jump a{font-size:14px;color:var(--ink);text-decoration:none;padding:5px 11px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
+.jump a:hover{border-color:var(--ac)}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{font:500 14px/1 inherit;font-family:inherit;color:var(--ink);background:none;border:0;padding:8px 14px;border-radius:7px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 0 0 .5px rgb(0 0 0/.15),0 1px 2px rgb(0 0 0/.12)}
+.seg button:focus-visible{outline:2px solid var(--ac)}
+.lbl{font-size:13px;color:var(--mu);margin-right:8px}
+section{border-top:1px solid var(--line)}
+.sec-head{display:grid;gap:4px;margin-bottom:18px;max-width:860px}
+.tag{font-size:13px;color:var(--mu)}
+.desk{border-radius:18px;padding:clamp(10px,3vw,36px);background:radial-gradient(circle at 8% 10%,light-dark(#9cc2ff,#1c3a78),transparent 45%),radial-gradient(circle at 90% 95%,light-dark(#f4b6d6,#4a1f5c),transparent 50%),radial-gradient(circle at 70% 10%,light-dark(#c9f0e6,#12403a),transparent 40%),light-dark(#d9ddea,#101218)}
+.row2{display:grid;gap:clamp(10px,2vw,24px);grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;margin-top:clamp(10px,2vw,24px)}
+.stage{position:relative;width:100%}
+.stage>.sc{position:absolute;left:0;top:0;transform-origin:0 0}
+.cap{font-size:13px;color:light-dark(#1d1d1f,#e6e6ea);margin:0 0 8px;font-weight:600}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px 28px;margin-top:22px}
+.note h3{font:600 12.5px/1.4 ui-monospace,"SF Mono",Menlo,monospace;margin:0 0 4px;color:var(--ac);overflow-wrap:anywhere}
+.note p{margin:0;font-size:15px;color:var(--ink)}
+.note p+p{margin-top:6px}
+.note .k{color:var(--mu);font-size:12px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+th{font-weight:600;color:var(--mu);font-size:13px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;box-shadow:inset 0 0 0 1px rgb(128 128 128/.35)}
+.vi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:14px}
+.vicard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel)}
+.vicard .k{font-size:12px;color:var(--mu);margin-bottom:8px;display:block}
+.pair{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+footer{color:var(--mu);font-size:14px}
+
+/* ===== mockup world ===== */
+.win{--bg:light-dark(#f5f5f7,#1c1c1e);--sf:light-dark(#fff,#262628);--sf2:light-dark(#f2f2f5,#2c2c2f);--sf3:light-dark(#e6e6eb,#3a3a3d);--ln:light-dark(#e1e1e6,#38383c);--ln2:light-dark(#c7c7cd,#4b4b50);--t:light-dark(#1d1d1f,#f2f2f4);--mu:light-dark(#4f4f55,#bcbcc2);--sb:light-dark(#6e6e73,#98989f);--ac:light-dark(#007aff,#0a84ff);--acs:light-dark(#e6f0ff,#14304f);--ok:light-dark(#2f6b4f,#8cc9a6);--okS:light-dark(#e7f2ec,#1b2c22);--rd:light-dark(#345f86,#94b8dc);--rdS:light-dark(#e8eff6,#1b2735);--ud:light-dark(#7a3f6e,#d3a2c8);--udS:light-dark(#f4eaf2,#2f1f2c);--grn:light-dark(#34c759,#30d158);--side:light-dark(rgb(236 236 242/.6),rgb(38 38 44/.62));--ctl:light-dark(#fff,#4a4a4e);--sel:light-dark(rgb(0 0 0/.07),rgb(255 255 255/.1));--dim:light-dark(rgb(0 0 0/.18),rgb(0 0 0/.45));
+  color-scheme:inherit;position:relative;display:grid;grid-template-columns:220px minmax(0,1fr);border-radius:12px;overflow:hidden;color:var(--t);font:13px/18px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-shadow:0 0 0 .5px rgb(0 0 0/.3),0 24px 60px rgb(0 0 0/.28);text-align:left}
+body.mk-light .win,body.mk-light .comp{color-scheme:light}
+body.mk-dark .win,body.mk-dark .comp{color-scheme:dark}
+.win.bare{display:block;background:var(--bg)}
+.side{background:var(--side);backdrop-filter:blur(40px) saturate(1.7);-webkit-backdrop-filter:blur(40px) saturate(1.7);border-right:1px solid light-dark(rgb(0 0 0/.08),rgb(0 0 0/.5));padding:14px 10px;display:flex;flex-direction:column;gap:14px}
+.lights{display:flex;gap:8px;padding:2px 8px 6px}
+.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgb(0 0 0/.2)}
+.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.sgrp{display:flex;flex-direction:column;gap:1px}
+.sgh{font-size:11px;font-weight:600;color:var(--sb);padding:0 10px 4px}
+.si{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;border-radius:6px;color:var(--t)}
+.si svg{color:var(--ac)}
+.si.on{background:var(--sel);font-weight:500}
+.sfoot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:0 10px;font-size:11px;color:var(--mu)}
+.sfoot span{display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--grn);display:inline-block}
+.main{background:var(--bg);display:flex;flex-direction:column;min-height:0;position:relative}
+.tb{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px 0 20px;border-bottom:1px solid var(--ln)}
+.tb .tt{font-size:15px;font-weight:600;line-height:18px}
+.tb .ts{font-size:11px;color:var(--mu);line-height:13px}
+.tb .sp{flex:1}
+.ib{width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--mu)}
+.content{flex:1;min-height:0;overflow:hidden}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.i.s{width:13px;height:13px}svg.i.l{width:20px;height:20px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:6px;background:var(--ctl);color:var(--t);font-weight:500;box-shadow:0 0 0 .5px light-dark(rgb(0 0 0/.16),rgb(255 255 255/.1)),0 .5px 1px rgb(0 0 0/.1);white-space:nowrap}
+.btn.pri{background:var(--ac);color:#fff;box-shadow:none}
+.btn.gh{background:none;box-shadow:none;color:var(--ac)}
+.btn.off{opacity:.45}
+.btn.sm{height:24px;padding:0 9px;font-size:12px}
+.cb{width:14px;height:14px;border-radius:4px;flex:none;display:inline-grid;place-items:center;background:var(--ctl);box-shadow:inset 0 0 0 1px var(--ln2)}
+.cb.y{background:var(--ac);box-shadow:none}
+.cb.y::after{content:"";width:8px;height:5px;border:solid #fff;border-width:0 0 1.8px 1.8px;transform:translate(0,-1px) rotate(-45deg)}
+.cb.m{background:var(--ac);box-shadow:none}.cb.m::after{content:"";width:7px;height:1.8px;background:#fff;border-radius:1px}
+.cb.d{opacity:.5}
+.card{background:var(--sf);border-radius:10px;box-shadow:0 0 0 1px var(--ln)}
+.cap2{font-size:11px;color:var(--mu)}
+.h1{font-size:26px;line-height:32px;font-weight:700;letter-spacing:-.01em}
+.kind{font:11px/16px ui-monospace,"SF Mono",Menlo,monospace;padding:0 5px;border-radius:4px;background:var(--sf3);color:var(--mu)}
+.risk{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;white-space:nowrap}
+.risk.ok{color:var(--ok)}.risk.rd{color:var(--rd)}.risk.ud{color:var(--ud)}
+.risk.full{font-size:12px;padding:3px 8px;border-radius:999px}
+.risk.full.ok{background:var(--okS)}.risk.full.rd{background:var(--rdS)}.risk.full.ud{background:var(--udS)}
+.badge{font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--acs);color:var(--ac);white-space:nowrap}
+.badge.g{background:var(--sf3);color:var(--mu)}
+.bar{height:8px;border-radius:999px;background:var(--sf3);display:flex;overflow:hidden}
+.bar i{display:block;height:100%}
+.hatch{background:repeating-linear-gradient(135deg,var(--ac) 0 3px,color-mix(in srgb,var(--ac) 45%,transparent) 3px 6px)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:11px;color:var(--mu)}
+.leg b{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
+.sep{height:1px;background:var(--ln)}
+.spin{animation:sp 1s linear infinite;transform-origin:50% 50%}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+/* results */
+.grp{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--sf2)}
+.rw{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px 14px 8px 38px;border-top:1px solid var(--ln)}
+.rw.sel{background:var(--acs)}
+.rw .n{font-weight:600}
+.rw .sz{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rw.dim .n,.rw.dim .sz{color:var(--mu)}
+.fact{display:grid;grid-template-columns:78px minmax(0,1fr);gap:4px 10px;font-size:12px}
+.fact dt{color:var(--mu)}.fact dd{margin:0}
+.cleanbar{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:14px;padding:0 20px;background:light-dark(rgb(245 245 247/.86),rgb(30 30 32/.86));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--ln)}
+/* settings */
+.slist{display:flex;flex-direction:column}
+.slist .r{display:flex;align-items:center;gap:10px;min-height:40px;padding:6px 12px;border-top:1px solid var(--ln)}
+.slist .r:first-child{border-top:0}
+.minus{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:var(--mu);background:var(--sf2)}
+.stitle{font-size:13px;font-weight:600;margin:0 0 2px}
+/* sheet */
+.dimmer{position:absolute;inset:0;background:var(--dim)}
+.sheet{width:440px;background:light-dark(#fbfbfd,#2a2a2d);border-radius:12px;box-shadow:0 0 0 .5px rgb(0 0 0/.25),0 18px 50px rgb(0 0 0/.35);padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px}
+.sheet .ti{font-size:15px;font-weight:700}
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.steps li{display:flex;gap:10px;align-items:baseline}
+.steps b{flex:none;width:18px;height:18px;border-radius:50%;background:var(--sf3);font-size:11px;display:inline-grid;place-items:center;font-weight:600}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.comp{color-scheme:inherit;color:var(--t)}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="sparkles" viewBox="0 0 24 24"><path d="M9.9 15.5a2 2 0 0 0-1.4-1.4l-6.1-1.6a.5.5 0 0 1 0-1l6.1-1.6a2 2 0 0 0 1.4-1.4l1.6-6.1a.5.5 0 0 1 1 0l1.6 6.1a2 2 0 0 0 1.4 1.4l6.1 1.6a.5.5 0 0 1 0 1l-6.1 1.6a2 2 0 0 0-1.4 1.4l-1.6 6.1a.5.5 0 0 1-1 0z"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+<symbol id="drive" viewBox="0 0 24 24"><path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/></symbol>
+<symbol id="package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+<symbol id="hammer" viewBox="0 0 24 24"><path d="m15 12-8.5 8.5a2.12 2.12 0 0 1-3-3L12 9"/><path d="M17.64 15 22 10.64"/><path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8M16 17H8M10 9H8"/></symbol>
+<symbol id="fcode" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="m10 10.5-2 2 2 2M14 10.5l2 2-2 2"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="fopen" viewBox="0 0 24 24"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="rebuild" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path d="M12 13v8"/><path d="m8 17 4 4 4-4"/><path d="M4.39 15.6A5 5 0 0 1 7 6.3a7 7 0 0 1 12.24 4.2A4.5 4.5 0 0 1 18 19.3"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="ccheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="chr" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="chd" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+<symbol id="spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="lockk" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M7 7h10v10M7 17 17 7"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+</svg>
+
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div style="max-width:760px">
+    <h1>Sweep UI Refresh</h1>
+    <p class="lede">Six screens for the next wave (T6 to T9 plus the existing flow), drawn as native Mac windows. Project build folders get their own group, every item says in one line whether it comes back by itself, and Settings gains Project folders and Exclusions.</p>
+   </div>
+   <div><span class="lbl">Mockups</span><div class="seg" role="group" aria-label="Mockup appearance"><button id="m-auto" aria-pressed="true">Match page</button><button id="m-light" aria-pressed="false">Light</button><button id="m-dark" aria-pressed="false">Dark</button></div></div>
+  </div>
+  <nav class="jump" aria-label="Screens"><a href="#home">Smart Scan</a><a href="#scanning">Scanning</a><a href="#results">Results</a><a href="#settings">Settings</a><a href="#fda">Full Disk Access</a><a href="#cleaned">Cleaned and History</a><a href="#tokens">Tokens</a><a href="#vi">Vietnamese fit</a></nav>
+ </div>
+</header>
+
+<!-- 1 HOME -->
+<section class="band" id="home"><div class="wrap">
+ <div class="sec-head"><span class="tag">Smart Scan home</span><h2>Home leads with the disk, then one Scan button</h2><p class="lede">The free-space bar replaces the corner label and shows what the last scan found. Project builds join the highlights as the fourth item.</p></div>
+ <div class="desk"><div class="stage"><div class="sc" data-w="1000">
+  <div class="win" id="win-home">
+   <aside class="side">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="sgrp"><div class="sgh">Clean up</div><div class="si on"><svg class="i"><use href="#sparkles"/></svg>Smart Scan</div><div class="si"><svg class="i"><use href="#history"/></svg>History</div></div>
+    <div class="sgrp"><div class="sgh">App</div><div class="si"><svg class="i"><use href="#gear"/></svg>Settings</div></div>
+    <div class="sfoot"><span><span class="dot"></span>Full Disk Access on</span><span><svg class="i s"><use href="#globe"/></svg>English</span></div>
+   </aside>
+   <div class="main" id="home-main">
+    <div class="tb"><div><div class="tt">Smart Scan</div></div><div class="sp"></div><div class="ib"><svg class="i"><use href="#sun"/></svg></div></div>
+    <div class="content" style="padding:26px 40px 24px;display:flex;flex-direction:column;gap:20px;height:588px">
+     <div><div class="h1">Smart Scan</div><p style="margin:4px 0 0;color:var(--mu);font-size:14px;line-height:20px;max-width:560px">Find caches, build files and old logs your Mac can safely let go of. Everything goes to Trash first, so you can undo anytime.</p></div>
+     <div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:8px"><svg class="i" style="color:var(--mu)"><use href="#drive"/></svg><b style="font-weight:600">Macintosh HD</b><span class="sp" style="flex:1"></span><span style="font-variant-numeric:tabular-nums"><b>118 GB</b> <span style="color:var(--mu)">free of 494 GB</span></span></div>
+      <div class="bar"><i style="width:67.8%;background:var(--sb)"></i><i class="hatch" style="width:8.3%"></i></div>
+      <div class="leg"><span><b style="background:var(--sb)"></b>Used 376 GB</span><span><b class="hatch"></b>of which cleanable at last scan ~41.2 GB (2 days ago)</span><span><b style="background:var(--sf3)"></b>Free 118 GB</span></div>
+     </div>
+     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+      <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:6px"><svg class="i" style="color:var(--mu)"><use href="#package"/></svg><b style="font-weight:600">App and developer caches</b><span class="cap2">Browsers, package managers, toolchains</span></div>
+      <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:6px"><svg class="i" style="color:var(--mu)"><use href="#hammer"/></svg><b style="font-weight:600">Temporary build files</b><span class="cap2">Build caches your tools make again</span></div>
+      <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 0 0 1px var(--ac)"><div style="display:flex;align-items:center;gap:6px"><svg class="i" style="color:var(--mu)"><use href="#fcode"/></svg><span class="badge">New</span></div><b style="font-weight:600">Project builds</b><span class="cap2">node_modules, target, .venv in projects you have not opened lately</span></div>
+      <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:6px"><svg class="i" style="color:var(--mu)"><use href="#file"/></svg><b style="font-weight:600">Old logs and crash reports</b><span class="cap2">Older than a week</span></div>
+     </div>
+     <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
+      <div style="width:96px;height:96px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;font-size:17px;font-weight:600">Scan</div>
+      <div class="cap2" style="font-size:12px">Nothing changes on your disk until you press Clean.</div>
+      <div style="color:var(--ac);font-size:12px;font-weight:500">See last results</div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div></div></div>
+ <div class="notes">
+  <div class="note"><h3>SmartScanView.vue › DiskSpaceCard</h3><p>New card at the top of the column: volume name, free of total, one 8px bar. Segments: used (grey), cleanable from the last scan (hatched accent, only if a scan exists), free. Card padding 14/16, gap 10. Hidden when <code>diskSpace()</code> fails.</p><p class="k">smartScan.disk.title, .free ("{free} free of {total}"), .legend.used / .cleanable / .free</p></div>
+  <div class="note"><h3>highlights[] → 4 cards</h3><p>Add <code>projects</code> with lucide <code>FolderCode</code>. Cards in a 4-column grid (2 at under 720px), icon 16 muted on no tile, title 13 semibold, caption 11. The "New" badge sits on Projects for one release, then goes.</p><p class="k">smartScan.highlights.projects, .projectsHint, smartScan.newBadge</p></div>
+  <div class="note"><h3>Scan button</h3><p>Unchanged behaviour: 96px flat accent circle, no glow, scale 1.03 on hover. The hint stays directly under it, the "See last results" link under that.</p></div>
+  <div class="note"><h3>AppSidebar.vue</h3><p>Same three items, now in two groups: "Clean up" (Smart Scan, History) and "App" (Settings). Group heading 11 semibold subtle, items 28 tall, icons accent-tinted. PermissionDot and LanguageSwitch move to a quiet footer.</p><p class="k">app.nav.groupClean, app.nav.groupApp</p></div>
+ </div>
+</div></section>
+
+<!-- 2 SCANNING -->
+<section class="band" id="scanning"><div class="wrap">
+ <div class="sec-head"><span class="tag">Scanning</span><h2>Stop lives in the toolbar and really stops the engine</h2><p class="lede">The ring and place list stay. Stop calls <code>scan_cancel</code> (T1); while the engine winds down the screen says so and keeps the previous results.</p></div>
+ <div class="desk">
+ <div class="stage"><div class="sc" data-w="1000">
+  <div class="win">
+   <aside class="side"><div class="lights"><i></i><i></i><i></i></div><div class="sgrp"><div class="sgh">Clean up</div><div class="si on"><svg class="i"><use href="#sparkles"/></svg>Smart Scan</div><div class="si"><svg class="i"><use href="#history"/></svg>History</div></div><div class="sgrp"><div class="sgh">App</div><div class="si"><svg class="i"><use href="#gear"/></svg>Settings</div></div><div class="sfoot"><span><span class="dot"></span>Full Disk Access on</span><span><svg class="i s"><use href="#globe"/></svg>English</span></div></aside>
+   <div class="main">
+    <div class="tb"><div><div class="tt">Scanning your Mac</div><div class="ts">Read-only. Nothing is moved.</div></div><div class="sp"></div><div class="btn"><svg class="i s"><use href="#ban"/></svg>Stop</div></div>
+    <div class="content" style="height:548px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;padding:32px 36px;align-items:center">
+     <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+      <svg width="230" height="230" viewBox="0 0 230 230"><circle cx="115" cy="115" r="98" fill="none" stroke="var(--sf3)" stroke-width="10"/><circle cx="115" cy="115" r="98" fill="none" stroke="var(--ac)" stroke-width="10" stroke-linecap="round" stroke-dasharray="394 616" transform="rotate(-90 115 115)"/><text x="115" y="122" text-anchor="middle" font-size="46" font-weight="700" fill="var(--t)" font-family="-apple-system,system-ui">64<tspan font-size="20" font-weight="600" dx="2">%</tspan></text><text x="115" y="150" text-anchor="middle" font-size="12" fill="var(--mu)" font-family="-apple-system,system-ui">~18.6 GB found</text></svg>
+      <div style="color:var(--mu);text-align:center">Scanning Project builds in ~/Developer…</div>
+     </div>
+     <div class="card" style="overflow:hidden">
+      <div style="padding:10px 14px;font-size:11px;font-weight:600;color:var(--sb)">Looking in</div>
+      <div id="places"></div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div></div>
+ <div class="row2">
+  <div><p class="cap">Stopping (after Stop is pressed)</p><div class="stage"><div class="sc" data-w="520"><div class="win bare comp" style="padding:20px;border-radius:12px">
+   <div style="display:flex;align-items:center;gap:18px"><svg width="120" height="120" viewBox="0 0 230 230"><circle cx="115" cy="115" r="98" fill="none" stroke="var(--sf3)" stroke-width="12"/><circle cx="115" cy="115" r="98" fill="none" stroke="var(--sb)" stroke-width="12" stroke-linecap="round" stroke-dasharray="394 616" transform="rotate(-90 115 115)" opacity=".55"/><text x="115" y="130" text-anchor="middle" font-size="46" font-weight="700" fill="var(--mu)" font-family="-apple-system,system-ui">64%</text></svg>
+   <div style="display:flex;flex-direction:column;gap:8px"><b style="font-size:15px">Stopping the scan…</b><span style="color:var(--mu)">Your last results stay as they were. This takes a second or two.</span><span class="btn off" style="align-self:flex-start"><svg class="i s spin"><use href="#spin"/></svg>Stopping…</span></div></div>
+  </div></div></div></div>
+  <div><p class="cap">Stopped</p><div class="stage"><div class="sc" data-w="520"><div class="win bare comp" style="padding:20px;border-radius:12px">
+   <div style="display:flex;flex-direction:column;gap:10px"><b style="font-size:15px">Scan stopped</b><span style="color:var(--mu)">Nothing was saved from this scan. Your results from 2 days ago are still there.</span><div style="display:flex;gap:8px"><span class="btn">See last results</span><span class="btn pri">Scan again</span></div></div>
+  </div></div></div></div>
+ </div>
+ </div>
+ <div class="notes">
+  <div class="note"><h3>ScanningView.vue › toolbar</h3><p>Stop moves from under the ring into the toolbar as a bordered button with <code>Ban</code> icon (keeps <code>data-action="cancel"</code>). Esc triggers it too.</p><p class="k">scanning.stop</p></div>
+  <div class="note"><h3>stage: 'stopping' | 'stopped'</h3><p>New stages. On Stop: ring turns grey at 55% opacity and freezes, button becomes disabled "Stopping…" with spinner, place list freezes. When <code>scan_cancel</code> resolves: "Scan stopped" block with "See last results" (only if a saved scan exists) and "Scan again".</p><p class="k">scanning.stopping, .stoppingBody, .stoppedTitle, .stoppedBody, .seeLast, .again</p></div>
+  <div class="note"><h3>Place list</h3><p>Rows 34 tall, separator lines, size right-aligned tabular. Three states: done (green check + size or "Nothing here"), current (spinner + "Scanning…"), queued (grey dot, muted label). Follow-scroll logic unchanged.</p></div>
+  <div class="note"><h3>Status line</h3><p>Names the group and root for project scans: "Scanning Project builds in ~/Developer…". Motion: ring sweep is data, so it may animate longer; chrome stays 150 to 220 ms.</p><p class="k">scanning.statusIn ("Scanning {label} in {root}…")</p></div>
+ </div>
+</div></section>
+
+<!-- 3 RESULTS -->
+<section class="band" id="results"><div class="wrap">
+ <div class="sec-head"><span class="tag">Results, List view (T6, T8)</span><h2>One row per project build folder, and every item says if it comes back</h2><p class="lede">Projects is a group like the others. Recent projects stay unticked with the reason on the row. The Details pane adds the risk line and Show in Finder.</p></div>
+ <div class="desk"><div class="stage"><div class="sc" data-w="1120">
+  <div class="win">
+   <aside class="side"><div class="lights"><i></i><i></i><i></i></div><div class="sgrp"><div class="sgh">Clean up</div><div class="si on"><svg class="i"><use href="#sparkles"/></svg>Smart Scan</div><div class="si"><svg class="i"><use href="#history"/></svg>History</div></div><div class="sgrp"><div class="sgh">App</div><div class="si"><svg class="i"><use href="#gear"/></svg>Settings</div></div><div class="sfoot"><span><span class="dot"></span>Full Disk Access on</span><span><svg class="i s"><use href="#globe"/></svg>English</span></div></aside>
+   <div class="main" style="height:740px">
+    <div class="tb"><div><div class="tt">We found ~41.2 GB to clean</div><div class="ts">Items marked "Check first" stay out until you tick them.</div></div><div class="sp"></div>
+     <div style="display:inline-flex;background:var(--sf3);border-radius:7px;padding:2px"><span style="display:flex;align-items:center;gap:5px;padding:3px 10px;border-radius:5px;color:var(--mu)"><svg class="i s"><use href="#grid"/></svg>Map</span><span style="display:flex;align-items:center;gap:5px;padding:3px 10px;border-radius:5px;background:var(--ctl);box-shadow:0 .5px 1px rgb(0 0 0/.15);font-weight:500"><svg class="i s"><use href="#list"/></svg>List</span></div>
+     <span class="btn">Scan again</span></div>
+    <div class="content" style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:16px 16px 72px 20px;height:688px">
+     <div class="card" style="overflow:hidden;align-self:start">
+      <div class="grp"><span class="cb m"></span><svg class="i" style="color:var(--mu)"><use href="#fcode"/></svg><div style="flex:1"><b style="font-weight:600">Projects</b> <span class="cap2">· 6 build folders in 3 code folders</span></div><span style="font-weight:600;font-variant-numeric:tabular-nums">~13.0 GB</span><svg class="i s" style="color:var(--mu)"><use href="#chd"/></svg></div>
+      <div id="projrows"></div>
+      <div id="othergroups"></div>
+     </div>
+     <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px;align-self:start">
+      <div><div style="font-size:15px;font-weight:600;line-height:20px">invoice-api</div><div class="cap2">Rust build output · <span class="kind">target</span></div></div>
+      <div style="font-size:22px;font-weight:600;line-height:28px">~6.2 GB</div>
+      <div><span class="risk full ok"><svg class="i s"><use href="#rebuild"/></svg>Rebuilds itself</span></div>
+      <div style="color:var(--mu)">The next build of this project takes longer, once. Your code is not touched.</div>
+      <dl class="fact" style="margin:0"><dt>Last used</dt><dd>41 days ago</dd><dt>Project</dt><dd>~/Developer/invoice-api</dd><dt>Path</dt><dd class="mono" style="font-size:11px;overflow-wrap:anywhere">~/Developer/invoice-api/target</dd></dl>
+      <span class="btn" style="align-self:flex-start"><svg class="i s"><use href="#fopen"/></svg>Show in Finder</span>
+      <div class="sep"></div>
+      <label style="display:flex;gap:8px;align-items:center"><span class="cb y"></span><b style="font-weight:500">Include in clean</b></label>
+     </div>
+    </div>
+    <div class="cleanbar"><div style="display:flex;flex-direction:column"><b style="font-weight:600">~38.0 GB selected · 35 items</b><span class="cap2">Moves to Trash. You can undo it from History.</span></div><span style="flex:1"></span><span class="btn pri" style="padding:0 20px">Clean</span></div>
+   </div>
+  </div>
+ </div></div></div>
+ <div class="row2">
+  <div><p class="cap">Risk line, the three levels (Details pane: pill; List row: text only)</p><div class="stage"><div class="sc" data-w="560"><div class="win bare comp" style="padding:16px 18px;border-radius:12px;display:flex;flex-direction:column;gap:10px">
+   <div style="display:flex;gap:10px;align-items:center"><span class="risk full ok"><svg class="i s"><use href="#rebuild"/></svg>Rebuilds itself</span><span class="cap2">regenerable · RefreshCw</span></div>
+   <div style="display:flex;gap:10px;align-items:center"><span class="risk full rd"><svg class="i s"><use href="#cloud"/></svg>Downloads again when needed</span><span class="cap2">redownload · CloudDownload</span></div>
+   <div style="display:flex;gap:10px;align-items:center"><span class="risk full ud"><svg class="i s"><use href="#eye"/></svg>Check first</span><span class="cap2">user_data · Eye · never preselected</span></div>
+  </div></div></div></div>
+  <div><p class="cap">Show in Finder, when the path is gone</p><div class="stage"><div class="sc" data-w="560"><div class="win bare comp" style="padding:16px 18px;border-radius:12px;display:flex;flex-direction:column;gap:8px">
+   <span class="btn off" style="align-self:flex-start"><svg class="i s"><use href="#fopen"/></svg>Show in Finder</span><span class="cap2">Tooltip: "This folder is no longer there." Windows: "Show in Explorer". Linux: "Show in folder".</span>
+  </div></div></div></div>
+ </div>
+ </div>
+ <div class="notes">
+  <div class="note"><h3>ResultsList.vue › group "projects"</h3><p>Group header (bg surface-2, 9/14 padding): tri-state box, <code>FolderCode</code>, title, caption "6 build folders in 3 code folders", total, chevron. Projects sorts first when present; other groups follow by size, collapsed.</p><p class="k">results.groups.projects, results.groups.projectsCaption ("{count} build folders in {roots} code folders")</p></div>
+  <div class="note"><h3>ResultRow.vue › project variant</h3><p>Line 1: project name (parent folder, 13 semibold) + kind chip (mono 11, surface-3) + compact risk label. Line 2 caption: project path · "Last used N days ago". Row padding 8/14, indent 38 under the group header.</p><p class="k">results.project.lastUsed_one/_other, results.project.kind.* (Node packages, Rust build, Python env…)</p></div>
+  <div class="note"><h3>Recent = unticked with reason</h3><p>Under <code>min_age_days</code> (14): box off but enabled, name and size muted, caption swaps to <code>Clock</code> + "Used 3 days ago. Recent projects are left out." Ticking it is allowed without the Check first sheet.</p><p class="k">results.project.recent ("Used {days} days ago. Recent projects are left out.")</p></div>
+  <div class="note"><h3>RiskLabel.vue (new, shared)</h3><p>Props <code>risk</code>, <code>variant: 'pill' | 'inline'</code>. Maps Regenerable, Redownload, UserData to label + icon + <code>--kx-risk-*</code> colour. Sits above the consequence text in DetailsPane and on line 1 of each row.</p><p class="k">risk.label.regenerable, .redownload, .userData</p></div>
+  <div class="note"><h3>DetailsPane.vue</h3><p>Order: title + kind, size (figure), RiskLabel pill, consequence, facts (Last used, Project, Path in mono 11), Show in Finder, separator, Include. Width 300 (<code>w-inspector</code> is 320; use 300 at 1000px windows).</p><p class="k">details.lastUsed, details.project, details.reveal.macos / .windows / .linux, details.revealGone</p></div>
+  <div class="note"><h3>Reveal</h3><p><code>tauri-plugin-opener</code> <code>reveal_item_in_dir</code>, scoped to item paths. Label picked by <code>data-os</code>. Disabled with tooltip when the path no longer exists (check on pane open).</p></div>
+ </div>
+</div></section>
+
+<!-- 4 SETTINGS -->
+<section class="band" id="settings"><div class="wrap">
+ <div class="sec-head"><span class="tag">Settings (T7)</span><h2>Two folder lists above a closed Advanced</h2><p class="lede">Grouped lists in the system settings style: Project folders says where to look, Exclusions says where never to touch.</p></div>
+ <div class="desk"><div class="stage"><div class="sc" data-w="1000">
+  <div class="win">
+   <aside class="side"><div class="lights"><i></i><i></i><i></i></div><div class="sgrp"><div class="sgh">Clean up</div><div class="si"><svg class="i"><use href="#sparkles"/></svg>Smart Scan</div><div class="si"><svg class="i"><use href="#history"/></svg>History</div></div><div class="sgrp"><div class="sgh">App</div><div class="si on"><svg class="i"><use href="#gear"/></svg>Settings</div></div><div class="sfoot"><span><span class="dot"></span>Full Disk Access on</span><span><svg class="i s"><use href="#globe"/></svg>English</span></div></aside>
+   <div class="main" style="height:690px">
+    <div class="tb"><div class="tt">Settings</div><div class="sp"></div></div>
+    <div class="content" style="padding:24px 0"><div style="max-width:600px;margin:0 auto;display:flex;flex-direction:column;gap:22px">
+     <div>
+      <div style="display:flex;align-items:baseline;gap:8px"><p class="stitle">Project folders</p><span class="sp" style="flex:1"></span><span style="color:var(--ac);font-size:12px">Reset to auto-detected</span></div>
+      <p class="cap2" style="margin:0 0 8px;font-size:12px">Smart Scan looks for build folders such as node_modules, target and .venv only inside these folders. Never your whole home folder.</p>
+      <div class="card slist">
+       <div class="r"><svg class="i" style="color:var(--ac)"><use href="#folder"/></svg><span style="flex:1">~/Developer</span><span class="badge g">Auto-detected</span><span class="minus"><svg class="i s"><use href="#minus"/></svg></span></div>
+       <div class="r"><svg class="i" style="color:var(--ac)"><use href="#folder"/></svg><span style="flex:1">~/Projects</span><span class="badge g">Auto-detected</span><span class="minus"><svg class="i s"><use href="#minus"/></svg></span></div>
+       <div class="r"><svg class="i" style="color:var(--ac)"><use href="#folder"/></svg><span style="flex:1">~/code</span><span class="cap2">Added by you</span><span class="minus"><svg class="i s"><use href="#minus"/></svg></span></div>
+       <div class="r"><span class="btn sm"><svg class="i s"><use href="#plus"/></svg>Add Folder…</span><span class="cap2" style="margin-left:auto">Folders used in the last 14 days are always left out.</span></div>
+      </div>
+     </div>
+     <div>
+      <p class="stitle">Exclusions</p>
+      <p class="cap2" style="margin:0 0 8px;font-size:12px">Nothing inside these folders is ever scanned or cleaned. Built-in protected folders stay protected either way.</p>
+      <div class="card slist">
+       <div class="r"><svg class="i" style="color:var(--mu)"><use href="#ban"/></svg><span style="flex:1">~/Movies/Video Projects</span><span class="minus"><svg class="i s"><use href="#minus"/></svg></span></div>
+       <div class="r"><svg class="i" style="color:var(--mu)"><use href="#ban"/></svg><span style="flex:1">~/Developer/legacy-shop</span><span class="minus"><svg class="i s"><use href="#minus"/></svg></span></div>
+       <div class="r"><span class="btn sm"><svg class="i s"><use href="#plus"/></svg>Add Folder…</span></div>
+      </div>
+     </div>
+     <div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px"><svg class="i s" style="color:var(--mu)"><use href="#chr"/></svg><div style="flex:1"><b style="font-weight:600">Advanced</b><div class="cap2">For developers and AI agents.</div></div></div>
+     <div class="cap2" style="display:flex;align-items:center;gap:6px"><svg class="i s" style="color:var(--grn)"><use href="#check"/></svg>Saved</div>
+    </div></div>
+   </div>
+  </div>
+ </div></div></div>
+ <div class="notes">
+  <div class="note"><h3>ProjectFoldersSection.vue</h3><p>Heading 13 semibold + 12px caption, then a card list: folder icon (accent), path, source badge ("Auto-detected" grey pill or "Added by you" caption), round minus button (22px). Footer row: "Add Folder…" opens the native picker (<code>tauri-plugin-dialog</code>, directory only).</p><p class="k">settings.projectFolders.title, .hint, .autoDetected, .addedByYou, .add, .remove ("Remove {path}"), .reset, .recentNote</p></div>
+  <div class="note"><h3>Defaults and reset</h3><p>When <code>project_roots</code> is empty, show detected roots, all badged. First add or remove copies them into the saved list (badges kept). "Reset to auto-detected" appears only then and clears the list. Never offer <code>~</code> itself: the picker refuses it with an inline note.</p><p class="k">settings.projectFolders.homeRefused</p></div>
+  <div class="note"><h3>ExclusionsSection.vue</h3><p>Same list pattern, <code>Ban</code> icon muted. Empty state is one caption line inside the card: "No exclusions. Add a folder to keep it out of every scan and clean." Removing is instant; save via <code>set_settings</code>, then a quiet "Saved" tick for 2 s.</p><p class="k">settings.exclusions.title, .hint, .empty, .add, .remove, settings.saved</p></div>
+  <div class="note"><h3>SettingsPage.vue order</h3><p>Project folders, Exclusions (both open), then the existing Advanced disclosure, closed. Column max-width 600, section gap 22, card radius 10, rows min 40 tall.</p></div>
+ </div>
+</div></section>
+
+<!-- 5 FDA -->
+<section class="band" id="fda"><div class="wrap">
+ <div class="sec-head"><span class="tag">First run on macOS (T9)</span><h2>A sheet asks for Full Disk Access once, then closes itself when granted</h2><p class="lede">It drops from the toolbar over Smart Scan, explains why in two sentences, and checks again every time the window comes back into focus.</p></div>
+ <div class="desk"><div class="stage"><div class="sc" data-w="1000">
+  <div class="win" id="win-fda">
+   <aside class="side"><div class="lights"><i></i><i></i><i></i></div><div class="sgrp"><div class="sgh">Clean up</div><div class="si on"><svg class="i"><use href="#sparkles"/></svg>Smart Scan</div><div class="si"><svg class="i"><use href="#history"/></svg>History</div></div><div class="sgrp"><div class="sgh">App</div><div class="si"><svg class="i"><use href="#gear"/></svg>Settings</div></div><div class="sfoot"><span><span class="dot" style="background:#ff9f0a"></span>Full Disk Access off</span><span><svg class="i s"><use href="#globe"/></svg>English</span></div></aside>
+   <div class="main" id="fda-main"></div>
+  </div>
+ </div></div>
+ <div class="row2">
+  <div><p class="cap">Waiting (after Open System Settings)</p><div class="stage"><div class="sc" data-w="440"><div class="comp win bare" style="background:none;box-shadow:none"><div class="sheet" id="sheet-wait"></div></div></div></div></div>
+  <div><p class="cap">Granted (closes after 1.2 s)</p><div class="stage"><div class="sc" data-w="440"><div class="comp win bare" style="background:none;box-shadow:none"><div class="sheet" id="sheet-ok"></div></div></div></div></div>
+ </div>
+ </div>
+ <div class="notes">
+  <div class="note"><h3>onboarding/FullDiskAccessSheet.vue</h3><p>Built on <code>ui/Sheet.vue</code>, width 440, radius 12, padding 22, attached under the toolbar (slides down 200 ms). State machine: <code>needed → waiting → granted</code>; mounted from <code>App.vue</code> when <code>data-os="macos"</code> and status is Denied and not dismissed before.</p></div>
+  <div class="note"><h3>needed</h3><p><code>LockKeyhole</code> 20px, title, two-sentence why, three short steps. Buttons: "Not now" (secondary) and "Open System Settings" (primary, <code>ArrowUpRight</code>) which opens <code>x-apple.systempreferences:…Privacy_AllFiles</code> and moves to waiting.</p><p class="k">fda.title, fda.body, fda.step1-3, fda.notNow, fda.open</p></div>
+  <div class="note"><h3>waiting</h3><p>Spinner + "Waiting for access…". Re-check on window focus (and every 2 s while focused). "Open System Settings" stays as secondary for a second try; "Not now" still closes. Not now writes the dismissal flag; the sidebar dot stays orange and links back here.</p><p class="k">fda.waiting, fda.waitingBody, fda.openAgain</p></div>
+  <div class="note"><h3>granted</h3><p>Green <code>ShieldCheck</code>, "Full Disk Access is on", no buttons, auto-close after 1.2 s (reduced motion: no slide). If macOS needs a restart of the app, show "Quit and Reopen" instead.</p><p class="k">fda.granted, fda.grantedBody, fda.relaunch</p></div>
+ </div>
+</div></section>
+
+<!-- 6 CLEANED + HISTORY -->
+<section class="band" id="cleaned"><div class="wrap">
+ <div class="sec-head"><span class="tag">Cleaned and History</span><h2>Success says "moved to Trash", and every past clean can be found or undone</h2><p class="lede">The cleaned screen keeps its before and after bar. History rows expand to the items, each with Show in Finder.</p></div>
+ <div class="desk"><div class="stage"><div class="sc" data-w="1000">
+  <div class="win">
+   <aside class="side"><div class="lights"><i></i><i></i><i></i></div><div class="sgrp"><div class="sgh">Clean up</div><div class="si on"><svg class="i"><use href="#sparkles"/></svg>Smart Scan</div><div class="si"><svg class="i"><use href="#history"/></svg>History</div></div><div class="sgrp"><div class="sgh">App</div><div class="si"><svg class="i"><use href="#gear"/></svg>Settings</div></div><div class="sfoot"><span><span class="dot"></span>Full Disk Access on</span><span><svg class="i s"><use href="#globe"/></svg>English</span></div></aside>
+   <div class="main" style="height:600px">
+    <div class="tb"><div class="tt">Cleaned</div><div class="sp"></div></div>
+    <div class="content" style="padding:40px 56px;display:flex;flex-direction:column;align-items:center;gap:18px">
+     <svg class="i" style="width:56px;height:56px;color:var(--grn);stroke-width:1.5"><use href="#ccheck"/></svg>
+     <div style="text-align:center"><div class="h1">~38.0 GB moved to Trash</div><div style="color:var(--mu);margin-top:4px">35 items. Empty the Trash to get the space back for good, or Undo to put everything back.</div></div>
+     <div class="card" style="width:100%;max-width:560px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex"><b style="font-weight:600">Free space after emptying Trash</b><span style="flex:1"></span><span style="font-variant-numeric:tabular-nums">118 GB → <b>156 GB</b></span></div>
+      <div class="bar"><i style="width:68.4%;background:var(--sb)"></i><i class="hatch" style="width:7.7%"></i></div>
+      <div class="leg"><span><b style="background:var(--sb)"></b>Used 338 GB</span><span><b class="hatch"></b>In Trash ~38.0 GB</span><span><b style="background:var(--sf3)"></b>Free now 118 GB</span></div>
+     </div>
+     <div style="display:flex;gap:8px"><span class="btn"><svg class="i s"><use href="#undo"/></svg>Undo</span><span class="btn"><svg class="i s"><use href="#trash"/></svg>Empty Trash…</span><span class="btn pri" style="padding:0 18px">Done</span></div>
+     <div class="cap2">Undo stays in History until the Trash is emptied.</div>
+    </div>
+   </div>
+  </div>
+ </div></div>
+ <div style="margin-top:clamp(10px,2vw,24px)"><p class="cap">History rows</p><div class="stage"><div class="sc" data-w="780"><div class="win bare comp" style="padding:0;border-radius:12px;background:var(--sf)"><div id="histrows"></div></div></div></div></div>
+ </div>
+ <div class="notes">
+  <div class="note"><h3>CleanedView.vue</h3><p>Unchanged structure; tighten to a centred column (max 560): <code>CircleCheck</code> 56 green, headline in 26 bold, one line of help, the bar card, then Undo, Empty Trash… (opens the existing confirm), Done (primary). Never "freed": always "moved to Trash".</p><p class="k">cleaned.headline, cleaned.subtitle, cleaned.space.*, cleaned.actions.*, cleaned.undoHint</p></div>
+  <div class="note"><h3>HistoryView.vue › run row</h3><p>Grid: date (13 semibold) over approval source caption | summary "~38.0 GB moved to Trash · 35 items" over trash status | actions. Status badges: "Undone" grey, "Failed" danger. Undo disabled with "Nothing left in Trash" when empty.</p><p class="k">history.movedToTrash, .stillInTrash, .noneInTrash, .statusUndone, history.undo.button</p></div>
+  <div class="note"><h3>Expanded items + Reveal</h3><p>Chevron opens item lines (indent 32, 30 tall): title, risk label inline, size, icon-only "Show in Finder" (24px ghost, tooltip). It reveals the item inside the Trash, or at its original path once undone; disabled when gone.</p><p class="k">history.reveal (aria: "Show {title} in Finder"), details.revealGone</p></div>
+ </div>
+</div></section>
+
+<!-- TOKENS -->
+<section class="band" id="tokens"><div class="wrap">
+ <div class="sec-head"><h2>Tokens map onto the existing <code style="font-size:.8em">--kx-*</code> names</h2><p class="lede">No new palette. On macOS <code>--kx-accent</code> already follows the system accent (blue by default); the mockups use that blue. New: three risk-label pairs are the existing <code>--kx-risk-*</code> tokens, now used in the consumer flow.</p></div>
+ <div class="scroll"><table>
+  <thead><tr><th>Token</th><th>Light</th><th>Dark</th><th>Tailwind</th><th>Used for</th></tr></thead>
+  <tbody id="tok"></tbody>
+ </table></div>
+ <div class="scroll" style="margin-top:22px"><table>
+  <thead><tr><th>Shape and space</th><th>Value</th><th>Tailwind</th><th>Where</th></tr></thead>
+  <tbody>
+   <tr><td>Control radius</td><td>6px</td><td><code>rounded-control</code></td><td>buttons, sidebar items, segmented</td></tr>
+   <tr><td>Card radius</td><td>10px</td><td><code>rounded-card</code></td><td>cards, lists, Details pane</td></tr>
+   <tr><td>Sheet radius</td><td>12px</td><td><code>rounded-xl</code> (add <code>--radius-sheet</code>)</td><td>FDA sheet, confirm sheet</td></tr>
+   <tr><td>Page padding</td><td>20px</td><td><code>p-page</code></td><td>content column</td></tr>
+   <tr><td>Card padding</td><td>16px</td><td><code>p-card</code>, rows <code>px-card py-2</code></td><td>cards, row inset</td></tr>
+   <tr><td>Sidebar / toolbar</td><td>220 / 52px</td><td><code>w-sidebar</code>, <code>h-toolbar</code></td><td>shell</td></tr>
+   <tr><td>Inspector</td><td>300 to 320px</td><td><code>w-inspector</code></td><td>Details pane</td></tr>
+   <tr><td>Type</td><td>11 / 13 / 15 / 22 / 26</td><td><code>text-caption</code> <code>text-body</code> <code>text-section</code> <code>text-figure</code> <code>text-[26px]</code></td><td>caption, body, pane title, size, page headline</td></tr>
+   <tr><td>Icons</td><td>13 / 16 / 20, stroke 1.75</td><td><code>size-3.5</code> <code>size-4</code> <code>size-5</code></td><td>lucide only</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<!-- VI -->
+<section class="band" id="vi"><div class="wrap">
+ <div class="sec-head"><h2>Vietnamese fits the same controls</h2><p class="lede">The longest new strings, drawn in the real components. Buttons hug their text; risk pills never wrap; row captions may wrap to a second line.</p></div>
+ <div class="vi comp">
+  <div class="vicard win bare" style="box-shadow:none;background:var(--sf);display:block"><span class="k">risk.label.redownload</span><div class="pair"><span class="risk full rd"><svg class="i s"><use href="#cloud"/></svg>Downloads again when needed</span><span class="risk full rd"><svg class="i s"><use href="#cloud"/></svg>Tự tải lại khi cần</span></div></div>
+  <div class="vicard win bare" style="box-shadow:none;background:var(--sf);display:block"><span class="k">details.reveal.macos · fda.open</span><div class="pair"><span class="btn"><svg class="i s"><use href="#fopen"/></svg>Show in Finder</span><span class="btn"><svg class="i s"><use href="#fopen"/></svg>Hiện trong Finder</span><span class="btn pri">Open System Settings</span><span class="btn pri">Mở Cài đặt hệ thống</span></div></div>
+  <div class="vicard win bare" style="box-shadow:none;background:var(--sf);display:block"><span class="k">results.project.lastUsed_other · risk.label.userData</span><div class="pair" style="flex-direction:column;align-items:flex-start"><span class="cap2">~/Developer/weather-app · Last used 63 days ago</span><span class="cap2">~/Developer/weather-app · Dùng lần cuối 63 ngày trước</span><span style="display:flex;gap:8px"><span class="risk full ud"><svg class="i s"><use href="#eye"/></svg>Check first</span><span class="risk full ud"><svg class="i s"><use href="#eye"/></svg>Kiểm tra trước</span><span class="risk full ok"><svg class="i s"><use href="#rebuild"/></svg>Tự tạo lại</span></span></div></div>
+ </div>
+</div></section>
+
+<footer class="band"><div class="wrap">Sample data throughout (project names, sizes, dates). Copy keys are proposals; keep en and vi in step, no new TODO(vi).</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const ic=(id,c='')=>`<svg class="i s ${c}"><use href="#${id}"/></svg>`;
+const R={ok:['rebuild','Rebuilds itself'],rd:['cloud','Downloads again'],ud:['eye','Check first']};
+const places=[['Xcode build files','~9.4 GB',1],['Developer caches','~11.6 GB',1],['App caches','~4.3 GB',1],['Old logs','~1.7 GB',1],['Project builds in ~/Developer','',2],['Project builds in ~/Projects','',0],['Project builds in ~/code','',0],['Old installers in Downloads','',0]];
+$('#places').innerHTML=places.map(([l,s,st])=>`<div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 14px;border-top:1px solid var(--ln)${st===0?';color:var(--sb)':''}">${st===1?`<span style="color:var(--grn);display:flex">${ic('check')}</span>`:st===2?`<span style="color:var(--ac);display:flex">${ic('spin','spin')}</span>`:'<span style="width:13px;display:grid;place-items:center"><span style="width:5px;height:5px;border-radius:50%;background:var(--ln2)"></span></span>'}<span style="flex:1">${l}</span><span style="font-variant-numeric:tabular-nums;color:var(--mu)">${st===1?s:st===2?'Scanning…':''}</span></div>`).join('');
+const proj=[['weather-app','node_modules','~/Developer','63 days ago','~1.4 GB','rd',1],['invoice-api','target','~/Developer','41 days ago','~6.2 GB','ok',1,1],['ml-notebooks','.venv','~/code','4 months ago','~2.8 GB','rd',1],['portfolio-site','.next','~/Projects','30 days ago','~640 MB','ok',1],['photo-sorter','node_modules','~/Developer','3 days ago','~1.1 GB','rd',0],['habit-tracker','Pods','~/Projects','9 days ago','~820 MB','rd',0]];
+$('#projrows').innerHTML=proj.map(([n,k,root,age,sz,r,on,sel])=>`<div class="rw${sel?' sel':''}${on?'':' dim'}"><span class="cb${on?' y':''}" style="margin-top:2px"></span><div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px"><span class="n">${n}</span><span class="kind">${k}</span><span class="risk ${r}">${ic(R[r][0])}${R[r][1]}</span></div><div class="cap2" style="margin-top:2px;display:flex;align-items:center;gap:4px">${on?`${root}/${n} · Last used ${age}`:`${ic('clock')}Used ${age}. Recent projects are left out.`}</div></div><span class="sz">${sz}</span></div>`).join('');
+const groups=[['hammer','Xcode build files','3 items','~9.4 GB','y'],['package','Developer caches','9 items','~11.6 GB','y'],['package','App caches','7 items','~4.3 GB','y'],['file','Old logs and crash reports','12 items','~1.7 GB','y'],['folder','Old installers in Downloads','4 items','~1.2 GB','',1]];
+$('#othergroups').innerHTML=groups.map(([i,t,c,s,cb,cf])=>`<div class="grp" style="border-top:1px solid var(--ln);background:var(--sf)"><span class="cb ${cb}"></span><svg class="i" style="color:var(--mu)"><use href="#${i}"/></svg><div style="flex:1;display:flex;align-items:center;gap:6px"><b style="font-weight:600">${t}</b><span class="cap2">· ${c}</span>${cf?`<span class="risk ud">${ic('eye')}Check first</span>`:''}</div><span style="font-weight:600;font-variant-numeric:tabular-nums${cb?'':';color:var(--mu)'}">${s}</span><svg class="i s" style="color:var(--mu)"><use href="#chr"/></svg></div>`).join('');
+const steps=`<ol class="steps"><li><b>1</b><span>Open System Settings, then Privacy &amp; Security, Full Disk Access.</span></li><li><b>2</b><span>Turn on <b style="all:unset;font-weight:600">kitx9-sweep</b>.</span></li><li><b>3</b><span>Come back here. We check by ourselves.</span></li></ol>`;
+const head=(id,col,t)=>`<div style="display:flex;gap:12px;align-items:center"><svg class="i l" style="width:28px;height:28px;color:${col}"><use href="#${id}"/></svg><span class="ti">${t}</span></div>`;
+const need=`${head('lockk','var(--ac)','Allow Full Disk Access')}<div style="color:var(--mu)">macOS keeps some folders private until you allow access, so Smart Scan cannot see every cache. With access it can check them too. It still changes nothing until you press Clean.</div>${steps}<div class="acts"><span class="btn">Not now</span><span class="btn pri">Open System Settings ${ic('out')}</span></div>`;
+const wait=`${head('lockk','var(--ac)','Allow Full Disk Access')}<div style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:8px;background:var(--acs)"><span style="color:var(--ac);display:flex">${ic('spin','spin')}</span><div><b style="font-weight:600">Waiting for access…</b><div class="cap2">Turn on kitx9-sweep in the list. We check again when you come back.</div></div></div>${steps}<div class="acts"><span class="btn">Not now</span><span class="btn">Open System Settings ${ic('out')}</span></div>`;
+const ok=`${head('shield','var(--grn)','Full Disk Access is on')}<div style="color:var(--mu)">Smart Scan can now check every folder it knows about. Closing…</div><div class="bar" style="height:4px"><i style="width:70%;background:var(--grn)"></i></div>`;
+$('#sheet-wait').innerHTML=wait;$('#sheet-ok').innerHTML=ok;
+const fm=$('#fda-main');fm.style.height='640px';
+fm.innerHTML=$('#home-main').innerHTML+`<div class="dimmer"></div><div style="position:absolute;left:0;right:0;top:52px;display:flex;justify-content:center"><div class="sheet">${need}</div></div>`;
+const hist=[['Today, 14:32','In app','~38.0 GB moved to Trash · 35 items','~38.0 GB still in Trash','',1,1],['3 Dec, 09:10','In app','~2.4 GB moved to Trash · 11 items','Put back','Undone',0,0],['26 Nov, 18:45','Auto-approve','~6.1 GB moved to Trash · 19 items','Nothing left in Trash','',0,0]];
+const items=[['invoice-api · target','ok','~6.2 GB',1],['Developer caches: npm','rd','~3.9 GB',1],['weather-app · node_modules','rd','~1.4 GB',0]];
+$('#histrows').innerHTML=hist.map(([d,src,sum,st,badge,undo,open],ix)=>`<div style="${ix?'border-top:1px solid var(--ln);':''}"><div style="display:grid;grid-template-columns:20px 150px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px"><svg class="i s" style="color:var(--mu)"><use href="#${open?'chd':'chr'}"/></svg><div><b style="font-weight:600">${d}</b><div class="cap2">${src}</div></div><div><div>${sum}</div><div class="cap2" style="display:flex;gap:6px;align-items:center">${st}${badge?`<span class="badge g">${badge}</span>`:''}</div></div><span class="btn sm${undo?'':' off'}">${ic('undo')}Undo</span></div>${open?items.map(([t,r,s,ex])=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:12px;align-items:center;height:32px;padding:0 16px 0 48px;border-top:1px solid var(--ln)"><span>${t}</span><span class="risk ${r}">${ic(R[r][0])}${R[r][1]}</span><span style="font-variant-numeric:tabular-nums;color:var(--mu)">${s}</span><span class="btn sm gh${ex?'':' off'}" title="${ex?'Show in Finder':'This item is no longer in Trash'}">${ic('fopen')}</span></div>`).join(''):''}</div>`).join('');
+const tok=[['--kx-bg','#f5f5f7','#1c1c1e','bg-bg','window content'],['--kx-surface','#ffffff','#262628','bg-surface','cards, lists, pane'],['--kx-surface-2','#f2f2f5','#2c2c2f','bg-surface-2','group headers, hover'],['--kx-surface-3','#e6e6eb','#38383b','bg-surface-3','bar track, kind chip'],['--kx-line','#e1e1e6','#38383c','border-line','1px separators'],['--kx-text','#1d1d1f','#f2f2f4','text-text','labels'],['--kx-muted','#4f4f55','#bcbcc2','text-muted','captions'],['--kx-accent','#007aff','#0a84ff','bg-accent text-accent','primary, sidebar icons (system accent on macOS)'],['--kx-accent-soft','accent 14%','accent 14%','bg-accent-soft','selected row, New badge'],['--kx-risk-regenerable','#2f6b4f','#8cc9a6','text-risk-regenerable','Rebuilds itself'],['--kx-risk-regenerable-soft','#e7f2ec','#1b2c22','bg-risk-regenerable-soft','its pill'],['--kx-risk-redownload','#345f86','#94b8dc','text-risk-redownload','Downloads again'],['--kx-risk-redownload-soft','#e8eff6','#1b2735','bg-risk-redownload-soft','its pill'],['--kx-risk-user-data','#7a3f6e','#d3a2c8','text-risk-user-data','Check first'],['--kx-risk-user-data-soft','#f4eaf2','#2f1f2c','bg-risk-user-data-soft','its pill'],['--kx-green','#34c759','#30d158','text-green','done ticks, FDA granted'],['--kx-sidebar','translucent','translucent','bg-sidebar','vibrancy (native), fallback #ebebef / #2a2a2d']];
+const sw=v=>v.startsWith('#')?`<span class="sw" style="background:${v}"></span>`:'';
+$('#tok').innerHTML=tok.map(([n,l,d,tw,u])=>`<tr><td><code>${n}</code></td><td>${sw(l)}${l}</td><td>${sw(d)}${d}</td><td><code>${tw}</code></td><td>${u}</td></tr>`).join('');
+const fit=()=>document.querySelectorAll('.stage').forEach(st=>{const sc=st.firstElementChild,w=+sc.dataset.w;sc.style.width=w+'px';const s=Math.min(1,st.clientWidth/w);sc.style.transform=`scale(${s})`;st.style.height=sc.offsetHeight*s+'px'});
+const ro=new ResizeObserver(fit);document.querySelectorAll('.stage').forEach(s=>ro.observe(s));fit();
+const modes={'m-auto':'','m-light':'mk-light','m-dark':'mk-dark'};
+const setMode=id=>{document.body.classList.remove('mk-light','mk-dark');if(modes[id])document.body.classList.add(modes[id]);for(const k in modes)$('#'+k).setAttribute('aria-pressed',k===id);try{localStorage.setItem('mk',id)}catch(e){}};
+for(const k in modes)$('#'+k).addEventListener('click',()=>setMode(k));
+try{const m=localStorage.getItem('mk');if(m&&modes[m]!==undefined)setMode(m)}catch(e){}
+}
+</script>
