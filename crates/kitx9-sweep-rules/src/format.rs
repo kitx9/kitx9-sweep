@@ -369,7 +369,8 @@ mod tests {
         for (os, vars, state_dir) in test_cases {
             let mut protected = ProtectedList::embedded(&vars).unwrap();
             protected.add_path(state_dir);
-            for rule in set.for_os(os) {
+            // Projects rules have no fixed paths; they match by directory name.
+            for rule in set.for_os(os).filter(|r| r.scope == Scope::Global) {
                 let paths = rule.expand_paths(&vars).unwrap();
                 assert!(
                     !paths.is_empty(),

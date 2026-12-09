@@ -672,6 +672,42 @@ consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
 reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."  # TODO(vi)
 cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)
 
+[rule.projects.node-modules]
+title = "Thư viện dự án (Node.js)"
+consequence = "Tải lại ở lần cài gói tiếp theo."
+reason = "Thư mục node_modules của các dự án Node.js bạn đã không mở trong hai tuần trở lên."
+cost = "Mỗi dự án cần cài lại gói trước khi chạy hoặc build."
+
+[rule.projects.node-build]
+title = "Tệp build của dự án web"
+consequence = "Tự tạo lại ở lần chạy hoặc build tiếp theo."
+reason = "Các thư mục .next, .nuxt và .svelte-kit do dự án web tự sinh ra, đã không được dùng trong hai tuần trở lên."
+cost = "Lần chạy dev hoặc build tiếp theo sẽ tạo lại, chậm hơn một chút ở lần đầu."
+
+[rule.projects.rust-target]
+title = "Tệp build của dự án Rust"
+consequence = "Tự build lại ở lần build tiếp theo."
+reason = "Thư mục target của Cargo trong các dự án Rust bạn đã không mở trong hai tuần trở lên."
+cost = "Lần cargo build tiếp theo phải biên dịch lại toàn bộ dự án và thư viện, có thể mất khá lâu."
+
+[rule.projects.python-venv]
+title = "Môi trường ảo của dự án Python"
+consequence = "Cần tạo và cài lại gói trước khi chạy dự án."
+reason = "Thư mục môi trường ảo (.venv, venv) của các dự án Python bạn đã không mở trong hai tuần trở lên."
+cost = "Phải tạo lại môi trường và cài lại gói; những gói bạn cài thủ công sẽ mất."
+
+[rule.projects.gradle-build]
+title = "Tệp build của dự án Gradle"
+consequence = "Tự build lại ở lần build tiếp theo."
+reason = "Thư mục .gradle và build của các dự án Gradle bạn đã không mở trong hai tuần trở lên."
+cost = "Lần build Gradle tiếp theo sẽ biên dịch lại dự án, có thể mất khá lâu."
+
+[rule.projects.cocoapods]
+title = "Pods của dự án (CocoaPods)"
+consequence = "Tải lại ở lần cài pod tiếp theo."
+reason = "Thư mục Pods của các dự án iOS và macOS bạn đã không mở trong hai tuần trở lên."
+cost = "Chạy lại pod install trước khi build dự án; cần có mạng."
+
 [tui]
 coming_soon = "{screen}: sắp ra mắt."
 not_tty = "Giao diện terminal cần một terminal tương tác ở cả stdin và stdout."

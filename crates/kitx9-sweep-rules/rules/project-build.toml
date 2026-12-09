@@ -1,0 +1,78 @@
+# Build output and dependency folders inside the user's project roots.
+#
+# Every rule needs a marker beside the matched directory, so a folder that
+# merely shares a common name (`build`, `target`, `venv`) is never a
+# candidate. `min_age_days = 14` keeps projects touched in the last two weeks
+# out of the selection. `__pycache__` is deliberately not listed: it is tiny
+# and everywhere, so it only adds noise.
+
+[[rule]]
+id = "projects.node-modules"
+category = "project_build"
+risk = "redownload"
+scope = "projects"
+reason_key = "rule.projects.node-modules.reason"
+cost_key = "rule.projects.node-modules.cost"
+min_age_days = 14
+dir_names = ["node_modules"]
+markers = ["package.json"]
+
+[[rule]]
+id = "projects.node-build"
+category = "project_build"
+risk = "regenerable"
+scope = "projects"
+reason_key = "rule.projects.node-build.reason"
+cost_key = "rule.projects.node-build.cost"
+min_age_days = 14
+dir_names = [".next", ".nuxt", ".svelte-kit"]
+markers = ["package.json"]
+
+[[rule]]
+id = "projects.rust-target"
+category = "project_build"
+risk = "regenerable"
+scope = "projects"
+reason_key = "rule.projects.rust-target.reason"
+cost_key = "rule.projects.rust-target.cost"
+min_age_days = 14
+dir_names = ["target"]
+markers = ["Cargo.toml"]
+
+[[rule]]
+id = "projects.python-venv"
+category = "project_build"
+risk = "redownload"
+scope = "projects"
+reason_key = "rule.projects.python-venv.reason"
+cost_key = "rule.projects.python-venv.cost"
+min_age_days = 14
+dir_names = [".venv", "venv"]
+markers = ["pyproject.toml", "requirements.txt", "Pipfile", "setup.py"]
+
+[[rule]]
+id = "projects.gradle-build"
+category = "project_build"
+risk = "regenerable"
+scope = "projects"
+reason_key = "rule.projects.gradle-build.reason"
+cost_key = "rule.projects.gradle-build.cost"
+min_age_days = 14
+dir_names = [".gradle", "build"]
+markers = [
+    "build.gradle",
+    "build.gradle.kts",
+    "settings.gradle",
+    "settings.gradle.kts",
+]
+
+[[rule]]
+id = "projects.cocoapods"
+category = "project_build"
+risk = "redownload"
+scope = "projects"
+reason_key = "rule.projects.cocoapods.reason"
+cost_key = "rule.projects.cocoapods.cost"
+min_age_days = 14
+dir_names = ["Pods"]
+markers = ["Podfile"]

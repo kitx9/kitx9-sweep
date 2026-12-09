@@ -673,6 +673,42 @@ consequence = "Apps recreate the files they need."
 reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."
 cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
 
+[rule.projects.node-modules]
+title = "Project dependencies (Node.js)"
+consequence = "Downloads again the next time you install packages."
+reason = "node_modules folders of Node.js projects you have not touched for two weeks or more."
+cost = "Each project needs an install before you can run or build it again."
+
+[rule.projects.node-build]
+title = "Web project build files"
+consequence = "Rebuilds automatically the next time you run or build the project."
+reason = "Generated .next, .nuxt and .svelte-kit folders of web projects you have not touched for two weeks or more."
+cost = "The next dev or build run recreates them, which takes a little longer once."
+
+[rule.projects.rust-target]
+title = "Rust project build files"
+consequence = "Rebuilds automatically the next time you build."
+reason = "Cargo target folders of Rust projects you have not touched for two weeks or more."
+cost = "The next cargo build compiles the whole project and its dependencies again, which can take a while."
+
+[rule.projects.python-venv]
+title = "Python project environments"
+consequence = "Needs to be created and installed again before you run the project."
+reason = "Virtual environment folders (.venv, venv) of Python projects you have not touched for two weeks or more."
+cost = "Recreate the environment and reinstall the packages; anything you installed by hand is gone."
+
+[rule.projects.gradle-build]
+title = "Gradle project build files"
+consequence = "Rebuilds automatically the next time you build."
+reason = "Gradle .gradle and build folders of projects you have not touched for two weeks or more."
+cost = "The next Gradle build recompiles the project, which can take a while."
+
+[rule.projects.cocoapods]
+title = "Project pods (CocoaPods)"
+consequence = "Downloads again the next time you install pods."
+reason = "Pods folders of iOS and macOS projects you have not touched for two weeks or more."
+cost = "Run pod install again before you build the project; it needs the network."
+
 [tui]
 coming_soon = "{screen}: coming soon."
 not_tty = "The terminal UI needs an interactive terminal on stdin and stdout."
