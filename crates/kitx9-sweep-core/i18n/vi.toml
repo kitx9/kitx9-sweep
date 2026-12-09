@@ -303,6 +303,7 @@ plan_apply_in_progress = "Một lần áp dụng khác của kế hoạch này �
 purge_needs_tty = "Xóa vĩnh viễn trước thời hạn lưu giữ mặc định {hours} giờ cần một terminal tương tác."
 invalid_policy = "Thiết lập tự động duyệt không hợp lệ: {detail}"
 policy_needs_approval = "Bật hoặc nới rộng tự động duyệt cần người dùng nhập mã của chính sách trong một terminal tương tác."
+cancelled = "Quá trình quét đã dừng trước khi xong. Kết quả lần quét trước vẫn được giữ nguyên."
 audit_unavailable = "The audit log cannot be written, so no action was taken."  # TODO(vi)
 permission_denied = "Permission denied: {detail}"  # TODO(vi)
 partial_run = "Some items were skipped; see the report."  # TODO(vi)

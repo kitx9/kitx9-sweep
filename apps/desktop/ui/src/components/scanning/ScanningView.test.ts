@@ -234,39 +234,121 @@ describe('ScanningView', () => {
     expect(push).toHaveBeenCalledWith('/results');
   });
 
-  it('returns home on cancel and ignores late progress and results', async () => {
+  /** Answers `scan_cancel` and `last_scan`; `scan_stream` keeps the queued promises. */
+  function backend(saved: ScanView | null) {
+    const stream = vi.mocked(invoke).getMockImplementation();
+    vi.mocked(invoke).mockImplementation((command: string, args?: unknown) => {
+      if (command === 'scan_cancel') {
+        return Promise.resolve(undefined);
+      }
+      if (command === 'last_scan') {
+        return Promise.resolve(saved);
+      }
+      return stream ? stream(command, args) : deferred<ScanView>().promise;
+    });
+  }
+
+  const commands = () => invoke.mock.calls.map((call) => call[0]);
+  const cancelled = { schema: 'kitx9-sweep/error@6', code: 'cancelled', exit_code: 1, message: 'Stopped' };
+
+  it('stops the engine on Stop, freezes, then offers the last results', async () => {
     const scan = deferred<ScanView>();
     vi.mocked(invoke).mockReturnValueOnce(scan.promise);
     const { wrapper: view, channel, push } = await mountScanning();
+    backend(scanView);
     const flow = useCleanFlow();
-
-    await view.get('[data-action="cancel"]').trigger('click');
-    expect(push).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledWith('/');
-    expect(flow.state.phase).toBe('idle');
-
-    report(channel, 4, 4, 'Xcode', 500_000_000);
-    scan.resolve(scanView);
+    report(channel, 2, 4, 'Xcode', 500_000_000);
     await flushPromises();
 
-    expect(flow.state.progress).toBeNull();
-    expect(flow.state.items).toEqual([]);
+    await view.get('[data-action="cancel"]').trigger('click');
+    expect(commands()).toEqual(['scan_stream', 'scan_cancel']);
+    expect(view.get('[data-action="cancel"]').attributes('disabled')).toBeDefined();
+    expect(view.get('[data-action="cancel"]').text()).toBe('Stopping…');
+    expect(view.get('[data-part="stopping"]').text()).toContain('Stopping the scan…');
+    expect(view.get('[data-part="ring"]').classes()).toContain('grayscale');
+
+    // Frozen: late progress changes nothing.
+    report(channel, 3, 4, 'Logs', 900_000_000);
+    await flushPromises();
+    expect(text(view, 'percent')).toBe('50');
+    expect(places(view).map((p) => p.label)).toEqual(['Xcode']);
+
+    scan.reject(cancelled);
+    await flushPromises();
+
+    expect(commands()).toEqual(['scan_stream', 'scan_cancel', 'last_scan']);
+    const stopped = view.get('[data-part="stopped"]');
+    expect(stopped.text()).toContain('Scan stopped');
+    expect(stopped.text()).toContain('Nothing was saved from this scan.');
     expect(flow.state.phase).toBe('idle');
-    expect(push).toHaveBeenCalledTimes(1);
+    expect(flow.state.error).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+
+    await view.get('[data-action="see-last"]').trigger('click');
+    expect(flow.state.items).toEqual(scanView.items);
+    expect(flow.state.phase).toBe('results');
+    expect(push).toHaveBeenCalledWith('/results');
   });
 
-  it('ignores late errors after cancel', async () => {
+  it('after a stop with no saved scan offers only Scan again, which starts a new scan', async () => {
+    const scan = deferred<ScanView>();
+    vi.mocked(invoke).mockReturnValueOnce(scan.promise);
+    const { wrapper: view } = await mountScanning();
+    backend(null);
+
+    await view.get('[data-action="cancel"]').trigger('click');
+    scan.reject(cancelled);
+    await flushPromises();
+
+    const stopped = view.get('[data-part="stopped"]');
+    expect(stopped.text()).toContain('Nothing was saved from this scan.');
+    expect(stopped.text()).not.toContain('still there');
+    expect(view.find('[data-action="see-last"]').exists()).toBe(false);
+
+    await view.get('[data-action="scan-again"]').trigger('click');
+    expect(commands().at(-1)).toBe('scan_stream');
+    expect(useCleanFlow().state.phase).toBe('scanning');
+    expect(view.find('[data-action="cancel"]').attributes('disabled')).toBeUndefined();
+  });
+
+  it('shows the results when the scan finished before Stop reached it', async () => {
     const scan = deferred<ScanView>();
     vi.mocked(invoke).mockReturnValueOnce(scan.promise);
     const { wrapper: view, push } = await mountScanning();
-    const flow = useCleanFlow();
+    backend(null);
 
     await view.get('[data-action="cancel"]').trigger('click');
-    scan.reject(new Error('Late failure'));
+    scan.resolve(scanView);
     await flushPromises();
 
-    expect(flow.state.phase).toBe('idle');
-    expect(flow.state.error).toBeNull();
-    expect(push).toHaveBeenCalledTimes(1);
+    expect(useCleanFlow().state.phase).toBe('results');
+    expect(push).toHaveBeenCalledWith('/results');
+  });
+
+  it('Esc stops the scan too', async () => {
+    await mountScanning();
+    backend(null);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+
+    expect(commands()).toEqual(['scan_stream', 'scan_cancel']);
+    expect(wrapper!.find('[data-part="stopping"]').exists()).toBe(true);
+  });
+
+  it('cancels a running scan when the view goes away, but not a finished one', async () => {
+    const running = await mountScanning();
+    backend(null);
+    running.wrapper.unmount();
+    wrapper = undefined;
+    expect(commands()).toEqual(['scan_stream', 'scan_cancel']);
+
+    vi.mocked(invoke).mockReset();
+    vi.mocked(invoke).mockResolvedValueOnce(scanView);
+    const finished = await mountScanning();
+    await flushPromises();
+    finished.wrapper.unmount();
+    wrapper = undefined;
+    expect(commands()).toEqual(['scan_stream']);
   });
 });

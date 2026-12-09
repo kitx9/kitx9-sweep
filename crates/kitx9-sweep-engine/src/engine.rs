@@ -40,6 +40,8 @@ pub struct Engine {
     ports: Ports,
     rules: Arc<RuleSet>,
     vars: Arc<PathVars>,
+    /// Shared by clones, so only the newest saving scan of this engine saves.
+    scans: Arc<std::sync::Mutex<crate::usecases::scan::ScanSlot>>,
 }
 
 impl Engine {
@@ -50,11 +52,16 @@ impl Engine {
             ports,
             rules: Arc::new(rules),
             vars: Arc::new(vars),
+            scans: Arc::default(),
         }
     }
 
     pub(crate) fn ports(&self) -> &Ports {
         &self.ports
+    }
+
+    pub(crate) fn scans(&self) -> &std::sync::Mutex<crate::usecases::scan::ScanSlot> {
+        &self.scans
     }
 
     /// The engine's wall-clock time.

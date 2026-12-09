@@ -92,12 +92,10 @@ Sidebar: Smart Scan, History, Settings. Nothing else for this audience.
 * `apps/desktop/ui/src/style.css`: the `tokens.css` colours mapped onto the existing `--kx-*` tokens, plus the
   `--kx-map-*` aliases for the treemap.
 * `apps/desktop/ui/src/format.ts`: `formatSize` and `formatEstimate`, the one size format of the app.
-* `apps/desktop/ui/src/components/onboarding/FullDiskAccessSheet.vue`, `composables/useFullDiskAccessPrompt.ts`: the
-  first-run Full Disk Access sheet (macOS only, shown once while access is denied, "Not now" remembered). The design is
-  section 5 of `docs/design/improve-1/`; the `full_disk_access` and `open_full_disk_access_settings` commands back it.
 
 ## Not designed yet
 
+* First run: asking for Full Disk Access.
 * The agent and MCP view.
 
 Built without a prototype screen, following desktop.md: nothing found to clean (an empty state on Scanning), the

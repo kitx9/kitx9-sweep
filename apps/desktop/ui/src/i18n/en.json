@@ -30,21 +30,6 @@
       "vi": "VI"
     }
   },
-  "fda": {
-    "title": "Allow Full Disk Access",
-    "body": "To find caches and logs in every folder, macOS needs you to allow Full Disk Access. Without it, some places are skipped and the scan can miss things.",
-    "step1": "Open System Settings, then Privacy & Security, then Full Disk Access.",
-    "step2": "Turn on kitx9-sweep in the list.",
-    "step3": "Come back here. This window closes by itself.",
-    "notNow": "Not now",
-    "open": "Open System Settings",
-    "openAgain": "Open System Settings again",
-    "openFailed": "System Settings could not be opened. Open it from the Apple menu.",
-    "waiting": "Waiting for access…",
-    "waitingBody": "Turn on kitx9-sweep in the Full Disk Access list. We check again each time you come back to this window.",
-    "granted": "Full Disk Access is on",
-    "grantedBody": "Thanks. Scans can now look in every folder."
-  },
   "health": {
     "ok": "Disk access granted",
     "missing": "Disk access missing",
@@ -220,6 +205,14 @@
   "scanning": {
     "title": "Scanning your computer",
     "stop": "Stop",
+    "stoppingButton": "Stopping…",
+    "stopping": "Stopping the scan…",
+    "stoppingBody": "Your last results stay as they were. This takes a second or two.",
+    "stoppedTitle": "Scan stopped",
+    "stoppedBody": "Nothing was saved from this scan. Your last results are still there.",
+    "stoppedBodyNone": "Nothing was saved from this scan.",
+    "seeLast": "See last results",
+    "again": "Scan again",
     "foundSize": "~{size}",
     "found": "found",
     "ringLabel": "Scan",

@@ -21,7 +21,7 @@ use kitx9_sweep_core::{
 };
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
-use kitx9_sweep_engine::usecases::scan::{ScanRequest, ScanStep};
+use kitx9_sweep_engine::usecases::scan::{CancelToken, ScanRequest, ScanStep};
 
 use crate::commands::{map_engine_error, render_scan};
 
@@ -36,6 +36,9 @@ fn to_u32(n: usize) -> u32 {
 
 /// Scans and stores the scan like `scan`, sending `on_progress` one update
 /// per location checked and a last one when the results are ready.
+///
+/// A scan stopped by [`scan_cancel_inner`], or replaced by a newer scan,
+/// fails with the `cancelled` error and is not stored.
 pub(crate) fn scan_stream_inner(
     engine: &Engine,
     lang: Lang,
@@ -53,7 +56,7 @@ pub(crate) fn scan_stream_inner(
         });
     };
     let items = engine
-        .scan_and_save_with_progress(&ScanRequest::default(), &on_step)
+        .scan_and_save_with_progress(&ScanRequest::default(), &CancelToken::new(), &on_step)
         .map_err(|e| map_engine_error(lang, &e))?;
     let view = render_scan(engine, lang, &items)?;
     let total = total.load(Ordering::Relaxed);
@@ -64,6 +67,22 @@ pub(crate) fn scan_stream_inner(
         found_bytes: view.totals.bytes.bytes_reclaimable,
     });
     Ok(view)
+}
+
+/// Stops the running scan; nothing happens when no scan runs.
+pub(crate) fn scan_cancel_inner(engine: &Engine) {
+    engine.cancel_scan();
+}
+
+/// The saved latest scan rendered like `scan`; `None` when there is none.
+pub(crate) fn last_scan_inner(engine: &Engine, lang: Lang) -> Result<Option<ScanView>, ErrorView> {
+    let Some(record) = engine
+        .latest_scan()
+        .map_err(|e| map_engine_error(lang, &e))?
+    else {
+        return Ok(None);
+    };
+    render_scan(engine, lang, &record.items).map(Some)
 }
 
 /// Size, free space and mount point of the volume holding the home folder.
@@ -576,6 +595,41 @@ paths.linux = ["{home}/Archives"]
         );
         assert_eq!(view.groups.len(), 2);
         assert_eq!(view.groups[0].title, text(Lang::Vi, "category.go"));
+    }
+
+    #[test]
+    fn scan_cancel_stops_the_stream_and_keeps_the_previous_scan() {
+        let w = world();
+        let before = scan_inner(&w.engine, Lang::En).unwrap();
+        let other = w.engine.clone();
+        let updates = AtomicU32::new(0);
+        let err = scan_stream_inner(&w.engine, Lang::Vi, &|_| {
+            updates.fetch_add(1, Ordering::Relaxed);
+            scan_cancel_inner(&other);
+        })
+        .unwrap_err();
+        assert_eq!(err.code, ErrorCode::Cancelled);
+        assert_eq!(err.message, text(Lang::Vi, "error.cancelled"));
+        assert!(updates.load(Ordering::Relaxed) <= 3, "no last update");
+        // The previous scan is still the one a selection is planned from.
+        assert_eq!(
+            w.engine.latest_scan().unwrap().unwrap().items.len(),
+            before.items.len()
+        );
+        // See last results shows the scan saved before the stopped one.
+        assert_eq!(
+            last_scan_inner(&w.engine, Lang::En).unwrap(),
+            Some(before.clone())
+        );
+        // With nothing running, Stop does nothing and the next scan saves.
+        scan_cancel_inner(&w.engine);
+        assert_eq!(scan_inner(&w.engine, Lang::En).unwrap(), before);
+    }
+
+    #[test]
+    fn last_scan_is_none_before_the_first_scan() {
+        let w = world();
+        assert_eq!(last_scan_inner(&w.engine, Lang::En).unwrap(), None);
     }
 
     #[test]

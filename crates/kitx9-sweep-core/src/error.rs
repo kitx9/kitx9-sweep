@@ -34,6 +34,8 @@ pub enum ErrorCode {
     // type the policy's code.
     PolicyNeedsApproval,
     AuditUnavailable,
+    // A scan was stopped (by the user, or by a newer scan) and not saved.
+    Cancelled,
     PermissionDenied,
     PartialRun,
     NotFound,
@@ -41,7 +43,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 20] = [
+    pub const ALL: [ErrorCode; 21] = [
         ErrorCode::NotImplemented,
         ErrorCode::InvalidArguments,
         ErrorCode::InvalidPlan,
@@ -58,6 +60,7 @@ impl ErrorCode {
         ErrorCode::InvalidPolicy,
         ErrorCode::PolicyNeedsApproval,
         ErrorCode::AuditUnavailable,
+        ErrorCode::Cancelled,
         ErrorCode::PermissionDenied,
         ErrorCode::PartialRun,
         ErrorCode::NotFound,

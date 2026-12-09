@@ -9,8 +9,7 @@ use crate::output::{
     StatusView, UndoReportView,
 };
 use crate::{
-    ApplyReport, Approval, PendingApproval, Plan, Policy, Run, ScanRecord, UserSettings,
-    audit::AuditRecord,
+    ApplyReport, Approval, PendingApproval, Plan, Policy, Run, ScanRecord, audit::AuditRecord,
 };
 
 /// Every top-level JSON document, keyed by its schema kind.
@@ -37,7 +36,6 @@ pub fn all() -> Vec<(&'static str, Schema)> {
         ("overview", schema_for!(OverviewView)),
         ("policy", schema_for!(Policy)),
         ("policy-status", schema_for!(PolicyView)),
-        ("settings", schema_for!(UserSettings)),
         // Desktop app only: the consumer flow (ADR 0011).
         ("scan-progress", schema_for!(ScanProgress)),
         ("disk-space", schema_for!(DiskSpaceView)),
@@ -110,7 +108,6 @@ mod tests {
             "plan-view",
             "policy",
             "policy-status",
-            "settings",
         ] {
             assert!(kinds.contains(&kind), "{kind} is not registered");
         }
@@ -119,7 +116,7 @@ mod tests {
     #[test]
     fn schemas_generate() {
         let all = super::all();
-        assert_eq!(all.len(), 25);
+        assert_eq!(all.len(), 24);
         for (name, schema) in all {
             let json = serde_json::to_value(&schema).unwrap();
             assert!(json.is_object(), "{name}");

@@ -16,6 +16,8 @@
     "allow-get-home-dir",
     "allow-scan",
     "allow-scan-stream",
+    "allow-scan-cancel",
+    "allow-last-scan",
     "allow-disk-space",
     "allow-clean-selected",
     "allow-explain",
@@ -31,15 +33,11 @@
     "allow-run-detail",
     "allow-doctor",
     "allow-overview",
-    "allow-get-settings",
-    "allow-set-settings",
     "allow-get-policy",
     "allow-propose-policy",
     "allow-set-policy",
     "allow-policy-gaps",
     "allow-turn-off-policy",
-    "allow-window-look",
-    "allow-full-disk-access",
-    "allow-open-full-disk-access-settings"
+    "allow-window-look"
   ]
 }
