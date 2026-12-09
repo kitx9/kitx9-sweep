@@ -13,7 +13,7 @@ use kitx9_sweep_core::output::{
 };
 use kitx9_sweep_core::{
     ApplyReport, Approval, ApprovedBy, ErrorCode, HumanSurface, ItemId, Lang, PendingApproval,
-    Plan, PlanHash, Policy, PolicyGapView, PolicySettings, RunId, Timestamp,
+    Plan, PlanHash, Policy, PolicyGapView, PolicySettings, RunId, Timestamp, UserSettings,
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PolicyDecision, PortResult};
 use kitx9_sweep_engine::usecases::apply::ApplyOutcome;
@@ -280,6 +280,23 @@ pub(crate) fn approve_inner(
         }
         Err(err) => Err(map_engine_error(lang, &err)),
     }
+}
+
+/// The user's settings; the defaults when none are stored.
+pub(crate) fn get_settings_inner(engine: &Engine, lang: Lang) -> Result<UserSettings, ErrorView> {
+    engine.settings().map_err(|e| map_engine_error(lang, &e))
+}
+
+/// Validates and stores the user's settings, replacing the previous ones.
+/// Exclusions only add to the protected list, so no code is asked for.
+pub(crate) fn set_settings_inner(
+    engine: &Engine,
+    lang: Lang,
+    settings: UserSettings,
+) -> Result<UserSettings, ErrorView> {
+    engine
+        .set_settings(settings)
+        .map_err(|e| map_engine_error(lang, &e))
 }
 
 pub(crate) fn get_policy_inner(engine: &Engine, lang: Lang) -> PolicyStateView {
@@ -648,6 +665,19 @@ pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyResu
         tray.refresh();
     }
     result
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, AppState>) -> Result<UserSettings, ErrorView> {
+    get_settings_inner(&state.engine, state.lang.get())
+}
+
+#[tauri::command]
+pub fn set_settings(
+    state: State<'_, AppState>,
+    settings: UserSettings,
+) -> Result<UserSettings, ErrorView> {
+    set_settings_inner(&state.engine, state.lang.get(), settings)
 }
 
 #[tauri::command]
@@ -1037,6 +1067,35 @@ paths.windows = ["{home}/Downloads/archive"]
             max_bytes: None,
             expires_at: None,
         }
+    }
+
+    #[test]
+    fn settings_default_round_trip_and_exclusions_reach_the_scan() {
+        let (_world, engine) = test_world();
+        assert_eq!(
+            get_settings_inner(&engine, Lang::En).unwrap(),
+            UserSettings::default()
+        );
+        let before = scan_inner(&engine, Lang::En).unwrap();
+        assert!(before.items.iter().any(|i| i.path.ends_with("go-build")));
+
+        let s = UserSettings {
+            project_roots: vec!["/home/u/code".into()],
+            exclusions: vec!["/home/u/.cache/go-build".into()],
+            ..UserSettings::default()
+        };
+        assert_eq!(set_settings_inner(&engine, Lang::En, s.clone()).unwrap(), s);
+        assert_eq!(get_settings_inner(&engine, Lang::En).unwrap(), s);
+        let after = scan_inner(&engine, Lang::En).unwrap();
+        assert!(!after.items.iter().any(|i| i.path.ends_with("go-build")));
+
+        let bad = UserSettings {
+            exclusions: vec!["relative".into()],
+            ..UserSettings::default()
+        };
+        let err = set_settings_inner(&engine, Lang::En, bad).unwrap_err();
+        assert_eq!(err.code, ErrorCode::InvalidArguments);
+        assert_eq!(get_settings_inner(&engine, Lang::En).unwrap(), s);
     }
 
     #[test]

@@ -66,6 +66,8 @@ pub fn run() {
             commands::run_detail,
             commands::doctor,
             commands::overview,
+            commands::get_settings,
+            commands::set_settings,
             commands::get_policy,
             commands::propose_policy,
             commands::set_policy,

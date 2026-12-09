@@ -108,6 +108,9 @@ pub enum EngineError {
     InvalidPolicy(String),
     /// The change turns on or widens auto-approve, so it needs a human to
     /// type the policy's code through an approver.
+    /// The user settings asked for, or the stored ones, are not valid.
+    #[error("invalid settings: {0}")]
+    InvalidSettings(String),
     #[error("turning on or widening auto-approve needs the policy's code")]
     PolicyNeedsApproval,
     #[error("cannot plan the selection: {0}")]
@@ -143,6 +146,7 @@ impl EngineError {
             EngineError::PendingApproval { .. } => ErrorCode::PendingApproval,
             EngineError::InvalidPolicy(_) => ErrorCode::InvalidPolicy,
             EngineError::PolicyNeedsApproval => ErrorCode::PolicyNeedsApproval,
+            EngineError::InvalidSettings(_) => ErrorCode::InvalidArguments,
             EngineError::ApprovalNeedsTty => ErrorCode::ApprovalNeedsTty,
             EngineError::ApprovalDenied | EngineError::ApprovalLocked => ErrorCode::ApprovalDenied,
             EngineError::Selection(SelectionError::NoScan) => ErrorCode::NotFound,

@@ -31,6 +31,8 @@
     "allow-run-detail",
     "allow-doctor",
     "allow-overview",
+    "allow-get-settings",
+    "allow-set-settings",
     "allow-get-policy",
     "allow-propose-policy",
     "allow-set-policy",

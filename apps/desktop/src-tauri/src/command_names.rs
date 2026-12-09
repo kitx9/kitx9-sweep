@@ -22,6 +22,8 @@ pub const COMMANDS: &[&str] = &[
     "run_detail",
     "doctor",
     "overview",
+    "get_settings",
+    "set_settings",
     "get_policy",
     "propose_policy",
     "set_policy",
