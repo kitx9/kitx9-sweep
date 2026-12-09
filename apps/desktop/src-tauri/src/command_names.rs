@@ -28,4 +28,6 @@ pub const COMMANDS: &[&str] = &[
     "policy_gaps",
     "turn_off_policy",
     "window_look",
+    "full_disk_access",
+    "open_full_disk_access_settings",
 ];

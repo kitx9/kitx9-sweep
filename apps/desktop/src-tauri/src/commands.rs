@@ -477,6 +477,30 @@ pub fn window_look(look: State<'_, crate::chrome::WindowLook>) -> crate::chrome:
     *look
 }
 
+/// Whether the app can read the folders macOS protects. `not_applicable` on
+/// other systems. Reads only.
+#[tauri::command]
+pub async fn full_disk_access(
+    state: State<'_, AppState>,
+) -> Result<crate::fda::FullDiskAccessState, ErrorView> {
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(crate::fda::check)
+        .await
+        .map_err(|e| spawn_err(lang, e))
+}
+
+/// Opens the Full Disk Access pane of System Settings (macOS only).
+#[tauri::command]
+pub fn open_full_disk_access_settings(state: State<'_, AppState>) -> Result<(), ErrorView> {
+    crate::fda::open_settings().map_err(|detail| {
+        ErrorView::new(
+            state.lang.get(),
+            ErrorCode::Internal,
+            &[("detail", &detail)],
+        )
+    })
+}
+
 #[tauri::command]
 pub fn get_home_dir(state: State<'_, AppState>) -> Option<String> {
     home_dir_of(&state.engine)

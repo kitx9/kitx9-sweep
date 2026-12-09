@@ -36,6 +36,8 @@
     "allow-set-policy",
     "allow-policy-gaps",
     "allow-turn-off-policy",
-    "allow-window-look"
+    "allow-window-look",
+    "allow-full-disk-access",
+    "allow-open-full-disk-access-settings"
   ]
 }
