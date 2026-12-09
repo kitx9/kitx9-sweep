@@ -719,6 +719,19 @@ pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyResu
     result
 }
 
+/// The project folders the scan uses while none are saved; Settings show
+/// them as "auto-detected".
+#[tauri::command]
+pub fn detected_project_folders(state: State<'_, AppState>) -> Vec<String> {
+    let Some(home) = state.engine.vars().get(Var::Home) else {
+        return Vec::new();
+    };
+    crate::project_roots::detect(home, state.engine.os(), crate::project_roots::is_real_dir)
+        .iter()
+        .filter_map(|path| path.to_str().map(str::to_owned))
+        .collect()
+}
+
 #[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> Result<UserSettings, ErrorView> {
     get_settings_inner(&state.engine, state.lang.get())

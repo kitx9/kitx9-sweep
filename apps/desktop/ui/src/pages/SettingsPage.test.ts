@@ -12,9 +12,17 @@ vi.mock('../api/policy', () => ({
   policyGaps: vi.fn(),
 }));
 vi.mock('../api/approval', () => ({ approvalStatus: vi.fn() }));
+vi.mock('../api/settings', () => ({
+  getSettings: vi.fn(),
+  setSettings: vi.fn(),
+  detectedProjectFolders: vi.fn(),
+}));
+vi.mock('../api/dialog', () => ({ pickFolder: vi.fn() }));
 
 import { approvalStatus } from '../api/approval';
+import { pickFolder } from '../api/dialog';
 import { getPolicy, proposePolicy, setPolicy, turnOffPolicy } from '../api/policy';
+import { detectedProjectFolders, getSettings, setSettings } from '../api/settings';
 import SettingsPage from './SettingsPage.vue';
 
 const GIB = 1024 ** 3;
@@ -103,6 +111,50 @@ beforeEach(() => {
   vi.mocked(setPolicy).mockReset().mockResolvedValue(on);
   vi.mocked(turnOffPolicy).mockReset().mockResolvedValue(off);
   vi.mocked(approvalStatus).mockReset().mockResolvedValue({ attempts_left: 3, locked: false });
+  vi.mocked(getSettings).mockReset().mockResolvedValue({ schema: 'kitx9-sweep/settings@1' });
+  vi.mocked(setSettings).mockReset().mockImplementation(async (s) => s);
+  vi.mocked(detectedProjectFolders).mockReset().mockResolvedValue([]);
+  vi.mocked(pickFolder).mockReset();
+});
+
+describe('SettingsPage folders', () => {
+  it('shows Project folders and Exclusions, open, above Developer tools', async () => {
+    const w = await mountPage();
+    const order = w.findAll('[data-section]').map((s) => s.attributes('data-section'));
+    expect(order).toEqual(['project-folders', 'exclusions', 'advanced']);
+    expect(w.findAll('[data-testid="add-folder"]')).toHaveLength(2);
+    w.unmount();
+  });
+
+  it('confirms a save, and reports one that fails', async () => {
+    const w = await mountPage();
+    const addExclusion = async (path: string) => {
+      vi.mocked(pickFolder).mockResolvedValueOnce(path);
+      await w.get('[data-section="exclusions"] [data-testid="add-folder"]').trigger('click');
+      await flushPromises();
+    };
+    expect(w.find('[data-testid="saved"]').exists()).toBe(false);
+
+    await addExclusion('/a');
+    expect(w.get('[data-testid="saved"]').text()).toBe('Saved');
+
+    vi.mocked(setSettings).mockRejectedValueOnce({ code: 'io', message: 'disk full' });
+    await addExclusion('/b');
+    expect(w.get('[data-testid="save-error"]').text()).toContain('disk full');
+    expect(w.find('[data-testid="saved"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('offers a retry when the settings cannot be loaded', async () => {
+    vi.mocked(getSettings).mockRejectedValueOnce({ code: 'io', message: 'unreadable' });
+    const w = await mountPage();
+    expect(w.get('[role="alert"]').text()).toContain('unreadable');
+
+    await w.get('[role="alert"] button').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-section="exclusions"]').exists()).toBe(true);
+    w.unmount();
+  });
 });
 
 describe('SettingsPage Developer tools', () => {

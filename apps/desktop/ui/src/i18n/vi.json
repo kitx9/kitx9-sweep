@@ -490,6 +490,29 @@
     "loading": "Đang tải cài đặt…",
     "errorTitle": "Không thể tải cài đặt",
     "retry": "Thử lại",
+    "saved": "Đã lưu",
+    "saveFailed": "Không thể lưu cài đặt.",
+    "pickFailed": "Không thể mở hộp thoại chọn thư mục.",
+    "projectFolders": {
+      "title": "Thư mục dự án",
+      "hint": "Smart Scan chỉ tìm các thư mục build như node_modules, target và .venv bên trong những thư mục này. Không bao giờ quét cả thư mục cá nhân của bạn.",
+      "autoDetected": "Tự phát hiện",
+      "addedByYou": "Bạn đã thêm",
+      "add": "Thêm thư mục…",
+      "remove": "Bỏ {path} khỏi danh sách",
+      "reset": "Dùng lại danh sách tự phát hiện",
+      "recentNote": "Thư mục dùng trong 14 ngày gần đây luôn được chừa lại.",
+      "empty": "Chưa tìm thấy thư mục dự án nào. Hãy thêm thư mục bạn dùng để chứa dự án.",
+      "keepOne": "Hãy thêm một thư mục khác trước khi bỏ thư mục này.",
+      "homeRefused": "Hãy chọn một thư mục bên trong thư mục cá nhân, đừng chọn cả thư mục cá nhân."
+    },
+    "exclusions": {
+      "title": "Loại trừ",
+      "hint": "Mọi thứ bên trong các thư mục này không bao giờ bị quét hay dọn. Các thư mục được bảo vệ sẵn vẫn luôn được bảo vệ.",
+      "empty": "Chưa loại trừ thư mục nào. Thêm một thư mục để không bao giờ quét hay dọn nó.",
+      "add": "Thêm thư mục…",
+      "remove": "Bỏ {path} khỏi danh sách loại trừ"
+    },
     "autoApprove": {
       "title": "Tự động duyệt",
       "subtitle": "Cho phép các lần dọn dẹp an toàn chạy mà không cần nhập mã mỗi lần.",
