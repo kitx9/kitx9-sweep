@@ -98,12 +98,12 @@ describe('HistoryView', () => {
     // Row 1: agent clean with code, nothing left in Trash
     expect(rows[1]!.get('[data-part="moved-size"]').text()).toBe('~2.05 KB moved to Trash');
     expect(rows[1]!.get('[data-part="item-count"]').text()).toBe('1 item');
-    expect(rows[1]!.get('[data-part="approval-label"]').text()).toBe('By an agent with code');
+    expect(rows[1]!.get('[data-part="approval-label"]').text()).toBe('By an agent');
     expect(rows[1]!.get('[data-part="relative-date"]').text()).toBe('Yesterday');
     expect(rows[1]!.get('[data-part="pending-trash"]').text()).toBe('Nothing left in Trash');
 
     // Row 2: auto-approve clean that was undone
-    expect(rows[2]!.get('[data-part="approval-label"]').text()).toBe('Auto-approve');
+    expect(rows[2]!.get('[data-part="approval-label"]').text()).toBe('By an agent, automatically');
     expect(rows[2]!.get('[data-part="relative-date"]').text()).toBe('4 days ago');
     expect(rows[2]!.get('[data-part="status-undone"]').text()).toBe('Undone');
 

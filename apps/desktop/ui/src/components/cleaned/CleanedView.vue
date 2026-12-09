@@ -3,7 +3,7 @@ import { CircleCheck, RotateCcw, Trash2, TriangleAlert } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { formatApiError } from '../../api/errors';
-import { purgeTrash, undoRun, type PurgeReport, type UndoReport } from '../../api/runs';
+import { purgeTrash, undoRun, type PurgeReport } from '../../api/runs';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
 import Button from '../ui/Button.vue';
@@ -14,7 +14,6 @@ const router = useRouter();
 const flow = useCleanFlow();
 
 const undoing = ref(false);
-const undoReport = ref<UndoReport | null>(null);
 
 const confirmingEmpty = ref(false);
 const purging = ref(false);
@@ -23,6 +22,8 @@ const purgeReport = ref<PurgeReport | null>(null);
 const actionError = ref<string | null>(null);
 
 const result = computed(() => flow.state.result);
+// The report lives in the flow, so an Undo from the banner shows here too.
+const undoReport = computed(() => flow.state.undoReport);
 const busy = computed(() => undoing.value || purging.value);
 
 onMounted(() => {
@@ -83,7 +84,8 @@ async function onUndo(): Promise<void> {
   actionError.value = null;
   confirmingEmpty.value = false;
   try {
-    undoReport.value = await undoRun(r.run_id);
+    flow.setUndoReport(await undoRun(r.run_id));
+    flow.closeUndoBanner();
   } catch (err) {
     actionError.value = formatApiError(err, t('error.unknown'));
   } finally {
@@ -114,6 +116,8 @@ async function confirmEmptyTrash(): Promise<void> {
   actionError.value = null;
   try {
     purgeReport.value = await purgeTrash();
+    // The items are gone from the Trash, so there is nothing left to undo.
+    flow.closeUndoBanner();
     confirmingEmpty.value = false;
   } catch (err) {
     actionError.value = formatApiError(err, t('error.unknown'));
@@ -344,7 +348,7 @@ function onDone(): void {
 
         <div class="flex flex-wrap items-center justify-center gap-3">
           <Button
-            variant="secondary"
+            variant="primary"
             :loading="undoing"
             :disabled="busy"
             data-action="undo"
@@ -355,7 +359,7 @@ function onDone(): void {
           </Button>
           <Button
             v-if="!confirmingEmpty && !purgeReport"
-            variant="primary"
+            variant="secondary"
             :disabled="busy"
             data-action="empty-trash"
             @click="requestEmptyTrash"
@@ -364,6 +368,8 @@ function onDone(): void {
             {{ t('cleaned.actions.emptyTrash') }}
           </Button>
         </div>
+
+        <p class="m-0 text-caption text-muted" data-part="undo-hint">{{ t('cleaned.undoHint') }}</p>
 
         <Button variant="ghost" :disabled="busy" data-action="done" @click="onDone">
           {{ t('cleaned.actions.done') }}

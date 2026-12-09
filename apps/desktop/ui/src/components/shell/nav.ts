@@ -36,7 +36,7 @@ export const NAV_ITEMS: NavItem[] = [
   { name: 'settings', to: '/settings', labelKey: 'app.nav.settings', icon: Settings, bottom: true },
 ];
 
-/** The developer and agent pages, linked from Settings > Advanced. */
+/** The developer and agent pages, linked from Settings > Developer tools. */
 export const ADVANCED_ITEMS: NavItem[] = [
   { name: 'scan', to: '/advanced/scan', labelKey: 'app.nav.scan', icon: ScanSearch },
   { name: 'plan', to: '/advanced/plan', labelKey: 'app.nav.plan', icon: ListChecks },

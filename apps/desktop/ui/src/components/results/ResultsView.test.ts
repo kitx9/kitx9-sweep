@@ -156,15 +156,11 @@ describe('ResultsView', () => {
     expect(clean.attributes('disabled')).toBeDefined();
   });
 
-  it('cleans the ticked items after the confirmation and opens the Cleaned screen', async () => {
+  it('cleans a safe-only selection at once, with no sheet, and opens the Cleaned screen', async () => {
     vi.mocked(invoke).mockResolvedValue(cleanResult);
     const { wrapper, router } = await openView();
     await wrapper.get('[data-action="clean"]').trigger('click');
-
-    const dialog = wrapper.get('[role="dialog"]');
-    expect(dialog.get('h2').text()).toBe('Move ~629 MB (2 items) to Trash?');
-    expect(dialog.find('[data-testid="check-first"]').exists()).toBe(false);
-    await dialog.findAll('button')[1]!.trigger('click');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     await flushPromises();
 
     expect(invoke).toHaveBeenCalledTimes(1);
@@ -174,7 +170,21 @@ describe('ResultsView', () => {
     });
     expect(flow.state.result).toEqual(cleanResult);
     expect(flow.state.phase).toBe('cleaned');
+    expect(flow.state.undoBanner).toBe(true);
     expect(router.currentRoute.value.path).toBe('/cleaned');
+  });
+
+  it('shows the cleaning state while the items move to the Trash', async () => {
+    let finish!: (value: typeof cleanResult) => void;
+    vi.mocked(invoke).mockReturnValue(new Promise<typeof cleanResult>((resolve) => (finish = resolve)));
+    const { wrapper } = await openView();
+    await wrapper.get('[data-action="clean"]').trigger('click');
+    expect(wrapper.get('[data-part="cleaning"]').text()).toBe('Moving to Trash…');
+    expect(wrapper.get('[data-action="clean"]').attributes('disabled')).toBeDefined();
+
+    finish(cleanResult);
+    await flushPromises();
+    expect(wrapper.find('[data-part="cleaning"]').exists()).toBe(false);
   });
 
   it('locks an item that needs a command in Terminal and never sends it to the clean', async () => {
@@ -187,14 +197,13 @@ describe('ResultsView', () => {
     expect(box.attributes('disabled')).toBeDefined();
     expect((box.element as HTMLInputElement).checked).toBe(false);
     expect(row.get('[data-testid="exclusion"]').text()).toBe(
-      'Needs a command in Terminal; see Settings > Advanced',
+      'Needs a command in Terminal, so it is not cleaned here.',
     );
     // The map toggles through the flow, not the row's box.
     flow.setIncluded('npm-cache', true);
     expect(flow.state.included.has('npm-cache')).toBe(false);
 
     await wrapper.get('[data-action="clean"]').trigger('click');
-    await wrapper.get('[role="dialog"]').findAll('button')[1]!.trigger('click');
     await flushPromises();
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data'],
@@ -202,7 +211,7 @@ describe('ResultsView', () => {
     });
   });
 
-  it('lets a Check first item through only after it is confirmed, and says so to the backend', async () => {
+  it('asks once for a selection with a Check first item, listing only those, and passes consent', async () => {
     vi.mocked(invoke).mockResolvedValue(cleanResult);
     const { wrapper, router } = await openView();
     await showList(wrapper);
@@ -210,40 +219,48 @@ describe('ResultsView', () => {
     await wrapper.get('[data-action="clean"]').trigger('click');
 
     const dialog = wrapper.get('[role="dialog"]');
-    expect(dialog.get('h2').text()).toBe('Move ~786 MB (3 items) to Trash?');
+    expect(dialog.get('h2').text()).toBe('Check these before they go to Trash');
     expect(dialog.findAll('[data-testid="check-first"] li').map((li) => li.text())).toEqual([
       'Xcode archives~157 MB',
     ]);
-    const clean = dialog.findAll('button')[1]!;
-    expect(clean.attributes('disabled')).toBeDefined();
-
-    await clean.trigger('click');
+    // No extra tick and no code: Cancel and Move to Trash only.
+    expect(dialog.find('input').exists()).toBe(false);
+    expect(dialog.findAll('button').map((b) => b.text())).toEqual(['Cancel', 'Move to Trash']);
     expect(invoke).not.toHaveBeenCalled();
 
-    await dialog.get('[data-testid="check-first"] input').setValue(true);
-    expect(clean.attributes('disabled')).toBeUndefined();
-    await clean.trigger('click');
+    await dialog.get('[data-action="confirm"]').trigger('click');
     await flushPromises();
 
+    expect(invoke).toHaveBeenCalledTimes(1);
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data', 'npm-cache', 'archives'],
       confirmedCheckFirst: true,
     });
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(router.currentRoute.value.path).toBe('/cleaned');
   });
 
-  it('shows a failed clean inside the confirmation and keeps the selection', async () => {
+  it('cancelling the Check first sheet cleans nothing', async () => {
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    await wrapper.get('[data-item-id="archives"] input').setValue(true);
+    await wrapper.get('[data-action="clean"]').trigger('click');
+    await wrapper.get('[role="dialog"] [data-action="cancel"]').trigger('click');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed clean on the results and keeps the selection', async () => {
     vi.mocked(invoke).mockRejectedValue({ code: 'held', message: 'Files are in use' });
     const { wrapper, router } = await openView();
     await wrapper.get('[data-action="clean"]').trigger('click');
-    await wrapper.get('[role="dialog"]').findAll('button')[1]!.trigger('click');
     await flushPromises();
 
-    const alert = wrapper.get('[role="alert"]');
-    expect(alert.text()).toBe('Files are in use (held)');
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    expect(wrapper.get('[role="alert"]').text()).toBe('Files are in use (held)');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(flow.state.phase).toBe('results');
     expect(flow.state.result).toBeNull();
+    expect(flow.state.included.size).toBe(2);
     expect(router.currentRoute.value.path).toBe('/results');
   });
 

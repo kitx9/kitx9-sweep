@@ -130,7 +130,7 @@ describe('DetailsPane', () => {
     const box = w.get('[data-part="include"]');
     expect(box.attributes('disabled')).toBeDefined();
     expect((box.element as HTMLInputElement).checked).toBe(false);
-    expect(w.get('[data-part="needs-terminal"]').text()).toContain('Settings > Advanced');
+    expect(w.get('[data-part="needs-terminal"]').text()).toContain('not cleaned here');
   });
 
 });
