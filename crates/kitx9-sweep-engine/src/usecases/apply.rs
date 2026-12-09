@@ -13,8 +13,11 @@ use kitx9_sweep_core::{
     PlanHash, PlanItem, PolicyHash, Run, RunEntry, RunId, RunOutcome, RunStatus, Timestamp,
 };
 
+use kitx9_sweep_rules::Scope;
+
 use crate::ports::{EntryKind, PortError, ToolInvocation};
 use crate::usecases::guard::Guard;
+use crate::usecases::scan::has_marker_on_disk;
 use crate::{Engine, EngineError};
 
 /// Most entries the apply-time protected check looks at per item.
@@ -365,6 +368,19 @@ impl Engine {
         }
         if let Some(p) = planned
             && !p.same_object(&meta.identity)
+        {
+            return skip(SkipReason::Changed);
+        }
+        // A project directory whose marker (the `Cargo.toml` beside a
+        // `target`) is gone is no longer the project's build output.
+        if let Some(rule) = self.rules().get(&item.rule)
+            && rule.scope == Scope::Projects
+            && !has_marker_on_disk(
+                self.ports().fs.as_ref(),
+                self.os().case_insensitive(),
+                rule,
+                path,
+            )
         {
             return skip(SkipReason::Changed);
         }
