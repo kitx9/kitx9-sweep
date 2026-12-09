@@ -77,7 +77,7 @@ pub fn ports() -> Ports {
         )),
         state: Arc::new(common::state::FsStateStore::new(state_dir)),
         clock: Arc::new(SystemClock),
-        tools: Arc::new(common::tool::ProcessToolRunner),
+        tools: Arc::new(common::tool::ProcessToolRunner::new()),
         scheduler: Arc::new(native::scheduler::NativeScheduler),
         host: Arc::new(common::host::NativeHostProbe),
     }

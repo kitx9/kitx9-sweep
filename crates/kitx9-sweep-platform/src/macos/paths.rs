@@ -37,6 +37,25 @@ pub fn config_root() -> Option<PathBuf> {
     app_support()
 }
 
+/// Install directories tools often live in but a GUI app's `PATH` lacks
+/// (an app opened from the Finder starts with a short `PATH`).
+pub fn tool_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/Applications/Docker.app/Contents/Resources/bin",
+        "/opt/podman/bin",
+    ]
+    .into_iter()
+    .map(PathBuf::from)
+    .collect();
+    if let Some(h) = home() {
+        dirs.push(h.join(".docker/bin"));
+        dirs.push(h.join(".local/bin"));
+    }
+    dirs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
