@@ -165,7 +165,7 @@ function onClean(): void {
         </div>
       </div>
       <!-- The space map is passed in by the page: a treemap with its details pane. -->
-      <div v-else class="min-h-0 flex-1 overflow-y-auto p-page">
+      <div v-else class="flex min-h-0 flex-1">
         <slot name="map" />
       </div>
     </template>

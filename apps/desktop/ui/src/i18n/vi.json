@@ -796,6 +796,16 @@
       "daysAgo_one": "{count} ngày trước",
       "daysAgo_other": "{count} ngày trước"
     },
+    "map": {
+      "label": "Bản đồ dung lượng. Ô càng to thì chiếm càng nhiều chỗ. Ô tô đặc sẽ được dọn, ô kẻ sọc được giữ lại.",
+      "levelLabel": "Cấp bản đồ",
+      "allFound": "Tất cả",
+      "hint": "Ô càng to, càng tốn chỗ",
+      "zoomHint": "Nhấp đúp vào một nhóm để phóng to",
+      "legendIn": "Sẽ được dọn",
+      "legendOut": "Được giữ lại",
+      "leftOut": "được giữ lại"
+    },
     "list": {
       "label": "Các mục tìm thấy",
       "locked": "Không thể dọn",
@@ -840,15 +850,6 @@
       "name": "Tên",
       "used": "Lần dùng cuối"
     }
-  },
-  "treemap": {
-    "label": "Bản đồ dung lượng. Ô càng to thì chiếm càng nhiều chỗ.",
-    "levelLabel": "Cấp bản đồ",
-    "all": "Tất cả đã tìm thấy",
-    "hint": "Ô càng to thì chiếm càng nhiều chỗ. Nhấp vào một ô để xem chi tiết.",
-    "hintInside": "Nhấp vào một ô để xem. Ô bị mờ là ô đã bị bỏ ra.",
-    "openHint": "Nhấp đúp để mở",
-    "leftOut": "đã bị bỏ ra"
   },
   "details": {
     "label": "Chi tiết",

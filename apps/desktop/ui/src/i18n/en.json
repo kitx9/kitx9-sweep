@@ -796,6 +796,16 @@
       "daysAgo_one": "{count} day ago",
       "daysAgo_other": "{count} days ago"
     },
+    "map": {
+      "label": "Space map. Bigger tile means more space. Filled tiles will be cleaned, striped tiles are left out.",
+      "levelLabel": "Map level",
+      "allFound": "All found",
+      "hint": "Bigger tile, more space",
+      "zoomHint": "Double-click a group to zoom",
+      "legendIn": "Will be cleaned",
+      "legendOut": "Left out",
+      "leftOut": "left out"
+    },
     "list": {
       "label": "Found items",
       "locked": "Cannot be cleaned",
@@ -840,15 +850,6 @@
       "name": "Name",
       "used": "Last used"
     }
-  },
-  "treemap": {
-    "label": "Space map. Bigger block means more space.",
-    "levelLabel": "Map level",
-    "all": "All found",
-    "hint": "Bigger block means more space. Click a block to see details.",
-    "hintInside": "Click a block to see it. Faded means left out.",
-    "openHint": "Double-click to open",
-    "leftOut": "left out"
   },
   "details": {
     "label": "Details",

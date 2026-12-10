@@ -240,15 +240,18 @@ the Smart Scan title on every step; each step has its own heading.
    read. Stop (toolbar or `Esc`) saves nothing and offers "See last results" and "Scan again"; a finished scan holds
    for 700 ms before Results opens, and one that finds nothing stays here with an empty state.
 3. **Results** (`/results`, `pages/ResultsPage` around `results/ResultsView`): a header with the total found (`~`), a
-   Map/List `SegmentedControl` (Map first, the default), and the Clean bar.
+   List/Map `SegmentedControl` (List first, the default), and the Clean bar.
    * **Map** (`results/ResultsMap`): `scan/Treemap` and `scan/DetailsPane` side by side. `results/mapNodes.ts` builds
-     the tree from the flow's items: one block per tool group (Xcode, Node.js, Rust, Python, Logs, then the others),
-     largest first, opening into its items; a group of one item is that item. Colours follow the design's series
-     (Xcode blue, Node.js orange, Rust pink, Python teal, Logs grey, other groups green or purple), and "Check first"
-     items are purple. Click inspects a block in the Details pane; double-click, Enter or "Look inside" opens a group,
-     and the breadcrumb goes back. Including or leaving out happens with the Details pane checkbox, through
-     `useCleanFlow().setIncluded` (on a group it ticks every item that is not locked); left-out blocks fade. Items that
-     need a terminal or that the engine will not plan are locked.
+     the tree from the flow's items: one frame per tool group, largest first, with one tile per item inside it, sized
+     by space (`scan/treemapLayout.ts` on top of `scan/squarify.ts`). A group has one colour (Projects indigo, Xcode
+     blue, Node.js green, Rust orange, Python teal, Browser purple, the others grey). A filled tile will be cleaned; a
+     striped one is left out. A tile names itself from 70 × 34 px; smaller ones have a tooltip. Click selects a tile or
+     a group for the Details pane, and the pane previews whatever the pointer moves over until it leaves the map.
+     Double-click, Enter or "Look inside" zooms into a group: the same elements glide to their new places on
+     `--kx-spring` (instantly with reduced motion) while the other groups leave past the edges; the breadcrumb or
+     Escape goes back. Including or leaving out happens with the Details pane checkbox, through
+     `useCleanFlow().setIncluded` (on a group it ticks every item that is not locked). Items that need a terminal or
+     that the engine will not plan are locked.
    * **List** (`results/ResultsList`): one row per item, grouped by tool, named by the title the backend gives it
      (else its rule in words, never the rule id), with what happens if it is removed, its path one click away, and a
      "Check first" badge on `user_data` items, which start unticked. Locked items say why.
