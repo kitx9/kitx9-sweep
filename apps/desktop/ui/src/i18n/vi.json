@@ -31,10 +31,10 @@
   },
   "fda": {
     "title": "Cho phép Toàn quyền truy cập đĩa",
-    "body": "Để tìm bộ nhớ đệm và nhật ký trong mọi thư mục, macOS cần bạn cho phép Toàn quyền truy cập đĩa. Nếu không, một số nơi sẽ bị bỏ qua và lần quét có thể bỏ sót.",
+    "body": "Để tìm bộ nhớ đệm và nhật ký trong mọi thư mục, macOS cần bạn cho phép Toàn quyền truy cập đĩa. Nếu chưa bật, Quét thông minh sẽ bỏ qua một số nơi.",
     "step1": "Mở Cài đặt hệ thống, rồi Quyền riêng tư & Bảo mật, rồi Toàn quyền truy cập đĩa.",
     "step2": "Bật kitx9-sweep trong danh sách.",
-    "step3": "Quay lại đây. Cửa sổ này sẽ tự đóng.",
+    "step3": "Quay lại đây. Hộp thoại này sẽ tự đóng.",
     "notNow": "Để sau",
     "open": "Mở Cài đặt hệ thống",
     "openAgain": "Mở lại Cài đặt hệ thống",

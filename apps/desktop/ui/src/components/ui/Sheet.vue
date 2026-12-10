@@ -6,8 +6,10 @@ const props = withDefaults(
     title: string;
     /** Escape and a click outside close the sheet; turn off while an action runs. */
     dismissible?: boolean;
+    /** Centres the title and body, for a short result such as "it worked". */
+    centered?: boolean;
   }>(),
-  { dismissible: true },
+  { dismissible: true, centered: false },
 );
 
 const emit = defineEmits<{ close: [] }>();
@@ -90,7 +92,12 @@ onBeforeUnmount(() => {
         :aria-labelledby="titleId"
         tabindex="-1"
         class="kx-sheet-panel w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-overlay outline-none mac:rounded-t-none mac:border-t-0"
+        :class="{ 'text-center': centered }"
       >
+        <!-- An optional picture above the title. -->
+        <div v-if="$slots.art" class="mb-3.5">
+          <slot name="art" />
+        </div>
         <h2 :id="titleId" class="text-section font-semibold text-text">{{ title }}</h2>
         <div class="mt-2 text-body text-text">
           <slot />

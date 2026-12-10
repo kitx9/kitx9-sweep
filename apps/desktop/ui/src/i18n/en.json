@@ -31,10 +31,10 @@
   },
   "fda": {
     "title": "Allow Full Disk Access",
-    "body": "To find caches and logs in every folder, macOS needs you to allow Full Disk Access. Without it, some places are skipped and the scan can miss things.",
+    "body": "To find caches and logs in every folder, macOS needs you to allow Full Disk Access. Without it, Smart Scan skips some places.",
     "step1": "Open System Settings, then Privacy & Security, then Full Disk Access.",
     "step2": "Turn on kitx9-sweep in the list.",
-    "step3": "Come back here. This window closes by itself.",
+    "step3": "Come back here. This sheet closes by itself.",
     "notNow": "Not now",
     "open": "Open System Settings",
     "openAgain": "Open System Settings again",
