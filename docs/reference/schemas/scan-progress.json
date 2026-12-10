@@ -48,10 +48,37 @@
     "found_bytes"
   ],
   "$defs": {
+    "Category": {
+      "type": "string",
+      "enum": [
+        "xcode",
+        "node",
+        "rust",
+        "go",
+        "python",
+        "java",
+        "package_manager",
+        "containers",
+        "simulators",
+        "browser",
+        "app_cache",
+        "system_cache",
+        "logs",
+        "temp",
+        "project_build",
+        "downloads",
+        "large_old",
+        "other"
+      ]
+    },
     "ScanPlaceView": {
       "description": "One place a scan checks, as a surface names it.",
       "type": "object",
       "properties": {
+        "category": {
+          "description": "What kind of place it is, so a surface can group the places.",
+          "$ref": "#/$defs/Category"
+        },
         "label": {
           "description": "Plain-language name, in the selected language.",
           "type": "string"
@@ -65,7 +92,8 @@
         }
       },
       "required": [
-        "label"
+        "label",
+        "category"
       ]
     }
   }

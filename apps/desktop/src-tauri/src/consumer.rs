@@ -19,8 +19,8 @@ use kitx9_sweep_core::output::{
 };
 use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
-    Approval, ApprovalMethod, ApprovedBy, ErrorCode, Item, ItemId, Lang, Plan, PlanAction, Risk,
-    RuleId, RunEntry, RunOutcome, Timestamp,
+    Approval, ApprovalMethod, ApprovedBy, Category, ErrorCode, Item, ItemId, Lang, Plan,
+    PlanAction, Risk, RuleId, RunEntry, RunOutcome, Timestamp,
 };
 use kitx9_sweep_engine::error::SelectionError;
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
@@ -66,14 +66,13 @@ fn scan_place(
     rule: &RuleId,
     path: &Path,
 ) -> ScanPlaceView {
-    let in_project = engine
-        .rules()
-        .get(rule)
-        .is_some_and(|r| r.scope == Scope::Projects);
-    if !in_project {
+    let found = engine.rules().get(rule);
+    let category = found.map_or(Category::Other, |r| r.category);
+    if !found.is_some_and(|r| r.scope == Scope::Projects) {
         return ScanPlaceView {
             label: i18n::lookup(lang, &rule.title_key()).unwrap_or_else(|| rule.to_string()),
             root: None,
+            category,
         };
     }
     ScanPlaceView {
@@ -83,6 +82,7 @@ fn scan_place(
             .filter(|root| path.starts_with(root))
             .max_by_key(|root| root.components().count())
             .map(|root| root.display().to_string()),
+        category,
     }
 }
 
@@ -821,6 +821,7 @@ markers = ["Cargo.toml"]
         let place = ScanPlaceView {
             label: text(Lang::En, "scan.progress.projects"),
             root: Some("/home/u/code".into()),
+            category: Category::ProjectBuild,
         };
         // Two build folders under one project folder are one place.
         assert_eq!(updates[0].places, std::slice::from_ref(&place));
