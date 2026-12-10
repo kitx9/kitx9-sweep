@@ -233,10 +233,12 @@ the Smart Scan title on every step; each step has its own heading.
 1. **Smart Scan** (`/`, `smartscan/SmartScanView`): a line illustration, three lines on what gets cleaned, one round
    Scan button (flat accent fill, no pulse) and the free space of the home volume in the corner. "See last results"
    appears while results are still in the flow.
-2. **Scanning** (`/scanning`, `scanning/ScanningView`): `scan_stream` reports each place checked. The progress ring
-   (`ProgressRing`) and a thin bar show the percent, a badge the size found so far (`~`), one live status line, and
-   the list of places, each ticked once a later one is reported. Stop goes back to Smart Scan; a scan that finds
-   nothing stays here with an empty state.
+2. **Scanning** (`/scanning`, `scanning/ScanningView`): the Smart Scan column in place (`smartscan/ScanColumn`), where
+   the Scan button turns into the progress ring (`smartscan/ScanOrb`) with the size found counting up inside it and
+   on the disk bar. `scan_stream` reports each place checked with its category; `scanning/scanRows.ts` folds them into
+   the rows Smart Scan lists, each ticked once all its places are done. A line under the ring names the folder being
+   read. Stop (toolbar or `Esc`) saves nothing and offers "See last results" and "Scan again"; a finished scan holds
+   for 700 ms before Results opens, and one that finds nothing stays here with an empty state.
 3. **Results** (`/results`, `pages/ResultsPage` around `results/ResultsView`): a header with the total found (`~`), a
    Map/List `SegmentedControl` (Map first, the default), and the Clean bar.
    * **Map** (`results/ResultsMap`): `scan/Treemap` and `scan/DetailsPane` side by side. `results/mapNodes.ts` builds

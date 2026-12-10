@@ -277,23 +277,25 @@ const tickedBytes = sumBytes(tickedItems);
 // The places the scan checks, in order, with what it found in all places up to
 // and including each one.
 const scanPlaces = [
-  { label: 'Xcode build files', found: 4.62 * GB },
-  { label: 'Xcode archives', found: 6.47 * GB },
-  { label: 'npm package cache', found: 8.85 * GB },
-  { label: 'Cargo crate cache', found: 10.49 * GB },
-  { label: 'Project builds', root: `${HOME}/Developer`, found: 15.75 * GB },
-  { label: 'Project builds', root: `${HOME}/Work`, found: 16.62 * GB },
-  { label: 'pip download cache', found: 17.56 * GB },
-  { label: 'Old crash reports', found: totalScanBytes },
+  { label: 'npm package cache', category: 'node', found: 2.38 * GB },
+  { label: 'Cargo crate cache', category: 'rust', found: 4.02 * GB },
+  { label: 'pip download cache', category: 'python', found: 4.96 * GB },
+  { label: 'Xcode build files', category: 'xcode', found: 9.58 * GB },
+  { label: 'Xcode archives', category: 'xcode', found: 11.43 * GB },
+  { label: 'Project builds', category: 'project_build', root: `${HOME}/Developer`, found: 16.69 * GB },
+  { label: 'Project builds', category: 'project_build', root: `${HOME}/Work`, found: 17.56 * GB },
+  { label: 'Old crash reports', category: 'logs', found: totalScanBytes },
 ];
 // Updates up to the first project folder, which is still being checked.
-const scanProgress = scanPlaces.slice(0, 5).map((place, i) => ({
+const scanProgress = scanPlaces.slice(0, 6).map((place, i) => ({
   done: i + 3,
   total: 12,
   current_label: place.label,
   ...(place.root ? { current_root: place.root } : {}),
   found_bytes: place.found,
-  ...(i === 0 ? { places: scanPlaces.map(({ label, root }) => ({ label, root })) } : {}),
+  ...(i === 0
+    ? { places: scanPlaces.map(({ label, category, root }) => ({ label, category, root })) }
+    : {}),
 }));
 
 const demoData = {
@@ -522,9 +524,13 @@ const scenes = [
   },
   {
     name: 'scanning',
-    url: `${base}#/scanning`,
+    url: `${base}#/`,
     holdScan: true,
-    wait: '[data-part="places"] li[data-state="active"]',
+    wait: '[data-part="disk-space"]',
+    act: async (page) => {
+      await page.click('[data-action="scan"]');
+      await page.waitForSelector('[data-view="scanning"] [data-category="projects"][data-state="scanning"]');
+    },
   },
   {
     name: 'results-map',
