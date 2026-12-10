@@ -55,10 +55,20 @@ watch(
 // The doctor reports in the configured language: read it again after a switch.
 watch(languageEpoch, () => void refreshHealth());
 
+/** The system shortcut for settings: Command (Control elsewhere) and comma. */
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key !== ',' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) {
+    return;
+  }
+  event.preventDefault();
+  void router.push({ name: 'settings' });
+}
+
 let unlistenTray: UnlistenFn | null = null;
 let disposed = false;
 
 onMounted(async () => {
+  window.addEventListener('keydown', onKeydown);
   void initLanguage();
   void initHomeDir();
   void refreshHealth();
@@ -85,6 +95,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown);
   disposed = true;
   unlistenTray?.();
   unlistenTray = null;

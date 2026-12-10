@@ -483,7 +483,7 @@
   },
   "settings": {
     "title": "Cài đặt",
-    "subtitle": "Chọn những gì được quét và giao diện của ứng dụng.",
+    "toolbarSub": "Thay đổi được lưu ngay",
     "loading": "Đang tải cài đặt…",
     "errorTitle": "Không thể tải cài đặt",
     "retry": "Thử lại",
@@ -571,7 +571,17 @@
     "general": {
       "title": "Chung"
     },
-    "appearance": "Giao diện"
+    "appearance": "Giao diện",
+    "advancedGroup": "Nâng cao",
+    "list": {
+      "remove": "Bỏ thư mục đang chọn"
+    },
+    "fda": {
+      "label": "Toàn quyền truy cập đĩa",
+      "on": "Đang bật",
+      "off": "Đang tắt",
+      "open": "Mở Cài đặt hệ thống…"
+    }
   },
   "history": {
     "title": "Lịch sử",

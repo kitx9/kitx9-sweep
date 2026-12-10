@@ -136,6 +136,14 @@ describe('App shell', () => {
     wrapper.unmount();
   });
 
+  it('opens Settings with Command-comma', async () => {
+    const { wrapper, router } = await mountAt('/');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true }));
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('settings');
+    wrapper.unmount();
+  });
+
   it('reads the page again after a language switch, and names it in the new language', async () => {
     const { wrapper } = await mountAt('/advanced/scan');
     const before = pageMounts;
