@@ -30,7 +30,7 @@ CSS reads only these attributes; the `mac:` Tailwind variant matches `data-os="m
 | Title bar | None: the traffic lights sit in the sidebar's top-left, in line with the toolbar title | Standard system title bar and buttons | Standard system title bar |
 | Sidebar | Translucent (`data-translucent`): the system sidebar material shows through | Mica on Windows 11 (`translucent: true`); solid `sidebar` colour on Windows 10, where Mica fails | Solid `sidebar` colour |
 | Accent | The System Settings accent (`-apple-system-control-accent`, a little darker, tints mixed with `color-mix`) | Blue | Blue |
-| Sheets | Hang from the bottom of the toolbar and slide down; the toolbar is not dimmed | Centred dialog | Centred dialog |
+| Sheets | Slide down from under the toolbar over a light scrim; the toolbar is not dimmed | Centred dialog | Centred dialog |
 
 * The content column (toolbar, page, inspector) is always opaque `bg`. Only `<html>` (`window`) and the sidebar turn
   transparent, and only with `data-translucent`.
@@ -214,7 +214,7 @@ Their prop types are in `components/ui/types.ts`.
 | `EmptyState` | `title`, `body?`, `icon?`; slot `action` | Centred quiet text, no box. Say what will appear and how to get there. |
 | `SegmentedControl` | `options`, `modelValue`, `label`, `iconOnly?` | A radio group: arrow keys move the selection. A `surface-3` track with a raised `control` thumb. `iconOnly` hides the labels and uses them as tooltip and accessible name (the theme control). |
 | `Switch` | `modelValue`, `label?`, `disabled?`; emits `update:modelValue` | An on/off toggle (`role="switch"`): accent track when on, a sliding knob. Name it with `label` or a `<label for>`. |
-| `Sheet` | `title`, `dismissible?`; slots default, `actions`; emits `close` | Every confirmation. A modal dialog named by its title; focus moves in (a text field first) and back to the opener on close; Tab stays inside; Escape and a click outside close it unless `dismissible` is false (while the action runs). Escape never reaches what is behind it. |
+| `Sheet` | `title`, `dismissible?`; slots default, `actions`; emits `close` | Every confirmation. A modal dialog named by its title; focus moves in (the button marked `data-autofocus`, else a text field first) and back to the opener on close; removing it slides it away; Tab stays inside; Escape and a click outside close it unless `dismissible` is false (while the action runs). Escape never reaches what is behind it. |
 
 Form controls without a component: checkboxes are styled globally (14 px, accent fill and a check mark when checked
 or indeterminate); text fields use the `kx-field` class (inset look, accent focus ring) and pop-up menus (`select`)
@@ -255,11 +255,14 @@ the Smart Scan title on every step; each step has its own heading.
    * **List** (`results/ResultsList`): one row per item, grouped by tool, named by the title the backend gives it
      (else its rule in words, never the rule id), with what happens if it is removed, its path one click away, and a
      "Check first" badge on `user_data` items, which start unticked. Locked items say why.
-   * `CleanBar` shows the ticked size and count. `CleanConfirmSheet` (a `Sheet`) asks before the clean; when a "Check
-     first" item is ticked it lists those items and keeps Clean off until "I checked these" is ticked. Pressing Clean
-     there is the human approval for a plan built in the app ([ADR 0011](../adr/0011-in-app-confirmation.md)):
-     `clean_selected` approves and applies it in one step. Plans made by an agent (CLI, MCP) still need the typed
-     code.
+   * `CleanBar` shows the ticked size and count, with a meter of ticked against found; Clean is also Cmd+Backspace.
+     With only safe items ticked it cleans at once. When a "Check first" item is ticked, `CleanConfirmSheet` (a
+     `Sheet`) asks once: it lists those items with "Show in Finder", says what else goes with them, and Move to Trash
+     is the default button. While the clean runs the bar shows its progress, then the moved rows leave the list and
+     Cleaned opens. Pressing Clean (or Move to Trash) is the human approval for a plan built in the app
+     ([ADR 0011](../adr/0011-in-app-confirmation.md)): `clean_selected` approves and applies it in one step, and takes
+     `confirmedCheckFirst` as the consent for "Check first" items. Plans made by an agent (CLI, MCP) still need the
+     typed code.
 4. **Cleaned** (`/cleaned`, `cleaned/CleanedView`): a check mark that draws itself (`SuccessMark`), the size moved to
    Trash counting up, one disk bar with the striped Trash segment ("before → after available"), then Undo, Empty
    Trash… (after a confirmation sheet) and Done, the default button. "N items moved to Trash" opens the list in place;

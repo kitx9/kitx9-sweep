@@ -1,6 +1,9 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConsumerItem } from '../../api/consumer';
+
+// "Show in Finder" asks the backend whether the path is still there.
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => true) }));
 import { currentLang } from '../../i18n';
 import CleanConfirmSheet from './CleanConfirmSheet.vue';
 
@@ -44,16 +47,38 @@ afterEach(() => {
 });
 
 describe('CleanConfirmSheet', () => {
-  it('lists only the Check first items, with plain words and two buttons', () => {
-    const wrapper = open([item('build', 'regenerable'), item('archives', 'user_data')]);
-    expect(wrapper.get('[role="dialog"] h2').text()).toBe('Check these before they go to Trash');
-    expect(wrapper.findAll('[data-testid="check-first"] li').map((li) => li.text())).toEqual([
-      'archives~100 MB',
-    ]);
+  const names = (wrapper: VueWrapper) =>
+    wrapper.findAll('[data-testid="check-first"] li [data-testid="name"]').map((n) => n.text());
+
+  it('asks about the Check first items, in plain words, and says what goes with them', () => {
+    const wrapper = open([item('build', 'regenerable'), item('cache', 'redownload'), item('archives', 'user_data')]);
+    expect(wrapper.get('[role="dialog"] h2').text()).toBe('Move 1 item you should check?');
+    expect(names(wrapper)).toEqual(['archives']);
+    const row = wrapper.get('[data-testid="check-first"] li');
+    expect(row.get('[data-testid="path"]').text()).toBe('/Users/u/Library/archives');
+    expect(row.get('[data-testid="size"]').text()).toBe('~100 MB');
+    expect(row.get('[data-action="reveal"]').text()).toMatch(/^Show in /);
+    expect(wrapper.get('[data-testid="with-others"]').text()).toBe('With 2 other items, ~300 MB goes to Trash.');
     const dialog = wrapper.get('[role="dialog"]');
     expect(dialog.find('input').exists()).toBe(false);
-    expect(dialog.findAll('button').map((b) => b.text())).toEqual(['Cancel', 'Move to Trash']);
-    expect(dialog.text()).not.toMatch(/plan|approv|code|polic/i);
+    expect(dialog.text()).toContain('This may hold files you want to keep.');
+    expect(dialog.text()).not.toMatch(/\bplan\b|approv|code|polic/i);
+  });
+
+  it('counts several Check first items and leaves the others line out when there are none', () => {
+    const wrapper = open([item('archives', 'user_data'), item('backups', 'user_data')]);
+    expect(wrapper.get('h2').text()).toBe('Move 2 items you should check?');
+    expect(names(wrapper)).toEqual(['archives', 'backups']);
+    expect(wrapper.find('[data-testid="with-others"]').exists()).toBe(false);
+  });
+
+  it('has Move to Trash as the default button, and no red', () => {
+    const wrapper = open([item('archives', 'user_data')]);
+    const confirm = wrapper.get('[data-action="confirm"]');
+    expect(confirm.text()).toBe('Move to Trash');
+    expect(confirm.attributes('data-variant')).toBe('primary');
+    expect(confirm.attributes('data-autofocus')).toBeDefined();
+    expect(wrapper.find('[data-variant="danger"]').exists()).toBe(false);
   });
 
   it('confirms with one click and cancels with Cancel or Escape', async () => {

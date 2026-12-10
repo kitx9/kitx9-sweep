@@ -91,7 +91,10 @@ function onShortcut(event: KeyboardEvent): void {
 onMounted(() => window.addEventListener('keydown', onShortcut));
 onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut));
 
-/** Runs the clean and opens the Cleaned screen; a failure stays here, selection kept. */
+/**
+ * Runs the clean (the Clean bar shows it, the rows leave) and opens the Cleaned
+ * screen; a failure stays here, selection kept.
+ */
 async function runClean(confirmedCheckFirst: boolean): Promise<void> {
   if (cleaning.value) return;
   confirmOpen.value = false;
@@ -117,7 +120,7 @@ function onClean(): void {
 <template>
   <!-- The list and its Details pane (or the map) fill the window; the Clean bar
        stays at the bottom. -->
-  <div class="relative flex h-full min-h-0 flex-col" data-page="results">
+  <div class="flex h-full min-h-0 flex-col" data-page="results">
     <template v-if="items.length > 0">
       <!-- The toolbar carries the found size, Search, Sort, List/Map and Rescan. -->
       <ToolbarActions>
@@ -151,7 +154,8 @@ function onClean(): void {
           <Icon name="rescan" :size="16" />
         </button>
       </ToolbarActions>
-      <div v-if="view === 'list'" class="flex min-h-0 flex-1">
+      <!-- Inert while cleaning: what is on its way to the Trash cannot be changed. -->
+      <div v-if="view === 'list'" class="flex min-h-0 flex-1" :inert="cleaning">
         <ResultsList
           ref="list"
           v-model:selected-id="selectedId"
@@ -165,7 +169,7 @@ function onClean(): void {
         </div>
       </div>
       <!-- The space map is passed in by the page: a treemap with its details pane. -->
-      <div v-else class="flex min-h-0 flex-1">
+      <div v-else class="flex min-h-0 flex-1" :inert="cleaning">
         <slot name="map" />
       </div>
     </template>
@@ -182,23 +186,12 @@ function onClean(): void {
     >
       {{ cleanError }}
     </p>
-    <CleanBar v-if="items.length > 0" :busy="cleaning" @clean="onClean" />
+    <CleanBar v-if="items.length > 0" @clean="onClean" />
     <CleanConfirmSheet
       v-if="confirmOpen"
       :items="selectedItems"
       @cancel="confirmOpen = false"
       @confirm="runClean(true)"
     />
-    <!-- The Cleaning state: the clean runs at once, so this is all there is to wait on. -->
-    <div
-      v-if="cleaning"
-      class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-bg/85"
-      role="status"
-      aria-live="polite"
-      data-part="cleaning"
-    >
-      <Icon name="spinner" :size="32" spin class="text-accent" />
-      <p class="text-section font-semibold text-text">{{ t('results.cleaning') }}</p>
-    </div>
   </div>
 </template>
