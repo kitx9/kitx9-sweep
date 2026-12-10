@@ -61,6 +61,9 @@ const TEXT: [string, string[]][] = [
   ['danger', [...PAGE, 'danger-soft']],
   ['danger-fg', ['danger-solid', 'danger-hover']],
   ['ok', [...PAGE, 'ok-soft']],
+  ['toast-fg', ['toast']],
+  ['toast-action', ['toast']],
+  ['toast-warn', ['toast']],
 ];
 
 const RISKS = ['regenerable', 'redownload', 'user-data', 'protected'];

@@ -2,7 +2,7 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
-import UndoBanner from './components/cleaned/UndoBanner.vue';
+import UndoToast from './components/cleaned/UndoToast.vue';
 import FullDiskAccessSheet from './components/onboarding/FullDiskAccessSheet.vue';
 import AppWindow from './components/shell/AppWindow.vue';
 import { useFullDiskAccessPrompt } from './composables/useFullDiskAccessPrompt';
@@ -104,9 +104,10 @@ onUnmounted(() => {
 
 <template>
   <AppWindow :title="title" :subtitle="subtitle" :permission="permission" @open-access="openFda">
-    <!-- The last clean can be undone from any page but Cleaned, which has its own Undo. -->
+    <!-- Right after a clean, a toast offers Undo on any page but Cleaned,
+         which has its own. -->
     <template #banner>
-      <UndoBanner v-if="route.name !== 'cleaned'" />
+      <UndoToast v-if="route.name !== 'cleaned'" />
     </template>
     <!-- A language switch remounts the page, so it reads its data again in
          the new language. The old page leaves at once and the new one fades in. -->

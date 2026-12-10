@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 vi.mock('@tauri-apps/api/core', () => ({
@@ -8,7 +8,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import { invoke } from '@tauri-apps/api/core';
-import type { CleanResult } from '../../api/consumer';
+import type { CleanResult, ConsumerItem } from '../../api/consumer';
 import type { PurgeReport, UndoReport } from '../../api/runs';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { currentLang } from '../../i18n';
@@ -31,7 +31,7 @@ function makeResult(overrides: Partial<CleanResult> = {}): CleanResult {
   };
 }
 
-async function mountView() {
+async function mountView(attachTo?: HTMLElement) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -42,13 +42,20 @@ async function mountView() {
   await router.push('/cleaned');
   await router.isReady();
   const wrapper = mount(CleanedView, {
+    attachTo,
     global: { plugins: [router] },
   });
   await flushPromises();
   return { wrapper, router };
 }
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 beforeEach(() => {
+  // Reduced motion, so sizes show at once; the count-up has its own test.
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
   vi.mocked(invoke).mockReset();
   currentLang.value = 'en';
   const flow = useCleanFlow();
@@ -74,12 +81,11 @@ describe('CleanedView', () => {
     const text = wrapper.text();
     expect(wrapper.get('[data-part="headline"]').text()).toBe('~1.5 GB moved to Trash');
     expect(text).not.toMatch(/freed/i);
-    expect(wrapper.get('[data-part="free-transition"]').text()).toBe('65.5 GB → 67 GB');
-    expect(wrapper.get('[data-part="space-free-now"]').text()).toContain('Free space now 65.5 GB');
-    expect(wrapper.get('[data-part="space-in-trash"]').text()).toContain('In Trash ~1.5 GB');
-    expect(wrapper.get('[data-part="space-free-after"]').text()).toContain(
-      'Free after emptying Trash 67 GB',
+    expect(wrapper.get('[data-part="free-transition"]').text()).toBe(
+      '65.5 GB → 67 GB available after you empty the Trash',
     );
+    expect(wrapper.get('[data-part="space-free-now"]').text()).toContain('Available 65.5 GB');
+    expect(wrapper.get('[data-part="space-in-trash"]').text()).toContain('In Trash ~1.5 GB');
     expect(wrapper.get('[data-part="space-used"]').text()).toContain('Used 464 GB');
     expect(wrapper.find('[data-part="disk-bar"]').exists()).toBe(true);
     expect(wrapper.find('[data-part="skipped"]').exists()).toBe(false);
@@ -162,7 +168,7 @@ describe('CleanedView', () => {
     wrapper.unmount();
   });
 
-  it('requires inline confirmation before calling purge for Empty Trash', async () => {
+  it('requires a confirmation sheet before calling purge for Empty Trash', async () => {
     const flow = useCleanFlow();
     flow.setResult(makeResult());
 
@@ -179,7 +185,7 @@ describe('CleanedView', () => {
 
     const { wrapper } = await mountView();
 
-    // First click reveals inline confirmation without calling purge.
+    // First click opens the sheet without calling purge.
     await wrapper.get('[data-action="empty-trash"]').trigger('click');
     expect(invoke).not.toHaveBeenCalled();
 
@@ -237,6 +243,87 @@ describe('CleanedView', () => {
     expect(flow.state.items).toEqual([]);
     expect(router.currentRoute.value.path).toBe('/');
     wrapper.unmount();
+  });
+});
+
+describe('CleanedView actions and motion', () => {
+  it('makes Done the default button', async () => {
+    useCleanFlow().setResult(makeResult());
+    const { wrapper } = await mountView(document.body);
+    const done = wrapper.get('[data-action="done"]');
+    expect(done.attributes('data-variant')).toBe('primary');
+    expect(document.activeElement).toBe(done.element);
+    expect(wrapper.get('[data-action="undo"]').attributes('data-variant')).toBe('secondary');
+    wrapper.unmount();
+  });
+
+  it('keeps Undo on offer for other screens after Done', async () => {
+    const flow = useCleanFlow();
+    flow.setResult(makeResult({ run_id: 'run-later' }));
+    const { wrapper } = await mountView();
+    await wrapper.get('[data-action="done"]').trigger('click');
+    await flushPromises();
+    expect(flow.state.result).toBeNull();
+    expect(flow.state.undoOffer?.run_id).toBe('run-later');
+    wrapper.unmount();
+  });
+
+  it('undoes with Command-Z while the screen is open, and not after it closes', async () => {
+    useCleanFlow().setResult(makeResult({ run_id: 'run-keys' }));
+    vi.mocked(invoke).mockRejectedValue({ code: 'io', message: 'No access' });
+    const { wrapper } = await mountView();
+    const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true }));
+
+    press();
+    await flushPromises();
+    expect(invoke).toHaveBeenCalledWith('undo', { runId: 'run-keys' });
+
+    wrapper.unmount();
+    press();
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists what moved when the count is opened, without the skipped items', async () => {
+    const flow = useCleanFlow();
+    const item = (id: string, title: string) =>
+      ({ id, title, category: 'xcode', bytes_reclaimable: 500 * MB, estimate: true, plannable: true, selected: true, risk: 'regenerable' }) as unknown as ConsumerItem;
+    flow.setItems([item('a', 'Build files'), item('b', 'Old logs')]);
+    flow.setResult(makeResult({ item_count: 1, skipped: [{ id: 'b', title: 'Old logs', reason: 'In use' }] }));
+
+    const { wrapper } = await mountView();
+    expect(wrapper.find('[data-part="moved-items"]').exists()).toBe(false);
+    await wrapper.get('[data-part="item-count"]').trigger('click');
+    const list = wrapper.get('[data-part="moved-items"]');
+    expect(list.findAll('li')).toHaveLength(1);
+    expect(list.text()).toContain('Build files');
+    expect(list.text()).toContain('~500 MB');
+    wrapper.unmount();
+  });
+
+  it('counts the size up, and shows it at once under reduced motion', async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    let reduced = false;
+    vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+    useCleanFlow().setResult(makeResult({ moved_bytes: 800 * MB }));
+
+    const { wrapper } = await mountView();
+    const headline = () => wrapper.get('[data-part="headline"]');
+    expect(headline().text()).toBe('~0 B moved to Trash');
+    // Screen readers hear the final size, not the count.
+    expect(headline().attributes('aria-label')).toBe('~800 MB moved to Trash');
+    frames.shift()!(performance.now() + 900);
+    await flushPromises();
+    expect(headline().text()).toBe('~800 MB moved to Trash');
+    expect(frames).toHaveLength(0);
+    wrapper.unmount();
+
+    reduced = true;
+    const still = await mountView();
+    expect(still.wrapper.get('[data-part="headline"]').text()).toBe('~800 MB moved to Trash');
+    expect(frames).toHaveLength(0);
+    still.wrapper.unmount();
   });
 });
 

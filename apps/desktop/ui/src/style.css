@@ -157,6 +157,14 @@
   --kx-map-gray: var(--kx-gray);
   --kx-map-gray-fg: var(--kx-gray-fg);
 
+  /* The toast: a dark capsule in both themes, with its own text colours. */
+  --kx-toast: #2a2a2c;
+  --kx-toast-fg: #ffffff;
+  --kx-toast-action: #9ccaff;
+  --kx-toast-ok: #7ee29a;
+  --kx-toast-warn: #ffc266;
+  --kx-toast-hover: rgb(255 255 255 / 0.12);
+
   --kx-scrim: rgb(0 0 0 / 0.32);
   --kx-shadow-card: none;
   --kx-shadow-overlay: 0 16px 44px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.18);
@@ -277,6 +285,8 @@
   --kx-purple: #bf5af2;
   --kx-teal: #40c8e0;
   --kx-gray: #98989d;
+
+  --kx-toast: #48484c;
 
   --kx-scrim: rgb(0 0 0 / 0.5);
   --kx-shadow-overlay: 0 16px 44px rgb(0 0 0 / 0.5), 0 0 0 0.5px rgb(255 255 255 / 0.16);
@@ -449,6 +459,13 @@
   --color-teal-fg: var(--kx-teal-fg);
   --color-gray: var(--kx-gray);
   --color-gray-fg: var(--kx-gray-fg);
+
+  --color-toast: var(--kx-toast);
+  --color-toast-fg: var(--kx-toast-fg);
+  --color-toast-action: var(--kx-toast-action);
+  --color-toast-ok: var(--kx-toast-ok);
+  --color-toast-warn: var(--kx-toast-warn);
+  --color-toast-hover: var(--kx-toast-hover);
 
   --color-scrim: var(--kx-scrim);
 

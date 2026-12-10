@@ -16,9 +16,11 @@ const state = reactive({
   included: new Set<string>(),
   disk: null as DiskSpace | null,
   result: null as CleanResult | null,
-  /** Show the Undo banner on other pages: the last clean is still in the Trash. */
-  undoBanner: false,
-  /** What the last Undo put back; set from the Cleaned page or from the banner. */
+  /** When the last clean finished, for the Cleaned toolbar. */
+  cleanedAt: null as number | null,
+  /** The clean the Undo toast offers on other screens. It outlives Done. */
+  undoOffer: null as Pick<CleanResult, 'run_id' | 'moved_bytes'> | null,
+  /** What the last Undo put back; set from the Cleaned page or from the toast. */
   undoReport: null as UndoReport | null,
   error: null as string | null,
 });
@@ -31,6 +33,28 @@ export function isCheckFirst(item: ConsumerItem): boolean {
 /** The one-click clean never runs native cleanup commands, nor what the engine will not plan. */
 export function isLocked(item: ConsumerItem): boolean {
   return !item.plannable || item.needs_terminal === true;
+}
+
+function storeResult(result: CleanResult | null): void {
+  state.result = result;
+  state.cleanedAt = result ? Date.now() : null;
+  state.undoReport = null;
+  state.undoOffer = result ? { run_id: result.run_id, moved_bytes: result.moved_bytes } : null;
+}
+
+/** Back to the start of the flow; the disk reading stays. */
+function clearFlow(): void {
+  Object.assign(state, {
+    phase: 'idle',
+    progress: null,
+    items: [],
+    included: new Set<string>(),
+    result: null,
+    cleanedAt: null,
+    undoOffer: null,
+    undoReport: null,
+    error: null,
+  });
 }
 
 export function useCleanFlow() {
@@ -74,16 +98,14 @@ export function useCleanFlow() {
       state.disk = d;
     },
     setResult(r: CleanResult | null) {
-      state.result = r;
-      state.undoReport = null;
-      state.undoBanner = r !== null;
+      storeResult(r);
     },
     setUndoReport(r: UndoReport | null) {
       state.undoReport = r;
     },
-    /** The banner goes away: dismissed, or nothing is left in the Trash to undo. */
-    closeUndoBanner() {
-      state.undoBanner = false;
+    /** The toast goes away: timed out, dismissed, or nothing is left to undo. */
+    closeUndoOffer() {
+      state.undoOffer = null;
     },
     /**
      * Moves the ticked items to the Trash. Resolves to null when the Cleaned
@@ -103,9 +125,7 @@ export function useCleanFlow() {
         state.phase = 'results';
         return formatApiError(err, t('results.confirm.failed'));
       }
-      state.result = result;
-      state.undoReport = null;
-      state.undoBanner = true;
+      storeResult(result);
       state.phase = 'cleaned';
       return null;
     },
@@ -114,16 +134,13 @@ export function useCleanFlow() {
       if (e) state.phase = 'error';
     },
     reset() {
-      Object.assign(state, {
-        phase: 'idle',
-        progress: null,
-        items: [],
-        included: new Set<string>(),
-        result: null,
-        undoBanner: false,
-        undoReport: null,
-        error: null,
-      });
+      clearFlow();
+    },
+    /** Done with the Cleaned screen: start over, but keep offering Undo. */
+    finish() {
+      const offer = state.undoOffer;
+      clearFlow();
+      state.undoOffer = offer;
     },
   };
 }
