@@ -366,8 +366,11 @@ other = "Mục khác; xem chi tiết từng mục."
 [clean]
 check_first = "Một số mục cần kiểm tra trước: {items}. Hãy xác nhận bạn đã kiểm tra, rồi nhấn Dọn dẹp lần nữa."
 nothing_to_trash = "Không mục nào đã chọn có thể chuyển vào Thùng rác từ đây: {items}."
-skipped_native = "Chỉ dọn được bằng công cụ riêng của nó và không hoàn tác được. Hãy dọn trong Cài đặt > Nâng cao."
+skipped_native = "Chỉ dọn được bằng công cụ riêng của nó và không hoàn tác được. Hãy dọn trong Cài đặt > Công cụ cho nhà phát triển."
 skipped_failed = "Không chuyển được vào Thùng rác ({code})."
+skipped_changed = "Đã thay đổi sau lần quét. Hãy quét lại để xem hiện trạng."
+refused = "Chưa chuyển mục nào. Hiện chưa dọn được các mục này, ví dụ do một ứng dụng đang dùng: {items}. Hãy bỏ chọn chúng hoặc quét lại."
+stale = "Chưa chuyển mục nào. Kết quả này đã cũ. Hãy quét lại."
 
 [scan.progress]
 finishing = "Đang hoàn tất"
