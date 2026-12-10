@@ -96,7 +96,17 @@ function places(view: VueWrapper) {
 
 const text = (view: VueWrapper, part: string) => view.get(`[data-part="${part}"]`).text();
 
+/** The finished ring stays a moment before the results open. */
+const opened = (push: unknown) =>
+  vi.waitFor(() => expect(push).toHaveBeenCalledWith('/results'), { timeout: 2000 });
+
+/** Reduced motion shows every number at once; the count-up has its own test. */
+function stubMotion(reduce: boolean): void {
+  vi.stubGlobal('matchMedia', () => ({ matches: reduce }));
+}
+
 beforeEach(() => {
+  stubMotion(true);
   vi.mocked(invoke).mockImplementation(() => deferred<ScanView>().promise);
 });
 
@@ -106,6 +116,7 @@ afterEach(() => {
   useCleanFlow().reset();
   currentLang.value = 'en';
   vi.mocked(invoke).mockReset();
+  vi.unstubAllGlobals();
 });
 
 describe('ScanningView', () => {
@@ -180,8 +191,59 @@ describe('ScanningView', () => {
     expect(flow.state.items).toEqual(scanView.items);
     expect(flow.state.included.has('xcode-1')).toBe(true);
     expect(flow.state.phase).toBe('results');
+    // First the finished ring, with Stop gone.
+    expect(text(wrapper!, 'done')).toBe('Done. ~626 MB can go.');
+    expect(text(wrapper!, 'found')).toBe('~626 MB');
+    expect(text(wrapper!, 'percent')).toBe('100');
+    expect(wrapper!.find('[data-action="cancel"]').exists()).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+    await opened(push);
     expect(push).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledWith('/results');
+  });
+
+  it('does not open the results when the user left during that moment', async () => {
+    vi.mocked(invoke).mockResolvedValueOnce(scanView);
+    const { wrapper: view, push } = await mountScanning();
+    await flushPromises();
+
+    view.unmount();
+    wrapper = undefined;
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
+    expect(push).not.toHaveBeenCalled();
+    expect(useCleanFlow().state.phase).toBe('results');
+  });
+
+  it('shows the closing update as the status, not as one more place', async () => {
+    const { wrapper: view, channel } = await mountScanning();
+    channel.onmessage?.({
+      done: 1,
+      total: 2,
+      current_label: 'Xcode',
+      places: [{ label: 'Xcode' }, { label: 'Logs' }],
+      found_bytes: 626_000_000,
+    });
+    report(channel, 2, 2, 'Finishing up', 626_000_000);
+    await flushPromises();
+
+    expect(places(view).map((p) => [p.label, p.state])).toEqual([
+      ['Xcode', 'done'],
+      ['Logs', 'done'],
+    ]);
+    expect(text(view, 'status')).toBe('Finishing up');
+  });
+
+  it('counts the found size up instead of jumping to it', async () => {
+    stubMotion(false);
+    const { wrapper: view, channel } = await mountScanning();
+
+    report(channel, 1, 2, 'Xcode', 626_000_000);
+    await flushPromises();
+
+    expect(text(view, 'found')).not.toBe('~626 MB');
+    // Screen readers get the real figure straight away.
+    expect(view.get('[role="progressbar"]').attributes('aria-valuetext')).toContain('~626 MB');
+    await vi.waitFor(() => expect(text(view, 'found')).toBe('~626 MB'), { timeout: 2000 });
   });
 
   it('stays on a calm empty state with a way back when nothing is found', async () => {
@@ -231,7 +293,7 @@ describe('ScanningView', () => {
 
     expect(flow.state.items).toEqual(scanView.items);
     expect(flow.state.phase).toBe('results');
-    expect(push).toHaveBeenCalledWith('/results');
+    await opened(push);
   });
 
   it('lists every place up front as done, current or queued', async () => {
@@ -248,9 +310,10 @@ describe('ScanningView', () => {
 
     expect(places(view)).toEqual([
       { state: 'active', label: 'Xcode', size: 'Scanning…' },
-      { state: 'queued', label: `Project builds in ${root}`, size: '' },
-      { state: 'queued', label: 'Logs', size: '' },
+      { state: 'queued', label: 'Project builds', size: 'Waiting' },
+      { state: 'queued', label: 'Logs', size: 'Waiting' },
     ]);
+    expect(view.findAll('[data-part="place-root"]').map((r) => r.text())).toEqual([root]);
     expect(text(view, 'status')).toBe('Scanning Xcode…');
 
     channel.onmessage?.({
@@ -263,7 +326,7 @@ describe('ScanningView', () => {
     await flushPromises();
 
     expect(places(view).map((p) => p.state)).toEqual(['done', 'active', 'queued']);
-    expect(text(view, 'status')).toBe(`Scanning Project builds in ${root}…`);
+    expect(text(view, 'status')).toBe(`Looking in ${root}…`);
   });
 
   it('keeps two project folders as two places', async () => {
@@ -280,7 +343,7 @@ describe('ScanningView', () => {
       found_bytes: 0,
     });
     await flushPromises();
-    expect(places(view).map((p) => p.label)).toEqual(['Project builds in /p/a', 'Project builds in /p/b']);
+    expect(view.findAll('[data-part="place-root"]').map((r) => r.text())).toEqual(['/p/a', '/p/b']);
   });
 
   /** Answers `scan_cancel` and `last_scan`; `scan_stream` keeps the queued promises. */
@@ -314,7 +377,7 @@ describe('ScanningView', () => {
     expect(view.get('[data-action="cancel"]').attributes('disabled')).toBeDefined();
     expect(view.get('[data-action="cancel"]').text()).toBe('Stopping…');
     expect(view.get('[data-part="stopping"]').text()).toContain('Stopping the scan…');
-    expect(view.get('[data-part="ring"]').classes()).toContain('grayscale');
+    expect(view.get('[role="progressbar"]').attributes('data-stopped')).toBe('true');
 
     // Frozen: late progress changes nothing.
     report(channel, 3, 4, 'Logs', 900_000_000);
@@ -327,8 +390,12 @@ describe('ScanningView', () => {
 
     expect(commands()).toEqual(['scan_stream', 'scan_cancel', 'last_scan']);
     const stopped = view.get('[data-part="stopped"]');
-    expect(stopped.text()).toContain('Scan stopped');
-    expect(stopped.text()).toContain('Nothing was saved from this scan.');
+    expect(stopped.text()).toContain('Scan stopped. Your last results are still there.');
+    // The ring and the list stay where the scan got to, with nothing spinning.
+    expect(text(view, 'percent')).toBe('50');
+    expect(places(view)).toEqual([{ state: 'active', label: 'Xcode', size: 'Stopped' }]);
+    expect(view.find('[data-part="spinner"]').exists()).toBe(false);
+    expect(view.find('[data-action="cancel"]').exists()).toBe(false);
     expect(flow.state.phase).toBe('idle');
     expect(flow.state.error).toBeNull();
     expect(push).not.toHaveBeenCalled();
@@ -350,7 +417,7 @@ describe('ScanningView', () => {
     await flushPromises();
 
     const stopped = view.get('[data-part="stopped"]');
-    expect(stopped.text()).toContain('Nothing was saved from this scan.');
+    expect(stopped.text()).toContain('There are no earlier results yet.');
     expect(stopped.text()).not.toContain('still there');
     expect(view.find('[data-action="see-last"]').exists()).toBe(false);
 
@@ -371,7 +438,7 @@ describe('ScanningView', () => {
     await flushPromises();
 
     expect(useCleanFlow().state.phase).toBe('results');
-    expect(push).toHaveBeenCalledWith('/results');
+    await opened(push);
   });
 
   it('Esc stops the scan too', async () => {

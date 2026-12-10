@@ -174,9 +174,12 @@ describe('consumer flow', () => {
     sendProgress({ done: 1, total: 2, current_label: 'Xcode', found_bytes: 800 * MB } as ScanProgress);
     await flushPromises();
     expect(app.get('[data-part="percent"]').text()).toBe('50');
-    expect(app.get('[data-part="found"]').text()).toContain('~800 MB');
+    // The size counts up to what was found.
+    await vi.waitFor(() => expect(app.get('[data-part="found"]').text()).toContain('~800 MB'), { timeout: 2000 });
 
     finishScan({ schema: 'kitx9-sweep/scan@1', items: ITEMS, totals: {} } as unknown as ScanView);
+    // The finished ring stays a moment before the results open.
+    await vi.waitFor(() => expect(path()).toBe('/results'), { timeout: 2000 });
     await flushPromises();
 
     // Results open on the List; the toolbar names the total and switches to the Map.
