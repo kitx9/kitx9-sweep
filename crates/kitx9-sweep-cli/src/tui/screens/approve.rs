@@ -779,6 +779,7 @@ mod tests {
             cost_key: None,
             held_by: vec![],
             contains_protected: false,
+            last_used_ms: None,
             identity: None,
             selected: true,
         };

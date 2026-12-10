@@ -4,6 +4,7 @@ import { computed, reactive, readonly } from 'vue';
 import { cleanSelected, type CleanResult, type ConsumerItem, type DiskSpace, type ScanProgress } from '../api/consumer';
 import { formatApiError } from '../api/errors';
 import type { UndoReport } from '../api/runs';
+import { isRecentProject } from '../components/results/project';
 import { t } from '../i18n';
 
 type Phase = 'idle' | 'scanning' | 'results' | 'cleaning' | 'cleaned' | 'error';
@@ -51,10 +52,12 @@ export function useCleanFlow() {
     setProgress(p: ScanProgress | null) {
       state.progress = p;
     },
-    /** Store scan results; unlocked, non-risky items start included. */
+    /** Store scan results; unlocked, non-risky items start included, recent projects do not. */
     setItems(items: ConsumerItem[]) {
       state.items = items;
-      state.included = new Set(items.filter((i) => !isLocked(i) && !isCheckFirst(i)).map((i) => i.id));
+      state.included = new Set(
+        items.filter((i) => !isLocked(i) && !isCheckFirst(i) && !isRecentProject(i)).map((i) => i.id),
+      );
     },
     setIncluded(id: string, included: boolean) {
       // A locked item never joins the clean, whichever view asks.

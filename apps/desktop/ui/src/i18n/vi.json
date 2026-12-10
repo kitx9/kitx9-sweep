@@ -715,6 +715,20 @@
       "map": "Bản đồ",
       "list": "Danh sách"
     },
+    "groups": {
+      "projects": "Dự án",
+      "projectsCaption_one": "{count} thư mục build",
+      "projectsCaption_other": "{count} thư mục build"
+    },
+    "project": {
+      "lastUsedToday": "Dùng lần cuối hôm nay",
+      "lastUsed_one": "Dùng lần cuối {count} ngày trước",
+      "lastUsed_other": "Dùng lần cuối {count} ngày trước",
+      "recentToday": "Vừa dùng hôm nay. Dự án dùng gần đây được giữ lại.",
+      "recent_one": "Dùng {count} ngày trước. Dự án dùng gần đây được giữ lại.",
+      "recent_other": "Dùng {count} ngày trước. Dự án dùng gần đây được giữ lại.",
+      "recentUnknown": "Mới dùng gần đây. Dự án dùng gần đây được giữ lại."
+    },
     "list": {
       "label": "Các mục tìm thấy",
       "locked": "Không thể dọn",

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Code, Cog, FileText, Folder, Hammer, Package, type LucideIcon } from 'lucide-vue-next';
+import { Code, Cog, FileText, Folder, FolderCode, Hammer, Package, type LucideIcon } from 'lucide-vue-next';
 import type { ConsumerItem } from '../../api/consumer';
 import type { Category } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
@@ -20,16 +20,21 @@ const ICON: Partial<Record<Category, LucideIcon>> = {
   rust: Cog,
   python: Code,
   logs: FileText,
+  project_build: FolderCode,
 };
 
 const { state, setIncluded } = useCleanFlow();
 
 /**
- * Rows grouped by tool, largest group first. The flow hands out its items
+ * Rows grouped by tool: Projects first, then the largest group first. The flow hands out its items
  * read-only; grouping only reads them, so the type is widened for the helper
  * and narrowed back to ConsumerItem for the rows.
  */
-const groups = computed(() => groupItems(state.items as ConsumerItem[]) as ResultGroup[]);
+const groups = computed(() =>
+  (groupItems(state.items as ConsumerItem[]) as ResultGroup[]).sort(
+    (a, b) => Number(b.category === 'project_build') - Number(a.category === 'project_build'),
+  ),
+);
 </script>
 
 <template>
@@ -49,8 +54,14 @@ const groups = computed(() => groupItems(state.items as ConsumerItem[]) as Resul
           :stroke-width="1.75"
           aria-hidden="true"
         />
-        <h2 class="text-body font-semibold text-text">{{ t(`category.${group.category}`) }}</h2>
-        <span class="text-caption text-muted">{{ tp('scan.itemCount', group.items.length) }}</span>
+        <h2 class="text-body font-semibold text-text">
+          {{ group.category === 'project_build' ? t('results.groups.projects') : t(`category.${group.category}`) }}
+        </h2>
+        <span class="text-caption text-muted">
+          {{
+            tp(group.category === 'project_build' ? 'results.groups.projectsCaption' : 'scan.itemCount', group.items.length)
+          }}
+        </span>
         <span class="ml-auto text-caption text-muted">{{ formatEstimate(group.bytes) }}</span>
       </header>
       <ul class="list-none">

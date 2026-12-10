@@ -44,6 +44,7 @@ fn seed_sample_runs(backend: &FakeBackend) {
         rule: RuleId::new("go.mod-cache").unwrap(),
         held_by: vec![],
         contains_protected: false,
+        last_used_ms: None,
         selected: true,
         identity: None,
     };

@@ -21,9 +21,11 @@ use kitx9_sweep_core::{
 };
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
-use kitx9_sweep_engine::usecases::scan::{CancelToken, ScanRequest, ScanStep};
+use kitx9_sweep_engine::usecases::scan::{CancelToken, ScanRequest, ScanScope, ScanStep};
+use kitx9_sweep_rules::Var;
 
 use crate::commands::{map_engine_error, render_scan};
+use crate::project_roots;
 
 /// The plain-language title of an item; the rule id when the rule has none.
 pub(crate) fn item_title(lang: Lang, item: &Item) -> String {
@@ -32,6 +34,22 @@ pub(crate) fn item_title(lang: Lang, item: &Item) -> String {
 
 fn to_u32(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+/// What the consumer scan looks at: the global caches and the build folders
+/// of projects under the user's project folders (Settings), or under the
+/// common ones that exist when none are saved.
+pub(crate) fn scan_request(engine: &Engine, lang: Lang) -> Result<ScanRequest, ErrorView> {
+    let settings = engine.settings().map_err(|e| map_engine_error(lang, &e))?;
+    Ok(ScanRequest {
+        scope: ScanScope::All,
+        roots: project_roots::effective(
+            &settings.project_roots,
+            engine.vars().get(Var::Home).map(|h| h.as_path()),
+            engine.os(),
+            project_roots::is_real_dir,
+        ),
+    })
 }
 
 /// Scans and stores the scan like `scan`, sending `on_progress` one update
@@ -55,8 +73,9 @@ pub(crate) fn scan_stream_inner(
             found_bytes: step.found_bytes,
         });
     };
+    let request = scan_request(engine, lang)?;
     let items = engine
-        .scan_and_save_with_progress(&ScanRequest::default(), &CancelToken::new(), &on_step)
+        .scan_and_save_with_progress(&request, &CancelToken::new(), &on_step)
         .map_err(|e| map_engine_error(lang, &e))?;
     let view = render_scan(engine, lang, &items)?;
     let total = total.load(Ordering::Relaxed);
@@ -263,10 +282,11 @@ mod tests {
     use std::sync::Mutex;
 
     use kitx9_sweep_core::audit::AuditEvent;
-    use kitx9_sweep_core::{Os, PlanHash};
+    use kitx9_sweep_core::{Os, PlanHash, UserSettings};
     use kitx9_sweep_engine::ports::StateStore;
     use kitx9_sweep_engine::testing::FakeWorld;
     use kitx9_sweep_engine::usecases::approve::GUI_CONFIRM_TTL_MS;
+    use kitx9_sweep_engine::usecases::scan::ScanScope;
     use kitx9_sweep_rules::{PathVars, RuleSet, Var};
 
     use super::*;
@@ -595,6 +615,106 @@ paths.linux = ["{home}/Archives"]
         );
         assert_eq!(view.groups.len(), 2);
         assert_eq!(view.groups[0].title, text(Lang::Vi, "category.go"));
+    }
+
+    fn project_world() -> FakeWorld {
+        let src = r#"
+[[rule]]
+id = "projects.rust-target"
+category = "project_build"
+risk = "regenerable"
+scope = "projects"
+reason_key = "rule.projects.rust-target.reason"
+cost_key = "rule.projects.rust-target.cost"
+min_age_days = 14
+dir_names = ["target"]
+markers = ["Cargo.toml"]
+"#;
+        let rules = RuleSet::from_sources([("test.toml", src)]).expect("valid test rules");
+        let vars = PathVars::new(Os::Linux)
+            .with(Var::Home, "/home/u")
+            .with(Var::Cache, "/home/u/.cache")
+            .with(Var::Config, "/home/u/.config")
+            .with(Var::Data, "/home/u/.local/share")
+            .with(Var::Temp, "/tmp");
+        let w = FakeWorld::with(vars, rules);
+        let now = w.engine.now().unix_ms();
+        for (name, days) in [("old-app", 60), ("fresh-app", 3)] {
+            let root = format!("/home/u/code/{name}");
+            w.fs.add_file(format!("{root}/Cargo.toml"), 10);
+            w.fs.add_file(format!("{root}/target/debug/bin"), 4096);
+            for path in [
+                format!("{root}/target"),
+                format!("{root}/target/debug"),
+                format!("{root}/target/debug/bin"),
+            ] {
+                w.fs.set_mtime(path, Timestamp::from_unix_ms(now - days * 86_400_000));
+            }
+        }
+        w
+    }
+
+    #[test]
+    fn the_scan_covers_projects_under_the_saved_folders() {
+        let w = project_world();
+        w.engine
+            .set_settings(UserSettings {
+                project_roots: vec!["/home/u/code".into()],
+                ..UserSettings::default()
+            })
+            .unwrap();
+        let request = scan_request(&w.engine, Lang::En).unwrap();
+        assert_eq!(request.scope, ScanScope::All);
+        assert_eq!(request.roots, [std::path::PathBuf::from("/home/u/code")]);
+
+        let view = scan_stream_inner(&w.engine, Lang::En, &|_| {}).unwrap();
+        let mut found: Vec<(&str, bool, Option<i64>)> = view
+            .items
+            .iter()
+            .map(|i| (i.path.as_str(), i.selected, i.last_used_ms))
+            .collect();
+        found.sort();
+        let now = w.engine.now().unix_ms();
+        assert_eq!(
+            found,
+            [
+                (
+                    "/home/u/code/fresh-app/target",
+                    false,
+                    Some(now - 3 * 86_400_000)
+                ),
+                (
+                    "/home/u/code/old-app/target",
+                    true,
+                    Some(now - 60 * 86_400_000)
+                ),
+            ]
+        );
+        // The recent project is listed with the minimum-age reason.
+        let fresh = view
+            .items
+            .iter()
+            .find(|i| i.path.contains("fresh"))
+            .unwrap();
+        assert_eq!(
+            fresh.cost,
+            Some(text(Lang::En, "scan.not_selected.min_age"))
+        );
+        assert_eq!(
+            view.groups[0].title,
+            text(Lang::En, "category.project_build")
+        );
+    }
+
+    #[test]
+    fn without_saved_folders_nothing_outside_the_detected_ones_is_scanned() {
+        // The fake home does not exist on the real disk, so nothing is
+        // detected and no project folder is walked.
+        let w = project_world();
+        let request = scan_request(&w.engine, Lang::En).unwrap();
+        assert!(request.roots.is_empty());
+        let view = scan_stream_inner(&w.engine, Lang::En, &|_| {}).unwrap();
+        assert!(view.items.is_empty());
     }
 
     #[test]

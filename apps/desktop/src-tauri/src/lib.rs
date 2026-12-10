@@ -8,6 +8,7 @@ mod commands;
 mod consumer;
 mod fda;
 mod lang;
+mod project_roots;
 mod reveal;
 mod tray;
 

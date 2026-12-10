@@ -898,6 +898,7 @@ mod tests {
             cost_key: None,
             held_by: vec![],
             contains_protected: false,
+            last_used_ms: None,
             identity: Some(FileIdentity {
                 device: 1,
                 inode: 1,

@@ -177,6 +177,7 @@ pub fn item(path: &str, category: Category, rule: &str, risk: Risk, size_mib: u6
         cost_key: None,
         held_by: vec![],
         contains_protected: false,
+        last_used_ms: None,
         identity: None,
         selected: risk.auto_selectable(),
     }

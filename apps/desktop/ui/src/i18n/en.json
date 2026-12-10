@@ -715,6 +715,20 @@
       "map": "Map",
       "list": "List"
     },
+    "groups": {
+      "projects": "Projects",
+      "projectsCaption_one": "{count} build folder",
+      "projectsCaption_other": "{count} build folders"
+    },
+    "project": {
+      "lastUsedToday": "Last used today",
+      "lastUsed_one": "Last used {count} day ago",
+      "lastUsed_other": "Last used {count} days ago",
+      "recentToday": "Used today. Recent projects are left out.",
+      "recent_one": "Used {count} day ago. Recent projects are left out.",
+      "recent_other": "Used {count} days ago. Recent projects are left out.",
+      "recentUnknown": "Used recently. Recent projects are left out."
+    },
     "list": {
       "label": "Found items",
       "locked": "Cannot be cleaned",
