@@ -69,6 +69,10 @@ pub struct ItemView {
     /// Part of the item is protected: it can never be planned.
     #[serde(default)]
     pub contains_protected: bool,
+    /// When the project the item belongs to was last used (newest change
+    /// under the item, unix ms). Present for project build folders only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_ms: Option<i64>,
     pub selected: bool,
     /// Whether the engine would plan this item if a human selected it.
     /// Surfaces lock the items where this is false, so a ticked item never
@@ -109,6 +113,7 @@ impl ItemView {
             rule: item.rule.clone(),
             held_by: item.held_by.clone(),
             contains_protected: item.contains_protected,
+            last_used_ms: item.last_used_ms,
             selected: item.selected,
             plannable: exclusion.is_none(),
             exclusion: exclusion.map(|e| ReasonView {

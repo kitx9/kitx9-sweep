@@ -605,6 +605,7 @@ impl Ctx<'_> {
                 && rule.risk.auto_selectable(),
             held_by: held,
             contains_protected,
+            last_used_ms: (rule.scope == Scope::Projects).then_some(newest),
             identity: Some(meta.identity),
         })
     }
@@ -1383,6 +1384,34 @@ markers = ["package.json"]
     }
 
     #[test]
+    fn project_items_report_when_the_project_was_last_used() {
+        let w = project_world();
+        w.fs.add_file("/p/app/Cargo.toml", 100);
+        w.fs.add_file("/p/app/target/debug/app", 5000);
+        let now = crate::ports::Clock::now(w.clock.as_ref()).unix_ms();
+        let used = now - 40 * DAY_MS;
+        for path in [
+            "/p/app/target",
+            "/p/app/target/debug",
+            "/p/app/target/debug/app",
+        ] {
+            w.fs.set_mtime(path, Timestamp::from_unix_ms(used));
+        }
+        // The newest file under the folder decides, not the folder itself.
+        w.fs.set_mtime(
+            "/p/app/target/debug/app",
+            Timestamp::from_unix_ms(used + DAY_MS),
+        );
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert_eq!(items[0].last_used_ms, Some(used + DAY_MS));
+        // Global items carry no such figure.
+        let global_world = FakeWorld::new();
+        global_world.fs.add_file("/home/u/.cache/go-build/a", 10);
+        let items = global_world.engine.scan(&global()).unwrap();
+        assert!(items.iter().all(|i| i.last_used_ms.is_none()));
+    }
+
+    #[test]
     fn project_dir_without_marker_is_never_a_candidate() {
         let w = project_world();
         // A `target` with no `Cargo.toml` beside it, and one whose only
@@ -1636,6 +1665,7 @@ linux = ["/c/Google/Chrome/Cache"]
             cost_key: None,
             held_by: vec![],
             contains_protected: false,
+            last_used_ms: None,
             identity: None,
             selected: true,
         }

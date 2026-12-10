@@ -126,6 +126,11 @@ pub struct Item {
     /// how it was selected.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub contains_protected: bool,
+    /// Newest modification time (unix ms) of the item and everything under
+    /// it. Set for project build folders only, where it tells how long ago
+    /// the project was last used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_ms: Option<i64>,
     /// Whether the item is selected by default for a plan.
     pub selected: bool,
 }

@@ -280,3 +280,62 @@ describe('ResultsView', () => {
     expect(router.currentRoute.value.path).toBe('/');
   });
 });
+
+describe('Projects in the results', () => {
+  const DAY = 86_400_000;
+  const project = (id: string, path: string, days: number, extra: Partial<ConsumerItem> = {}) =>
+    item(id, 50 * MB, {
+      path,
+      category: 'project_build',
+      rule: 'projects.rust-target',
+      last_used_ms: Date.now() - days * DAY - 1000,
+      ...extra,
+    });
+
+  beforeEach(() => {
+    flow.setItems([
+      ...items,
+      project('old', '/home/u/code/invoice-api/target', 41),
+      project('fresh', '/home/u/code/photo-sorter/node_modules', 3, { selected: false, risk: 'redownload' }),
+    ]);
+  });
+
+  it('lists a Projects group first, one row per build folder', async () => {
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    const group = wrapper.findAll('[data-part="results-list"] [data-group]')[0]!;
+    expect(group.attributes('data-group')).toBe('project_build');
+    expect(group.get('h2').text()).toBe('Projects');
+    expect(group.get('header').text()).toContain('2 build folders');
+
+    const row = wrapper.get('[data-item-id="old"]');
+    expect(row.get('[data-testid="project-name"]').text()).toBe('invoice-api');
+    expect(row.get('[data-testid="project-kind"]').text()).toBe('target');
+    expect(row.get('[data-testid="project-line"]').text()).toBe('/home/u/code/invoice-api · Last used 41 days ago');
+  });
+
+  it('leaves a recent project unticked with the reason, and lets the user tick it', async () => {
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    const row = wrapper.get('[data-item-id="fresh"]');
+    const box = row.get('input[type="checkbox"]');
+    expect((box.element as HTMLInputElement).checked).toBe(false);
+    expect((box.element as HTMLInputElement).disabled).toBe(false);
+    expect(row.get('[data-testid="recent-project"]').text()).toBe('Used 3 days ago. Recent projects are left out.');
+
+    await box.trigger('change');
+    expect(flow.state.included.has('fresh')).toBe(true);
+    expect(row.find('[data-testid="recent-project"]').exists()).toBe(false);
+    expect(row.get('[data-testid="project-line"]').text()).toContain('Last used 3 days ago');
+  });
+
+  it('says it in Vietnamese', async () => {
+    currentLang.value = 'vi';
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    expect(wrapper.get('[data-group="project_build"] h2').text()).toBe('Dự án');
+    expect(wrapper.get('[data-item-id="old"] [data-testid="project-line"]').text()).toContain(
+      'Dùng lần cuối 41 ngày trước',
+    );
+  });
+});

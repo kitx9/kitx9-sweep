@@ -700,6 +700,11 @@ export interface ItemView {
   held_by: HeldBy[];
   id: ItemId;
   /**
+   * When the project the item belongs to was last used (newest change
+   * under the item, unix ms). Present for project build folders only.
+   */
+  last_used_ms?: number | null;
+  /**
    * Cleaned by its tool's own command, which cannot be undone, not by a
    * move to the trash. The one-click clean never runs it, so the app
    * locks the item.
@@ -934,6 +939,11 @@ export interface PlanItemView {
   held_by: HeldBy[];
   id: ItemId;
   /**
+   * When the project the item belongs to was last used (newest change
+   * under the item, unix ms). Present for project build folders only.
+   */
+  last_used_ms?: number | null;
+  /**
    * Cleaned by its tool's own command, which cannot be undone, not by a
    * move to the trash. The one-click clean never runs it, so the app
    * locks the item.
@@ -1034,6 +1044,12 @@ export interface Item {
   held_by?: HeldBy[];
   id: ItemId;
   identity?: FileIdentity | null;
+  /**
+   * Newest modification time (unix ms) of the item and everything under
+   * it. Set for project build folders only, where it tells how long ago
+   * the project was last used.
+   */
+  last_used_ms?: number | null;
   /**
    * Absolute path as UTF-8. Non-UTF-8 paths are reported as scan warnings
    * and never become items.
