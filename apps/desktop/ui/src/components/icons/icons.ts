@@ -243,7 +243,7 @@ export const ICONS = {
   ],
 
   // Rule groups: what a scan finds
-  hammer: [poly(turn(HAMMER_HEAD, 45, -0.75, 1.25)), poly(turn(HAMMER_HANDLE, 45, -0.75, 1.25), false)],
+  hammer: [poly(turn(HAMMER_HEAD, 45, -2.25, 1.25)), poly(turn(HAMMER_HANDLE, 45, -2.25, 1.25), false)],
   package: ['M12 3l8 4.5v9L12 21l-8-4.5v-9z', 'M4 7.5l8 4.5 8-4.5M12 12v9', 'M8 5.25l8 4.5v3'],
   crate: [rect(4, 4, 16, 16, 2), 'M4 8.5h16M4 15.5h16', 'M7.5 15.5l9-7'],
   snake: [
