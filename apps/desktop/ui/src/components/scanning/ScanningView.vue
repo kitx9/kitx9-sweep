@@ -9,14 +9,16 @@ import { useCountUp } from '../../composables/useCountUp';
 import { useToolbarText } from '../../composables/useToolbar';
 import { formatEstimate, formatPath } from '../../format';
 import { t } from '../../i18n';
+import { Icon } from '../icons';
 import ToolbarActions from '../shell/ToolbarActions.vue';
+import CategoryList from '../smartscan/CategoryList.vue';
+import DiskSpaceCard from '../smartscan/DiskSpaceCard.vue';
+import ScanColumn from '../smartscan/ScanColumn.vue';
+import ScanOrb from '../smartscan/ScanOrb.vue';
 import StateBlock from '../StateBlock.vue';
 import Button from '../ui/Button.vue';
 import EmptyState from '../ui/EmptyState.vue';
-import PlaceList from './PlaceList.vue';
-import { usePlaces } from './places';
-import ScanRing from './ScanRing.vue';
-import ScanSpinner from './ScanSpinner.vue';
+import { useScanRows } from './scanRows';
 
 /** `stopping`: Stop was pressed and the engine is winding down; `stopped`: it
  * did, and nothing from this scan was saved. `done`: finished, the results
@@ -28,7 +30,7 @@ const DONE_HOLD_MS = 700;
 
 const router = useRouter();
 const flow = useCleanFlow();
-const places = usePlaces();
+const scanned = useScanRows();
 
 const stage = ref<Stage>('scanning');
 /** The last update. Kept here too: a stopped scan resets the flow, but the ring
@@ -64,10 +66,10 @@ const ringText = computed(() =>
 
 /** The line under the ring: the folder being read, or the thing being checked. */
 const statusText = computed(() => {
-  if (places.finishing.value) {
-    return places.finishing.value;
+  if (scanned.finishing.value) {
+    return scanned.finishing.value;
   }
-  const place = places.current.value;
+  const place = scanned.current.value;
   if (!place) {
     return t('scanning.statusGeneric');
   }
@@ -76,7 +78,19 @@ const statusText = computed(() => {
     : t('scanning.status', { label: place.label });
 });
 
-const stoppedView = computed(() => stage.value === 'stopping' || stage.value === 'stopped');
+/** The ring's state; `empty` and `error` have no ring. */
+const orbState = computed(() =>
+  stage.value === 'empty' || stage.value === 'error' ? 'stopped' : stage.value,
+);
+
+/** After Stop the finished rows keep their tick; the others say nothing more. */
+const rows = computed(() =>
+  stage.value === 'stopping' || stage.value === 'stopped'
+    ? scanned.rows.value.map((row) =>
+        row.state === 'done' ? row : { ...row, state: 'idle' as const, bytes: null },
+      )
+    : scanned.rows.value,
+);
 
 useToolbarText(() => {
   switch (stage.value) {
@@ -111,7 +125,7 @@ function finish(result: ScanView): void {
     return;
   }
   total.value = result.items.reduce((sum, item) => sum + item.bytes_reclaimable, 0);
-  places.finishAll();
+  scanned.finish(result.items);
   stage.value = 'done';
   showResults(result.items);
   openResults = setTimeout(() => void router.push('/results'), DONE_HOLD_MS);
@@ -130,7 +144,7 @@ async function scan(): Promise<void> {
   stage.value = 'scanning';
   errorMessage.value = '';
   lastResults.value = null;
-  places.reset();
+  scanned.reset();
   progress.value = null;
   flow.setError(null);
   flow.setProgress(null);
@@ -143,7 +157,7 @@ async function scan(): Promise<void> {
       }
       progress.value = p;
       flow.setProgress(p);
-      places.track(p);
+      scanned.track(p);
     });
     if (run !== started) {
       return;
@@ -232,95 +246,104 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col items-center overflow-y-auto px-10 pt-[22px] pb-6" data-view="scanning">
-    <div v-if="stage === 'empty'" class="flex flex-1 items-center justify-center" data-part="empty">
-      <EmptyState :title="t('scanning.emptyTitle')" :body="t('scanning.emptyBody')">
+  <div v-if="stage === 'empty'" class="flex h-full items-center justify-center p-page" data-view="scanning">
+    <div data-part="empty">
+      <EmptyState :title="t('scanning.emptyTitle')" :body="t('scanning.emptyBody')" icon="check-circle">
         <template #action>
           <Button variant="primary" data-action="back" @click="goHome">{{ t('scanning.back') }}</Button>
         </template>
       </EmptyState>
     </div>
+  </div>
 
-    <div v-else-if="stage === 'error'" class="w-full max-w-[600px]">
-      <StateBlock
-        kind="error"
-        :title="t('scanning.errorTitle')"
-        :message="errorMessage"
-        :retry-label="t('scanning.retry')"
-        @retry="scan"
+  <div v-else-if="stage === 'error'" class="h-full p-page" data-view="scanning">
+    <StateBlock
+      kind="error"
+      :title="t('scanning.errorTitle')"
+      :message="errorMessage"
+      :retry-label="t('scanning.retry')"
+      @retry="scan"
+    />
+  </div>
+
+  <!-- The same column as Smart Scan, so the Scan button turns into the ring where it sits. -->
+  <ScanColumn v-else data-view="scanning">
+    <template #disk>
+      <DiskSpaceCard
+        v-if="flow.state.disk && flow.state.disk.total_bytes > 0"
+        :disk="flow.state.disk"
+        :found-so-far="found"
       />
-    </div>
+    </template>
 
-    <template v-else>
-      <!-- The toolbar names the scan; Stop sits there too. -->
-      <ToolbarActions v-if="stage === 'scanning' || stage === 'stopping'">
-        <Button v-if="stage === 'scanning'" data-action="cancel" @click="stop">
-          <svg class="size-3" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-            <rect x="2" y="2" width="8" height="8" rx="1.75" />
-          </svg>
-          {{ t('scanning.stop') }}
-        </Button>
-        <Button v-else data-action="cancel" disabled loading>
-          {{ t('scanning.stoppingButton') }}
-        </Button>
-      </ToolbarActions>
+    <template #orb>
+      <ScanOrb :state="orbState" :progress="percent" :found="formatEstimate(foundShown)" :value-text="ringText" />
+    </template>
 
-      <div class="flex w-full max-w-[600px] shrink-0 flex-col items-center gap-2.5 pt-1.5">
-        <div data-part="ring">
-          <ScanRing
-            :value="percent"
-            :label="t('scanning.ringLabel')"
-            :value-text="ringText"
-            :stopped="stoppedView"
-          >
-            <span class="text-[22px] leading-7 font-semibold tracking-[-0.02em] text-text tabular-nums" data-part="found">
-              {{ formatEstimate(foundShown) }}
-            </span>
-            <span class="text-caption text-subtle tabular-nums">
-              <span data-part="percent">{{ percent }}</span>% · {{ t('scanning.found') }}
-            </span>
-          </ScanRing>
-        </div>
-
-        <div class="flex min-h-[58px] flex-col items-center gap-2 text-center text-[12px] text-subtle">
-          <p v-if="stage === 'scanning'" class="flex max-w-full items-center gap-1.5" role="status">
-            <ScanSpinner />
-            <span class="truncate" data-part="status">{{ statusText }}</span>
-          </p>
-          <div v-else-if="stage === 'stopping'" class="flex flex-col items-center gap-1" role="status" data-part="stopping">
-            <span class="flex items-center gap-1.5 text-body font-semibold text-text">
-              <ScanSpinner />
-              {{ t('scanning.stopping') }}
-            </span>
-            <span>{{ t('scanning.stoppingBody') }}</span>
-          </div>
-          <div v-else-if="stage === 'stopped'" class="kx-rise flex flex-col items-center gap-2.5" data-part="stopped">
-            <p class="text-muted" role="status">
-              {{ lastResults ? t('scanning.stoppedKept') : t('scanning.stoppedNone') }}
-            </p>
-            <div class="flex gap-2">
-              <Button v-if="lastResults" data-action="see-last" @click="seeLastResults">
-                {{ t('scanning.seeLast') }}
-              </Button>
-              <Button variant="primary" data-action="scan-again" @click="scan">
-                {{ t('scanning.again') }}
-              </Button>
-            </div>
-          </div>
-          <p v-else class="kx-rise text-body text-text" role="status" data-part="done">
-            {{ t('scanning.done', { size: formatEstimate(total) }) }}
-          </p>
+    <template #hint>
+      <p v-if="stage === 'scanning'" class="flex max-w-full min-w-0 items-center gap-1.5" role="status">
+        <Icon name="spinner" :size="14" spin class="text-accent" />
+        <span class="truncate" data-part="status">{{ statusText }}</span>
+      </p>
+      <p v-else-if="stage === 'stopping'" class="flex items-center gap-1.5" role="status" data-part="stopping">
+        <Icon name="spinner" :size="14" spin />
+        {{ t('scanning.stopping') }}
+      </p>
+      <div
+        v-else-if="stage === 'stopped'"
+        class="kx-rise flex flex-wrap items-center justify-center gap-x-3 gap-y-2"
+        data-part="stopped"
+      >
+        <p role="status">{{ lastResults ? t('scanning.stoppedKept') : t('scanning.stoppedNone') }}</p>
+        <div class="flex gap-2">
+          <Button v-if="lastResults" size="sm" data-action="see-last" @click="seeLastResults">
+            {{ t('scanning.seeLast') }}
+          </Button>
+          <Button size="sm" variant="primary" data-action="scan-again" @click="scan">
+            {{ t('scanning.again') }}
+          </Button>
         </div>
       </div>
-
-      <section
-        v-if="places.places.length > 0"
-        class="mt-1 flex min-h-[140px] w-full max-w-[600px] flex-col"
-        :aria-label="t('scanning.lookingIn')"
-      >
-        <h2 class="mx-1 mb-1.5 text-body font-semibold text-text">{{ t('scanning.lookingIn') }}</h2>
-        <PlaceList :places="places.places" :stopped="stoppedView" />
-      </section>
+      <p v-else class="kx-rise flex items-center gap-1.5 text-text" role="status" data-part="done">
+        <Icon name="check" :size="14" class="text-ok" />
+        {{ t('scanning.done', { size: formatEstimate(total) }) }}
+      </p>
     </template>
-  </div>
+
+    <CategoryList class="scan-rows" :title="t('scanning.lookingIn')" :rows="rows" />
+
+    <!-- The toolbar names the scan; Stop sits there too. -->
+    <ToolbarActions v-if="stage === 'scanning' || stage === 'stopping'">
+      <Button v-if="stage === 'scanning'" data-action="cancel" @click="stop">
+        <Icon name="stop" :size="14" />
+        {{ t('scanning.stop') }}
+      </Button>
+      <Button v-else data-action="cancel" disabled loading>
+        {{ t('scanning.stoppingButton') }}
+      </Button>
+    </ToolbarActions>
+  </ScanColumn>
 </template>
+
+<style scoped>
+/* A row's new status springs in as the scan reaches it, and again as it finishes.
+   Two names, so the second change starts a new animation. */
+.scan-rows :deep(li[data-state='scanning'] [data-part='category-status']) {
+  animation: row-reached var(--kx-duration-spring) var(--kx-spring) backwards;
+}
+.scan-rows :deep(li[data-state='done'] [data-part='category-status']) {
+  animation: row-done var(--kx-duration-spring) var(--kx-spring) backwards;
+}
+@keyframes row-reached {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+@keyframes row-done {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+</style>
