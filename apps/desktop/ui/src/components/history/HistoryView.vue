@@ -72,11 +72,12 @@ async function undo(run: RunSummary): Promise<void> {
   setFailure(run.id, undefined);
   try {
     const report = await undoRun(run.id);
-    // The last clean, undone from here: the Cleaned page and its banner follow.
+    // The last clean, undone from here: the Cleaned page follows.
     if (flow.state.result?.run_id === run.id) {
       flow.setUndoReport(report);
-      flow.closeUndoBanner();
     }
+    // This page says what came back; the Undo toast would only repeat or contradict it.
+    flow.closeUndoOffer();
     const lines = formatUndoOutcomeLines(report);
     if (report.failed_count > 0) {
       // A failure stays on its row until dismissed.
@@ -124,12 +125,9 @@ async function confirmPurge(): Promise<void> {
     const report = await purgeTrash();
     confirmingPurge.value = false;
     toast.value = purgeLines(report);
+    // One toast at a time; a clean that was kept still has Undo on its row.
+    flow.closeUndoOffer();
     await fetchRuns();
-    // Nothing of the last clean left in the Trash means nothing left to undo.
-    const last = runs.value.find((run) => run.id === flow.state.result?.run_id);
-    if (last && !canUndoRun(last)) {
-      flow.closeUndoBanner();
-    }
   } catch (err) {
     confirmingPurge.value = false;
     actionError.value = formatApiError(err, t('error.unknown'));
@@ -138,14 +136,10 @@ async function confirmPurge(): Promise<void> {
   }
 }
 
-// The Undo banner above this page can undo the last clean too.
+// The Undo toast floating over this page can undo the last clean too.
 watch(
-  () => flow.state.undoReport,
-  (report) => {
-    if (report && undoingRunId.value === null) {
-      void fetchRuns();
-    }
-  },
+  () => flow.state.toastUndos,
+  () => void fetchRuns(),
 );
 
 onMounted(() => {

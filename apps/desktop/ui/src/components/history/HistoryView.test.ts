@@ -10,6 +10,7 @@ import { useCleanFlow } from '../../composables/useCleanFlow';
 import { toolbarTextFor } from '../../composables/useToolbar';
 import { currentLang } from '../../i18n';
 import viCatalog from '../../i18n/vi.json';
+import UndoToast from '../cleaned/UndoToast.vue';
 import HistoryView from './HistoryView.vue';
 import { daySection } from './historyHelpers';
 
@@ -209,14 +210,43 @@ describe('HistoryView', () => {
     const toast = wrapper.get('[data-part="toast"]');
     expect(toast.text()).toContain('Restored 2 items.');
     expect(toast.text()).toContain('1 item was already gone from Trash.');
-    // The banner above the page has nothing left to offer.
-    expect(useCleanFlow().state.undoBanner).toBe(false);
+    // The Undo toast has nothing left to offer.
+    expect(useCleanFlow().state.undoOffer).toBeNull();
     expect(toolbarTextFor('history').subtitle).toBe('Nothing from this app is in Trash');
 
     // The toast leaves by itself.
     vi.advanceTimersByTime(10_000);
     await flushPromises();
     expect(wrapper.find('[data-part="toast"]').exists()).toBe(false);
+  });
+
+  it('reads the list again after an Undo from the Undo toast', async () => {
+    let undone = false;
+    mockCommands({
+      runs: () => ({
+        schema: 'kitx9-sweep/runs@1',
+        runs: undone
+          ? [{ ...sampleRuns[0]!, pending_trash: 0, status: 'undone', undone: true }, ...sampleRuns.slice(1)]
+          : sampleRuns,
+      }),
+      undo: () => {
+        undone = true;
+        return { run_id: 'run-2026-03', restored_count: 3, gone_count: 0, not_undoable_count: 0, skipped_count: 0, failed_count: 0, entries: [] };
+      },
+    });
+    // After Done the flow keeps only the offer, not the result.
+    const flow = useCleanFlow();
+    flow.setResult({ run_id: 'run-2026-03', moved_bytes: 1, item_count: 3, skipped: [], free_before: 0, free_after: 0 });
+    flow.finish();
+
+    const wrapper = await mountHistory();
+    const undoToast = mount(UndoToast);
+    await undoToast.get('[data-action="toast-undo"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-part="status"]')[0]!.text()).toBe('Restored');
+    expect(wrapper.find('[data-action="undo"]').exists()).toBe(false);
+    undoToast.unmount();
   });
 
   it('keeps a failed Undo on its row until dismissed', async () => {

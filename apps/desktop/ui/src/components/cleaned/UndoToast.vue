@@ -73,6 +73,7 @@ async function onUndo(): Promise<void> {
       flow.setUndoReport(done);
     }
     report.value = done;
+    flow.noteToastUndo();
     // The Undo button is gone, and took the focus with it.
     focused.value = false;
   } catch (err) {

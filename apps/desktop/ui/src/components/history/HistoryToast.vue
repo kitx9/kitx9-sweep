@@ -32,21 +32,21 @@ onBeforeUnmount(() => clearTimeout(timer));
   <div
     role="status"
     aria-live="polite"
-    class="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4"
+    class="pointer-events-none absolute inset-x-0 bottom-[70px] z-20 flex justify-center px-page"
   >
     <Transition name="history-toast">
       <div
         v-if="lines"
-        class="pointer-events-auto flex max-w-lg items-center gap-2.5 rounded-card bg-text py-2 pr-2 pl-3.5 text-body text-bg shadow-overlay"
+        class="pointer-events-auto flex max-w-lg items-center gap-2.5 rounded-[18px] bg-toast py-[5px] pr-2 pl-3.5 text-body text-toast-fg shadow-overlay"
         data-part="toast"
       >
-        <Icon name="check-circle" :size="14" class="shrink-0" />
-        <div class="min-w-0">
+        <Icon name="check" :size="14" class="shrink-0 text-toast-ok" />
+        <div class="min-w-0 py-0.5">
           <p v-for="line in lines" :key="line">{{ line }}</p>
         </div>
         <button
           type="button"
-          class="shrink-0 rounded-control p-1 opacity-70 hover:opacity-100"
+          class="shrink-0 rounded-full p-1 opacity-70 hover:bg-toast-hover hover:opacity-100"
           :aria-label="t('history.undo.dismiss')"
           data-action="dismiss-toast"
           @click="emit('dismiss')"
