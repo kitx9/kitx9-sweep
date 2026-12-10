@@ -452,9 +452,8 @@ const scenes = [
     wait: '[data-part="disk-space"]',
     act: async (page) => {
       await runScanToResults(page);
+      // Only safe items are ticked, so Clean runs at once, with no sheet.
       await page.click('[data-action="clean"]');
-      await page.waitForSelector('dialog, [role="dialog"]');
-      await page.locator('[role="dialog"] button').filter({ hasText: /^Clean/ }).click();
       await page.waitForSelector('[data-view="cleaned"] [data-part="space-card"]');
     },
   },

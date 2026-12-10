@@ -1,8 +1,9 @@
 //! Where the consumer scan looks for projects.
 //!
 //! The user's own folders (Settings) win. With none saved, the folders people
-//! commonly keep code in are used when they exist. The home folder itself is
-//! never a root: walking it would crawl everything the user owns.
+//! commonly keep code in are used when they exist. Neither the home folder nor
+//! a folder that holds it is ever a root: walking it would crawl everything the
+//! user owns.
 
 use std::path::{Path, PathBuf};
 
@@ -43,7 +44,8 @@ pub(crate) fn detect(home: &Path, os: Os, is_dir: impl Fn(&Path) -> bool) -> Vec
 }
 
 /// The roots to scan: `saved` when it holds anything usable, else the
-/// detected ones. The home folder itself is dropped either way.
+/// detected ones. A saved folder that is or holds the home folder is dropped
+/// (Settings refuses it, but the file can be edited by hand).
 pub(crate) fn effective(
     saved: &[PathBuf],
     home: Option<&Path>,
@@ -52,7 +54,8 @@ pub(crate) fn effective(
 ) -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = Vec::new();
     for root in saved {
-        if home.is_some_and(|h| same(os, h, root)) || contains(os, &roots, root) {
+        let holds_home = home.is_some_and(|h| h.ancestors().any(|a| same(os, a, root)));
+        if holds_home || contains(os, &roots, root) {
             continue;
         }
         roots.push(root.clone());
@@ -67,7 +70,9 @@ pub(crate) fn effective(
 
 fn same(os: Os, a: &Path, b: &Path) -> bool {
     if os.case_insensitive() {
-        a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+        // By component, so a trailing separator makes no difference.
+        let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+        lower(a) == lower(b)
     } else {
         a == b
     }
@@ -149,6 +154,22 @@ mod tests {
         ];
         let got = effective(&saved, Some(home), Os::Linux, |_| true);
         assert_eq!(got, [PathBuf::from("/work/repos")]);
+    }
+
+    #[test]
+    fn folders_that_hold_the_home_folder_are_dropped() {
+        let saved = [
+            PathBuf::from("/"),
+            PathBuf::from("/Users"),
+            PathBuf::from("/users/U/"),
+            PathBuf::from("/Users/u/code"),
+            PathBuf::from("/Users/uu"),
+        ];
+        let got = effective(&saved, Some(Path::new("/Users/u")), Os::Macos, |_| true);
+        assert_eq!(
+            got,
+            [PathBuf::from("/Users/u/code"), PathBuf::from("/Users/uu")]
+        );
     }
 
     #[test]

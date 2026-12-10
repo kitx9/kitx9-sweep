@@ -8,6 +8,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), Channel: class {} }));
 import { invoke } from '@tauri-apps/api/core';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { currentLang } from '../../i18n';
+import viCatalog from '../../i18n/vi.json';
 import ResultsView from './ResultsView.vue';
 
 const MB = 1_000_000;
@@ -379,9 +380,9 @@ describe('Projects in the results', () => {
     currentLang.value = 'vi';
     const { wrapper } = await openView();
     await showList(wrapper);
-    expect(wrapper.get('[data-group="project_build"] h2').text()).toBe('Dự án');
+    expect(wrapper.get('[data-group="project_build"] h2').text()).toBe(viCatalog.results.groups.projects);
     expect(wrapper.get('[data-item-id="old"] [data-testid="project-line"]').text()).toContain(
-      'Dùng lần cuối 41 ngày trước',
+      viCatalog.results.project.lastUsed_other.replace('{count}', '41'),
     );
   });
 });

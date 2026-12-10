@@ -17,13 +17,15 @@ use kitx9_sweep_core::output::{
     CleanResultView, CleanSkippedView, DiskSpaceView, ErrorView, ScanPlaceView, ScanProgress,
     ScanView,
 };
+use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
     Approval, ApprovalMethod, ApprovedBy, ErrorCode, Item, ItemId, Lang, Plan, PlanAction, Risk,
     RuleId, RunEntry, RunOutcome, Timestamp,
 };
-use kitx9_sweep_engine::Engine;
+use kitx9_sweep_engine::error::SelectionError;
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
 use kitx9_sweep_engine::usecases::scan::{CancelToken, ScanRequest, ScanScope, ScanStep};
+use kitx9_sweep_engine::{Engine, EngineError};
 use kitx9_sweep_rules::{Scope, Var};
 
 use crate::commands::{map_engine_error, render_scan};
@@ -191,6 +193,10 @@ impl Approver for GuiConfirmApprover {
 
 fn skip_reason(lang: Lang, entry: &RunEntry) -> String {
     match &entry.outcome {
+        // The engine's wording speaks of a plan, which this screen never shows.
+        RunOutcome::Skipped {
+            reason: SkipReason::Changed,
+        } => text(lang, "clean.skipped_changed"),
         RunOutcome::Skipped { reason } => text(lang, reason.message_key()),
         RunOutcome::Failed { code } => format(lang, "clean.skipped_failed", &[("code", code)]),
         // Not reported as skipped by `apply`.
@@ -204,6 +210,26 @@ fn titles(lang: Lang, items: &[&Item]) -> String {
         .map(|i| item_title(lang, i))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// A refused selection in the window's words: the engine's message speaks of
+/// plans and item ids. The code stays the engine's.
+fn selection_error(lang: Lang, scanned: &[Item], err: &EngineError) -> ErrorView {
+    let mut view = map_engine_error(lang, err);
+    let EngineError::Selection(why) = err else {
+        return view;
+    };
+    view.message = match why {
+        SelectionError::Rejected { unknown, refused } if unknown.is_empty() => {
+            let items: Vec<&Item> = refused
+                .iter()
+                .filter_map(|(id, _)| scanned.iter().find(|i| &i.id == id))
+                .collect();
+            format(lang, "clean.refused", &[("items", &titles(lang, &items))])
+        }
+        _ => text(lang, "clean.stale"),
+    };
+    view
 }
 
 /// Builds a plan from the ticked items, approves it by the in-app
@@ -282,7 +308,7 @@ pub(crate) fn clean_selected_inner(
     let free_before = engine.home_disk_space().map(|d| d.free_bytes).ok();
     let plan = engine
         .plan_selected(&to_trash)
-        .map_err(|e| map_engine_error(lang, &e))?
+        .map_err(|e| selection_error(lang, &scanned, &e))?
         .plan;
     engine
         .approve_plan(
@@ -584,6 +610,35 @@ paths.linux = ["{home}/Archives"]
         let empty = clean_selected_inner(&w.engine, Lang::En, &[], false).unwrap_err();
         assert_eq!(empty.code, ErrorCode::EmptySelection);
         assert!(w.trash.tickets().is_empty());
+    }
+
+    #[test]
+    fn a_refused_clean_is_worded_without_plans_or_ids() {
+        let w = world();
+        let ids = scan_ids(&w.engine);
+        let id = ids["go.build-cache"].clone();
+        // Excluded after the scan, so the selection is now refused.
+        w.engine
+            .set_settings(UserSettings {
+                exclusions: vec!["/home/u/.cache/go-build".into()],
+                ..UserSettings::default()
+            })
+            .unwrap();
+        let err = clean_selected_inner(&w.engine, Lang::En, std::slice::from_ref(&id), false)
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::EmptySelection);
+        assert!(
+            err.message
+                .contains(&text(Lang::En, "rule.go.build-cache.title")),
+            "{}",
+            err.message
+        );
+        assert!(!err.message.contains(&id), "{}", err.message);
+        assert!(!err.message.contains("plan"), "{}", err.message);
+        assert!(w.trash.tickets().is_empty());
+
+        let stale = clean_selected_inner(&w.engine, Lang::En, &["x".into()], false).unwrap_err();
+        assert_eq!(stale.message, text(Lang::En, "clean.stale"));
     }
 
     #[test]

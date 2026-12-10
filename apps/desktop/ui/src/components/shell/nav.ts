@@ -17,23 +17,35 @@ export interface NavItem {
   icon: Component;
   /** Route names of other pages that keep this item current: steps of a flow it starts. */
   alsoCurrent?: string[];
-  /** Pinned to the bottom of the sidebar, above the footer. */
-  bottom?: boolean;
+}
+
+export interface NavGroup {
+  /** Names the group in its heading. */
+  labelKey: string;
+  items: NavItem[];
 }
 
 /** The sidebar: Smart Scan, History and Settings, and nothing else. */
-export const NAV_ITEMS: NavItem[] = [
-  // Smart Scan stays current through Scanning and Results. Cleaned is the
-  // newest entry of History, as in the design.
+export const NAV_GROUPS: NavGroup[] = [
   {
-    name: 'smart-scan',
-    to: '/',
-    labelKey: 'app.nav.smartScan',
-    icon: Sparkles,
-    alsoCurrent: ['scanning', 'results'],
+    labelKey: 'app.nav.groupClean',
+    items: [
+      // Smart Scan stays current through Scanning and Results. Cleaned is the
+      // newest entry of History, as in the design.
+      {
+        name: 'smart-scan',
+        to: '/',
+        labelKey: 'app.nav.smartScan',
+        icon: Sparkles,
+        alsoCurrent: ['scanning', 'results'],
+      },
+      { name: 'history', to: '/history', labelKey: 'app.nav.history', icon: History, alsoCurrent: ['cleaned'] },
+    ],
   },
-  { name: 'history', to: '/history', labelKey: 'app.nav.history', icon: History, alsoCurrent: ['cleaned'] },
-  { name: 'settings', to: '/settings', labelKey: 'app.nav.settings', icon: Settings, bottom: true },
+  {
+    labelKey: 'app.nav.groupApp',
+    items: [{ name: 'settings', to: '/settings', labelKey: 'app.nav.settings', icon: Settings }],
+  },
 ];
 
 /** The developer and agent pages, linked from Settings > Developer tools. */

@@ -368,8 +368,11 @@ other = "Other items; see each one for details."
 [clean]
 check_first = "Some items need a look first: {items}. Confirm that you checked them, then press Clean again."
 nothing_to_trash = "None of the selected items can be moved to Trash from here: {items}."
-skipped_native = "Cleaned only by its own tool, which cannot be undone. Use Settings > Advanced to clean it."
+skipped_native = "Cleaned only by its own tool, which cannot be undone. Use Settings > Developer tools to clean it."
 skipped_failed = "Could not be moved to Trash ({code})."
+skipped_changed = "Changed since the scan. Scan again to see it as it is now."
+refused = "Nothing was moved. These can't be cleaned right now, for example because an app is using them: {items}. Leave them out, or scan again."
+stale = "Nothing was moved. These results are out of date. Scan again."
 
 [scan.progress]
 finishing = "Finishing up"
