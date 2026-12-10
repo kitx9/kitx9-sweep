@@ -341,6 +341,7 @@ logs = "Logs"
 temp = "Temporary files"
 project_build = "Project build output"
 downloads = "Downloads"
+ai_assistant = "AI coding assistants"
 large_old = "Large and old files"
 other = "Other"
 
@@ -362,6 +363,7 @@ logs = "Old logs and crash reports; only needed for troubleshooting."
 temp = "Old temporary files; apps recreate what they need."
 project_build = "Build output in your projects; rebuilds the next time you build."
 downloads = "Files you downloaded; check them before cleaning."
+ai_assistant = "Leftovers of AI coding assistants; check old sessions before cleaning."
 large_old = "Large files you have not opened in a while; check them before cleaning."
 other = "Other items; see each one for details."
 
@@ -725,6 +727,18 @@ title = "Old installers in Downloads"
 consequence = "Installer files you may still want; gone for good once Trash is emptied."
 reason = "Installer files (.dmg, .pkg, .exe, .msi, .deb, .rpm, .AppImage) in your Downloads folder older than 30 days."
 cost = "The installers are moved to trash; download them again if you need to reinstall."
+
+[rule.ai-assistant.sessions-of-deleted-folders]
+title = "Chats of deleted folders"
+consequence = "You can no longer resume these old sessions."
+reason = "Chat history for folders that no longer exist."
+cost = "You lose the ability to resume these old sessions. Notes the assistant saved for the project are kept."
+
+[rule.ai-assistant.old-cli-versions]
+title = "Old assistant versions"
+consequence = "Downloaded again if you switch back to an old version."
+reason = "Older downloaded versions of the assistant's command-line tool. The version in use and the newest one are kept."
+cost = "An old version is downloaded again if you ever need it."
 
 [tui]
 coming_soon = "{screen}: coming soon."

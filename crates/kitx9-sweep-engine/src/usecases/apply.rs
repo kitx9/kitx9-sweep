@@ -16,6 +16,7 @@ use kitx9_sweep_core::{
 use kitx9_sweep_rules::Scope;
 
 use crate::ports::{EntryKind, PortError, ToolInvocation};
+use crate::usecases::condition::Conditions;
 use crate::usecases::guard::Guard;
 use crate::usecases::scan::has_marker_on_disk;
 use crate::{Engine, EngineError};
@@ -111,6 +112,10 @@ impl Engine {
         let authority = self.authority(plan, now)?;
 
         let guard = self.active_guard()?;
+        // Rule conditions are checked once per folder, before the first item
+        // of that folder is touched, so moving one entry does not change the
+        // verdict for its siblings.
+        let conditions = Conditions::new(self.ports().fs.as_ref(), self.os(), self.vars());
         let mut run = Run::new(self.new_run_id(now), plan.plan_hash.clone(), now);
         // Saved as failed until it finishes: an apply killed partway through
         // leaves a run that undo and purge can use.
@@ -148,7 +153,7 @@ impl Engine {
         self.ports().state.save_run(&run)?;
 
         for plan_item in &plan.items {
-            let result = self.apply_item(&guard, &run.id, plan_item, &mut freed_now);
+            let result = self.apply_item(&guard, &conditions, &run.id, plan_item, &mut freed_now);
             let stop = match result {
                 Ok(entry) => {
                     run.entries.push(entry);
@@ -238,6 +243,7 @@ impl Engine {
     fn apply_item(
         &self,
         guard: &Guard,
+        conditions: &Conditions<'_>,
         run_id: &RunId,
         plan_item: &PlanItem,
         freed_now: &mut u64,
@@ -258,7 +264,7 @@ impl Engine {
             Ok(entry)
         };
 
-        if let Some(outcome) = self.reverify(guard, path, item) {
+        if let Some(outcome) = self.reverify(guard, conditions, path, item) {
             return finish(entry(outcome));
         }
 
@@ -350,7 +356,13 @@ impl Engine {
 
     /// Why the item must be skipped now, if it must. Fails closed: a path
     /// that cannot be inspected is never touched.
-    fn reverify(&self, guard: &Guard, path: &Path, item: &Item) -> Option<RunOutcome> {
+    fn reverify(
+        &self,
+        guard: &Guard,
+        conditions: &Conditions<'_>,
+        path: &Path,
+        item: &Item,
+    ) -> Option<RunOutcome> {
         let planned = item.identity.as_ref();
         let skip = |reason| Some(RunOutcome::Skipped { reason });
         let meta = match self.ports().fs.symlink_metadata(path) {
@@ -380,6 +392,14 @@ impl Engine {
                 rule,
                 path,
             )
+        {
+            return skip(SkipReason::Changed);
+        }
+        // A rule condition that no longer holds (the recorded folder is
+        // back, or the launcher now points at this version) means the entry
+        // is no longer what the rule targets.
+        if let Some(rule) = self.rules().get(&item.rule)
+            && conditions.check(rule, path).is_none()
         {
             return skip(SkipReason::Changed);
         }

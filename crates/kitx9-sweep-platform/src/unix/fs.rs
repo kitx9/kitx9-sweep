@@ -81,6 +81,40 @@ impl FileSystem for NativeFileSystem {
         Ok(out)
     }
 
+    fn read_head(&self, path: &Path, max: usize) -> PortResult<Vec<u8>> {
+        use std::io::Read;
+
+        // `O_NOFOLLOW` refuses a link; `O_NONBLOCK` keeps a FIFO from
+        // blocking the open, and the type check below refuses it.
+        let file = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(path)
+            .map_err(|e| {
+                if e.raw_os_error() == Some(libc::ELOOP) {
+                    PortError::IsLink(path.display().to_string())
+                } else {
+                    map_err(path, e)
+                }
+            })?;
+        let meta = file.metadata().map_err(|e| map_err(path, e))?;
+        if !meta.file_type().is_file() {
+            return Err(PortError::Io(format!("not a file: {}", path.display())));
+        }
+        let mut out = Vec::with_capacity(max.min(64 * 1024));
+        file.take(max as u64)
+            .read_to_end(&mut out)
+            .map_err(|e| map_err(path, e))?;
+        Ok(out)
+    }
+
+    fn read_link(&self, path: &Path) -> PortResult<PathBuf> {
+        if self.symlink_metadata(path)?.kind != EntryKind::Link {
+            return Err(PortError::Io(format!("not a link: {}", path.display())));
+        }
+        fs::read_link(path).map_err(|e| map_err(path, e))
+    }
+
     fn volume_free_bytes(&self, path: &Path) -> PortResult<u64> {
         volume_space(path).map(|space| space.free_bytes)
     }
@@ -272,6 +306,47 @@ pub fn lock_exclusive(path: &Path) -> PortResult<File> {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn read_head_reads_the_start_and_never_follows_a_link() {
+        let dir = std::env::temp_dir().join(format!("kitx9-read-head-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.jsonl");
+        fs::write(&file, b"{\"cwd\":\"/x\"}\nmore").unwrap();
+        assert_eq!(NativeFileSystem.read_head(&file, 4).unwrap(), b"{\"cw");
+        assert_eq!(
+            NativeFileSystem.read_head(&file, 1 << 20).unwrap().len(),
+            17
+        );
+        let link = dir.join("link.jsonl");
+        symlink(&file, &link).unwrap();
+        assert!(matches!(
+            NativeFileSystem.read_head(&link, 10),
+            Err(PortError::IsLink(_))
+        ));
+        assert!(NativeFileSystem.read_head(&dir, 10).is_err());
+        // A FIFO is refused without blocking.
+        let fifo = dir.join("fifo");
+        let c = CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        // SAFETY: `c` is a valid NUL-terminated path.
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        assert!(NativeFileSystem.read_head(&fifo, 10).is_err());
+
+        assert_eq!(NativeFileSystem.read_link(&link).unwrap(), file);
+        let relative = dir.join("rel");
+        symlink("a.jsonl", &relative).unwrap();
+        assert_eq!(
+            NativeFileSystem.read_link(&relative).unwrap(),
+            Path::new("a.jsonl")
+        );
+        assert!(NativeFileSystem.read_link(&file).is_err());
+        assert!(matches!(
+            NativeFileSystem.read_link(&dir.join("missing")),
+            Err(PortError::NotFound(_))
+        ));
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn volume_mount_point_is_an_ancestor_on_the_same_device() {
