@@ -1,3 +1,7 @@
+<p align="center">
+  <img alt="" src=".github/assets/app-icon.png" width="128">
+</p>
+
 <h1 align="center">kitx9-sweep</h1>
 
 <p align="center">
@@ -21,8 +25,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-results-map-dark.png">
-    <img alt="Scan results as a space map: about 21.7 GB found, with larger blocks for bigger groups, Projects among them, a Details pane for the selected group, and a bar showing about 18.1 GB selected with a Clean button. The sidebar groups Smart Scan and History under Clean up, and Settings under App" src=".github/assets/desktop-results-map.png" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-results-list-dark.png">
+    <img alt="The desktop app showing scan results: a list of about 24.8 GB found, grouped with Projects first, a Details pane for the selected project, and a bar with about 19.3 GB selected and a Clean button. The sidebar has Smart Scan and History under Clean up, and Settings under App" src=".github/assets/desktop-results-list.png" width="800">
   </picture>
 </p>
 
@@ -66,35 +70,35 @@ two groups: **Clean up** (Smart Scan and History) and **App** (Settings).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-smart-scan-dark.png">
-    <img alt="The Smart Scan page: a disk card with 64.2 GB free of 500 GB and about 21.7 GB cleanable at the last scan, four cards for caches, build files, Project builds (marked New) and old logs, and a round Scan button. The sidebar has the groups Clean up and App" src=".github/assets/desktop-smart-scan.png" width="800">
+    <img alt="The Smart Scan page: a disk card with 64.2 GB available of 500 GB and about 24.8 GB to clean at the last scan, a large round Scan button, and a list of what a scan looks at with the size found last time on each row" src=".github/assets/desktop-smart-scan.png" width="800">
   </picture>
 </p>
 
-The disk card shows how much space is used and free, and how much of it the last scan found cleanable. Below it,
-four cards say what Smart Scan looks for: app and developer caches, temporary build files, **Project builds**
-(`node_modules`, `target` and `.venv` in projects you have not opened lately) and old logs and crash reports. Nothing
-changes on your disk until you press **Clean**.
+The disk card shows how much space is used and free, and how much of it the last scan found cleanable. Under the
+**Scan** button, one list says what Smart Scan looks at: app and developer caches, temporary build files, **Project
+builds** (`node_modules`, `target` and `.venv` in projects you have not opened lately), old logs and crash reports,
+and other leftovers such as old installers. Nothing changes on your disk until you press **Clean**.
 
 ### 2. Watch the scan run
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-scanning-dark.png">
-    <img alt="A scan in progress: a ring at 58 percent with about 15.8 GB found, and a list of places being checked, with project builds in the Developer folder being scanned now and the Work folder next" src=".github/assets/desktop-scanning.png" width="800">
+    <img alt="A scan in progress: the Scan button has turned into a progress ring at 61 percent with about 16.7 GB found, caches and build files are ticked off with their sizes, project builds are being scanned, and a Stop button sits in the toolbar" src=".github/assets/desktop-scanning.png" width="800">
   </picture>
 </p>
 
-A scan is read-only. You see each place as it is checked, including each of your project folders, and an estimate
-(`~`) of what was found so far. You can stop it at any time.
+A scan is read-only. The button turns into the progress ring, each row is ticked off as it finishes, and an estimate
+(`~`) of what was found so far counts up. You can stop it at any time with **Stop** or `Esc`.
 
-### 3. Review results as a Map or List
+### 3. Review results as a List or Map
 
 Results open in **List**, which shows every item, with the **Projects** group first and the rest grouped by tool:
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-results-list-dark.png">
-    <img alt="The results as a list: the Projects group first, with three build folders ticked and a recently used project left out because it was used 3 days ago. Every row has a risk label such as Rebuilds itself, Downloads again when needed or Check first" src=".github/assets/desktop-results-list.png" width="800">
+    <img alt="The results as a list: the Projects group first, with three build folders ticked and a recently used project left out because it was used 3 days ago, then Xcode, Node.js, AI coding assistants and Rust. Every row has a label such as Rebuilds itself, Downloads again when needed or Check first" src=".github/assets/desktop-results-list.png" width="800">
   </picture>
 </p>
 
@@ -102,8 +106,18 @@ Every item says what removing it means: **Rebuilds itself**, **Downloads again w
 Safe caches and build files start ticked. Items that may hold files you want to keep are marked **Check first** and
 start unticked. Items cleaned by a tool's own Terminal command cannot be undone, so they cannot be ticked here.
 
-Switch to **Map** (the other option in the toggle) to see each group sized by the space it uses. Click any block to
-inspect its paths, or double-click a group to look inside.
+The Details pane on the right says what the selected item is and what happens if it goes. For a **Check first**
+folder it also lists the largest things inside, each with **Show in Finder**.
+
+Switch to **Map** to see every item sized by the space it uses: filled tiles will be cleaned, striped ones are left
+out. Click a tile to inspect it, or double-click a group to zoom in.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-results-map-dark.png">
+    <img alt="The results as a map: one frame per group, such as Xcode, Projects, Node.js and AI coding assistants, with a tile per item sized by the space it uses; left-out items are striped" src=".github/assets/desktop-results-map.png" width="800">
+  </picture>
+</p>
 
 **Projects** lists the build folders inside your project folders, named by project, with when each was last used. A
 project used in the last 14 days is left out, and its row says so.
@@ -113,7 +127,7 @@ project used in the last 14 days is left out, and its row says so.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-clean-confirm-dark.png">
-    <img alt="A sheet titled Check these before they go to Trash, listing the one ticked Check first item and its size, with Cancel and Move to Trash buttons" src=".github/assets/desktop-clean-confirm.png" width="800">
+    <img alt="A dialog in the middle of the window titled Move 1 item you should check, listing the ticked Xcode archives with Show in Finder and their size, with Cancel and Move to Trash buttons" src=".github/assets/desktop-clean-confirm.png" width="800">
   </picture>
 </p>
 
@@ -123,20 +137,20 @@ the app ask first: it lists those items, and **Move to Trash** goes ahead.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-cleaned-dark.png">
-    <img alt="The result of a clean: about 18.1 GB moved to Trash from 11 items, free space going from 64.2 GB to 82.3 GB once the Trash is emptied, and Undo and Empty Trash buttons" src=".github/assets/desktop-cleaned.png" width="800">
+    <img alt="The result of a clean: a green check mark, about 19.3 GB moved to Trash from 12 items, available space going from 64.2 GB to 83.5 GB once the Trash is emptied, and Undo, Empty Trash and Done buttons" src=".github/assets/desktop-cleaned.png" width="800">
   </picture>
 </p>
 
 Everything moves to the OS Trash (Finder Trash, the Windows Recycle Bin or the freedesktop trash) with an audit log
 written before each move. Trashed bytes stay reported as *moved to Trash* — never freed — until you empty the Trash,
-and **Undo** puts every file back where it was.
+and **Undo** puts every file back where it was and takes you back to the results.
 
 ## History and undo
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-history-dark.png">
-    <img alt="The History page: three past cleans with the size moved to Trash, whether each ran in the app or by an agent and what is still in Trash, Undo buttons on two of them and an Empty Trash button" src=".github/assets/desktop-history.png" width="800">
+    <img alt="The History page: cleans under Today, Yesterday and Earlier, each with its size, item count and whether it ran in the app or by an agent; two are still in Trash with an Undo button, one is emptied, and an Empty Trash button sits in the toolbar" src=".github/assets/desktop-history.png" width="800">
   </picture>
 </p>
 
@@ -161,10 +175,11 @@ Trash. You can undo any clean whose files are still in Trash, or empty what kitx
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-settings-dark.png">
-    <img alt="The Settings page: Project folders with one folder marked Auto-detected and one added by the user, Exclusions with two folders, and Developer tools collapsed" src=".github/assets/desktop-settings.png" width="800">
+    <img alt="The Settings page: General with appearance, language and Full Disk Access, Project folders with one folder auto-detected and one added by the user, Exclusions with two folders, and Developer tools collapsed" src=".github/assets/desktop-settings.png" width="800">
   </picture>
 </p>
 
+- **General**: appearance (follow the system, light or dark), language, and whether Full Disk Access is on.
 - **Project folders**: where Smart Scan looks for project build folders, never your whole home folder. Folders the
   app found are marked **Auto-detected**; you can add your own, remove any, or reset the list.
 - **Exclusions**: nothing inside these folders is ever scanned or cleaned.
@@ -215,7 +230,7 @@ Field names and codes stay in English whatever the language; text fields follow 
 
 ## What it cleans
 
-48 rules in [crates/kitx9-sweep-rules/rules](crates/kitx9-sweep-rules/rules), each with paths per OS, a risk, a reason and a
+58 rules in [crates/kitx9-sweep-rules/rules](crates/kitx9-sweep-rules/rules), each with paths per OS, a risk, a reason and a
 cost:
 
 | Group | Examples |
@@ -227,6 +242,7 @@ cost:
 | Containers | Docker and Podman, through their own prune commands only |
 | Browsers | Chrome, Edge, Brave, Firefox and Safari caches, and browser-automation downloads |
 | App caches, logs, temp | per-app caches, old logs and crash reports, temp files |
+| AI coding assistants | chat sessions of folders that no longer exist (`user_data`), old command-line versions |
 
 Where a tool has its own cleanup (`brew cleanup`, `pnpm store prune`, `podman system prune`), the plan runs that
 command instead of deleting files, and marks the item as not undoable.
@@ -235,8 +251,8 @@ command instead of deleting files, and marks the item as not undoable.
 
 Early development (0.0.2). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
 `runs`, `undo`, `purge`, `doctor`, `policy show|auto on|auto off`, `tui` (Scan, Plan, Approve and Runs screens),
-`agent scan|plan|apply|status|policy`, and the desktop app (`apps/desktop/`, with Smart Scan, Scanning, Results Map and
-List, Cleaned, History, Settings with project folders, exclusions and Developer tools (Scan, Plan, Approve, Runs,
+`agent scan|plan|apply|status|policy`, and the desktop app (`apps/desktop/`, with Smart Scan, Scanning, Results List and
+Map, Cleaned, History, Settings with project folders, exclusions and Developer tools (Scan, Plan, Approve, Runs,
 Doctor and auto-approve), plus a tray icon).
 Not yet: the MCP server and `emergency`; these print a `not_implemented` JSON error.
 
