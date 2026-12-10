@@ -1,36 +1,50 @@
 import type { RunSummary, UndoReport } from '../../api/runs';
-import type { ApprovedBy, RunEntry, TrashTicket } from '../../api/types.gen';
+import type { ApprovedBy, PlanItemView, Risk, RunEntry, TrashTicket } from '../../api/types.gen';
 import { formatTime } from '../../format';
 import { currentLang, t, tp } from '../../i18n';
+import { projectParts } from '../results/project';
 
-const MINUTE_MS = 60_000;
-const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
-const MONTH_MS = 30 * DAY_MS;
+export type DaySection = 'today' | 'yesterday' | 'earlier';
 
-export function formatRelativeDate(timestampMs: number, nowMs: number = Date.now()): string {
-  const ago = Math.max(0, nowMs - timestampMs);
-  if (ago < MINUTE_MS) {
-    return t('history.relative.justNow');
+const SECTIONS: readonly DaySection[] = ['today', 'yesterday', 'earlier'];
+
+/** Which day heading a run goes under, by the local calendar. */
+export function daySection(timestampMs: number, nowMs: number = Date.now()): DaySection {
+  const midnight = new Date(nowMs);
+  midnight.setHours(0, 0, 0, 0);
+  if (timestampMs >= midnight.getTime()) {
+    return 'today';
   }
-  if (ago < HOUR_MS) {
-    return tp('history.relative.minutesAgo', Math.floor(ago / MINUTE_MS));
-  }
-  if (ago < DAY_MS) {
-    return tp('history.relative.hoursAgo', Math.floor(ago / HOUR_MS));
-  }
-  if (ago < 2 * DAY_MS) {
-    return t('history.relative.yesterday');
-  }
-  if (ago < MONTH_MS) {
-    return tp('history.relative.daysAgo', Math.floor(ago / DAY_MS));
-  }
+  // Stepping the date, not subtracting 24 hours: a day with a clock change is
+  // longer or shorter.
+  midnight.setDate(midnight.getDate() - 1);
+  return timestampMs >= midnight.getTime() ? 'yesterday' : 'earlier';
+}
+
+/** The runs under their day headings, in the order given; empty days are left out. */
+export function groupByDay(
+  runs: readonly RunSummary[],
+  nowMs: number = Date.now(),
+): { section: DaySection; runs: RunSummary[] }[] {
+  return SECTIONS.map((section) => ({
+    section,
+    runs: runs.filter((run) => daySection(run.started_at, nowMs) === section),
+  })).filter((group) => group.runs.length > 0);
+}
+
+/** The time of day under Today and Yesterday, the date for anything earlier. */
+export function formatRunTime(timestampMs: number, nowMs: number = Date.now()): string {
+  const date = new Date(timestampMs);
+  const options: Intl.DateTimeFormatOptions =
+    daySection(timestampMs, nowMs) === 'earlier'
+      ? {
+          month: 'short',
+          day: 'numeric',
+          ...(date.getFullYear() === new Date(nowMs).getFullYear() ? {} : { year: 'numeric' }),
+        }
+      : { hour: 'numeric', minute: '2-digit' };
   try {
-    return new Intl.DateTimeFormat(currentLang.value, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }).format(new Date(timestampMs));
+    return new Intl.DateTimeFormat(currentLang.value, options).format(date);
   } catch {
     return formatTime(timestampMs);
   }
@@ -50,12 +64,34 @@ export function approvalLabelKey(approvedBy: ApprovedBy | null | undefined): str
   }
 }
 
-export function canUndoRun(run: RunSummary): boolean {
-  return !run.undone && run.pending_trash > 0;
+/** Where the files of a run are now, as the row's capsule says it. */
+export type RunState = 'inTrash' | 'restored' | 'emptied' | 'failed';
+
+export function runState(run: RunSummary): RunState {
+  if (run.undone) {
+    return 'restored';
+  }
+  if (run.pending_trash > 0) {
+    return 'inTrash';
+  }
+  return run.status === 'failed' ? 'failed' : 'emptied';
 }
 
+export function canUndoRun(run: RunSummary): boolean {
+  return runState(run) === 'inTrash';
+}
+
+/**
+ * What the summary of a run still counts: bytes in the Trash plus bytes freed
+ * by a tool's own command. It is 0 once everything was restored or emptied;
+ * the run's entries then still know the size (see `movedBytesForEntries`).
+ */
 export function movedBytesForRun(run: RunSummary): number {
   return run.pending_trash + run.freed;
+}
+
+export function movedBytesForEntries(entries: readonly RunEntry[]): number {
+  return trashedEntries(entries).reduce((sum, item) => sum + item.bytes, 0);
 }
 
 export function formatUndoOutcomeLines(report: UndoReport): string[] {
@@ -125,4 +161,34 @@ export function trashedEntries(entries: readonly RunEntry[]): TrashedEntry[] {
     });
   }
   return out;
+}
+
+/** One line of an expanded run. */
+export interface HistoryItem extends TrashedEntry {
+  /** From the run's plan; `null` when the plan is no longer stored. */
+  risk: Risk | null;
+}
+
+/**
+ * The entries of a run named the way the scan named them. A run only records
+ * paths; its plan says what each item is and how risky it was. A project build
+ * folder reads `project/folder`, since many share the same title.
+ */
+export function historyItems(
+  entries: readonly RunEntry[],
+  planItems: readonly PlanItemView[],
+): HistoryItem[] {
+  const planned = new Map(planItems.map((item) => [item.id, item]));
+  return trashedEntries(entries).map((entry) => {
+    const item = planned.get(entry.itemId);
+    if (!item) {
+      return { ...entry, risk: null };
+    }
+    let title = item.title || entry.title;
+    if (item.category === 'project_build') {
+      const project = projectParts(item.path);
+      title = `${project.name}/${project.kind}`;
+    }
+    return { ...entry, title, risk: item.risk };
+  });
 }

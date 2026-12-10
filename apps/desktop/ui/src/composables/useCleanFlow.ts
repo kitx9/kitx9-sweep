@@ -22,6 +22,8 @@ const state = reactive({
   undoOffer: null as Pick<CleanResult, 'run_id' | 'moved_bytes'> | null,
   /** What the last Undo put back; set from the Cleaned page or from the toast. */
   undoReport: null as UndoReport | null,
+  /** Bumps after an Undo from the toast; an open History list reads its runs again. */
+  toastUndos: 0,
   error: null as string | null,
 });
 
@@ -102,6 +104,9 @@ export function useCleanFlow() {
     },
     setUndoReport(r: UndoReport | null) {
       state.undoReport = r;
+    },
+    noteToastUndo() {
+      state.toastUndos += 1;
     },
     /** The toast goes away: timed out, dismissed, or nothing is left to undo. */
     closeUndoOffer() {

@@ -582,8 +582,6 @@
     }
   },
   "history": {
-    "title": "History",
-    "subtitle": "Past cleans, what is still in Trash, and undo.",
     "loading": "Loading history...",
     "errorTitle": "Could not load history",
     "retry": "Try again",
@@ -594,24 +592,10 @@
     "movedToTrash": "~{size} moved to Trash",
     "itemCount_one": "{count} item",
     "itemCount_other": "{count} items",
-    "stillInTrash": "~{size} still in Trash",
-    "noneInTrash": "Nothing left in Trash",
-    "statusUndone": "Undone",
-    "statusFailed": "Failed",
     "approved": {
       "app": "In app",
       "agentCode": "By an agent",
       "autoApprove": "By an agent, automatically"
-    },
-    "relative": {
-      "justNow": "Just now",
-      "minutesAgo_one": "{count} minute ago",
-      "minutesAgo_other": "{count} minutes ago",
-      "hoursAgo_one": "{count} hour ago",
-      "hoursAgo_other": "{count} hours ago",
-      "yesterday": "Yesterday",
-      "daysAgo_one": "{count} day ago",
-      "daysAgo_other": "{count} days ago"
     },
     "undo": {
       "button": "Undo",
@@ -630,15 +614,13 @@
       "nothing": "Nothing left in Trash to restore."
     },
     "purge": {
-      "button": "Empty Trash",
+      "button": "Empty Trash…",
       "confirmTitle": "Empty Trash permanently?",
-      "confirmBody": "Items moved to Trash by this app will be permanently deleted. This cannot be undone.",
-      "confirmNote": "Items cleaned in the last 72 hours are kept safe until the retention window passes.",
+      "confirmBody": "Items this app moved to Trash are deleted for good. This cannot be undone.",
+      "confirmNote": "Items cleaned in the last 72 hours stay until that window passes.",
       "cancel": "Cancel",
       "confirm": "Empty Trash",
       "confirming": "Emptying Trash...",
-      "dismiss": "Dismiss",
-      "resultTitle": "Trash emptied",
       "resultPurged_one": "Permanently removed {count} item ({size}).",
       "resultPurged_other": "Permanently removed {count} items ({size}).",
       "resultNothing": "No items in Trash were ready to remove yet.",
@@ -657,7 +639,23 @@
       "macos": "Show {title} in Finder",
       "windows": "Show {title} in Explorer",
       "linux": "Show {title} in folder"
-    }
+    },
+    "section": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    },
+    "status": {
+      "inTrash": "In Trash",
+      "restored": "Restored",
+      "emptied": "Emptied",
+      "failed": "Failed"
+    },
+    "toolbarSub_one": "~{size} from {count} clean is in Trash",
+    "toolbarSub_other": "~{size} from {count} cleans is in Trash",
+    "toolbarSubNone": "Nothing from this app is in Trash",
+    "cleanOfItems_one": "Clean of {count} item",
+    "cleanOfItems_other": "Clean of {count} items"
   },
   "smartScan": {
     "title": "Smart Scan",
