@@ -77,8 +77,8 @@ mod tests {
             Some(PathBuf::from("/home/u/Téléchargements"))
         );
         assert_eq!(
-            parse("XDG_DOWNLOAD_DIR=\"${HOME}/Tải xuống\""),
-            Some(PathBuf::from("/home/u/Tải xuống"))
+            parse("XDG_DOWNLOAD_DIR=\"${HOME}/Mes téléchargements\""),
+            Some(PathBuf::from("/home/u/Mes téléchargements"))
         );
         assert_eq!(
             parse("XDG_DOWNLOAD_DIR = \"/data/dl\""),
