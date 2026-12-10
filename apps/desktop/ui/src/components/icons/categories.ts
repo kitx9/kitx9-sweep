@@ -19,6 +19,7 @@ export const CATEGORY_ICON: Record<Category, IconName> = {
   temp: 'hourglass',
   project_build: 'folder-code',
   downloads: 'downloads',
+  ai_assistant: 'assistant',
   large_old: 'archive',
   other: 'folder',
 };

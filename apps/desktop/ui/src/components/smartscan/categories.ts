@@ -39,6 +39,7 @@ const PLACE_OF: Record<Category, ScanPlaceKey> = {
   project_build: 'projects',
   logs: 'logs',
   downloads: 'other',
+  ai_assistant: 'other',
   large_old: 'other',
   other: 'other',
 };
