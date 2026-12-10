@@ -681,9 +681,15 @@ paths.linux = ["{home}/Archives"]
         let ids = scan_ids(&w.engine);
         let id = ids["go.build-cache"].clone();
         let seen = Mutex::new(Vec::new());
-        clean_selected_stream_inner(&w.engine, Lang::En, std::slice::from_ref(&id), false, &|p| {
-            seen.lock().unwrap().push(p);
-        })
+        clean_selected_stream_inner(
+            &w.engine,
+            Lang::En,
+            std::slice::from_ref(&id),
+            false,
+            &|p| {
+                seen.lock().unwrap().push(p);
+            },
+        )
         .unwrap();
         assert_eq!(
             *seen.lock().unwrap(),
