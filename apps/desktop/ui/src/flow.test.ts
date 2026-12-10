@@ -190,19 +190,28 @@ describe('consumer flow', () => {
     await app.get('[data-part="toolbar-actions"] [role="radio"][data-value="map"]').trigger('click');
     await flushPromises();
     const map = app.get('[data-part="results-map"]');
-    expect(map.find('[data-block="group:xcode"]').exists()).toBe(true);
-    // A group of one item is that item.
-    expect(map.find('[data-block="npm"]').exists()).toBe(true);
-    // The largest group is inspected until the user picks a block.
-    expect(map.get('aside h2').text()).toBe('Xcode');
-
-    // Click inspects; double-click opens the group.
-    await map.get('[data-block="target"] button').trigger('click');
-    expect(map.get('aside h2').text()).toBe('Rust');
-    await map.get('[data-block="group:xcode"] button').trigger('dblclick');
-    await flushPromises();
+    // Every item is a tile inside the frame of its group.
+    expect(map.find('[data-frame="group:xcode"]').exists()).toBe(true);
     expect(map.find('[data-block="derived"]').exists()).toBe(true);
-    expect(map.find('[data-block="archives"]').exists()).toBe(true);
+    expect(map.find('[data-block="npm"]').exists()).toBe(true);
+    // The largest item is selected until the user picks another.
+    expect(map.get('aside h2').text()).toBe('derived files');
+
+    // The Details pane follows the pointer, and goes back to the selection.
+    await map.get('[data-block="npm"] button').trigger('pointermove');
+    expect(map.get('aside h2').text()).toBe('npm files');
+    await map.get('[role="group"]').trigger('pointerleave');
+    expect(map.get('aside h2').text()).toBe('derived files');
+
+    // Click selects; double-click zooms into the group.
+    await map.get('[data-block="target"] button').trigger('click');
+    expect(map.get('aside h2').text()).toBe('target files');
+    await map.get('[data-block="archives"] button').trigger('dblclick');
+    await flushPromises();
+    expect(map.get('[data-block="target"]').attributes('data-hidden')).toBe('true');
+    expect(map.get('[data-block="archives"]').attributes('data-hidden')).toBeUndefined();
+    // The risky archive starts left out: its tile is striped.
+    expect(map.get('[data-block="archives"] button').attributes('data-fade')).toBe('excluded');
 
     // An item that needs a terminal is locked in the Details pane.
     await map.get('[data-part="crumb-root"]').trigger('click');
@@ -210,14 +219,8 @@ describe('consumer flow', () => {
     await map.get('[data-block="brew"] button').trigger('click');
     expect(map.find('[data-part="left-out"]').exists()).toBe(true);
     expect((map.get('[data-part="include"]').element as HTMLInputElement).disabled).toBe(true);
-    await map.get('[data-block="group:xcode"] button').trigger('dblclick');
-    await flushPromises();
 
-    // The risky archive starts left out: its block fades.
-    expect(map.get('[data-block="archives"] button').attributes('data-fade')).toBe('excluded');
-    // Leave the Rust build out from the Details pane, back at the top level.
-    await map.get('[data-part="crumb-root"]').trigger('click');
-    await flushPromises();
+    // Leave the Rust build out from the Details pane: its tile turns striped.
     await map.get('[data-block="target"] button').trigger('click');
     await map.get('[data-part="include"]').setValue(false);
     expect(map.get('[data-block="target"] button').attributes('data-fade')).toBe('excluded');

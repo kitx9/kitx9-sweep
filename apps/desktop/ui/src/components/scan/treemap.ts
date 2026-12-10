@@ -4,7 +4,8 @@ import type { Risk } from '../../api/types.gen';
  * A block of the Results map and what the Details pane says about it. Labels,
  * consequences and paths arrive already translated.
  *
- * A node with children is a group. When a group leaves `excluded`, `paths`,
+ * A node with children is a group: a frame on the map, its children the tiles
+ * inside it. When a group leaves `excluded`, `paths`,
  * `itemCount` or `risky` out, they are taken from its children.
  */
 export interface TreemapNode {
@@ -13,11 +14,11 @@ export interface TreemapNode {
   label: string;
   /** Size in bytes, exactly as the engine reported it. */
   sizeBytes: number;
-  /** A `--kx-map-*` colour. Blocks without one take the series in order. */
+  /** A `--kx-map-*` colour; grey without one. */
   colorToken?: MapColor;
-  /** Left out of the clean: the block fades. A group is left out when all its children are. */
+  /** Left out of the clean: the tile is striped. A group is left out when all its children are. */
   excluded?: boolean;
-  /** With more than one child the node is a group the map can open. */
+  /** The items of a group. */
   children?: TreemapNode[];
   /** One sentence on what removing it costs. */
   consequence?: string;
@@ -40,13 +41,13 @@ export interface TreemapNode {
 }
 
 /** The `--kx-map-*` colours: the macOS system colours of the design tokens. */
-export type MapColor = 'blue' | 'green' | 'orange' | 'pink' | 'purple' | 'teal' | 'gray';
+export type MapColor = 'blue' | 'indigo' | 'green' | 'orange' | 'purple' | 'teal' | 'gray';
 
 /** How much of a node is in the clean. */
 export type ExcludedState = 'included' | 'partly' | 'excluded';
 
 export interface NodeState {
-  /** The map can open the node: it has more than one child. */
+  /** "Look inside" has something to show: the node has more than one child. */
   canOpen: boolean;
   excluded: ExcludedState;
   risky: boolean;
