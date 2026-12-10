@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import UndoBanner from './components/cleaned/UndoBanner.vue';
 import FullDiskAccessSheet from './components/onboarding/FullDiskAccessSheet.vue';
@@ -39,6 +39,18 @@ const title = computed(
   () => toolbarText.value.title ?? (route.meta.titleKey ? t(route.meta.titleKey) : t('app.title')),
 );
 const subtitle = computed(() => toolbarText.value.subtitle);
+
+// Smart Scan and Scanning share one column, and the Scan button turns into the
+// progress ring where it sits: the page itself does not move between the two.
+const SHARED_LAYOUT = ['smart-scan', 'scanning'];
+const pageTransition = ref('kx-page');
+watch(
+  () => route.name,
+  (to, from) => {
+    const shared = [to, from].every((name) => SHARED_LAYOUT.includes(String(name)));
+    pageTransition.value = shared ? 'kx-steady' : 'kx-page';
+  },
+);
 
 // The doctor reports in the configured language: read it again after a switch.
 watch(languageEpoch, () => void refreshHealth());
@@ -88,7 +100,7 @@ onUnmounted(() => {
     <!-- A language switch remounts the page, so it reads its data again in
          the new language. The old page leaves at once and the new one fades in. -->
     <RouterView v-slot="{ Component, route: current }">
-      <Transition name="kx-page" mode="out-in">
+      <Transition :name="pageTransition" mode="out-in">
         <component :is="Component" :key="`${String(current.name)}:${languageEpoch}`" />
       </Transition>
     </RouterView>

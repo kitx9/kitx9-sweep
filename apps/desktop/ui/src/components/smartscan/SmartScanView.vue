@@ -1,31 +1,44 @@
 <script setup lang="ts">
-import { Icon } from '../icons';
+// The home screen: the disk, one Scan button, and what a scan looks at.
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { diskSpace, type DiskSpace } from '../../api/consumer';
+import { diskSpace, lastScan, type DiskSpace } from '../../api/consumer';
 import { getOverview } from '../../api/system';
-import type { LatestScanView } from '../../api/types.gen';
+import type { ItemView, LatestScanView } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
+import { useToolbarText } from '../../composables/useToolbar';
 import { t } from '../../i18n';
-import Badge from '../ui/Badge.vue';
+import CategoryList from './CategoryList.vue';
 import DiskSpaceCard from './DiskSpaceCard.vue';
+import ScanColumn from './ScanColumn.vue';
+import ScanOrb from './ScanOrb.vue';
+import { lastScanRows } from './categories';
+import { scanWhen } from './when';
 
 const router = useRouter();
 const flow = useCleanFlow();
 
-const disk = ref<DiskSpace | null>(null);
-const lastScan = ref<LatestScanView | null>(null);
+/** `undefined` until read, `null` when the disk cannot be read. Starts from
+ * what the app already knows, so the column does not jump on the way back. */
+const disk = ref<DiskSpace | null | undefined>(flow.state.disk ?? undefined);
+/** `undefined` until read, `null` before the first scan. */
+const latest = ref<LatestScanView | null | undefined>(undefined);
+/** The items of the saved scan, for the size on each row. */
+const items = ref<ItemView[] | null>(null);
 let disposed = false;
 
 const hasLastResults = computed(() => flow.state.phase === 'results');
+const firstRun = computed(() => latest.value === null);
+const rows = computed(() => lastScanRows(items.value));
 
-const highlights = [
-  { key: 'caches', icon: 'package', isNew: false },
-  { key: 'builds', icon: 'hammer', isNew: false },
-  /** Marked new for one release. */
-  { key: 'projects', icon: 'folder-code', isNew: true },
-  { key: 'logs', icon: 'file-text', isNew: false },
-] as const;
+useToolbarText(() => {
+  if (latest.value === undefined) return {};
+  return {
+    subtitle: latest.value
+      ? t('smartScan.lastScan', { when: scanWhen(latest.value.created_at) })
+      : t('smartScan.notScanned'),
+  };
+});
 
 async function loadDiskSpace(): Promise<void> {
   try {
@@ -44,15 +57,24 @@ async function loadDiskSpace(): Promise<void> {
   }
 }
 
-/** What the last scan found, for the disk bar. Without it the bar has no such segment. */
+/** When the last scan ran and what it found. Without an answer the screen
+ * simply says nothing about it. */
 async function loadLastScan(): Promise<void> {
   try {
     const overview = await getOverview();
+    if (disposed || !overview) {
+      return;
+    }
+    latest.value = overview.latest_scan ?? null;
+    if (!latest.value) {
+      return;
+    }
+    const saved = await lastScan();
     if (!disposed) {
-      lastScan.value = overview?.latest_scan ?? null;
+      items.value = saved?.items ?? null;
     }
   } catch {
-    // The card still shows used and free space.
+    // The card still shows used and available space, the list what is scanned.
   }
 }
 
@@ -62,67 +84,53 @@ function startScan(): void {
   void router.push('/scanning');
 }
 
+/** ⌘R scans (Ctrl+R elsewhere), unless a sheet is open. */
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key.toLowerCase() !== 'r' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  if (!event.repeat && !document.querySelector('[role="dialog"]')) {
+    startScan();
+  }
+}
+
 onMounted(() => {
+  window.addEventListener('keydown', onKeydown);
   void loadDiskSpace();
   void loadLastScan();
 });
 
 onUnmounted(() => {
   disposed = true;
+  window.removeEventListener('keydown', onKeydown);
 });
 </script>
 
 <template>
-  <div
-    class="flex h-full min-h-0 flex-col overflow-y-auto px-8 py-5 sm:px-10 sm:py-6"
-    data-view="smart-scan"
-  >
-    <div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5">
-      <!-- The toolbar names the screen; only its description stays here. -->
-      <p class="max-w-xl text-[14px] leading-5 text-muted" data-part="intro">{{ t('smartScan.subtitle') }}</p>
+  <ScanColumn data-view="smart-scan">
+    <template #disk>
+      <DiskSpaceCard v-if="disk && disk.total_bytes > 0" :disk="disk" :last-scan="latest" />
+      <!-- Holds the card's place while the disk is read, so the button does not move. -->
+      <div v-else-if="disk === undefined" class="h-[83px]" aria-hidden="true" />
+    </template>
 
-      <DiskSpaceCard v-if="disk && disk.total_bytes > 0" :disk="disk" :last-scan="lastScan" />
+    <template #orb>
+      <ScanOrb @scan="startScan" />
+    </template>
 
-      <ul class="grid list-none grid-cols-2 gap-2.5 min-[720px]:grid-cols-4" data-part="highlights">
-        <li
-          v-for="item in highlights"
-          :key="item.key"
-          class="flex flex-col gap-1.5 rounded-card border bg-surface p-3"
-          :class="item.isNew ? 'border-accent' : 'border-line'"
-          :data-highlight="item.key"
-        >
-          <span class="flex items-center gap-1.5">
-            <Icon :name="item.icon" class="shrink-0 text-muted" />
-            <Badge v-if="item.isNew" tone="accent" data-part="new-badge">{{ t('smartScan.newBadge') }}</Badge>
-          </span>
-          <span class="text-body font-semibold text-text">{{ t(`smartScan.highlights.${item.key}`) }}</span>
-          <span class="text-caption text-muted">{{ t(`smartScan.highlights.${item.key}Hint`) }}</span>
-        </li>
-      </ul>
+    <template #hint>
+      <p data-part="scan-hint">{{ firstRun ? t('smartScan.firstRunHint') : t('smartScan.scanHint') }}</p>
+      <RouterLink
+        v-if="hasLastResults"
+        to="/results"
+        data-action="last-results"
+        class="font-medium text-accent hover:underline"
+      >
+        {{ t('smartScan.seeLastResults') }}
+      </RouterLink>
+    </template>
 
-      <div class="flex flex-1 flex-col items-center justify-center gap-3 py-2">
-        <button
-          type="button"
-          data-action="scan"
-          class="flex size-[100px] shrink-0 items-center justify-center rounded-full bg-accent text-[17px] font-semibold text-accent-fg transition-[background-color,transform] duration-150 ease-native select-none hover:scale-[1.03] hover:bg-accent-hover active:scale-[0.97] motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
-          @click="startScan"
-        >
-          {{ t('smartScan.scanButton') }}
-        </button>
-
-        <p class="text-center text-caption text-muted">
-          {{ t('smartScan.scanHint') }}
-        </p>
-
-        <RouterLink
-          v-if="hasLastResults"
-          to="/results"
-          data-action="last-results"
-          class="text-caption font-medium text-accent hover:underline"
-        >
-          {{ t('smartScan.seeLastResults') }}
-        </RouterLink>
-      </div>
-    </div>
-  </div>
+    <CategoryList :title="t('smartScan.looksAt')" :rows="rows" />
+  </ScanColumn>
 </template>

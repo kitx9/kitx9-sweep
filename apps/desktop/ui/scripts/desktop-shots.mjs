@@ -437,6 +437,7 @@ function installMock({ d, home, holdScan }) {
     overview: () => d.overview,
     full_disk_access: () => 'granted',
     scan: () => d.scan,
+    last_scan: () => d.scan,
     scan_stream: (a) => {
       if (holdScan) {
         return new Promise(() => {

@@ -653,30 +653,51 @@
   },
   "smartScan": {
     "title": "Quét thông minh",
-    "subtitle": "Tìm bộ nhớ đệm, tệp build và nhật ký cũ có thể dọn an toàn. Mọi thứ đều vào Thùng rác trước để bạn có thể hoàn tác bất cứ lúc nào.",
-    "highlights": {
+    "lastScan": "Lần quét gần nhất: {when}",
+    "notScanned": "Chưa quét lần nào",
+    "when": {
+      "today": "hôm nay lúc {time}",
+      "yesterday": "hôm qua lúc {time}",
+      "date": "ngày {date}"
+    },
+    "looksAt": "Quét thông minh tìm ở đâu",
+    "categories": {
       "caches": "Bộ nhớ đệm ứng dụng và công cụ lập trình",
+      "cachesHint": "Trình quản lý gói, bộ công cụ lập trình, trình duyệt",
       "builds": "Tệp build tạm thời",
-      "logs": "Nhật ký cũ và báo cáo sự cố",
-      "cachesHint": "Trình duyệt, trình quản lý gói, bộ công cụ lập trình",
-      "buildsHint": "Bộ nhớ đệm build mà công cụ sẽ tự tạo lại",
+      "buildsHint": "Kết quả build mà công cụ sẽ tự tạo lại",
       "projects": "Tệp build của dự án",
-      "projectsHint": "node_modules, target, .venv trong các dự án lâu rồi bạn không mở",
-      "logsHint": "Ghi chép của ứng dụng về những gì đã xảy ra"
+      "projectsHint": "node_modules, target và .venv trong các dự án lâu rồi bạn không mở",
+      "logs": "Nhật ký cũ và báo cáo sự cố",
+      "logsHint": "Ghi chép của ứng dụng về những gì đã xảy ra",
+      "other": "Tệp khác",
+      "otherHint": "Bộ cài đặt cũ và những thứ tương tự"
+    },
+    "list": {
+      "lastTime": "Lần trước {size}",
+      "nothingLastTime": "Lần trước không có gì",
+      "waiting": "Đang chờ",
+      "scanning": "Đang quét…",
+      "done": "Đã xong",
+      "nothing": "Không có gì"
+    },
+    "orb": {
+      "found": "{percent}% · đã thấy"
     },
     "scanButton": "Quét",
     "scanHint": "Không có gì thay đổi trên ổ đĩa cho đến khi bạn nhấn Dọn dẹp.",
+    "firstRunHint": "Nhấn Quét để xem có thể dọn những gì. Chưa có gì thay đổi cho đến khi bạn nhấn Dọn dẹp.",
     "seeLastResults": "Xem kết quả gần nhất",
     "disk": {
       "title": "Ổ đĩa này",
-      "free": "Còn trống {free} trên {total}",
+      "available": "Còn trống {free} trên {total}",
       "legend": {
         "used": "Đã dùng {size}",
-        "cleanable": "trong đó có thể dọn ~{size} theo lần quét trước ({when})",
+        "cleanable": "~{size} có thể dọn theo lần quét gần nhất ({when})",
+        "found": "Đã tìm thấy ~{size}",
         "free": "Còn trống {size}"
       }
-    },
-    "newBadge": "Mới"
+    }
   },
   "cleaned": {
     "headline": "Đã chuyển ~{size} vào Thùng rác",
