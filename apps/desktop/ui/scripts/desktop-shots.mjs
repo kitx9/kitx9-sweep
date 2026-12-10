@@ -509,7 +509,8 @@ function installMock({ d, home, holdScan }) {
 async function runScanToResults(page) {
   await page.waitForSelector('[data-action="scan"]', { timeout: 15000 });
   await page.click('[data-action="scan"]');
-  await page.waitForSelector('[data-page="results"] [data-part="results-map"]', { timeout: 15000 });
+  // Results open on the List view.
+  await page.waitForSelector('[data-page="results"] [data-part="results-list"]', { timeout: 15000 });
 }
 
 const scenes = [
@@ -530,6 +531,8 @@ const scenes = [
     wait: '[data-part="disk-space"]',
     act: async (page) => {
       await runScanToResults(page);
+      await page.getByRole('radio', { name: 'Map' }).click();
+      await page.waitForSelector('[data-part="results-map"]');
     },
   },
   {
@@ -538,7 +541,6 @@ const scenes = [
     wait: '[data-part="disk-space"]',
     act: async (page) => {
       await runScanToResults(page);
-      await page.getByRole('radio', { name: 'List' }).click();
       await page.waitForSelector('[data-part="results-list"] [data-locked="true"]');
       await page.waitForSelector('[data-group="project_build"] [data-reason="recent"]');
       await page.getByText('in 2 code folders').waitFor();
@@ -550,9 +552,8 @@ const scenes = [
     wait: '[data-part="disk-space"]',
     act: async (page) => {
       await runScanToResults(page);
-      // Switch to List and tick the "Check first" item (Xcode archives) so the
-      // confirmation sheet shows the Check first warning.
-      await page.getByRole('radio', { name: 'List' }).click();
+      // Tick the "Check first" item (Xcode archives) so the confirmation sheet
+      // shows the Check first warning.
       await page.waitForSelector('[data-item-id="xcode-archives"]');
       await page.locator('[data-item-id="xcode-archives"] input[type="checkbox"]').check();
       await page.click('[data-action="clean"]');

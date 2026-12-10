@@ -89,9 +89,7 @@ A scan is read-only. You see each place as it is checked, including each of your
 
 ### 3. Review results as a Map or List
 
-The **Map** view (shown at the top) sizes each group by the space it uses; click any block to inspect its paths, or
-double-click a group to look inside. Switch to **List** to see every item, with the **Projects** group first and the
-rest grouped by tool:
+Results open in **List**, which shows every item, with the **Projects** group first and the rest grouped by tool:
 
 <p align="center">
   <picture>
@@ -103,6 +101,9 @@ rest grouped by tool:
 Every item says what removing it means: **Rebuilds itself**, **Downloads again when needed** or **Check first**.
 Safe caches and build files start ticked. Items that may hold files you want to keep are marked **Check first** and
 start unticked. Items cleaned by a tool's own Terminal command cannot be undone, so they cannot be ticked here.
+
+Switch to **Map** (the other option in the toggle) to see each group sized by the space it uses. Click any block to
+inspect its paths, or double-click a group to look inside.
 
 **Projects** lists the build folders inside your project folders, named by project, with when each was last used. A
 project used in the last 14 days is left out, and its row says so.
