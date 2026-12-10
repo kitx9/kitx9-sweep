@@ -328,7 +328,7 @@ mod tests {
 
     #[test]
     fn no_rule_path_overlaps_protected_list() {
-        use crate::{ProtectedList, Var};
+        use crate::{ProtectedList, ProtectedMatch, Var};
 
         let set = RuleSet::embedded().unwrap();
         let test_cases = [
@@ -382,6 +382,13 @@ mod tests {
                 );
                 for path in paths {
                     let hit = protected.check(&path);
+                    // A catch-all such as `{cache}/*` may list an entry that
+                    // holds a protected path; the guard refuses that entry
+                    // and keeps the others. It must never be inside one.
+                    let catch_all = path.to_string_lossy().ends_with('*');
+                    if catch_all && matches!(hit, Some(ProtectedMatch::Contains(_))) {
+                        continue;
+                    }
                     assert!(
                         hit.is_none(),
                         "rule `{}` on {os} path `{}` overlaps protected list: {hit:?}",

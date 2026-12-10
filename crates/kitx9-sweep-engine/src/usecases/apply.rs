@@ -1421,4 +1421,204 @@ mod tests {
         assert_eq!(pending(&w, &plan), vec![PolicyGap::ItemNotFromRule]);
         assert!(w.trash.tickets().is_empty());
     }
+
+    mod agent_credentials {
+        //! AI agent and developer credentials are never scan candidates and
+        //! are refused at apply, even when a rule reaches them.
+
+        use super::*;
+        use crate::usecases::plan::PlanRequest;
+        use crate::usecases::scan::ScanRequest;
+        use kitx9_sweep_rules::RuleSet;
+
+        /// A Linux world with one extra rule that lists every entry of the
+        /// home directory and of the agent folders, so a rule reaches them.
+        fn home_catch_all() -> FakeWorld {
+            let rules = RuleSet::from_sources([(
+                "t.toml",
+                r#"
+[[rule]]
+id = "test.home-all"
+category = "other"
+risk = "regenerable"
+scope = "global"
+reason_key = "rule.test.reason"
+[rule.paths]
+linux = ["{home}/*", "{home}/.claude/*", "{home}/.codex/*"]
+"#,
+            )])
+            .unwrap();
+            let w = FakeWorld::with(FakeWorld::new().engine.vars().clone(), rules);
+            for f in [
+                "/home/u/.claude/.credentials.json",
+                "/home/u/.claude/projects/p/s.jsonl",
+                "/home/u/.claude.json",
+                "/home/u/.claude.json.backup",
+                "/home/u/.codex/auth.json",
+                "/home/u/.codex/sessions/s.jsonl",
+                "/home/u/scratch/f",
+            ] {
+                w.fs.add_file(f, 10);
+            }
+            w
+        }
+
+        fn scan_paths(w: &FakeWorld) -> Vec<String> {
+            w.engine
+                .scan(&ScanRequest::default())
+                .unwrap()
+                .into_iter()
+                .map(|i| i.path)
+                .collect()
+        }
+
+        fn skip_reasons(report: &ApplyReport) -> Vec<SkipReason> {
+            report
+                .skipped
+                .iter()
+                .map(|e| match &e.outcome {
+                    RunOutcome::Skipped { reason } => reason.clone(),
+                    o => panic!("{o:?}"),
+                })
+                .collect()
+        }
+
+        fn plan_of(w: &FakeWorld, paths: &[&str], rule: &str) -> Plan {
+            let items = paths
+                .iter()
+                .map(|p| PlanItem {
+                    item: item(w, p, rule),
+                    action: PlanAction::Trash,
+                })
+                .collect();
+            Plan::new(Os::Linux, w.clock.now(), items)
+        }
+
+        #[test]
+        fn agent_folders_are_never_scan_candidates() {
+            let w = home_catch_all();
+            let found = scan_paths(&w);
+            assert!(found.contains(&"/home/u/scratch".to_owned()), "{found:?}");
+            for p in &found {
+                assert!(
+                    !p.starts_with("/home/u/.claude") && !p.starts_with("/home/u/.codex"),
+                    "{p} became a candidate"
+                );
+            }
+        }
+
+        #[test]
+        fn agent_folders_are_rejected_at_apply() {
+            let w = home_catch_all();
+            let plan = plan_of(
+                &w,
+                &[
+                    "/home/u/.claude",
+                    "/home/u/.claude.json",
+                    "/home/u/.codex/sessions",
+                    "/home/u/scratch",
+                ],
+                "test.home-all",
+            );
+            approve(&w, &plan);
+            let report = w.engine.apply_plan(&plan).unwrap();
+            assert_eq!(
+                skip_reasons(&report),
+                [
+                    SkipReason::Protected,
+                    SkipReason::Protected,
+                    SkipReason::Protected
+                ]
+            );
+            // Only the unprotected folder moved.
+            assert_eq!(w.trash.tickets().len(), 1);
+            for f in [
+                "/home/u/.claude/.credentials.json",
+                "/home/u/.claude.json",
+                "/home/u/.codex/auth.json",
+                "/home/u/.codex/sessions/s.jsonl",
+            ] {
+                assert!(w.fs.exists(f), "{f}");
+            }
+            assert!(!w.fs.exists("/home/u/scratch/f"));
+        }
+
+        /// The embedded `{cache}/*` catch-all with a key file in one entry.
+        fn cache_with_key() -> FakeWorld {
+            let w = FakeWorld::new();
+            for f in [
+                "/home/u/.cache/tool/blob",
+                "/home/u/.cache/tool/sub/server.pem",
+                "/home/u/.cache/id_ed25519",
+                "/home/u/.cache/huggingface/token",
+                "/home/u/.cache/huggingface/hub/model.bin",
+                "/home/u/.cache/other/f",
+            ] {
+                w.fs.add_file(f, 10);
+            }
+            w
+        }
+
+        #[test]
+        fn key_file_in_a_cache_dir_is_never_a_candidate_or_planned() {
+            let w = cache_with_key();
+            let items = w.engine.scan(&ScanRequest::default()).unwrap();
+            let by_path = |p: &str| items.iter().find(|i| i.path == p);
+            for p in [
+                "/home/u/.cache/tool/sub/server.pem",
+                "/home/u/.cache/id_ed25519",
+                // Holds a token: the guard drops this catch-all entry.
+                "/home/u/.cache/huggingface",
+                "/home/u/.cache/huggingface/token",
+            ] {
+                assert!(by_path(p).is_none(), "{p} became a candidate");
+            }
+            let tool = by_path("/home/u/.cache/tool").unwrap();
+            assert!(tool.contains_protected);
+            assert!(!tool.selected);
+            assert!(by_path("/home/u/.cache/other").unwrap().selected);
+
+            let out = w
+                .engine
+                .plan_from(&items, &PlanRequest::selection())
+                .unwrap();
+            let planned: Vec<_> = out.plan.items.iter().map(|i| &i.item.path).collect();
+            assert_eq!(planned, ["/home/u/.cache/other"]);
+        }
+
+        #[test]
+        fn key_file_in_a_cache_dir_is_rejected_at_apply() {
+            let w = cache_with_key();
+            let plan = plan_of(
+                &w,
+                &[
+                    "/home/u/.cache/tool",
+                    "/home/u/.cache/id_ed25519",
+                    "/home/u/.cache/other",
+                ],
+                "app-cache.user-apps",
+            );
+            approve(&w, &plan);
+            let report = w.engine.apply_plan(&plan).unwrap();
+            assert_eq!(
+                skip_reasons(&report),
+                [SkipReason::Protected, SkipReason::Protected]
+            );
+            assert_eq!(w.trash.tickets().len(), 1);
+            assert!(w.fs.exists("/home/u/.cache/tool/sub/server.pem"));
+            assert!(w.fs.exists("/home/u/.cache/id_ed25519"));
+        }
+
+        #[test]
+        fn test_keys_in_dependency_stores_keep_them_cleanable() {
+            let w = FakeWorld::new();
+            let src = "/home/u/.cargo/registry/src";
+            w.fs.add_file(format!("{src}/index/rsa-0.9.10/tests/key.pem"), 10);
+            w.fs.add_file(format!("{src}/index/ssh-0.1/testdata/id_rsa"), 10);
+            let items = w.engine.scan(&ScanRequest::default()).unwrap();
+            let reg = items.iter().find(|i| i.path == src).unwrap();
+            assert!(!reg.contains_protected);
+            assert!(reg.selected);
+        }
+    }
 }
