@@ -6,8 +6,8 @@ import SegmentedControl from '../ui/SegmentedControl.vue';
 import type { SegmentedOption } from '../ui/types';
 
 const options = computed<SegmentedOption<Lang>[]>(() => [
-  { value: 'en', label: t('language.code.en'), ariaLabel: t('language.en') },
-  { value: 'vi', label: t('language.code.vi'), ariaLabel: t('language.vi') },
+  { value: 'en', label: t('language.en') },
+  { value: 'vi', label: t('language.vi') },
 ]);
 </script>
 

@@ -3,8 +3,10 @@ import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { LayoutPanelLeft, List, LoaderCircle } from 'lucide-vue-next';
 import { useCleanFlow } from '../../composables/useCleanFlow';
+import { useToolbarText } from '../../composables/useToolbar';
 import { t } from '../../i18n';
 import { formatSize } from '../../format';
+import ToolbarActions from '../shell/ToolbarActions.vue';
 import Button from '../ui/Button.vue';
 import EmptyState from '../ui/EmptyState.vue';
 import SegmentedControl from '../ui/SegmentedControl.vue';
@@ -31,6 +33,7 @@ const items = computed(() => state.items);
 const title = computed(() =>
   t('results.title', { size: formatSize(items.value.reduce((sum, item) => sum + item.bytes_reclaimable, 0)) }),
 );
+useToolbarText(() => (items.value.length > 0 ? { title: title.value } : {}));
 
 /** Runs the clean and opens the Cleaned screen; a failure stays here, selection kept. */
 async function runClean(confirmedCheckFirst: boolean): Promise<void> {
@@ -60,13 +63,11 @@ function onClean(): void {
   <div class="relative flex h-full min-h-0 flex-col" data-page="results">
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <template v-if="items.length > 0">
-        <div class="flex shrink-0 flex-wrap items-end gap-4 p-page">
-          <div class="flex min-w-0 flex-1 basis-80 flex-col gap-1.5">
-            <h1 class="text-title font-semibold tracking-tight text-text">{{ title }}</h1>
-            <p class="text-body text-muted">{{ t('results.subtitle') }}</p>
-          </div>
+        <!-- The toolbar carries the found size and the List/Map switch. -->
+        <ToolbarActions>
           <SegmentedControl v-model="view" :options="options" :label="t('results.view.label')" />
-        </div>
+        </ToolbarActions>
+        <p class="shrink-0 p-page pb-4 text-body text-muted" data-part="intro">{{ t('results.subtitle') }}</p>
         <div class="shrink-0 px-page pb-page">
           <ResultsList v-if="view === 'list'" />
           <!-- The space map is passed in by the page: a treemap with its details pane. -->

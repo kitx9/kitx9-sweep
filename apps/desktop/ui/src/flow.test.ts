@@ -179,9 +179,12 @@ describe('consumer flow', () => {
     finishScan({ schema: 'kitx9-sweep/scan@1', items: ITEMS, totals: {} } as unknown as ScanView);
     await flushPromises();
 
-    // Results: the Map is the default view, groups first.
+    // Results open on the List; the toolbar names the total and switches to the Map.
     expect(path()).toBe('/results');
-    expect(app.get('[data-page="results"] h1').text()).toBe('We found ~1.07 GB to clean');
+    expect(app.get('[data-testid="page-title"]').text()).toBe('We found ~1.07 GB to clean');
+    expect(app.find('[data-part="results-list"]').exists()).toBe(true);
+    await app.get('[data-part="toolbar-actions"] [role="radio"][data-value="map"]').trigger('click');
+    await flushPromises();
     const map = app.get('[data-part="results-map"]');
     expect(map.find('[data-block="group:xcode"]').exists()).toBe(true);
     // A group of one item is that item.

@@ -15,7 +15,8 @@
     },
     "navLabel": "Main navigation",
     "approveBadge_one": "{count} plan waiting for approval",
-    "approveBadge_other": "{count} plans waiting for approval"
+    "approveBadge_other": "{count} plans waiting for approval",
+    "fdaOff": "Full Disk Access is off"
   },
   "theme": {
     "label": "Theme",
@@ -26,11 +27,7 @@
   "language": {
     "label": "Language",
     "en": "English",
-    "vi": "Vietnamese",
-    "code": {
-      "en": "EN",
-      "vi": "VI"
-    }
+    "vi": "Vietnamese"
   },
   "fda": {
     "title": "Allow Full Disk Access",
@@ -46,11 +43,6 @@
     "waitingBody": "Turn on kitx9-sweep in the Full Disk Access list. We check again each time you come back to this window.",
     "granted": "Full Disk Access is on",
     "grantedBody": "Thanks. Scans can now look in every folder."
-  },
-  "health": {
-    "ok": "Disk access granted",
-    "missing": "Disk access missing",
-    "unknown": "Disk access not checked"
   },
   "home": {
     "title": "Home",
@@ -575,7 +567,11 @@
     "developer": {
       "title": "Developer tools",
       "hint": "For AI agents and the command line. You do not need this to clean your Mac."
-    }
+    },
+    "general": {
+      "title": "General"
+    },
+    "appearance": "Appearance"
   },
   "history": {
     "title": "History",

@@ -4,10 +4,10 @@ import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import UndoBanner from './components/cleaned/UndoBanner.vue';
 import FullDiskAccessSheet from './components/onboarding/FullDiskAccessSheet.vue';
-import AppHeader from './components/shell/AppHeader.vue';
-import AppSidebar from './components/shell/AppSidebar.vue';
+import AppWindow from './components/shell/AppWindow.vue';
 import { useFullDiskAccessPrompt } from './composables/useFullDiskAccessPrompt';
 import { useHealth } from './composables/useHealth';
+import { toolbarTextFor } from './composables/useToolbar';
 import { initHomeDir } from './format';
 import { initLanguage, languageEpoch, t } from './i18n';
 
@@ -19,8 +19,13 @@ interface TrayNavigatePayload {
 const router = useRouter();
 const route = useRoute();
 const { permission, refresh: refreshHealth } = useHealth();
-const { visible: fdaVisible, start: startFda, dismiss: dismissFda, finish: finishFda } =
-  useFullDiskAccessPrompt();
+const {
+  visible: fdaVisible,
+  start: startFda,
+  open: openFda,
+  dismiss: dismissFda,
+  finish: finishFda,
+} = useFullDiskAccessPrompt();
 
 /** Access was granted: close the sheet and let the dot catch up. */
 function onFdaDone(): void {
@@ -28,7 +33,12 @@ function onFdaDone(): void {
   void refreshHealth();
 }
 
-const title = computed(() => (route.meta.titleKey ? t(route.meta.titleKey) : t('app.title')));
+// The route names the screen; the screen itself may say more (useToolbarText).
+const toolbarText = computed(() => toolbarTextFor(String(route.name ?? '')));
+const title = computed(
+  () => toolbarText.value.title ?? (route.meta.titleKey ? t(route.meta.titleKey) : t('app.title')),
+);
+const subtitle = computed(() => toolbarText.value.subtitle);
 
 // The doctor reports in the configured language: read it again after a switch.
 watch(languageEpoch, () => void refreshHealth());
@@ -70,28 +80,20 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- The window background stays transparent where the OS draws a material
-       (the sidebar); the content column is always opaque. -->
-  <div class="flex h-screen text-text">
-    <AppSidebar :permission="permission" />
-    <div class="flex min-w-0 flex-1 flex-col bg-bg">
-      <AppHeader :title="title" />
-      <!-- The last clean can be undone from any page but Cleaned, which has its own Undo. -->
+  <AppWindow :title="title" :subtitle="subtitle" :permission="permission" @open-access="openFda">
+    <!-- The last clean can be undone from any page but Cleaned, which has its own Undo. -->
+    <template #banner>
       <UndoBanner v-if="route.name !== 'cleaned'" />
-      <main class="min-h-0 min-w-0 flex-1 overflow-hidden">
-        <!-- A language switch remounts the page, so it reads its data again in
-             the new language. The old page leaves at once and the new one fades in. -->
-        <RouterView v-slot="{ Component, route: current }">
-          <Transition name="kx-page" mode="out-in">
-            <component :is="Component" :key="`${String(current.name)}:${languageEpoch}`" />
-          </Transition>
-        </RouterView>
-      </main>
-    </div>
-    <FullDiskAccessSheet
-      v-if="fdaVisible"
-      @dismiss="dismissFda"
-      @done="onFdaDone"
-    />
-  </div>
+    </template>
+    <!-- A language switch remounts the page, so it reads its data again in
+         the new language. The old page leaves at once and the new one fades in. -->
+    <RouterView v-slot="{ Component, route: current }">
+      <Transition name="kx-page" mode="out-in">
+        <component :is="Component" :key="`${String(current.name)}:${languageEpoch}`" />
+      </Transition>
+    </RouterView>
+    <template #overlay>
+      <FullDiskAccessSheet v-if="fdaVisible" @dismiss="dismissFda" @done="onFdaDone" />
+    </template>
+  </AppWindow>
 </template>

@@ -78,10 +78,8 @@ onUnmounted(() => {
     data-view="smart-scan"
   >
     <div class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5">
-      <header class="flex flex-col gap-1">
-        <h1 class="text-title font-bold tracking-tight text-text">{{ t('smartScan.title') }}</h1>
-        <p class="max-w-xl text-[14px] leading-5 text-muted">{{ t('smartScan.subtitle') }}</p>
-      </header>
+      <!-- The toolbar names the screen; only its description stays here. -->
+      <p class="max-w-xl text-[14px] leading-5 text-muted" data-part="intro">{{ t('smartScan.subtitle') }}</p>
 
       <DiskSpaceCard v-if="disk && disk.total_bytes > 0" :disk="disk" :last-scan="lastScan" />
 

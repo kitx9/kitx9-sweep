@@ -7,6 +7,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), Channel: class {} }));
 
 import { invoke } from '@tauri-apps/api/core';
 import { useCleanFlow } from '../../composables/useCleanFlow';
+import { toolbarTextFor } from '../../composables/useToolbar';
 import { currentLang } from '../../i18n';
 import viCatalog from '../../i18n/vi.json';
 import ResultsView from './ResultsView.vue';
@@ -65,7 +66,7 @@ async function openView(slots: Record<string, string> = {}) {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: { render: () => null } },
-      { path: '/results', component: ResultsView },
+      { path: '/results', name: 'results', component: ResultsView },
       { path: '/cleaned', component: { render: () => null } },
     ],
   });
@@ -89,9 +90,10 @@ afterEach(() => {
 });
 
 describe('ResultsView', () => {
-  it('names the total found and opens on the list, with Map first in the toggle', async () => {
+  it('names the total found in the toolbar and opens on the list, with Map first in the toggle', async () => {
     const { wrapper } = await openView({ map: '<div data-slot="map">Space map</div>' });
-    expect(wrapper.get('h1').text()).toBe('We found ~798 MB to clean');
+    expect(toolbarTextFor('results').title).toBe('We found ~798 MB to clean');
+    expect(wrapper.find('h1').exists()).toBe(false);
     expect(wrapper.findAll('[role="radio"]').map((r) => r.text())).toEqual(['List', 'Map']);
     expect(wrapper.find('[data-slot="map"]').exists()).toBe(false);
     const groups = wrapper.findAll('[data-part="results-list"] [data-group]');

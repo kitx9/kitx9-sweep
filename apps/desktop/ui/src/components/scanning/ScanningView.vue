@@ -12,12 +12,14 @@ import {
 import { formatApiError } from '../../api/errors';
 import type { ScanView } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
+import { useToolbarText } from '../../composables/useToolbar';
 import { formatPath, formatSize } from '../../format';
 import { t } from '../../i18n';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
 import EmptyState from '../ui/EmptyState.vue';
 import StateBlock from '../StateBlock.vue';
+import ToolbarActions from '../shell/ToolbarActions.vue';
 import ProgressRing from './ProgressRing.vue';
 
 /** `stopping`: Stop was pressed and the engine is winding down; `stopped`: it
@@ -39,6 +41,10 @@ const router = useRouter();
 const flow = useCleanFlow();
 
 const stage = ref<Stage>('scanning');
+// While the scan runs the toolbar names it; afterwards the screen's own heading does.
+useToolbarText(() =>
+  stage.value === 'scanning' || stage.value === 'stopping' ? { title: t('scanning.title') } : {},
+);
 const errorMessage = ref('');
 const places = reactive<Place[]>([]);
 /** The place reported last; the places reported before it are ticked. */
@@ -291,10 +297,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="flex h-full min-h-0 flex-col gap-4 p-page" data-view="scanning">
     <template v-if="stage === 'scanning' || stage === 'stopping'">
-      <div class="flex items-center gap-4">
-        <h1 class="mr-auto text-[22px] leading-tight font-bold tracking-tight text-text">
-          {{ t('scanning.title') }}
-        </h1>
+      <!-- The toolbar names the scan; Stop sits there too. -->
+      <ToolbarActions>
         <Button v-if="stage === 'scanning'" data-action="cancel" @click="stop">
           <Ban class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
           {{ t('scanning.stop') }}
@@ -302,7 +306,7 @@ onBeforeUnmount(() => {
         <Button v-else data-action="cancel" disabled loading>
           {{ t('scanning.stoppingButton') }}
         </Button>
-      </div>
+      </ToolbarActions>
 
       <div class="h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
         <div

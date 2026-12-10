@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { h } from 'vue';
+import { defineComponent, h } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 type ListenerCallback = (event: { payload: { route: string; hash?: string } }) => void;
@@ -24,9 +24,11 @@ vi.mock('./api/app', () => ({
 import { listen } from '@tauri-apps/api/event';
 import { routes } from './router';
 import App from './App.vue';
+import ToolbarActions from './components/shell/ToolbarActions.vue';
 import PageHeader from './components/ui/PageHeader.vue';
 import { setLanguage as setBackendLanguage } from './api/app';
-import { currentLang } from './i18n';
+import { useToolbarText } from './composables/useToolbar';
+import { currentLang, setLanguage } from './i18n';
 
 let pageMounts = 0;
 
@@ -107,10 +109,11 @@ describe('App shell', () => {
     ['/', 'smart-scan'],
     ['/scanning', 'smart-scan'],
     ['/results', 'smart-scan'],
-    ['/cleaned', 'history'],
+    ['/cleaned', 'smart-scan'],
     ['/history', 'history'],
     ['/settings', 'settings'],
-    ['/advanced/approve', null],
+    ['/advanced/approve', 'settings'],
+    ['/advanced/doctor', 'settings'],
   ];
 
   it.each(CURRENT)('marks only $nav as current at $path', async (path, nav) => {
@@ -120,21 +123,66 @@ describe('App shell', () => {
     wrapper.unmount();
   });
 
-  it('shows the permission as not checked until the doctor reports', async () => {
+  it('says nothing about disk access until the doctor reports it off', async () => {
     const { wrapper } = await mountAt('/');
-    expect(wrapper.find('[data-status]').attributes('data-status')).toBe('unknown');
+    expect(wrapper.find('[data-part="permission-chip"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
-  it('switches the language from the sidebar footer, tells the backend and reads the page again', async () => {
+  it('keeps theme and language out of the window chrome', async () => {
+    const { wrapper } = await mountAt('/');
+    expect(wrapper.find('[data-part="sidebar"] [role="radiogroup"]').exists()).toBe(false);
+    expect(wrapper.find('[data-part="toolbar"] [role="radiogroup"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('reads the page again after a language switch, and names it in the new language', async () => {
     const { wrapper } = await mountAt('/advanced/scan');
     const before = pageMounts;
-    await wrapper.find('[role="radio"][data-value="vi"]').trigger('click');
+    await setLanguage('vi');
     await flushPromises();
-    expect(currentLang.value).toBe('vi');
     expect(setBackendLanguage).toHaveBeenCalledWith('vi');
     expect(pageMounts).toBe(before + 1);
     expect(wrapper.find('[data-testid="page-title"]').text()).toContain('Quét');
+    wrapper.unmount();
+  });
+
+  it('lets the screen set the toolbar title, subtitle and buttons', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: '/',
+          name: 'results',
+          meta: { titleKey: 'app.nav.smartScan' },
+          component: defineComponent({
+            setup() {
+              useToolbarText(() => ({ title: 'We found ~2 GB', subtitle: 'Today at 10:42' }));
+              return () =>
+                h('div', { 'data-testid': 'page' }, [
+                  h(ToolbarActions, null, () => h('button', { 'data-testid': 'rescan' }, 'Rescan')),
+                ]);
+            },
+          }),
+        },
+        { path: '/history', name: 'history', meta: { titleKey: 'app.nav.history' }, component: { render: () => h('div') } },
+      ],
+    });
+    await router.push('/');
+    await router.isReady();
+    const wrapper = mount(App, { global: { plugins: [router] } });
+    await flushPromises();
+
+    const toolbar = wrapper.get('[data-part="toolbar"]');
+    expect(toolbar.get('[data-testid="page-title"]').text()).toBe('We found ~2 GB');
+    expect(toolbar.get('[data-testid="page-subtitle"]').text()).toBe('Today at 10:42');
+    expect(toolbar.find('[data-part="toolbar-actions"] [data-testid="rescan"]').exists()).toBe(true);
+
+    // The next screen gets its route title back, and no stale subtitle.
+    await router.push('/history');
+    await flushPromises();
+    expect(toolbar.get('[data-testid="page-title"]').text()).toBe('History');
+    expect(toolbar.find('[data-testid="page-subtitle"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -164,7 +212,7 @@ describe('App shell', () => {
     const wrapper = mount(App, { global: { plugins: [router] } });
     await flushPromises();
 
-    const toolbar = wrapper.get('header');
+    const toolbar = wrapper.get('[data-part="toolbar"]');
     expect(toolbar.get('h1').text()).toBe('Settings');
     expect(toolbar.attributes('data-tauri-drag-region')).toBeDefined();
     expect(toolbar.find('[data-part="toolbar-actions"] [data-testid="page-action"]').exists()).toBe(true);
