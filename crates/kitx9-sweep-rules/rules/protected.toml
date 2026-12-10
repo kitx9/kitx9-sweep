@@ -4,9 +4,19 @@
 # `names`: basename globs matched against every path component.
 # `paths`: path templates; the path itself, everything under it, and every
 #          ancestor that contains it are protected.
-# `browser_profiles`: path templates of browser profile roots (Windows
-#          "User Data"). Everything inside is protected except the cache
-#          directories named in `cache_dirs`, one or two levels below the root.
+# `secret_names`: basename globs of key and token files. Protected like
+#          `names` everywhere except inside a dependency store (below a
+#          `dependency_dirs` component or a `dependency_stores` path), whose
+#          unpacked packages ship public test keys and certificates. Only this
+#          embedded list has them; user files use `names`.
+# `dependency_dirs`: directory names whose content is an unpacked copy of
+#          published packages.
+# `dependency_stores`: path templates of package stores with unpacked
+#          packages.
+# `browser_profiles`: path templates of browser and app profile roots
+#          (Windows "User Data", an app's support folder). Everything inside
+#          is protected except the cache directories named in `cache_dirs`,
+#          one or two levels below the root.
 # `cache_dirs`: cache directory names that may be cleaned inside a profile
 #          root. Only this embedded list can name them; user files cannot.
 # Only `*` is supported as a wildcard, within one path component.
@@ -22,6 +32,36 @@ names = [
     "logins.json",
     ".env",
     ".env.*",
+    ".aider.conf.yml",
+]
+secret_names = [
+    "id_rsa*",
+    "id_dsa*",
+    "id_ecdsa*",
+    "id_ed25519*",
+    "*.pem",
+    "*.p12",
+    "*.pfx",
+    "*.key",
+    "*.keystore",
+    "*.jks",
+    "credentials.json",
+    "auth.json",
+    "token.json",
+    ".netrc",
+    "_netrc",
+    ".git-credentials",
+    ".pgpass",
+]
+dependency_dirs = ["node_modules", "site-packages", "dist-packages"]
+dependency_stores = [
+    "{home}/.cargo/registry",
+    "{home}/.cargo/git",
+    "{home}/go/pkg/mod",
+    "{home}/.m2/repository",
+    "{home}/.gradle/caches",
+    "{home}/.bun/install/cache",
+    "{home}/.nuget/packages",
 ]
 paths = [
     "{home}/.ssh",
@@ -29,6 +69,69 @@ paths = [
     "{home}/.aws",
     "{home}/.kube",
     "{home}/.config/gh",
+    # AI coding agents: settings, sessions and tokens.
+    "{home}/.claude",
+    "{home}/.claude.json",
+    "{home}/.claude.json.*",
+    "{home}/.codex",
+    "{home}/.gemini",
+    "{home}/.qwen",
+    "{home}/.cursor",
+    "{home}/.config/cursor",
+    "{home}/.copilot",
+    "{home}/.config/github-copilot",
+    "{config}/github-copilot",
+    "{home}/.omp",
+    "{home}/.continue",
+    "{home}/.aider*",
+    "{home}/.config/opencode",
+    "{home}/.local/share/opencode",
+    "{home}/.config/amp",
+    "{home}/.local/share/amp",
+    "{home}/.config/goose",
+    "{home}/.codeium",
+    "{home}/.kiro",
+    "{home}/.factory",
+    "{home}/.cline",
+    "{home}/.mcp-auth",
+    "{home}/.ollama/id_*",
+    "{home}/.huggingface/token",
+    "{home}/.cache/huggingface/token",
+    "{home}/.cache/huggingface/stored_tokens",
+    # Developer tool credentials.
+    "{home}/.docker/config.json",
+    "{home}/.npmrc",
+    "{home}/.yarnrc.yml",
+    "{home}/.pypirc",
+    "{home}/.netrc",
+    "{home}/_netrc",
+    "{home}/.git-credentials",
+    "{home}/.config/git/credentials",
+    "{home}/.cargo/credentials",
+    "{home}/.cargo/credentials.toml",
+    "{home}/.gem/credentials",
+    "{home}/.m2/settings.xml",
+    "{home}/.m2/settings-security.xml",
+    "{home}/.gradle/gradle.properties",
+    "{home}/.config/gcloud",
+    "{home}/.azure",
+    "{home}/.oci",
+    "{home}/.terraform.d/credentials.tfrc.json",
+    "{home}/.vault-token",
+    "{home}/.password-store",
+    "{home}/.config/op",
+    "{home}/.op",
+    "{home}/.config/containers/auth.json",
+    "{home}/.config/glab-cli",
+    "{home}/.config/hub",
+    "{home}/.config/rclone",
+    "{home}/.config/doctl",
+    "{home}/.fly",
+    "{home}/.pgpass",
+    "{home}/.my.cnf",
+    "{home}/.boto",
+    "{home}/.s3cfg",
+    "{home}/.databrickscfg",
 ]
 cache_dirs = [
     "Cache",
@@ -38,6 +141,10 @@ cache_dirs = [
     "GrShaderCache",
     "ShaderCache",
     "Crashpad",
+    # Electron editor caches and logs, cleaned by their own rules.
+    "CachedData",
+    "CachedExtensionVSIXs",
+    "logs",
 ]
 
 [macos]
@@ -49,7 +156,13 @@ paths = [
     "/private/tmp/com.apple.launchd.*",
     "/tmp/com.apple.launchd.*",
     "/private/var/run/com.apple.launchd.*",
+    # A native desktop chat app's support folder (its caches live in
+    # ~/Library/Caches).
+    "{config}/com.openai.chat",
 ]
+dependency_stores = ["{cache}/uv", "{cache}/CocoaPods"]
+# Desktop agent and editor apps: protected except their cache dirs.
+browser_profiles = ["{config}/Claude", "{config}/Cursor"]
 
 [windows]
 names = []
@@ -61,7 +174,12 @@ paths = [
     "{app_data}/Microsoft/Vault",
     "{local_app_data}/Microsoft/Vault",
     "{app_data}/GitHub CLI",
+    "{local_app_data}/github-copilot",
+    "{app_data}/gcloud",
+    "{app_data}/terraform.d/credentials.tfrc.json",
+    "{local_app_data}/Packages/OpenAI.ChatGPT-Desktop_*",
 ]
+dependency_stores = ["{local_app_data}/uv/cache"]
 browser_profiles = [
     "{local_app_data}/Google/Chrome/User Data",
     "{local_app_data}/Google/Chrome Beta/User Data",
@@ -71,6 +189,8 @@ browser_profiles = [
     "{local_app_data}/Vivaldi/User Data",
     "{app_data}/Opera Software/Opera Stable",
     "{app_data}/Mozilla/Firefox/Profiles",
+    "{app_data}/Claude",
+    "{app_data}/Cursor",
 ]
 
 [linux]
@@ -80,3 +200,5 @@ paths = [
     "{home}/.local/share/keyrings",
     "{home}/.pki",
 ]
+dependency_stores = ["{cache}/uv"]
+browser_profiles = ["{config}/Claude", "{config}/Cursor"]
