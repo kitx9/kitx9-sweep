@@ -3,7 +3,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import type { PermissionHealth } from '../../composables/useHealth';
 import { t } from '../../i18n';
 import LanguageSwitch from './LanguageSwitch.vue';
-import { NAV_ITEMS, type NavItem } from './nav';
+import { NAV_GROUPS, type NavItem } from './nav';
 import PermissionDot from './PermissionDot.vue';
 
 defineProps<{
@@ -30,30 +30,34 @@ function isCurrent(item: NavItem): boolean {
       </span>
     </div>
 
-    <!-- One list. An item marked `bottom` sits at the bottom, above the footer. -->
-    <nav :aria-label="t('app.navLabel')" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pb-3">
-      <ul class="flex flex-1 flex-col gap-px">
-        <li v-for="item in NAV_ITEMS" :key="item.name" :class="item.bottom ? 'mt-auto' : undefined">
-          <RouterLink v-slot="{ href, navigate }" :to="item.to" custom>
-            <a
-              :href="href"
-              :data-nav="item.name"
-              :aria-current="isCurrent(item) ? 'page' : undefined"
-              class="flex h-7 cursor-default items-center gap-2 rounded-control px-2.5 text-body text-text transition-colors duration-150 ease-native"
-              :class="isCurrent(item) ? 'bg-sidebar-active' : 'hover:bg-sidebar-hover'"
-              @click="navigate"
-            >
-              <component
-                :is="item.icon"
-                class="size-4 shrink-0 text-accent"
-                :stroke-width="1.5"
-                aria-hidden="true"
-              />
-              <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
-            </a>
-          </RouterLink>
-        </li>
-      </ul>
+    <nav :aria-label="t('app.navLabel')" class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-2.5 pb-3">
+      <div v-for="group in NAV_GROUPS" :key="group.labelKey">
+        <h2 :id="group.labelKey" class="px-2.5 pb-1 text-caption font-semibold text-subtle" data-part="nav-group">
+          {{ t(group.labelKey) }}
+        </h2>
+        <ul :aria-labelledby="group.labelKey" class="flex flex-col gap-px">
+          <li v-for="item in group.items" :key="item.name">
+            <RouterLink v-slot="{ href, navigate }" :to="item.to" custom>
+              <a
+                :href="href"
+                :data-nav="item.name"
+                :aria-current="isCurrent(item) ? 'page' : undefined"
+                class="flex h-7 cursor-default items-center gap-2 rounded-control px-2.5 text-body text-text transition-colors duration-150 ease-native"
+                :class="isCurrent(item) ? 'bg-sidebar-active' : 'hover:bg-sidebar-hover'"
+                @click="navigate"
+              >
+                <component
+                  :is="item.icon"
+                  class="size-4 shrink-0 text-accent"
+                  :stroke-width="1.5"
+                  aria-hidden="true"
+                />
+                <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+              </a>
+            </RouterLink>
+          </li>
+        </ul>
+      </div>
     </nav>
 
     <footer class="flex shrink-0 flex-col gap-3 px-5 py-4">

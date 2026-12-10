@@ -2,6 +2,8 @@
   "app": {
     "title": "kitx9-sweep",
     "nav": {
+      "groupClean": "Dọn dẹp",
+      "groupApp": "Ứng dụng",
       "scan": "Quét",
       "plan": "Kế hoạch",
       "approve": "Phê duyệt",

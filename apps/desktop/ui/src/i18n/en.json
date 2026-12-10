@@ -2,6 +2,8 @@
   "app": {
     "title": "kitx9-sweep",
     "nav": {
+      "groupClean": "Clean up",
+      "groupApp": "App",
       "scan": "Scan",
       "plan": "Plan",
       "approve": "Approve",
