@@ -71,7 +71,13 @@ describe('Sheet', () => {
     expect(document.activeElement).toBe(w.get('#no').element);
   });
 
-  it('slides away after it is closed, as a picture that is no longer a dialog', () => {
+  it('sits in the middle of the window, under no toolbar', () => {
+    const scrim = open().get('[data-part="sheet-scrim"]').classes();
+    expect(scrim).toEqual(expect.arrayContaining(['fixed', 'inset-0', 'items-center', 'justify-center']));
+    expect(scrim.filter((c) => c.startsWith('mac:'))).toEqual([]);
+  });
+
+  it('fades away after it is closed, as a picture that is no longer a dialog', () => {
     vi.useFakeTimers();
     const w = open();
     w.unmount();

@@ -30,7 +30,7 @@ CSS reads only these attributes; the `mac:` Tailwind variant matches `data-os="m
 | Title bar | None: the traffic lights sit in the sidebar's top-left, in line with the toolbar title | Standard system title bar and buttons | Standard system title bar |
 | Sidebar | Translucent (`data-translucent`): the system sidebar material shows through | Mica on Windows 11 (`translucent: true`); solid `sidebar` colour on Windows 10, where Mica fails | Solid `sidebar` colour |
 | Accent | The System Settings accent (`-apple-system-control-accent`, a little darker, tints mixed with `color-mix`) | Blue | Blue |
-| Sheets | Slide down from under the toolbar over a light scrim; the toolbar is not dimmed | Centred dialog | Centred dialog |
+| Dialogs | Centred in the window over a light scrim | Centred in the window | Centred in the window |
 
 * The content column (toolbar, page, inspector) is always opaque `bg`. Only `<html>` (`window`) and the sidebar turn
   transparent, and only with `data-translucent`.
@@ -145,7 +145,7 @@ ease-out. Each has its own duration. Use the utilities (`ease-spring duration-sp
 | Curve | Duration | Use |
 | --- | --- | --- |
 | `ease-spring` | `duration-spring`, 450 ms | Row insert and remove, view switch, map zoom, popovers. |
-| `ease-spring-sheet` | `duration-sheet`, 500 ms | A sheet sliding down. It leaves with `ease-in duration-sheet-leave` (220 ms). |
+| `ease-spring-sheet` | `duration-sheet`, 340 ms | A dialog growing into place (scale 0.96 to 1, fading in). It leaves with `ease-in duration-sheet-leave` (180 ms). |
 | `ease-spring-bounce` | `duration-bounce`, 730 ms | The success mark settling. |
 | `ease-spring-snap` | `duration-snap`, 340 ms | Press, checkbox, switch knob. |
 | `ease-out` | `duration-draw`, 600 ms | Disk bar segments, a check path drawing. |
@@ -211,7 +211,7 @@ Their prop types are in `components/ui/types.ts`.
 | `EmptyState` | `title`, `body?`, `icon?`; slot `action` | Centred quiet text, no box. Say what will appear and how to get there. |
 | `SegmentedControl` | `options`, `modelValue`, `label`, `iconOnly?` | A radio group: arrow keys move the selection. A `surface-3` track with a raised `control` thumb. `iconOnly` hides the labels and uses them as tooltip and accessible name (the theme control). |
 | `Switch` | `modelValue`, `label?`, `disabled?`; emits `update:modelValue` | An on/off toggle (`role="switch"`): accent track when on, a sliding knob. Name it with `label` or a `<label for>`. |
-| `Sheet` | `title`, `dismissible?`; slots default, `actions`; emits `close` | Every confirmation. A modal dialog named by its title; focus moves in (the button marked `data-autofocus`, else a text field, else the primary button; a destructive sheet starts on Cancel) and back to the opener on close; removing it slides it away; Tab stays inside; Escape and a click outside close it unless `dismissible` is false (while the action runs). Escape never reaches what is behind it. |
+| `Sheet` | `title`, `dismissible?`; slots default, `actions`; emits `close` | Every confirmation. A modal dialog in the middle of the window, named by its title; focus moves in (the button marked `data-autofocus`, else a text field, else the primary button; a destructive sheet starts on Cancel) and back to the opener on close; removing it fades it away; Tab stays inside; Escape and a click outside close it unless `dismissible` is false (while the action runs). Escape never reaches what is behind it. |
 
 Form controls without a component: checkboxes are styled globally (14 px, accent fill and a check mark when checked
 or indeterminate); text fields use the `kx-field` class (inset look, accent focus ring) and pop-up menus (`select`)
