@@ -137,8 +137,10 @@ onBeforeUnmount(() => {
     </div>
     <template v-if="stage !== 'granted'" #actions>
       <Button class="mr-auto" data-action="not-now" @click="emit('dismiss')">{{ t('fda.notNow') }}</Button>
+      <!-- The default button: Return opens System Settings, it never dismisses. -->
       <Button
         data-action="open"
+        data-autofocus
         :variant="stage === 'needed' ? 'primary' : 'secondary'"
         @click="openSettings"
       >

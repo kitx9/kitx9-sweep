@@ -92,10 +92,13 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeydown, true);
   await nextTick();
   // The default button when the sheet marks one, else a text field, else the
-  // first button, else the sheet itself.
+  // primary button (Return must never fall on the button that dismisses), else
+  // the first button, else the sheet itself. A destructive sheet has no
+  // primary button, so it starts on Cancel.
   const target =
     panel.value?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ??
     panel.value?.querySelector<HTMLElement>('input:not([disabled])') ??
+    panel.value?.querySelector<HTMLElement>('button[data-variant="primary"]:not([disabled])') ??
     focusables()[0] ??
     panel.value;
   target?.focus();

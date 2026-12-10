@@ -422,9 +422,11 @@ const types = {
   '.svg': 'image/svg+xml',
 };
 const server = createServer((req, res) => {
-  const rel = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // Checked before `normalize`, which turns "/" into a backslash on Windows.
+  const rel = path === '/' ? 'index.html' : normalize(path).replace(/^(\.\.[/\\])+/, '');
   try {
-    const file = join(dist, rel === '/' ? 'index.html' : rel);
+    const file = join(dist, rel);
     res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
     res.end(readFileSync(file));
   } catch {
@@ -435,9 +437,13 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
 // Runs in the page before the app starts: answers every Tauri command from the
-// demo data, and fixes Date.now() so relative dates in History are stable.
+// demo data, and moves Date.now() to the demo day so relative dates in History
+// are stable. The clock still runs: Vue ignores a bubbled event whose time
+// equals the time its listener was attached, so a frozen one drops key presses.
 function installMock({ d, home, holdScan }) {
-  Date.now = () => d.now;
+  const realNow = Date.now;
+  const offset = d.now - realNow();
+  Date.now = () => realNow() + offset;
 
   const handlers = {
     get_language: () => 'en',

@@ -9,6 +9,13 @@ if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
 fi
 
 cd "$(dirname "$0")/.."
+# The pattern holds multi-byte letters: in the C locale grep matches their
+# single bytes and reports plain symbols as Vietnamese.
+if locale -a 2>/dev/null | grep -qiE '^en_US\.utf-?8$'; then
+  export LC_ALL=en_US.UTF-8
+else
+  export LC_ALL=C.UTF-8
+fi
 # Skipped: the vi catalogs, this script, images, and design mockups, which
 # show proposed Vietnamese wording next to the English.
 skip='(^|/)vi\.(toml|json)$|^scripts/check-text\.sh$|^docs/design/.*/mockups\.html$|\.png$|\.ico$|\.icns$'

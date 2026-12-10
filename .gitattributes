@@ -1,0 +1,6 @@
+# Generated files are compared byte for byte (check:i18n, check:icons), so they
+# keep LF line endings on every checkout.
+*.json text eol=lf
+*.html text eol=lf
+*.toml text eol=lf
+*.sh text eol=lf
