@@ -15,7 +15,8 @@ Tauri IPC answered from fixed demo data, and writes:
   desktop-clean-confirm
   desktop-cleaned
   desktop-history
-  desktop-settings-advanced
+  desktop-settings
+  desktop-doctor
 (.png and -dark.png) to <dir> (default: .github/assets).
 
 The window is 1280x860 at scale 1.5 (1920x1290 px), in English, with the macOS
