@@ -300,9 +300,12 @@ describe('Projects in the results', () => {
     });
 
   beforeEach(() => {
-    vi.mocked(invoke).mockImplementation(async (command) =>
-      command === 'project_folders' ? ['/home/u/code', '/home/u/Developer'] : undefined,
-    );
+    // No project folders saved: the detected ones are the code folders.
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === 'get_settings') return { project_roots: [] };
+      if (command === 'detected_project_folders') return ['/home/u/code', '/home/u/Developer'];
+      return undefined;
+    });
     flow.setItems([
       ...items,
       project('old', '/home/u/code/invoice-api/target', 41),
@@ -335,6 +338,18 @@ describe('Projects in the results', () => {
     await showList(wrapper);
     await flushPromises();
     expect(wrapper.get('[data-part="group-caption"]').text()).toBe('3 build folders in 2 code folders');
+  });
+
+  it('counts the saved project folders when there are any', async () => {
+    vi.mocked(invoke).mockImplementation(async (command) =>
+      command === 'get_settings' ? { project_roots: ['/srv/work/'] } : undefined,
+    );
+    flow.setItems([project('a', '/srv/work/a/target', 41)]);
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    await flushPromises();
+    expect(wrapper.get('[data-part="group-caption"]').text()).toBe('1 build folder in 1 code folder');
+    expect(invoke).not.toHaveBeenCalledWith('detected_project_folders');
   });
 
   it('leaves the code folders out of the caption when one is under none of them', async () => {

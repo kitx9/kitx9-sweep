@@ -57,7 +57,6 @@ pub fn run() {
             commands::scan_cancel,
             commands::last_scan,
             commands::disk_space,
-            commands::project_folders,
             commands::clean_selected,
             commands::explain,
             commands::create_plan,

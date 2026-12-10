@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { Code, Cog, FileText, Folder, FolderCode, Hammer, Package, type LucideIcon } from 'lucide-vue-next';
-import { projectFolders, type ConsumerItem } from '../../api/consumer';
+import type { ConsumerItem } from '../../api/consumer';
+import { detectedProjectFolders, getSettings } from '../../api/settings';
 import type { Category } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
@@ -43,7 +44,9 @@ const codeFolders = ref<string[]>([]);
 onMounted(async () => {
   if (!state.items.some((item) => isProjectBuild(item as ConsumerItem))) return;
   try {
-    codeFolders.value = (await projectFolders()) ?? [];
+    // The saved project folders, or the detected ones while none are saved.
+    const saved = (await getSettings()).project_roots ?? [];
+    codeFolders.value = saved.length > 0 ? saved : await detectedProjectFolders();
   } catch {
     // The caption simply leaves the code folders out.
   }

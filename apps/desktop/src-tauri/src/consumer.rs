@@ -54,15 +54,6 @@ pub(crate) fn scan_request(engine: &Engine, lang: Lang) -> Result<ScanRequest, E
     })
 }
 
-/// The project folders the consumer scan looks in.
-pub(crate) fn project_folders_inner(engine: &Engine, lang: Lang) -> Result<Vec<String>, ErrorView> {
-    Ok(scan_request(engine, lang)?
-        .roots
-        .iter()
-        .map(|root| root.display().to_string())
-        .collect())
-}
-
 /// The place a location belongs to, as the Scanning screen names it: its
 /// rule's title, or for a project build folder the projects group and the
 /// project folder it is under.
@@ -781,10 +772,6 @@ markers = ["Cargo.toml"]
         assert_eq!(updates[0].current_label, place.label);
         assert_eq!(updates[0].current_root, place.root);
         assert!(updates[1..].iter().all(|u| u.places.is_empty()));
-        assert_eq!(
-            project_folders_inner(&w.engine, Lang::En).unwrap(),
-            ["/home/u/code"]
-        );
     }
 
     #[test]

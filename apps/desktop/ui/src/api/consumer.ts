@@ -57,11 +57,6 @@ export function diskSpace(): Promise<DiskSpace> {
   return invoke<DiskSpace>('disk_space');
 }
 
-/** The project folders a scan looks in: the saved ones, or the detected ones. */
-export function projectFolders(): Promise<string[]> {
-  return invoke<string[]>('project_folders');
-}
-
 export function cleanSelected(itemIds: string[], confirmedCheckFirst: boolean): Promise<CleanResult> {
   return invoke<CleanResult>('clean_selected', { itemIds, confirmedCheckFirst });
 }

@@ -10,7 +10,6 @@ pub const COMMANDS: &[&str] = &[
     "scan_cancel",
     "last_scan",
     "disk_space",
-    "project_folders",
     "clean_selected",
     "explain",
     "create_plan",

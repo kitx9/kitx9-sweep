@@ -602,18 +602,6 @@ pub async fn last_scan(state: State<'_, AppState>) -> Result<Option<ScanView>, E
         .map_err(|e| spawn_err(lang, e))?
 }
 
-/// The project folders a scan looks in: the saved ones, or the detected ones.
-#[tauri::command]
-pub async fn project_folders(state: State<'_, AppState>) -> Result<Vec<String>, ErrorView> {
-    let engine = state.engine.clone();
-    let lang = state.lang.get();
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::consumer::project_folders_inner(&engine, lang)
-    })
-    .await
-    .map_err(|e| spawn_err(lang, e))?
-}
-
 #[tauri::command]
 pub async fn disk_space(state: State<'_, AppState>) -> Result<DiskSpaceView, ErrorView> {
     let engine = state.engine.clone();
