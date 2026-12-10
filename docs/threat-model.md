@@ -34,6 +34,45 @@ kitx9-sweep defends against **mistakes**, by humans, scripts and AI agents:
 | Paths the user excluded | `settings.json` in the state directory | Added to the protected list at scan, plan and apply (add-only); an unreadable file stops scan, plan and apply |
 | The auto-approve policy | `policy.json` in the state directory | Same file protections as approvals; widening needs a human and the policy's code (control 8) |
 
+## AI agent and developer credentials
+
+Coding agents and developer tools keep tokens, sessions and settings in
+plain files under the home directory. The embedded protected list
+(`crates/kitx9-sweep-rules/rules/protected.toml`) covers them on every OS,
+so they are never scanned and never cleaned, even when a catch-all rule
+such as `{cache}/*` or `{temp}/*` reaches them:
+
+* agent folders and files: `~/.claude`, `~/.claude.json*`, `~/.codex`,
+  `~/.gemini`, `~/.cursor`, `~/.copilot`, `~/.config/github-copilot`,
+  `~/.omp`, `~/.continue`, `~/.aider*`, `~/.config/opencode`,
+  `~/.local/share/opencode`, `~/.mcp-auth`, `~/.ollama/id_*` and similar;
+* desktop agent and editor app folders (`{config}/Claude`,
+  `{config}/Cursor`, `{config}/com.openai.chat` and their Windows
+  equivalents). The first two are handled like browser profiles:
+  everything is protected except the cache directories in `cache_dirs`;
+* developer credentials: `~/.docker/config.json`, `~/.npmrc`, `~/.pypirc`,
+  `~/.netrc`, `~/.git-credentials`, `~/.cargo/credentials*`,
+  `~/.m2/settings*.xml`, `~/.gradle/gradle.properties`,
+  `~/.config/gcloud`, `~/.azure`, `~/.oci`, `~/.vault-token`,
+  `~/.password-store`, `~/.config/op`, and more;
+* key and token file names anywhere (`secret_names`): `id_rsa*`,
+  `id_ed25519*`, `id_ecdsa*`, `*.pem`, `*.p12`, `*.pfx`, `*.key`,
+  `*.keystore`, `*.jks`, `credentials.json`, `auth.json`, `token.json`,
+  `.netrc`. Such a file is never an item, and a folder holding one is
+  flagged `contains_protected`, never planned and refused at apply.
+
+The one exception is dependency stores: folders named `node_modules`,
+`site-packages` or `dist-packages`, and the package caches listed in
+`dependency_stores` (`~/.cargo/registry`, `~/.cargo/git`, `~/go/pkg/mod`,
+`~/.m2/repository`, `~/.gradle/caches`, `~/.bun/install/cache`,
+`~/.nuget/packages`, `{cache}/uv`, `{cache}/CocoaPods`). They hold
+unpacked copies of published packages, and many packages ship public test
+keys and CA bundles.
+A `secret_names` match below such a store does not count, so these caches
+stay cleanable. `names` and `paths` still apply there, and only this
+embedded list can declare a store. Accepted risk: a private key that a
+user copies into one of these stores by hand is not protected.
+
 ## Controls
 
 1. **Plan → approve → apply.** Plans are immutable files identified by

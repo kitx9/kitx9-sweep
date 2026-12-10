@@ -1,7 +1,8 @@
 //! The hard protected list.
 //!
 //! Matching covers these cases for a candidate path `p`:
-//! 1. a component of `p` matches a protected basename glob (`names`);
+//! 1. a component of `p` matches a protected basename glob (`names`), or a
+//!    key or token file glob (`secret_names`) outside a dependency store;
 //! 2. `p` equals or lies under a protected path;
 //! 3. `p` is an ancestor of a protected path (deleting it would delete the
 //!    protected path);
@@ -17,6 +18,12 @@
 //! names cannot be resolved without I/O; the scanner never produces them.
 //! Directories held by running processes are checked by the engine through
 //! its `ProcessProbe` port.
+//!
+//! Dependency stores (a `dependency_dirs` component such as `node_modules`,
+//! or a `dependency_stores` path such as the cargo registry) hold unpacked
+//! copies of published packages, which ship public test keys and
+//! certificates. A `secret_names` match inside one does not count, so those
+//! stores stay cleanable; `names` and `paths` still apply there.
 //!
 //! The list only grows. [`ProtectedList::extend_from_user`] accepts a user
 //! rule file that can add names, paths and browser profile roots; it has no
@@ -41,6 +48,12 @@ struct Section {
     browser_profiles: Vec<String>,
     #[serde(default)]
     cache_dirs: Vec<String>,
+    #[serde(default)]
+    secret_names: Vec<String>,
+    #[serde(default)]
+    dependency_dirs: Vec<String>,
+    #[serde(default)]
+    dependency_stores: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -97,6 +110,10 @@ pub enum ProtectedMatch {
 pub struct ProtectedList {
     os: Os,
     names: Vec<String>,
+    /// Key and token file globs; ignored inside a dependency store.
+    secret_names: Vec<String>,
+    dependency_dirs: Vec<String>,
+    dependency_stores: Vec<Vec<String>>,
     paths: Vec<(PathBuf, Vec<String>)>,
     /// Browser profile roots; the flag says whether cache dirs are exempt.
     profiles: Vec<(PathBuf, Vec<String>, bool)>,
@@ -126,8 +143,10 @@ impl ProtectedList {
                 .paths
                 .iter()
                 .chain(&file.common.browser_profiles)
+                .chain(&file.common.dependency_stores)
                 .chain(&section.paths)
                 .chain(&section.browser_profiles)
+                .chain(&section.dependency_stores)
             {
                 vars::validate(t, os)?;
             }
@@ -140,6 +159,9 @@ impl ProtectedList {
         let mut list = Self {
             os: vars.os,
             names: vec![],
+            secret_names: vec![],
+            dependency_dirs: vec![],
+            dependency_stores: vec![],
             paths: vec![],
             profiles: vec![],
             cache_names: vec![],
@@ -152,6 +174,28 @@ impl ProtectedList {
         );
         for n in file.common.names.into_iter().chain(os_section.names) {
             list.add_name(n);
+        }
+        list.secret_names.extend(
+            file.common
+                .secret_names
+                .into_iter()
+                .chain(os_section.secret_names),
+        );
+        list.dependency_dirs.extend(
+            file.common
+                .dependency_dirs
+                .into_iter()
+                .chain(os_section.dependency_dirs),
+        );
+        for t in file
+            .common
+            .dependency_stores
+            .iter()
+            .chain(&os_section.dependency_stores)
+        {
+            if let Ok(p) = vars::expand(t, vars) {
+                list.dependency_stores.push(components(&p, list.os));
+            }
         }
         for t in file.common.paths.iter().chain(&os_section.paths) {
             if let Ok(p) = vars::expand(t, vars) {
@@ -275,7 +319,37 @@ impl ProtectedList {
                 return Some(ProtectedMatch::Contains(root.clone()));
             }
         }
+        if !self.secret_names.is_empty() {
+            // Components from `floor` on lie inside a dependency store.
+            let floor = self.dependency_floor(&comps, ci);
+            for name in &self.secret_names {
+                if comps[..floor].iter().any(|c| glob::matches(name, c, ci)) {
+                    return Some(ProtectedMatch::Name(name.clone()));
+                }
+            }
+        }
         None
+    }
+
+    /// Index of the first component of `comps` that lies inside a dependency
+    /// store: the one after a `dependency_dirs` component or after a
+    /// `dependency_stores` path. `comps.len()` when there is none.
+    fn dependency_floor(&self, comps: &[String], ci: bool) -> usize {
+        let by_dir = comps
+            .iter()
+            .position(|c| self.dependency_dirs.iter().any(|d| glob::matches(d, c, ci)))
+            .map(|i| i + 1);
+        let by_store = self
+            .dependency_stores
+            .iter()
+            .filter(|s| prefix_matches(s, comps, ci))
+            .map(Vec::len)
+            .min();
+        by_dir
+            .into_iter()
+            .chain(by_store)
+            .min()
+            .unwrap_or(comps.len())
     }
 
     /// `rel` is the part below a profile root. A cache directory sits at the
@@ -416,12 +490,16 @@ mod tests {
         match os {
             Os::Macos => vars
                 .with(Var::Data, format!("{home}/Library/Application Support"))
+                .with(Var::Config, format!("{home}/Library/Application Support"))
                 .with(Var::Cache, format!("{home}/Library/Caches")),
             Os::Linux => vars
                 .with(Var::Data, format!("{home}/.local/share"))
+                .with(Var::Config, format!("{home}/.config"))
                 .with(Var::Cache, format!("{home}/.cache")),
             Os::Windows => vars
                 .with(Var::AppData, format!("{home}/AppData/Roaming"))
+                .with(Var::Config, format!("{home}/AppData/Roaming"))
+                .with(Var::Cache, format!("{home}/AppData/Local"))
                 .with(Var::LocalAppData, format!("{home}/AppData/Local")),
         }
     }
@@ -683,6 +761,10 @@ mod tests {
             "[common]\nunprotect = [\"{home}/.ssh\"]",
             "[common]\ncache_dirs = [\"History\"]",
             "[linux]\ncache_dirs = [\"keyrings\"]",
+            "[common]\ndependency_dirs = [\".ssh\"]",
+            "[common]\ndependency_stores = [\"{home}\"]",
+            "[linux]\ndependency_stores = [\"{home}\"]",
+            "[common]\nsecret_names = [\"x.pem\"]",
             "exclude = [\"{home}/.ssh\"]",
             "[common]\nnames = \"not-a-list\"",
             "[common]\npaths = [\"{home}/../etc\"]",
@@ -732,5 +814,304 @@ mod tests {
         }
         // `.config` contains `.config/gh`, so it is protected as an ancestor.
         assert!(l.is_protected(Path::new("/home/me/.config")));
+    }
+
+    const HOMES: [(Os, &str); 3] = [
+        (Os::Macos, "/Users/me"),
+        (Os::Linux, "/home/me"),
+        (Os::Windows, "C:/Users/me"),
+    ];
+
+    #[test]
+    fn agent_and_developer_credentials_on_every_os() {
+        for (os, home) in HOMES {
+            let l = list(os, home);
+            for d in [
+                ".claude",
+                ".claude/.credentials.json",
+                ".claude/projects/p/session.jsonl",
+                ".claude.json",
+                ".claude.json.backup",
+                ".claude.json.backup.1733000000",
+                ".codex",
+                ".codex/auth.json",
+                ".codex/sessions/2026/x.jsonl",
+                ".gemini/oauth_creds.json",
+                ".qwen/oauth_creds.json",
+                ".cursor/mcp.json",
+                ".config/cursor/auth.json",
+                ".copilot/config.json",
+                ".config/github-copilot/apps.json",
+                ".omp/x",
+                ".continue/config.yaml",
+                ".aider.conf.yml",
+                ".aider.chat.history.md",
+                ".aider.oauth-keys.env",
+                ".config/opencode/opencode.json",
+                ".local/share/opencode/auth.json",
+                ".config/amp/settings.json",
+                ".local/share/amp/secrets.json",
+                ".config/goose/config.yaml",
+                ".codeium/config.json",
+                ".kiro/settings/mcp.json",
+                ".factory/auth.json",
+                ".cline/data/secrets.json",
+                ".mcp-auth/x/tokens.json",
+                ".ollama/id_ed25519",
+                ".ollama/id_ed25519.pub",
+                ".huggingface/token",
+                ".cache/huggingface/token",
+                ".cache/huggingface/stored_tokens",
+                ".docker/config.json",
+                ".npmrc",
+                ".yarnrc.yml",
+                ".pypirc",
+                ".netrc",
+                "_netrc",
+                ".git-credentials",
+                ".config/git/credentials",
+                ".cargo/credentials",
+                ".cargo/credentials.toml",
+                ".gem/credentials",
+                ".m2/settings.xml",
+                ".m2/settings-security.xml",
+                ".gradle/gradle.properties",
+                ".config/gcloud/application_default_credentials.json",
+                ".azure/msal_token_cache.json",
+                ".oci/config",
+                ".terraform.d/credentials.tfrc.json",
+                ".vault-token",
+                ".password-store/x.gpg",
+                ".config/op/config",
+                ".op/config",
+                ".config/containers/auth.json",
+                ".config/glab-cli/config.yml",
+                ".config/hub",
+                ".config/rclone/rclone.conf",
+                ".config/doctl/config.yaml",
+                ".fly/config.yml",
+                ".pgpass",
+                ".my.cnf",
+                ".boto",
+                ".s3cfg",
+                ".databrickscfg",
+            ] {
+                assert!(
+                    l.is_protected(Path::new(&format!("{home}/{d}"))),
+                    "{os} {d}"
+                );
+            }
+            // Siblings that rules clean stay cleanable.
+            for d in [
+                ".ollama/models",
+                ".docker/desktop",
+                ".m2/repository",
+                ".gradle/caches",
+                ".cargo/registry/cache",
+                ".npm/_cacache",
+                ".cache/puppeteer",
+                ".cache/huggingface/hub",
+                ".claudeX",
+                ".codexx",
+            ] {
+                assert!(
+                    !l.is_protected(Path::new(&format!("{home}/{d}"))),
+                    "{os} {d}"
+                );
+            }
+            // Deleting the folder that holds them would delete them too.
+            assert!(l.is_protected(Path::new(&format!("{home}/.cache/huggingface"))));
+            assert!(l.is_protected(Path::new(&format!("{home}/.ollama"))));
+        }
+    }
+
+    #[test]
+    fn os_specific_agent_and_credential_paths() {
+        let m = list(Os::Macos, "/Users/me");
+        let support = "/Users/me/Library/Application Support";
+        for p in [
+            "com.openai.chat/conversations-v3/x.data",
+            "Claude/claude_desktop_config.json",
+            "Claude/Local Storage/leveldb/000003.log",
+            "Cursor/User/globalStorage/state.vscdb",
+            "github-copilot/hosts.json",
+        ] {
+            assert!(m.is_protected(Path::new(&format!("{support}/{p}"))), "{p}");
+        }
+        let w = win();
+        for p in [
+            "C:/Users/me/AppData/Roaming/Claude/config.json",
+            "C:/Users/me/AppData/Roaming/Cursor/User/globalStorage/state.vscdb",
+            "C:/Users/me/AppData/Roaming/github-copilot/hosts.json",
+            "C:/Users/me/AppData/Local/github-copilot/apps.json",
+            "C:/Users/me/AppData/Roaming/gcloud/credentials.db",
+            "C:/Users/me/AppData/Roaming/terraform.d/credentials.tfrc.json",
+            "C:/Users/me/AppData/Local/Packages/OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0/LocalState/x",
+            "C:/Users/me/.claude/.credentials.json",
+            r"C:\Users\me\.codex\auth.json",
+        ] {
+            assert!(w.is_protected(Path::new(p)), "{p}");
+        }
+        assert!(!w.is_protected(Path::new(
+            "C:/Users/me/AppData/Roaming/terraform.d/plugins/x"
+        )));
+        let l = lin();
+        for p in [
+            "/home/me/.config/Claude/config.json",
+            "/home/me/.config/Cursor/User/globalStorage/state.vscdb",
+            "/home/me/.config/github-copilot/hosts.json",
+            "/home/me/.local/share/keyrings/login.keyring",
+        ] {
+            assert!(l.is_protected(Path::new(p)), "{p}");
+        }
+    }
+
+    #[test]
+    fn desktop_app_support_keeps_only_its_caches_cleanable() {
+        for (os, support) in [
+            (Os::Macos, "/Users/me/Library/Application Support"),
+            (Os::Linux, "/home/me/.config"),
+            (Os::Windows, "C:/Users/me/AppData/Roaming"),
+        ] {
+            let home = HOMES.iter().find(|(o, _)| *o == os).unwrap().1;
+            let l = list(os, home);
+            for app in ["Claude", "Cursor"] {
+                for c in [
+                    "Cache",
+                    "Cache/Cache_Data/f_0001",
+                    "Code Cache/js",
+                    "GPUCache",
+                    "DawnCache",
+                    "CachedData/abc",
+                    "CachedExtensionVSIXs/x.vsix",
+                    "logs/20261201/main.log",
+                ] {
+                    let p = format!("{support}/{app}/{c}");
+                    assert!(!l.is_protected(Path::new(&p)), "{os} {p}");
+                }
+                for c in [
+                    "",
+                    "Local Storage/leveldb/1.ldb",
+                    "User/globalStorage/state.vscdb",
+                    "Cache/../Local State",
+                    "Partitions/x/Cookies",
+                    // A key file inside a cache dir is still protected.
+                    "Cache/session.pem",
+                ] {
+                    let p = format!("{support}/{app}/{c}");
+                    assert!(l.is_protected(Path::new(&p)), "{os} {p}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn secret_names_anywhere_on_every_os() {
+        for (os, home) in HOMES {
+            let l = list(os, home);
+            for n in [
+                "id_rsa",
+                "id_rsa.pub",
+                "id_dsa",
+                "id_ecdsa",
+                "id_ecdsa_sk",
+                "id_ed25519",
+                "id_ed25519.pub",
+                "server.pem",
+                "client.p12",
+                "cert.pfx",
+                "tls.key",
+                "release.keystore",
+                "debug.jks",
+                "credentials.json",
+                "auth.json",
+                "token.json",
+                ".netrc",
+                "_netrc",
+                ".git-credentials",
+                ".pgpass",
+            ] {
+                for dir in [
+                    "work/app",
+                    "Library/Caches/tool",
+                    ".cache/tool",
+                    "Downloads",
+                ] {
+                    let p = format!("{home}/{dir}/{n}");
+                    assert!(
+                        matches!(l.check(Path::new(&p)), Some(ProtectedMatch::Name(_))),
+                        "{os} {p}"
+                    );
+                }
+                // A directory with such a name protects what is inside.
+                assert!(l.is_protected(Path::new(&format!("{home}/x/{n}/inner"))));
+            }
+            for n in [
+                "pem",
+                "key",
+                "notes.pem.txt",
+                "authjson",
+                "my_token.json",
+                "id_rs",
+            ] {
+                let p = format!("{home}/work/app/{n}");
+                assert!(!l.is_protected(Path::new(&p)), "{os} {p}");
+            }
+        }
+        // Case follows the OS.
+        assert!(mac().is_protected(Path::new("/Users/me/x/SERVER.PEM")));
+        assert!(win().is_protected(Path::new("C:/Users/me/x/Auth.JSON")));
+        assert!(!lin().is_protected(Path::new("/home/me/x/SERVER.PEM")));
+    }
+
+    #[test]
+    fn secret_names_inside_dependency_stores_do_not_count() {
+        for (os, home) in HOMES {
+            let l = list(os, home);
+            let cache = match os {
+                Os::Macos => format!("{home}/Library/Caches/uv"),
+                Os::Linux => format!("{home}/.cache/uv"),
+                Os::Windows => format!("{home}/AppData/Local/uv/cache"),
+            };
+            for p in [
+                "work/app/node_modules/ssh2/test/fixtures/id_rsa",
+                "work/app/node_modules/public-encrypt/test/test_key.pem",
+                "work/app/.venv/lib/python3.12/site-packages/certifi/cacert.pem",
+                "work/app/.venv/Lib/site-packages/certifi/cacert.pem",
+                "work/app/vendor/dist-packages/x/auth.json",
+                ".cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rsa-0.9.10/tests/key.pem",
+                ".cargo/git/checkouts/rustls-abc/1234/test-ca/rsa/end.key",
+                "go/pkg/mod/golang.org/x/crypto@v0.31.0/ssh/testdata/id_rsa",
+                ".m2/repository/org/x/1.0/x.jks",
+                ".gradle/caches/transforms-4/a/b/server.p12",
+                ".bun/install/cache/x@1.0.0/test/key.pem",
+                ".nuget/packages/x/1.0.0/test.pfx",
+            ] {
+                let p = format!("{home}/{p}");
+                assert!(!l.is_protected(Path::new(&p)), "{os} {p}");
+            }
+            let wheel = format!("{cache}/archive-v0/abc/certifi/cacert.pem");
+            assert!(!l.is_protected(Path::new(&wheel)), "{os} {wheel}");
+            // `names` and `paths` still apply inside a store.
+            for p in [
+                "work/app/node_modules/x/.env",
+                "work/app/node_modules/x/Cookies",
+            ] {
+                let p = format!("{home}/{p}");
+                assert!(l.is_protected(Path::new(&p)), "{os} {p}");
+            }
+            // Only the part below the store is exempt, and only exact names.
+            for p in [
+                "keys/server.pem/node_modules/x",
+                "work/node_modulesx/id_rsa",
+                "work/my-site-packages/cert.pem",
+                ".cargo/registryx/key.pem",
+                ".cargo/server.key",
+                "go/pkg/server.key",
+            ] {
+                let p = format!("{home}/{p}");
+                assert!(l.is_protected(Path::new(&p)), "{os} {p}");
+            }
+        }
     }
 }
