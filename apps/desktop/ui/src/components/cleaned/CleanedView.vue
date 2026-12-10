@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import type { ConsumerItem } from '../../api/consumer';
 import { formatApiError } from '../../api/errors';
 import { purgeTrash, undoRun, type PurgeReport } from '../../api/runs';
 import { useCleanFlow } from '../../composables/useCleanFlow';
@@ -10,6 +11,7 @@ import { formatEstimate, formatSize } from '../../format';
 import { t, tp } from '../../i18n';
 import { categoryIcon, Icon } from '../icons';
 import { itemTitle } from '../results/format';
+import { isProjectBuild, projectParts } from '../results/project';
 import Button from '../ui/Button.vue';
 import Sheet from '../ui/Sheet.vue';
 import SuccessMark from '../ui/SuccessMark.vue';
@@ -133,6 +135,13 @@ const diskBar = computed(() => {
 
 /** What went to the Trash. */
 const movedItems = computed(() => flow.movedItems.value);
+
+/** As History names it: a project's build folder says which project it is. */
+function movedName(item: ConsumerItem): string {
+  if (!isProjectBuild(item)) return itemTitle(item);
+  const { name, kind } = projectParts(item.path);
+  return `${name}/${kind}`;
+}
 
 async function onUndo(): Promise<void> {
   const r = result.value;
@@ -364,7 +373,7 @@ function onDone(): void {
           >
             <li v-for="item in movedItems" :key="item.id" class="flex items-center gap-2 px-3 py-1.5">
               <Icon :name="categoryIcon(item.category)" :size="14" class="shrink-0 text-subtle" />
-              <span class="min-w-0 flex-1 truncate text-text">{{ itemTitle(item) }}</span>
+              <span class="min-w-0 flex-1 truncate text-text">{{ movedName(item) }}</span>
               <span class="shrink-0 text-muted tabular-nums">
                 {{ formatEstimate(item.bytes_reclaimable, item.estimate) }}
               </span>

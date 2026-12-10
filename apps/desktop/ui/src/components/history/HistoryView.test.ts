@@ -136,7 +136,7 @@ describe('HistoryView', () => {
 
     expect(text(0, 'moved-size')).toBe('~4 MB moved to Trash');
     expect(text(0, 'item-count')).toBe('3 items');
-    expect(text(0, 'approval-label')).toBe('In app');
+    expect(text(0, 'approval-label')).toBe('In the app');
     expect(text(0, 'run-time')).toBe('10:00 AM');
     expect(text(0, 'status')).toBe('In Trash');
 

@@ -331,13 +331,13 @@ python = "Python"
 java = "Java"
 package_manager = "Trình quản lý gói"
 containers = "Container"
-simulators = "Trình mô phỏng"
+simulators = "Trình giả lập"
 browser = "Trình duyệt"
-app_cache = "Bộ đệm ứng dụng"
-system_cache = "Bộ đệm hệ thống"
+app_cache = "Bộ nhớ đệm ứng dụng"
+system_cache = "Bộ nhớ đệm hệ thống"
 logs = "Nhật ký"
 temp = "Tệp tạm"
-project_build = "Đầu ra build dự án"
+project_build = "Tệp build của dự án"
 downloads = "Tải xuống"
 ai_assistant = "Trợ lý lập trình AI"
 large_old = "Tệp lớn và cũ"
@@ -352,7 +352,7 @@ go = "Tệp build và tệp tải về của Go; được tạo lại hoặc t�
 python = "Gói đã tải; được tải lại khi bạn cài đặt."
 java = "Tệp tải về của công cụ build; được tải lại khi bạn build."
 package_manager = "Gói đã tải; được tải lại khi cần."
-containers = "Dữ liệu container không dùng; bị xoá hẳn."
+containers = "Dữ liệu container không dùng; bị xóa hẳn."
 simulators = "Bộ nhớ đệm và trình giả lập không còn dùng."
 browser = "Bộ nhớ đệm web và trình duyệt kiểm thử; thông tin đăng nhập vẫn được giữ."
 app_cache = "Bộ nhớ đệm ứng dụng; ứng dụng tự tạo lại khi cần."
@@ -410,9 +410,9 @@ cost = "Xcode sẽ trích xuất lại hoặc tải lại ký hiệu thiết b�
 
 [rule.simulators.xcode-unavailable]
 title = "Trình giả lập không còn dùng"
-consequence = "Bị xoá hẳn; không hoàn tác được."
-reason = "Các thiết bị giả lập mà runtime đã bị gỡ; được xoá bằng xcrun simctl."
-cost = "Trạng thái và dữ liệu của các thiết bị giả lập không còn dùng sẽ bị xoá vĩnh viễn."
+consequence = "Bị xóa hẳn; không hoàn tác được."
+reason = "Các thiết bị giả lập mà runtime đã bị gỡ; được xóa bằng xcrun simctl."
+cost = "Trạng thái và dữ liệu của các thiết bị giả lập không còn dùng sẽ bị xóa vĩnh viễn."
 
 [rule.simulators.caches]
 title = "Bộ nhớ đệm của trình giả lập"
@@ -424,7 +424,7 @@ cost = "Lần khởi động trình giả lập tiếp theo cho mỗi runtime s�
 title = "Tệp tải về của Homebrew"
 consequence = "Tải lại nếu bạn cài lại gói."
 reason = "Các gói công thức và cask Homebrew đã tải, được dọn bằng brew cleanup."
-cost = "Các bản tải về lỗi thời và phiên bản công thức cũ sẽ bị xoá; nếu cài lại bạn phải tải lại."
+cost = "Các bản tải về lỗi thời và phiên bản công thức cũ sẽ bị xóa; nếu cài lại bạn phải tải lại."
 
 [rule.package-manager.cocoapods]
 title = "Tệp tải về của CocoaPods"
@@ -524,15 +524,15 @@ cost = "Lần build Maven tiếp theo sẽ tải lại các phụ thuộc."
 
 [rule.containers.docker-system]
 title = "Dữ liệu Docker không dùng"
-consequence = "Bị xoá hẳn; image sẽ được tải lại khi cần."
+consequence = "Bị xóa hẳn; image sẽ được tải lại khi cần."
 reason = "Container Docker đã dừng, image không có tag, mạng không dùng và bộ nhớ đệm build."
-cost = "Dữ liệu đã dọn không thể hoàn tác và các image bị xoá phải được pull lại; volume có tên vẫn được giữ. Trên macOS và Windows, ảnh đĩa ảo của Docker Desktop hoặc WSL vẫn cần được thu gọn thì dung lượng trên máy thật mới giảm."
+cost = "Dữ liệu đã dọn không thể hoàn tác và các image bị xóa phải được pull lại; volume có tên vẫn được giữ. Trên macOS và Windows, ảnh đĩa ảo của Docker Desktop hoặc WSL vẫn cần được thu gọn thì dung lượng trên máy thật mới giảm."
 
 [rule.containers.podman-system]
 title = "Dữ liệu Podman không dùng"
-consequence = "Bị xoá hẳn; image sẽ được tải lại khi cần."
+consequence = "Bị xóa hẳn; image sẽ được tải lại khi cần."
 reason = "Container Podman đã dừng, image không có tag, mạng không dùng và bộ nhớ đệm build."
-cost = "Dữ liệu đã dọn không thể hoàn tác và các image bị xoá phải được pull lại; volume có tên vẫn được giữ. Trên macOS và Windows, ảnh đĩa của máy Podman vẫn cần được thu gọn thì dung lượng trên máy thật mới giảm."
+cost = "Dữ liệu đã dọn không thể hoàn tác và các image bị xóa phải được pull lại; volume có tên vẫn được giữ. Trên macOS và Windows, ảnh đĩa của máy Podman vẫn cần được thu gọn thì dung lượng trên máy thật mới giảm."
 
 [rule.browser.playwright]
 title = "Trình duyệt kiểm thử Playwright"
@@ -625,10 +625,10 @@ reason = "Các tệp bộ nhớ đệm ảnh thu nhỏ và biểu tượng trên
 cost = "Trình quản lý tệp sẽ tạo lại ảnh thu nhỏ khi bạn mở thư mục."
 
 [rule.system-cache.shader-cache]
-title = "Bộ nhớ đệm shader đồ hoạ"
+title = "Bộ nhớ đệm shader đồ họa"
 consequence = "Tự tạo lại khi ứng dụng chạy lần sau."
 reason = "Các tệp bộ nhớ đệm shader GPU ở cấp người dùng."
-cost = "Ứng dụng sẽ biên dịch lại shader đồ hoạ ở lần chạy tiếp theo."
+cost = "Ứng dụng sẽ biên dịch lại shader đồ họa ở lần chạy tiếp theo."
 
 [rule.system-cache.fontconfig]
 title = "Bộ nhớ đệm phông chữ"
@@ -670,13 +670,13 @@ cost = "Các báo cáo sự cố trước đó sẽ không còn để gỡ lỗi
 title = "Tệp tạm cũ"
 consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
 reason = "Tệp tạm của người dùng Windows (%TEMP%) cũ hơn 7 ngày."
-cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xoá; ứng dụng tự tạo lại phần cần thiết."
+cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xóa; ứng dụng tự tạo lại phần cần thiết."
 
 [rule.temp.windows-local-temp]
 title = "Tệp tạm cũ của ứng dụng"
 consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
 reason = "Tệp tạm của ứng dụng cục bộ trên Windows (%LOCALAPPDATA%\\Temp) cũ hơn 7 ngày."
-cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xoá; ứng dụng tự tạo lại phần cần thiết."
+cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xóa; ứng dụng tự tạo lại phần cần thiết."
 
 [rule.projects.node-modules]
 title = "Thư viện dự án (Node.js)"
@@ -692,7 +692,7 @@ cost = "Lần chạy dev hoặc build tiếp theo sẽ tạo lại, chậm hơn 
 
 [rule.projects.rust-target]
 title = "Tệp build của dự án Rust"
-consequence = "Tự build lại ở lần build tiếp theo."
+consequence = "Tự tạo lại ở lần build tiếp theo."
 reason = "Thư mục target của Cargo trong các dự án Rust bạn đã không mở trong hai tuần trở lên."
 cost = "Lần cargo build tiếp theo phải biên dịch lại toàn bộ dự án và thư viện, có thể mất khá lâu."
 
@@ -704,7 +704,7 @@ cost = "Phải tạo lại môi trường và cài lại gói; những gói bạ
 
 [rule.projects.gradle-build]
 title = "Tệp build của dự án Gradle"
-consequence = "Tự build lại ở lần build tiếp theo."
+consequence = "Tự tạo lại ở lần build tiếp theo."
 reason = "Thư mục .gradle và build của các dự án Gradle bạn đã không mở trong hai tuần trở lên."
 cost = "Lần build Gradle tiếp theo sẽ biên dịch lại dự án, có thể mất khá lâu."
 
@@ -718,7 +718,7 @@ cost = "Chạy lại pod install trước khi build dự án; cần có mạng."
 title = "Tệp tạm cũ"
 consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
 reason = "Tệp tạm của người dùng macOS ($TMPDIR) cũ hơn 7 ngày."
-cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xoá; ứng dụng tự tạo lại phần cần thiết."
+cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xóa; ứng dụng tự tạo lại phần cần thiết."
 
 [rule.downloads.old-installers]
 title = "Bộ cài cũ trong Tải xuống"
@@ -727,7 +727,7 @@ reason = "Tệp cài đặt (.dmg, .pkg, .exe, .msi, .deb, .rpm, .AppImage) tron
 cost = "Các bộ cài được chuyển vào thùng rác; hãy tải lại nếu cần cài lại."
 
 [rule.ai-assistant.sessions-of-deleted-folders]
-title = "Lịch sử trò chuyện của thư mục đã xoá"
+title = "Lịch sử trò chuyện của thư mục đã xóa"
 consequence = "Bạn sẽ không mở lại được các phiên cũ này."
 reason = "Lịch sử trò chuyện của những thư mục không còn tồn tại."
 cost = "Bạn sẽ không thể mở lại các phiên cũ này. Ghi chú mà trợ lý lưu cho dự án vẫn được giữ."
