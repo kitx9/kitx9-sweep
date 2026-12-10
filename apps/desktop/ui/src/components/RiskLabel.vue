@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { Risk } from '../api/types.gen';
 import { t } from '../i18n';
+import { Icon } from './icons';
 import { riskLabelFor } from './riskLabel';
 import Badge from './ui/Badge.vue';
 
@@ -23,7 +24,7 @@ const label = computed(() => riskLabelFor(props.risk));
 <template>
   <template v-if="label">
     <Badge v-if="variant === 'pill'" v-bind="$attrs" :tone="label.tone" :data-risk="risk" data-part="risk-label">
-      <component :is="label.icon" class="mr-1 size-3" :stroke-width="1.75" aria-hidden="true" />
+      <Icon :name="label.icon" :size="12" class="mr-1" />
       {{ t(label.key) }}
     </Badge>
     <span
@@ -34,7 +35,7 @@ const label = computed(() => riskLabelFor(props.risk));
       :data-risk="risk"
       data-part="risk-label"
     >
-      <component :is="label.icon" class="size-3" :stroke-width="1.75" aria-hidden="true" />
+      <Icon :name="label.icon" :size="12" />
       {{ t(label.key) }}
     </span>
   </template>

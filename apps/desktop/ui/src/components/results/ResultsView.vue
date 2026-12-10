@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { LayoutPanelLeft, List, LoaderCircle } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { useToolbarText } from '../../composables/useToolbar';
 import { t } from '../../i18n';
@@ -19,8 +19,8 @@ type View = 'map' | 'list';
 
 const view = ref<View>('list');
 const options = computed<SegmentedOption<View>[]>(() => [
-  { value: 'list', label: t('results.view.list'), icon: List },
-  { value: 'map', label: t('results.view.map'), icon: LayoutPanelLeft },
+  { value: 'list', label: t('results.view.list'), icon: 'list' },
+  { value: 'map', label: t('results.view.map'), icon: 'treemap' },
 ]);
 
 const { state, selectedItems, needsCheckFirstConfirm, cleanSelectedItems } = useCleanFlow();
@@ -103,7 +103,7 @@ function onClean(): void {
       aria-live="polite"
       data-part="cleaning"
     >
-      <LoaderCircle class="size-8 animate-spin text-accent motion-reduce:animate-none" :stroke-width="1.5" aria-hidden="true" />
+      <Icon name="spinner" :size="32" spin class="text-accent" />
       <p class="text-section font-semibold text-text">{{ t('results.cleaning') }}</p>
     </div>
   </div>

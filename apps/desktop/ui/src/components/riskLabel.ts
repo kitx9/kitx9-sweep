@@ -1,13 +1,12 @@
-import { CloudDownload, Eye, RefreshCw } from 'lucide-vue-next';
-import type { Component } from 'vue';
 import type { Risk } from '../api/types.gen';
+import type { IconName } from './icons';
 import type { BadgeTone } from './ui/types';
 
 /** How one level of `Risk` is told to the user: words, icon and colour. */
 export interface RiskLabelView {
   /** The i18n key of the one-line label. */
   key: string;
-  icon: Component;
+  icon: IconName;
   /** A `--kx-risk-*` tone. */
   tone: BadgeTone;
   /** Text colour class of the compact (inline) form. */
@@ -17,19 +16,19 @@ export interface RiskLabelView {
 const LABELS: Partial<Record<Risk, RiskLabelView>> = {
   regenerable: {
     key: 'riskLabel.regenerable',
-    icon: RefreshCw,
+    icon: 'refresh',
     tone: 'risk-regenerable',
     textClass: 'text-risk-regenerable',
   },
   redownload: {
     key: 'riskLabel.redownload',
-    icon: CloudDownload,
+    icon: 'cloud-download',
     tone: 'risk-redownload',
     textClass: 'text-risk-redownload',
   },
   user_data: {
     key: 'riskLabel.userData',
-    icon: Eye,
+    icon: 'eye',
     tone: 'risk-user-data',
     textClass: 'text-risk-user-data',
   },

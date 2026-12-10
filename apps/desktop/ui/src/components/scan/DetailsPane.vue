@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed, ref, useId, watch } from 'vue';
 import { formatEstimate } from '../../format';
 import { t, tp } from '../../i18n';
@@ -69,7 +69,7 @@ function onToggle(event: Event): void {
 
       <Button v-if="view.canOpen" size="sm" class="self-start" @click="emit('open', node.id)">
         {{ t('details.lookInside') }}
-        <ChevronRight class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+        <Icon name="chevron-right" :size="14" />
       </Button>
 
       <dl

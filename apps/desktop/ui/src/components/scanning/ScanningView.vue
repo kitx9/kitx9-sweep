@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, Check, LoaderCircle, Sparkles } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import {
@@ -300,7 +300,7 @@ onBeforeUnmount(() => {
       <!-- The toolbar names the scan; Stop sits there too. -->
       <ToolbarActions>
         <Button v-if="stage === 'scanning'" data-action="cancel" @click="stop">
-          <Ban class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+          <Icon name="ban" :size="14" />
           {{ t('scanning.stop') }}
         </Button>
         <Button v-else data-action="cancel" disabled loading>
@@ -350,10 +350,11 @@ onBeforeUnmount(() => {
             role="status"
             data-part="status"
           >
-            <LoaderCircle
-              class="size-3 shrink-0 animate-spin text-accent motion-reduce:animate-none"
-              :stroke-width="1.75"
-              aria-hidden="true"
+            <Icon
+              name="spinner"
+              :size="12"
+              spin
+              class="shrink-0 text-accent"
             />
             <span class="truncate">{{ statusText }}</span>
           </p>
@@ -380,17 +381,18 @@ onBeforeUnmount(() => {
                 :class="place.state === 'queued' ? 'text-subtle' : 'text-text'"
                 :data-state="place.state"
               >
-                <Check
+                <Icon
                   v-if="place.state === 'done'"
-                  class="size-3.5 shrink-0 text-ok"
-                  :stroke-width="2"
-                  aria-hidden="true"
+                  name="check"
+                  :size="14"
+                  class="shrink-0 text-ok"
                 />
-                <LoaderCircle
+                <Icon
                   v-else-if="place.state === 'active'"
-                  class="size-3.5 shrink-0 animate-spin text-accent motion-reduce:animate-none"
-                  :stroke-width="1.75"
-                  aria-hidden="true"
+                  name="spinner"
+                  :size="14"
+                  spin
+                  class="shrink-0 text-accent"
                 />
                 <span v-else class="grid size-3.5 shrink-0 place-items-center" aria-hidden="true">
                   <span class="size-[5px] rounded-full bg-line-strong" />
@@ -432,7 +434,7 @@ onBeforeUnmount(() => {
       class="flex min-h-0 flex-1 items-center justify-center"
       data-part="empty"
     >
-      <EmptyState :title="t('scanning.emptyTitle')" :body="t('scanning.emptyBody')" :icon="Sparkles">
+      <EmptyState :title="t('scanning.emptyTitle')" :body="t('scanning.emptyBody')" icon="sparkles">
         <template #action>
           <Button variant="primary" data-action="back" @click="goHome">{{ t('scanning.back') }}</Button>
         </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
-import { ChevronRight, Clock, Eye, Lock } from 'lucide-vue-next';
+import { Icon, type IconName } from '../icons';
 import type { ConsumerItem } from '../../api/consumer';
 import { isCheckFirst, isLocked } from '../../composables/useCleanFlow';
 import { formatPath } from '../../format';
@@ -9,7 +9,7 @@ import { formatEstimate } from '../../format';
 import RiskLabel from '../RiskLabel.vue';
 import Button from '../ui/Button.vue';
 import { itemTitle } from './format';
-import { leftOutReason } from './leftOut';
+import { leftOutReason, type LeftOutKind } from './leftOut';
 import { isProjectBuild, lastUsedText, projectParts } from './project';
 
 const props = defineProps<{ item: ConsumerItem; included: boolean }>();
@@ -28,7 +28,7 @@ const title = computed(() =>
 );
 /** Why the row is not in the clean, when the scan is what left it out. */
 const leftOut = computed(() => leftOutReason(props.item, props.included));
-const reasonIcon = { locked: Lock, recent: Clock, checkFirst: Eye };
+const reasonIcon: Record<LeftOutKind, IconName> = { locked: 'lock', recent: 'clock', checkFirst: 'eye' };
 /** A "Check first" row still says what removing it costs, under its reason. */
 const showDetail = computed(() => !leftOut.value || leftOut.value.kind === 'checkFirst');
 /** The project's folder and when it was last used. */
@@ -91,7 +91,7 @@ const pathsLabel = computed(() =>
           data-testid="left-out"
           :data-reason="leftOut.kind"
         >
-          <component :is="reasonIcon[leftOut.kind]" class="mt-px size-3.5 shrink-0" :stroke-width="1.75" aria-hidden="true" />
+          <Icon :name="reasonIcon[leftOut.kind]" :size="14" class="mt-px shrink-0" />
           <span>{{ leftOut.text }}</span>
         </p>
         <template v-if="showDetail">
@@ -115,11 +115,11 @@ const pathsLabel = computed(() =>
           :aria-controls="pathsId"
           @click="showPaths = !showPaths"
         >
-          <ChevronRight
-            class="size-3.5 transition-transform duration-200 ease-native"
+          <Icon
+            name="chevron-right"
+            :size="14"
+            class="transition-transform duration-200 ease-native"
             :class="showPaths ? 'rotate-90' : ''"
-            :stroke-width="1.75"
-            aria-hidden="true"
           />
         </Button>
       </div>

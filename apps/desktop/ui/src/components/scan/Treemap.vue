@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed, shallowRef, watch, type CSSProperties } from 'vue';
 import { formatEstimate } from '../../format';
 import { t, tp } from '../../i18n';
@@ -209,7 +209,7 @@ function pressEnter(node: TreemapNode): void {
         {{ t('treemap.all') }} · {{ formatEstimate(totalBytes) }}
       </button>
       <template v-for="group in trail" :key="group.id">
-        <ChevronRight class="size-3 shrink-0 text-subtle" :stroke-width="1.75" aria-hidden="true" />
+        <Icon name="chevron-right" :size="12" class="shrink-0 text-subtle" />
         <button
           type="button"
           class="shrink-0 rounded-control px-1.5 py-0.5"

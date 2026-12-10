@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, FolderCode, Hammer, Package } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { diskSpace, type DiskSpace } from '../../api/consumer';
@@ -20,11 +20,11 @@ let disposed = false;
 const hasLastResults = computed(() => flow.state.phase === 'results');
 
 const highlights = [
-  { key: 'caches', icon: Package, isNew: false },
-  { key: 'builds', icon: Hammer, isNew: false },
+  { key: 'caches', icon: 'package', isNew: false },
+  { key: 'builds', icon: 'hammer', isNew: false },
   /** Marked new for one release. */
-  { key: 'projects', icon: FolderCode, isNew: true },
-  { key: 'logs', icon: FileText, isNew: false },
+  { key: 'projects', icon: 'folder-code', isNew: true },
+  { key: 'logs', icon: 'file-text', isNew: false },
 ] as const;
 
 async function loadDiskSpace(): Promise<void> {
@@ -92,7 +92,7 @@ onUnmounted(() => {
           :data-highlight="item.key"
         >
           <span class="flex items-center gap-1.5">
-            <component :is="item.icon" class="size-4 shrink-0 text-muted" :stroke-width="1.75" aria-hidden="true" />
+            <Icon :name="item.icon" class="shrink-0 text-muted" />
             <Badge v-if="item.isNew" tone="accent" data-part="new-badge">{{ t('smartScan.newBadge') }}</Badge>
           </span>
           <span class="text-body font-semibold text-text">{{ t(`smartScan.highlights.${item.key}`) }}</span>

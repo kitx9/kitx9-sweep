@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, History, RotateCcw, Trash2 } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { formatApiError } from '../../api/errors';
@@ -179,7 +179,7 @@ onMounted(() => {
           data-action="empty-trash"
           @click="openPurgeConfirm"
         >
-          <Trash2 class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+          <Icon name="trash" :size="14" />
           {{ t('history.purge.button') }}
         </Button>
       </template>
@@ -266,7 +266,7 @@ onMounted(() => {
 
     <EmptyState
       v-else-if="runs.length === 0"
-      :icon="History"
+      icon="history"
       :title="t('history.emptyTitle')"
       :body="t('history.emptyBody')"
     >
@@ -303,11 +303,11 @@ onMounted(() => {
               data-action="toggle-items"
               @click="toggleItems(run)"
             >
-              <ChevronRight
-                class="size-3.5 transition-transform duration-200 ease-native"
+              <Icon
+                name="chevron-right"
+                :size="14"
+                class="transition-transform duration-200 ease-native"
                 :class="expanded[run.id] ? 'rotate-90' : ''"
-                :stroke-width="1.75"
-                aria-hidden="true"
               />
             </Button>
           <div class="min-w-0 space-y-1">
@@ -366,11 +366,10 @@ onMounted(() => {
               data-action="undo"
               @click="handleUndo(run)"
             >
-              <RotateCcw
+              <Icon
                 v-if="undoingRunId !== run.id"
-                class="size-3.5"
-                :stroke-width="1.75"
-                aria-hidden="true"
+                name="undo"
+                :size="14"
               />
               {{ undoingRunId === run.id ? t('history.undo.undoing') : t('history.undo.button') }}
             </Button>

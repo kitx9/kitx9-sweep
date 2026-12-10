@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Folder } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed, onMounted, ref } from 'vue';
 import { detectedProjectFolders, type UserSettings } from '../../api/settings';
 import type { UserSettingsStore } from '../../composables/useUserSettings';
@@ -95,7 +95,7 @@ onMounted(async () => {
       @remove="remove"
     >
       <template #icon>
-        <Folder class="size-4 shrink-0 text-accent" :stroke-width="1.5" aria-hidden="true" />
+        <Icon name="folder" class="shrink-0 text-accent" />
       </template>
       <template #meta="{ path }">
         <Badge v-if="detected?.includes(path)" data-testid="folder-detected">

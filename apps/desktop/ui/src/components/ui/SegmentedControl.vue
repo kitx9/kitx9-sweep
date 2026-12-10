@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends string">
 import { nextTick, ref } from 'vue';
+import { Icon } from '../icons';
 import type { SegmentedOption } from './types';
 
 const props = withDefaults(
@@ -69,13 +70,7 @@ async function onKeydown(event: KeyboardEvent, index: number): Promise<void> {
       @click="select(option.value)"
       @keydown="onKeydown($event, index)"
     >
-      <component
-        :is="option.icon"
-        v-if="option.icon"
-        class="size-3.5"
-        :stroke-width="1.75"
-        aria-hidden="true"
-      />
+      <Icon v-if="option.icon" :name="option.icon" :size="14" />
       <span v-if="!iconOnly">{{ option.label }}</span>
     </button>
   </div>

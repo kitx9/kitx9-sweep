@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FolderOpen } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed, ref, watch } from 'vue';
 import { pathExists, revealPath } from '../../api/reveal';
 import { useWindowLook } from '../../composables/useWindowLook';
@@ -75,7 +75,7 @@ async function reveal(): Promise<void> {
       data-action="reveal"
       @click="reveal"
     >
-      <FolderOpen class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+      <Icon name="folder-open" :size="14" />
       {{ label }}
     </Button>
     <Button
@@ -87,7 +87,7 @@ async function reveal(): Promise<void> {
       data-action="reveal"
       @click="reveal"
     >
-      <FolderOpen class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+      <Icon name="folder-open" :size="14" />
     </Button>
   </span>
 </template>

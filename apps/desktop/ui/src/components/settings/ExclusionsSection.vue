@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed } from 'vue';
 import type { UserSettingsStore } from '../../composables/useUserSettings';
 import { t } from '../../i18n';
@@ -36,7 +36,7 @@ function remove(path: string): void {
       @remove="remove"
     >
       <template #icon>
-        <Ban class="size-4 shrink-0 text-muted" :stroke-width="1.5" aria-hidden="true" />
+        <Icon name="ban" class="shrink-0 text-muted" />
       </template>
     </FolderList>
   </Card>

@@ -1,13 +1,11 @@
-import { History, ListChecks, ScanSearch, ShieldCheck, Stethoscope } from 'lucide-vue-next';
-import type { Component } from 'vue';
-import type { ShellIconName } from './ShellIcon.vue';
+import type { IconName } from '../icons';
 
 export interface NavItem {
   /** Route name of the item's page. */
   name: string;
   to: string;
   labelKey: string;
-  icon: ShellIconName;
+  icon: IconName;
   /** Route names of other pages that keep this item current: steps of a flow it starts. */
   alsoCurrent?: string[];
 }
@@ -23,16 +21,16 @@ export interface AdvancedItem {
   name: string;
   to: string;
   labelKey: string;
-  icon: Component;
+  icon: IconName;
 }
 
 /** The developer and agent pages, linked from Settings > Developer tools. */
 export const ADVANCED_ITEMS: AdvancedItem[] = [
-  { name: 'scan', to: '/advanced/scan', labelKey: 'app.nav.scan', icon: ScanSearch },
-  { name: 'plan', to: '/advanced/plan', labelKey: 'app.nav.plan', icon: ListChecks },
-  { name: 'approve', to: '/advanced/approve', labelKey: 'app.nav.approve', icon: ShieldCheck },
-  { name: 'runs', to: '/advanced/runs', labelKey: 'app.nav.runs', icon: History },
-  { name: 'doctor', to: '/advanced/doctor', labelKey: 'app.nav.doctor', icon: Stethoscope },
+  { name: 'scan', to: '/advanced/scan', labelKey: 'app.nav.scan', icon: 'scan-search' },
+  { name: 'plan', to: '/advanced/plan', labelKey: 'app.nav.plan', icon: 'list-checks' },
+  { name: 'approve', to: '/advanced/approve', labelKey: 'app.nav.approve', icon: 'shield-check' },
+  { name: 'runs', to: '/advanced/runs', labelKey: 'app.nav.runs', icon: 'history' },
+  { name: 'doctor', to: '/advanced/doctor', labelKey: 'app.nav.doctor', icon: 'stethoscope' },
 ];
 
 /** The sidebar: Smart Scan, History and Settings, and nothing else. */
@@ -45,7 +43,7 @@ export const NAV_GROUPS: NavGroup[] = [
         name: 'smart-scan',
         to: '/',
         labelKey: 'app.nav.smartScan',
-        icon: 'smart-scan',
+        icon: 'sparkles',
         alsoCurrent: ['scanning', 'results', 'cleaned'],
       },
       { name: 'history', to: '/history', labelKey: 'app.nav.history', icon: 'history' },
@@ -59,7 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
         name: 'settings',
         to: '/settings',
         labelKey: 'app.nav.settings',
-        icon: 'settings',
+        icon: 'gear',
         alsoCurrent: ADVANCED_ITEMS.map((item) => item.name),
       },
     ],

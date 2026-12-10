@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Check, ChevronRight } from 'lucide-vue-next';
+import { Icon } from '../components/icons';
 import AutoApproveSection from '../components/settings/AutoApproveSection.vue';
 import ExclusionsSection from '../components/settings/ExclusionsSection.vue';
 import GeneralSection from '../components/settings/GeneralSection.vue';
@@ -65,11 +65,10 @@ function toggleAdvanced(): void {
                 {{ t('settings.developer.hint') }}
               </span>
             </span>
-            <ChevronRight
-              class="mt-0.5 size-4 shrink-0 text-muted transition-transform duration-200 ease-native"
+            <Icon
+              name="chevron-right"
+              class="mt-0.5 shrink-0 text-muted transition-transform duration-200 ease-native"
               :class="advancedOpen ? 'rotate-90' : ''"
-              :stroke-width="1.75"
-              aria-hidden="true"
             />
           </button>
         </h2>
@@ -88,14 +87,9 @@ function toggleAdvanced(): void {
                     class="flex items-center gap-2 px-card py-2.5 text-body text-text transition-colors duration-150 ease-native hover:bg-surface-2"
                     :data-advanced="item.name"
                   >
-                    <component
-                      :is="item.icon"
-                      class="size-4 shrink-0 text-accent"
-                      :stroke-width="1.5"
-                      aria-hidden="true"
-                    />
+                    <Icon :name="item.icon" class="shrink-0 text-accent" />
                     <span class="min-w-0 flex-1">{{ t(item.labelKey) }}</span>
-                    <ChevronRight class="size-4 shrink-0 text-subtle" :stroke-width="1.75" aria-hidden="true" />
+                    <Icon name="chevron-right" class="shrink-0 text-subtle" />
                   </RouterLink>
                 </li>
               </ul>
@@ -109,7 +103,7 @@ function toggleAdvanced(): void {
       </p>
       <p v-else role="status" class="flex min-h-4 items-center gap-1.5 px-1 text-caption text-muted">
         <template v-if="userSettings.saved">
-          <Check class="size-3.5 text-ok" :stroke-width="2" aria-hidden="true" />
+          <Icon name="check" :size="14" class="text-ok" />
           <span data-testid="saved">{{ t('settings.saved') }}</span>
         </template>
       </p>

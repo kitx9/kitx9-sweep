@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleCheck, RotateCcw, Trash2, TriangleAlert } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { formatApiError } from '../../api/errors';
@@ -143,10 +143,10 @@ function onDone(): void {
   >
     <div class="my-auto flex w-full max-w-[520px] flex-col items-center gap-7">
       <template v-if="undoReport">
-        <RotateCcw
-          class="size-16 text-ok-solid"
-          :stroke-width="1.5"
-          aria-hidden="true"
+        <Icon
+          name="undo"
+          :size="64"
+          class="text-ok-solid"
           data-part="restored-icon"
         />
 
@@ -181,10 +181,10 @@ function onDone(): void {
       </template>
 
       <template v-else>
-        <CircleCheck
-          class="size-16 text-ok-solid"
-          :stroke-width="1.5"
-          aria-hidden="true"
+        <Icon
+          name="check-circle"
+          :size="64"
+          class="text-ok-solid"
           data-part="checkmark"
         />
 
@@ -285,10 +285,9 @@ function onDone(): void {
           data-part="empty-confirm"
         >
           <div class="flex items-start gap-2.5">
-            <TriangleAlert
-              class="mt-0.5 size-4 shrink-0 text-danger"
-              :stroke-width="1.75"
-              aria-hidden="true"
+            <Icon
+              name="warning"
+              class="mt-0.5 shrink-0 text-danger"
             />
             <div class="flex flex-col gap-1">
               <h2 class="m-0 text-body font-semibold text-danger">
@@ -354,7 +353,7 @@ function onDone(): void {
             data-action="undo"
             @click="onUndo"
           >
-            <RotateCcw v-if="!undoing" class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+            <Icon v-if="!undoing" name="undo" :size="14" />
             {{ undoing ? t('cleaned.actions.undoing') : t('cleaned.actions.undo') }}
           </Button>
           <Button
@@ -364,7 +363,7 @@ function onDone(): void {
             data-action="empty-trash"
             @click="requestEmptyTrash"
           >
-            <Trash2 class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+            <Icon name="trash" :size="14" />
             {{ t('cleaned.actions.emptyTrash') }}
           </Button>
         </div>

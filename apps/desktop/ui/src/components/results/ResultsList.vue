@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { Code, Cog, FileText, Folder, FolderCode, Hammer, Package, type LucideIcon } from 'lucide-vue-next';
 import type { ConsumerItem } from '../../api/consumer';
 import { detectedProjectFolders, getSettings } from '../../api/settings';
-import type { Category } from '../../api/types.gen';
+import { categoryIcon, Icon } from '../icons';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
 import { formatEstimate } from '../../format';
@@ -14,16 +13,6 @@ import ResultRow from './ResultRow.vue';
 interface ResultGroup extends Omit<ScanGroup, 'items'> {
   items: ConsumerItem[];
 }
-
-/** A line icon per tool category; the other categories get a folder. */
-const ICON: Partial<Record<Category, LucideIcon>> = {
-  xcode: Hammer,
-  node: Package,
-  rust: Cog,
-  python: Code,
-  logs: FileText,
-  project_build: FolderCode,
-};
 
 const { state, setIncluded } = useCleanFlow();
 
@@ -73,12 +62,7 @@ function caption(group: ResultGroup): string {
   >
     <section v-for="group in groups" :key="group.category" :data-group="group.category">
       <header class="flex items-center gap-2 bg-surface-2 px-card py-1.5">
-        <component
-          :is="ICON[group.category] ?? Folder"
-          class="size-4 shrink-0 text-muted"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
+        <Icon :name="categoryIcon(group.category)" class="shrink-0 text-muted" />
         <h2 class="text-body font-semibold text-text">
           {{ group.category === 'project_build' ? t('results.groups.projects') : t(`category.${group.category}`) }}
         </h2>

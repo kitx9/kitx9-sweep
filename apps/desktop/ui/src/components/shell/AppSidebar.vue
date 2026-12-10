@@ -2,9 +2,9 @@
 import { RouterLink, useRoute } from 'vue-router';
 import type { PermissionHealth } from '../../composables/useHealth';
 import { t } from '../../i18n';
+import { Icon } from '../icons';
 import { NAV_GROUPS, type NavItem } from './nav';
 import PermissionChip from './PermissionChip.vue';
-import ShellIcon from './ShellIcon.vue';
 
 defineProps<{
   permission: PermissionHealth;
@@ -55,7 +55,7 @@ function isCurrent(item: NavItem): boolean {
                 :class="isCurrent(item) ? 'bg-sidebar-active' : 'hover:bg-sidebar-hover'"
                 @click="navigate"
               >
-                <ShellIcon :name="item.icon" class="size-4 shrink-0 text-accent" />
+                <Icon :name="item.icon" class="shrink-0 text-accent" />
                 <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
               </a>
             </RouterLink>
