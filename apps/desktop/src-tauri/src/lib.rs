@@ -6,7 +6,10 @@ mod chrome;
 mod command_names;
 mod commands;
 mod consumer;
+mod fda;
 mod lang;
+mod project_roots;
+mod reveal;
 mod tray;
 
 use tauri::Manager;
@@ -29,6 +32,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             let tray_refresher = tray::setup(app.handle(), engine.clone(), shared_lang.clone())?;
             app.manage(
@@ -50,6 +54,8 @@ pub fn run() {
             commands::get_home_dir,
             commands::scan,
             commands::scan_stream,
+            commands::scan_cancel,
+            commands::last_scan,
             commands::disk_space,
             commands::clean_selected,
             commands::explain,
@@ -65,12 +71,19 @@ pub fn run() {
             commands::run_detail,
             commands::doctor,
             commands::overview,
+            commands::get_settings,
+            commands::set_settings,
+            commands::detected_project_folders,
             commands::get_policy,
             commands::propose_policy,
             commands::set_policy,
             commands::policy_gaps,
             commands::turn_off_policy,
             commands::window_look,
+            commands::full_disk_access,
+            commands::open_full_disk_access_settings,
+            commands::path_exists,
+            commands::reveal_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

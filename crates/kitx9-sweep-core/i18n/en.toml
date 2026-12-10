@@ -304,6 +304,7 @@ plan_apply_in_progress = "Another apply of this plan is running. Wait for it to 
 purge_needs_tty = "Purging before the default retention of {hours} hours requires an interactive terminal."
 invalid_policy = "The auto-approve settings are not valid: {detail}"
 policy_needs_approval = "Turning on or widening auto-approve needs a human to type the policy's code in an interactive terminal."
+cancelled = "The scan was stopped before it finished. The previous results are kept."
 audit_unavailable = "The audit log cannot be written, so no action was taken."
 permission_denied = "Permission denied: {detail}"
 partial_run = "Some items were skipped; see the report."
@@ -367,11 +368,15 @@ other = "Other items; see each one for details."
 [clean]
 check_first = "Some items need a look first: {items}. Confirm that you checked them, then press Clean again."
 nothing_to_trash = "None of the selected items can be moved to Trash from here: {items}."
-skipped_native = "Cleaned only by its own tool, which cannot be undone. Use Settings > Advanced to clean it."
+skipped_native = "Cleaned only by its own tool, which cannot be undone. Use Settings > Developer tools to clean it."
 skipped_failed = "Could not be moved to Trash ({code})."
+skipped_changed = "Changed since the scan. Scan again to see it as it is now."
+refused = "Nothing was moved. These can't be cleaned right now, for example because an app is using them: {items}. Leave them out, or scan again."
+stale = "Nothing was moved. These results are out of date. Scan again."
 
 [scan.progress]
 finishing = "Finishing up"
+projects = "Project builds"
 
 [plan_status]
 pending = "Pending approval"
@@ -672,6 +677,54 @@ title = "Old app temporary files"
 consequence = "Apps recreate the files they need."
 reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."
 cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
+
+[rule.projects.node-modules]
+title = "Project dependencies (Node.js)"
+consequence = "Downloads again the next time you install packages."
+reason = "node_modules folders of Node.js projects you have not touched for two weeks or more."
+cost = "Each project needs an install before you can run or build it again."
+
+[rule.projects.node-build]
+title = "Web project build files"
+consequence = "Rebuilds automatically the next time you run or build the project."
+reason = "Generated .next, .nuxt and .svelte-kit folders of web projects you have not touched for two weeks or more."
+cost = "The next dev or build run recreates them, which takes a little longer once."
+
+[rule.projects.rust-target]
+title = "Rust project build files"
+consequence = "Rebuilds automatically the next time you build."
+reason = "Cargo target folders of Rust projects you have not touched for two weeks or more."
+cost = "The next cargo build compiles the whole project and its dependencies again, which can take a while."
+
+[rule.projects.python-venv]
+title = "Python project environments"
+consequence = "Needs to be created and installed again before you run the project."
+reason = "Virtual environment folders (.venv, venv) of Python projects you have not touched for two weeks or more."
+cost = "Recreate the environment and reinstall the packages; anything you installed by hand is gone."
+
+[rule.projects.gradle-build]
+title = "Gradle project build files"
+consequence = "Rebuilds automatically the next time you build."
+reason = "Gradle .gradle and build folders of projects you have not touched for two weeks or more."
+cost = "The next Gradle build recompiles the project, which can take a while."
+
+[rule.projects.cocoapods]
+title = "Project pods (CocoaPods)"
+consequence = "Downloads again the next time you install pods."
+reason = "Pods folders of iOS and macOS projects you have not touched for two weeks or more."
+cost = "Run pod install again before you build the project; it needs the network."
+
+[rule.temp.macos-user-temp]
+title = "Old temporary files"
+consequence = "Apps recreate the files they need."
+reason = "macOS user temporary files ($TMPDIR) older than 7 days."
+cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."
+
+[rule.downloads.old-installers]
+title = "Old installers in Downloads"
+consequence = "Installer files you may still want; gone for good once Trash is emptied."
+reason = "Installer files (.dmg, .pkg, .exe, .msi, .deb, .rpm, .AppImage) in your Downloads folder older than 30 days."
+cost = "The installers are moved to trash; download them again if you need to reinstall."
 
 [tui]
 coming_soon = "{screen}: coming soon."

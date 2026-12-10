@@ -2,6 +2,8 @@
   "app": {
     "title": "kitx9-sweep",
     "nav": {
+      "groupClean": "Dọn dẹp",
+      "groupApp": "Ứng dụng",
       "scan": "Quét",
       "plan": "Kế hoạch",
       "approve": "Phê duyệt",
@@ -29,6 +31,21 @@
       "en": "EN",
       "vi": "VI"
     }
+  },
+  "fda": {
+    "title": "Cho phép Toàn quyền truy cập đĩa",
+    "body": "Để tìm bộ nhớ đệm và nhật ký trong mọi thư mục, macOS cần bạn cho phép Toàn quyền truy cập đĩa. Nếu không, một số nơi sẽ bị bỏ qua và lần quét có thể bỏ sót.",
+    "step1": "Mở Cài đặt hệ thống, rồi Quyền riêng tư & Bảo mật, rồi Toàn quyền truy cập đĩa.",
+    "step2": "Bật kitx9-sweep trong danh sách.",
+    "step3": "Quay lại đây. Cửa sổ này sẽ tự đóng.",
+    "notNow": "Để sau",
+    "open": "Mở Cài đặt hệ thống",
+    "openAgain": "Mở lại Cài đặt hệ thống",
+    "openFailed": "Không mở được Cài đặt hệ thống. Hãy mở từ menu Apple.",
+    "waiting": "Đang chờ cấp quyền…",
+    "waitingBody": "Bật kitx9-sweep trong danh sách Toàn quyền truy cập đĩa. Chúng tôi kiểm tra lại mỗi khi bạn quay về cửa sổ này.",
+    "granted": "Toàn quyền truy cập đĩa đã bật",
+    "grantedBody": "Cảm ơn bạn. Từ giờ các lần quét có thể xem mọi thư mục."
   },
   "health": {
     "ok": "Đã có quyền đọc ổ đĩa",
@@ -205,6 +222,14 @@
   "scanning": {
     "title": "Đang quét máy tính",
     "stop": "Dừng",
+    "stoppingButton": "Đang dừng…",
+    "stopping": "Đang dừng quét…",
+    "stoppingBody": "Kết quả lần trước vẫn được giữ nguyên. Việc này chỉ mất một hai giây.",
+    "stoppedTitle": "Đã dừng quét",
+    "stoppedBody": "Không có gì được lưu từ lần quét này. Kết quả lần trước vẫn còn đó.",
+    "stoppedBodyNone": "Không có gì được lưu từ lần quét này.",
+    "seeLast": "Xem kết quả lần trước",
+    "again": "Quét lại",
     "foundSize": "~{size}",
     "found": "đã tìm thấy",
     "ringLabel": "Quét",
@@ -219,7 +244,10 @@
     "emptyBody": "Đã quét xong và không tìm thấy gì cần xóa.",
     "back": "Quay lại",
     "errorTitle": "Quét thất bại",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "statusIn": "Đang quét {label} trong {root}…",
+    "placeIn": "{label} trong {root}",
+    "placeQueued": "Đang chờ"
   },
   "explain": {
     "title": "Chi tiết mục",
@@ -463,10 +491,33 @@
   },
   "settings": {
     "title": "Cài đặt",
-    "subtitle": "Chọn mức độ kitx9-sweep được tự làm mà không cần hỏi.",
+    "subtitle": "Chọn những gì được quét và giao diện của ứng dụng.",
     "loading": "Đang tải cài đặt…",
     "errorTitle": "Không thể tải cài đặt",
     "retry": "Thử lại",
+    "saved": "Đã lưu",
+    "saveFailed": "Không thể lưu cài đặt.",
+    "pickFailed": "Không thể mở hộp thoại chọn thư mục.",
+    "projectFolders": {
+      "title": "Thư mục dự án",
+      "hint": "Smart Scan chỉ tìm các thư mục build như node_modules, target và .venv bên trong những thư mục này. Không bao giờ quét cả thư mục cá nhân của bạn.",
+      "autoDetected": "Tự phát hiện",
+      "addedByYou": "Bạn đã thêm",
+      "add": "Thêm thư mục…",
+      "remove": "Bỏ {path} khỏi danh sách",
+      "reset": "Dùng lại danh sách tự phát hiện",
+      "recentNote": "Thư mục dùng trong 14 ngày gần đây luôn được chừa lại.",
+      "empty": "Chưa tìm thấy thư mục dự án nào. Hãy thêm thư mục bạn dùng để chứa dự án.",
+      "keepOne": "Hãy thêm một thư mục khác trước khi bỏ thư mục này.",
+      "homeRefused": "Hãy chọn một thư mục bên trong thư mục cá nhân, đừng chọn cả thư mục cá nhân."
+    },
+    "exclusions": {
+      "title": "Loại trừ",
+      "hint": "Mọi thứ bên trong các thư mục này không bao giờ bị quét hay dọn. Các thư mục được bảo vệ sẵn vẫn luôn được bảo vệ.",
+      "empty": "Chưa loại trừ thư mục nào. Thêm một thư mục để không bao giờ quét hay dọn nó.",
+      "add": "Thêm thư mục…",
+      "remove": "Bỏ {path} khỏi danh sách loại trừ"
+    },
     "autoApprove": {
       "title": "Tự động duyệt",
       "subtitle": "Cho phép các lần dọn dẹp an toàn chạy mà không cần nhập mã mỗi lần.",
@@ -521,9 +572,9 @@
         "safety": "Bật tự động duyệt hoặc nới rộng giới hạn cần mã hiển thị ở đây. Tắt hoặc thu hẹp thì có hiệu lực ngay."
       }
     },
-    "advanced": {
-      "title": "Nâng cao",
-      "hint": "Dành cho nhà phát triển và các agent AI."
+    "developer": {
+      "title": "Công cụ cho nhà phát triển",
+      "hint": "Dành cho tác tử AI và dòng lệnh. Bạn không cần dùng để dọn máy."
     }
   },
   "history": {
@@ -545,8 +596,8 @@
     "statusFailed": "Thất bại",
     "approved": {
       "app": "Trong ứng dụng",
-      "agentCode": "Qua tác tử có mã",
-      "autoApprove": "Tự động duyệt"
+      "agentCode": "Qua tác tử",
+      "autoApprove": "Qua tác tử, tự động"
     },
     "relative": {
       "justNow": "Vừa xong",
@@ -591,22 +642,45 @@
       "resultSkippedYoung_other": "Đã giữ lại {count} mục mới dọn còn trong khoảng an toàn 72 giờ.",
       "resultSkippedIdentity_one": "Đã để lại {count} mục trong Thùng rác vì không xác minh được.",
       "resultSkippedIdentity_other": "Đã để lại {count} mục trong Thùng rác vì không xác minh được."
+    },
+    "showItems": "Hiện các mục",
+    "hideItems": "Ẩn các mục",
+    "itemsLoading": "Đang tải các mục...",
+    "itemsError": "Không tải được các mục của lần dọn này.",
+    "noItems": "Lần dọn này không chuyển mục nào vào Thùng rác.",
+    "revealGone": "Mục này không còn nữa.",
+    "reveal": {
+      "macos": "Hiện {title} trong Finder",
+      "windows": "Hiện {title} trong Explorer",
+      "linux": "Hiện {title} trong thư mục"
     }
   },
   "smartScan": {
     "title": "Quét thông minh",
     "subtitle": "Tìm bộ nhớ đệm, tệp build và nhật ký cũ có thể dọn an toàn. Mọi thứ đều vào Thùng rác trước để bạn có thể hoàn tác bất cứ lúc nào.",
-    "illustrationLabel": "Minh họa ổ đĩa đang được dọn sạch",
-    "diskSpace": "Còn trống ~{free} trên {total}",
-    "diskSpaceWithMount": "{mount} · Còn trống ~{free} trên {total}",
     "highlights": {
       "caches": "Bộ nhớ đệm ứng dụng và công cụ lập trình",
       "builds": "Tệp build tạm thời",
-      "logs": "Nhật ký cũ và báo cáo sự cố"
+      "logs": "Nhật ký cũ và báo cáo sự cố",
+      "cachesHint": "Trình duyệt, trình quản lý gói, bộ công cụ lập trình",
+      "buildsHint": "Bộ nhớ đệm build mà công cụ sẽ tự tạo lại",
+      "projects": "Tệp build của dự án",
+      "projectsHint": "node_modules, target, .venv trong các dự án lâu rồi bạn không mở",
+      "logsHint": "Ghi chép của ứng dụng về những gì đã xảy ra"
     },
     "scanButton": "Quét",
     "scanHint": "Không có gì thay đổi trên ổ đĩa cho đến khi bạn nhấn Dọn dẹp.",
-    "seeLastResults": "Xem kết quả gần nhất"
+    "seeLastResults": "Xem kết quả gần nhất",
+    "disk": {
+      "title": "Ổ đĩa này",
+      "free": "Còn trống {free} trên {total}",
+      "legend": {
+        "used": "Đã dùng {size}",
+        "cleanable": "trong đó có thể dọn ~{size} theo lần quét trước ({when})",
+        "free": "Còn trống {size}"
+      }
+    },
+    "newBadge": "Mới"
   },
   "cleaned": {
     "headline": "Đã chuyển ~{size} vào Thùng rác",
@@ -663,6 +737,12 @@
       "skippedYoung_other": "{count} mục mới chuyển vẫn được giữ trong Thùng rác trong thời gian an toàn 72 giờ.",
       "skippedIdentity_one": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh.",
       "skippedIdentity_other": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh."
+    },
+    "undoHint": "Bạn có thể hoàn tác cho đến khi dọn sạch Thùng rác.",
+    "banner": {
+      "text": "Đã chuyển ~{size} vào Thùng rác.",
+      "hint": "Bạn có thể hoàn tác.",
+      "dismiss": "Đóng"
     }
   },
   "results": {
@@ -675,10 +755,30 @@
       "map": "Bản đồ",
       "list": "Danh sách"
     },
+    "groups": {
+      "projects": "Dự án",
+      "projectsCaption_one": "{count} thư mục build",
+      "projectsCaption_other": "{count} thư mục build",
+      "projectsIn": "{folders} trong {roots}",
+      "codeFolders_one": "{count} thư mục mã nguồn",
+      "codeFolders_other": "{count} thư mục mã nguồn"
+    },
+    "project": {
+      "lastUsedToday": "Dùng lần cuối hôm nay",
+      "lastUsed_one": "Dùng lần cuối {count} ngày trước",
+      "lastUsed_other": "Dùng lần cuối {count} ngày trước",
+      "recentToday": "Vừa dùng hôm nay. Dự án dùng gần đây được giữ lại.",
+      "recent_one": "Dùng {count} ngày trước. Dự án dùng gần đây được giữ lại.",
+      "recent_other": "Dùng {count} ngày trước. Dự án dùng gần đây được giữ lại.",
+      "recentUnknown": "Mới dùng gần đây. Dự án dùng gần đây được giữ lại.",
+      "today": "hôm nay",
+      "daysAgo_one": "{count} ngày trước",
+      "daysAgo_other": "{count} ngày trước"
+    },
     "list": {
       "label": "Các mục tìm thấy",
       "locked": "Không thể dọn",
-      "needsTerminal": "Cần chạy lệnh trong Terminal; xem Cài đặt > Nâng cao",
+      "needsTerminal": "Cần chạy lệnh trong Terminal nên không được dọn ở đây.",
       "showPaths": "Hiện đường dẫn của {title}",
       "hidePaths": "Ẩn đường dẫn của {title}"
     },
@@ -686,20 +786,26 @@
       "none": "Chưa chọn mục nào",
       "selected_one": "Đã chọn ~{size} · {count} mục",
       "selected_other": "Đã chọn ~{size} · {count} mục",
-      "note": "Chuyển vào thùng rác. Bạn có thể hoàn tác trong Lịch sử.",
+      "note": "Chuyển vào Thùng rác. Bạn có thể hoàn tác.",
       "clean": "Dọn dẹp"
     },
     "confirm": {
-      "title_one": "Chuyển ~{size} ({count} mục) vào thùng rác?",
-      "title_other": "Chuyển ~{size} ({count} mục) vào thùng rác?",
-      "body": "Bạn có thể hoàn tác việc này trong Lịch sử.",
-      "checkFirstTitle": "Kiểm tra những mục này trước khi dọn",
-      "checkFirstBody": "Bạn đã đánh dấu chọn những mục có thể vẫn còn đáng giữ. Hãy xem từng mục trước khi tiếp tục.",
-      "checked": "Tôi đã kiểm tra những mục này",
+      "body": "Những mục này có thể chứa tệp bạn muốn giữ. Chúng sẽ được chuyển vào Thùng rác và bạn có thể hoàn tác.",
       "cancel": "Hủy",
-      "clean": "Dọn dẹp",
-      "cleaning": "Đang dọn dẹp...",
-      "failed": "Không dọn được các mục đã chọn."
+      "clean": "Chuyển vào Thùng rác",
+      "failed": "Không dọn được các mục đã chọn.",
+      "title": "Xem lại những mục này trước khi chuyển vào Thùng rác"
+    },
+    "cleaning": "Đang chuyển vào Thùng rác…",
+    "leftOut": {
+      "recent": "Mới thay đổi gần đây nên tạm thời được giữ lại.",
+      "notPicked": "Lần quét không chọn mục này. Đánh dấu nếu bạn muốn dọn luôn.",
+      "inUse": "Đang được sử dụng. Hãy đóng ứng dụng đang dùng rồi quét lại.",
+      "inUseBy": "{apps} đang dùng mục này. Hãy đóng lại rồi quét lại.",
+      "protected": "Được bảo vệ nên không bao giờ bị xóa.",
+      "containsProtected": "Có chứa tệp được bảo vệ nên không bao giờ bị xóa.",
+      "containsOthers": "Có chứa mục khác trong danh sách này nên được giữ nguyên.",
+      "checkFirst": "Có thể chứa tệp bạn muốn giữ. Hãy kiểm tra rồi mới đánh dấu."
     }
   },
   "treemap": {
@@ -720,6 +826,20 @@
     "morePaths_other": "Hiện thêm {count} đường dẫn",
     "fewerPaths": "Thu gọn",
     "include": "Bao gồm khi dọn dẹp",
-    "checkFirst": "Kiểm tra trước"
+    "checkFirst": "Kiểm tra trước",
+    "reveal": {
+      "macos": "Hiện trong Finder",
+      "windows": "Hiện trong Explorer",
+      "linux": "Hiện trong thư mục"
+    },
+    "revealGone": "Thư mục này không còn nữa.",
+    "lastUsed": "Dùng lần cuối",
+    "project": "Dự án",
+    "path": "Đường dẫn"
+  },
+  "riskLabel": {
+    "regenerable": "Tự tạo lại",
+    "redownload": "Tải lại khi cần",
+    "userData": "Kiểm tra trước"
   }
 }

@@ -253,6 +253,7 @@ export type ErrorCode =
   | "invalid_policy"
   | "policy_needs_approval"
   | "audit_unavailable"
+  | "cancelled"
   | "permission_denied"
   | "partial_run"
   | "not_found"
@@ -446,6 +447,7 @@ export interface Kitx9SweepSchemas {
   ScanProgress: ScanProgress;
   ScanRecord: ScanRecord;
   ScanView: ScanView;
+  UserSettings: UserSettings;
   StatusView: StatusView;
   UndoReportView: UndoReportView;
 }
@@ -633,7 +635,7 @@ export interface DoctorCheckView {
   status: DoctorCheckStatus;
 }
 /**
- * `kitx9-sweep/error@5`: printed on stdout for every failed command.
+ * `kitx9-sweep/error@6`: printed on stdout for every failed command.
  *
  * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
  * via the `definition` "ErrorView".
@@ -697,6 +699,11 @@ export interface ItemView {
   exclusion?: ReasonView | null;
   held_by: HeldBy[];
   id: ItemId;
+  /**
+   * When the project the item belongs to was last used (newest change
+   * under the item, unix ms). Present for project build folders only.
+   */
+  last_used_ms?: number | null;
   /**
    * Cleaned by its tool's own command, which cannot be undone, not by a
    * move to the trash. The one-click clean never runs it, so the app
@@ -932,6 +939,11 @@ export interface PlanItemView {
   held_by: HeldBy[];
   id: ItemId;
   /**
+   * When the project the item belongs to was last used (newest change
+   * under the item, unix ms). Present for project build folders only.
+   */
+  last_used_ms?: number | null;
+  /**
    * Cleaned by its tool's own command, which cannot be undone, not by a
    * move to the trash. The one-click clean never runs it, so the app
    * locks the item.
@@ -1032,6 +1044,12 @@ export interface Item {
   held_by?: HeldBy[];
   id: ItemId;
   identity?: FileIdentity | null;
+  /**
+   * Newest modification time (unix ms) of the item and everything under
+   * it. Set for project build folders only, where it tells how long ago
+   * the project was last used.
+   */
+  last_used_ms?: number | null;
   /**
    * Absolute path as UTF-8. Non-UTF-8 paths are reported as scan warnings
    * and never become items.
@@ -1227,6 +1245,11 @@ export interface ScanProgress {
    */
   current_label: string;
   /**
+   * The project folder the place is in; present for project build
+   * folders only.
+   */
+  current_root?: string | null;
+  /**
    * Locations checked so far.
    */
   done: number;
@@ -1235,9 +1258,30 @@ export interface ScanProgress {
    */
   found_bytes: number;
   /**
+   * Every place this scan checks, in order, each once. Sent with the
+   * first update only, so a surface can list the places still to come.
+   */
+  places?: ScanPlaceView[];
+  /**
    * Locations to check in this scan.
    */
   total: number;
+}
+/**
+ * One place a scan checks, as a surface names it.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "ScanPlaceView".
+ */
+export interface ScanPlaceView {
+  /**
+   * Plain-language name, in the selected language.
+   */
+  label: string;
+  /**
+   * The project folder, for project build folders.
+   */
+  root?: string | null;
 }
 /**
  * The latest scan, stored so `plan` and `explain` can reuse it.
@@ -1281,6 +1325,25 @@ export interface ScanGroupView {
    * The category's name, e.g. "Xcode".
    */
   title: string;
+}
+/**
+ * `kitx9-sweep/settings@1`. Unknown fields are rejected.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "UserSettings".
+ */
+export interface UserSettings {
+  /**
+   * Paths the user never wants touched. Absolute paths; each one and
+   * everything inside it is protected at scan, at plan and at apply, on
+   * top of the built-in protected list.
+   */
+  exclusions?: string[];
+  /**
+   * Folders the user keeps projects in. Absolute paths.
+   */
+  project_roots?: string[];
+  schema: string;
 }
 /**
  * One plan's state: the body of `agent status` for a single plan.

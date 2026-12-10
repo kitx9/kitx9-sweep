@@ -13,3 +13,15 @@ export function getDoctor(): Promise<Doctor> {
 export function getOverview(): Promise<Overview> {
   return invoke<Overview>('overview');
 }
+
+/** What the Full Disk Access probe found. `not_applicable` off macOS. */
+export type FullDiskAccessState = 'granted' | 'denied' | 'unknown' | 'not_applicable';
+
+export function getFullDiskAccess(): Promise<FullDiskAccessState> {
+  return invoke<FullDiskAccessState>('full_disk_access');
+}
+
+/** Opens the Full Disk Access pane of System Settings (macOS only). */
+export function openFullDiskAccessSettings(): Promise<void> {
+  return invoke<void>('open_full_disk_access_settings');
+}

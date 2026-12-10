@@ -1,7 +1,7 @@
 // Walks the whole consumer flow through the real router and views, with the
 // Tauri commands mocked: Smart Scan -> Scanning -> Results (Map, then List) ->
-// Clean confirmation -> Cleaned -> Undo -> Done, then History and Settings >
-// Advanced.
+// Clean -> Cleaned -> Undo -> Done, then History and Settings >
+// Developer tools.
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
@@ -46,7 +46,7 @@ function item(id: string, category: ConsumerItem['category'], bytes: number, ext
     plannable: true,
     reason: '',
     risk: 'regenerable',
-    selected: false,
+    selected: true,
     title: `${id} files`,
     consequence: `${id} comes back on its own.`,
     ...extra,
@@ -55,7 +55,7 @@ function item(id: string, category: ConsumerItem['category'], bytes: number, ext
 
 const ITEMS: ConsumerItem[] = [
   item('derived', 'xcode', 600 * MB),
-  item('archives', 'xcode', 200 * MB, { risk: 'user_data' }),
+  item('archives', 'xcode', 200 * MB, { risk: 'user_data', selected: false }),
   item('npm', 'node', 150 * MB),
   item('target', 'rust', 80 * MB),
   item('brew', 'package_manager', 40 * MB, { needs_terminal: true }),
@@ -159,7 +159,7 @@ afterEach(() => {
 });
 
 describe('consumer flow', () => {
-  it('scans, cleans, undoes and comes back, with History and Advanced reachable', async () => {
+  it('scans, cleans, undoes and comes back, with History and Developer tools reachable', async () => {
     const app = await mountApp();
 
     // Smart Scan: free space in the corner, one Scan button.
@@ -201,7 +201,7 @@ describe('consumer flow', () => {
     await map.get('[data-part="crumb-root"]').trigger('click');
     await flushPromises();
     await map.get('[data-block="brew"] button').trigger('click');
-    expect(map.find('[data-part="needs-terminal"]').exists()).toBe(true);
+    expect(map.find('[data-part="left-out"]').exists()).toBe(true);
     expect((map.get('[data-part="include"]').element as HTMLInputElement).disabled).toBe(true);
     await map.get('[data-block="group:xcode"] button').trigger('dblclick');
     await flushPromises();
@@ -224,13 +224,9 @@ describe('consumer flow', () => {
     expect((list.get('[data-item-id="npm"] input').element as HTMLInputElement).checked).toBe(true);
     expect(app.get('[data-part="clean-bar"] [data-part="summary"]').text()).toBe('~750 MB selected · 2 items');
 
-    // Clean asks first, then moves the items to Trash.
+    // Safe items go to the Trash at once: no sheet, no code.
     await app.get('[data-action="clean"]').trigger('click');
-    const sheet = document.body.querySelector('[role="dialog"]') as HTMLElement;
-    expect(sheet).not.toBeNull();
-    const confirm = [...sheet.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Clean');
-    expect(confirm).toBeDefined();
-    confirm!.click();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     await flushPromises();
 
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
@@ -260,7 +256,7 @@ describe('consumer flow', () => {
     expect(path()).toBe('/history');
     expect(app.findAll('[data-part="history-row"]')).toHaveLength(1);
 
-    // Settings > Advanced holds the developer pages.
+    // Settings > Developer tools holds the developer pages.
     await app.get('[data-nav="settings"]').trigger('click');
     await flushPromises();
     expect(path()).toBe('/settings');

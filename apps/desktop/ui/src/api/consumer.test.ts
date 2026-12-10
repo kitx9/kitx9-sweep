@@ -8,7 +8,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import { invoke } from '@tauri-apps/api/core';
-import { cleanSelected, diskSpace, scanStream, type ScanProgress } from './consumer';
+import { cleanSelected, diskSpace, scanCancel, scanStream, type ScanProgress } from './consumer';
 
 beforeEach(() => vi.mocked(invoke).mockReset());
 
@@ -30,6 +30,12 @@ it('scanStream passes a channel that forwards progress', async () => {
   const update = { done: 1, total: 3, current_label: 'Xcode build files', found_bytes: 4096 };
   args.onProgress.onmessage(update);
   expect(seen).toEqual([update]);
+});
+
+it('scanCancel invokes scan_cancel', async () => {
+  vi.mocked(invoke).mockResolvedValue(undefined);
+  await scanCancel();
+  expect(invoke).toHaveBeenCalledWith('scan_cancel');
 });
 
 it('diskSpace invokes disk_space', async () => {

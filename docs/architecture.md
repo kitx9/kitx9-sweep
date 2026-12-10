@@ -78,7 +78,7 @@ it off or narrowing it needs none; `agent policy` only reads it.
 
 * Engine and rules never inspect the host OS. The platform crate reports the
   OS and supplies path variables (`{home}`, `{cache}`, `{config}`, `{data}`,
-  `{temp}`, and on Windows `{app_data}`, `{local_app_data}`).
+  `{temp}`, `{downloads}`, and on Windows `{app_data}`, `{local_app_data}`).
 * Rules declare paths per OS: `paths.macos`, `paths.windows`, `paths.linux`.
   Templates always use `/`; expansion joins components natively.
 * OS code lives only in `kitx9-sweep-platform/src/{macos,windows,linux,unix}/`,
@@ -124,8 +124,10 @@ Per-user state directory (`kitx9_sweep_platform::state_dir()`):
 | Windows | `%LOCALAPPDATA%\kitx9-sweep\` |
 | Linux | `$XDG_STATE_HOME/kitx9-sweep/` (default `~/.local/state/kitx9-sweep/`) |
 
-It holds `plans/`, `approvals/`, `runs/`, `policy.json` and `audit.jsonl`, and is itself on
-the protected list. The CLI, MCP server and desktop app share it, so a plan an
+It holds `plans/`, `approvals/`, `runs/`, `policy.json`, `settings.json` and `audit.jsonl`,
+and is itself on the protected list. `settings.json` (`kitx9-sweep/settings@1`) holds the
+user's project roots and exclusions; every exclusion is added to the protected list at scan,
+plan and apply, and an unreadable file stops those steps instead of dropping exclusions. The CLI, MCP server and desktop app share it, so a plan an
 agent creates is visible to every approval surface at once.
 
 ## Exit codes
@@ -141,5 +143,5 @@ Defined once in `kitx9_sweep_core::ExitCode`:
 | 75 | Waiting for human approval; retry later (`EX_TEMPFAIL`) |
 | 77 | Missing permission, usually Full Disk Access (`EX_NOPERM`) |
 
-Every failure prints a `kitx9-sweep/error@5` JSON document on stdout with a
+Every failure prints a `kitx9-sweep/error@6` JSON document on stdout with a
 stable `code` and a localized `message`.

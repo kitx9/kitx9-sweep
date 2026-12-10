@@ -59,7 +59,8 @@ impl FakeWorld {
             .with(Var::Cache, "/home/u/.cache")
             .with(Var::Config, "/home/u/.config")
             .with(Var::Data, "/home/u/.local/share")
-            .with(Var::Temp, "/tmp");
+            .with(Var::Temp, "/tmp")
+            .with(Var::Downloads, "/home/u/Downloads");
         Self::with(vars, RuleSet::embedded().expect("embedded rules are valid"))
     }
 
@@ -70,7 +71,8 @@ impl FakeWorld {
             .with(Var::Cache, "/Users/u/Library/Caches")
             .with(Var::Config, "/Users/u/Library/Preferences")
             .with(Var::Data, "/Users/u/Library/Application Support")
-            .with(Var::Temp, "/tmp");
+            .with(Var::Temp, "/tmp")
+            .with(Var::Downloads, "/Users/u/Downloads");
         Self::with(vars, RuleSet::embedded().expect("embedded rules are valid"))
     }
 

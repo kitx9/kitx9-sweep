@@ -22,6 +22,7 @@ pub mod risk;
 pub mod rule;
 pub mod run;
 pub mod schema;
+pub mod settings;
 pub mod time;
 
 pub use approval::{Approval, ApprovalMethod, ApprovedBy, PendingApproval};
@@ -41,6 +42,7 @@ pub use run::{
     ApplyReport, Run, RunEntry, RunId, RunOutcome, RunStatus, TicketSkipReason, TicketState,
     TrashTicket,
 };
+pub use settings::{SettingsError, UserSettings};
 pub use time::Timestamp;
 
 /// Baseline version of the JSON documents that never changed shape (`status`,
@@ -80,12 +82,13 @@ pub const PLAN_SCHEMA_VERSION: u32 = 3;
 /// language titles added `title` and `consequence` to `item@4` (so `scan`,
 /// `plan-view` and `explain` moved to 4) and the `groups` list to `scan@4`.
 /// Version 5 of `item` added `needs_terminal`, so `scan`, `plan-view` and
-/// `explain` moved to 5.
+/// `explain` moved to 5. User settings (project roots and exclusions)
+/// added `settings@1`. Version 6 of `error` added `cancelled`.
 pub fn schema_version(kind: &str) -> u32 {
     match kind {
         "run" => RUN_SCHEMA_VERSION,
         "plan" => PLAN_SCHEMA_VERSION,
-        "error" => 5,
+        "error" => 6,
         "audit" => 4,
         "item" | "scan" | "plan-view" | "explain" => 5,
         "scan-record" | "runs" => 3,

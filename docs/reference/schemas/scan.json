@@ -134,6 +134,14 @@
         "id": {
           "$ref": "#/$defs/ItemId"
         },
+        "last_used_ms": {
+          "description": "When the project the item belongs to was last used (newest change\nunder the item, unix ms). Present for project build folders only.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
         "needs_terminal": {
           "description": "Cleaned by its tool's own command, which cannot be undone, not by a\nmove to the trash. The one-click clean never runs it, so the app\nlocks the item.",
           "type": "boolean",

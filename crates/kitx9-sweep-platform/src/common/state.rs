@@ -3,7 +3,7 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use kitx9_sweep_core::{Approval, Plan, PlanHash, Policy, Run, RunId, ScanRecord};
+use kitx9_sweep_core::{Approval, Plan, PlanHash, Policy, Run, RunId, ScanRecord, UserSettings};
 use kitx9_sweep_engine::ports::{PlanLock, PortError, PortResult, StateStore};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -14,12 +14,14 @@ const RUNS: &str = "runs";
 const LOCKS: &str = "locks";
 const SCAN_FILE: &str = "scan.json";
 const POLICY_FILE: &str = "policy.json";
+const SETTINGS_FILE: &str = "settings.json";
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// JSON files in the per-user state directory: `plans/<hash>.json`,
 /// `approvals/<hash>.json`, `runs/<run-id>.json`, `scan.json` (the latest
-/// scan) and `policy.json` (the auto-approve policy), plus `locks/<hash>.lock`
+/// scan), `policy.json` (the auto-approve policy) and `settings.json` (the
+/// user's project roots and exclusions), plus `locks/<hash>.lock`
 /// (per-plan apply locks, see [`StateStore::lock_plan`]).
 ///
 /// Every write goes to a temporary file in the same directory (created
@@ -202,6 +204,18 @@ impl StateStore for FsStateStore {
         Self::read(&self.dir.join(POLICY_FILE))
     }
 
+    /// Written like the policy: temporary file, sync, rename; private; a
+    /// link in place of the file or the directory is refused.
+    fn save_settings(&self, settings: &UserSettings) -> PortResult<()> {
+        self.write(&self.dir, &self.dir.join(SETTINGS_FILE), settings)
+    }
+
+    /// A link in place of `settings.json` is refused, not read; a file that
+    /// does not parse as `settings@1` (unknown fields included) is an error.
+    fn load_settings(&self) -> PortResult<Option<UserSettings>> {
+        Self::read(&self.dir.join(SETTINGS_FILE))
+    }
+
     fn save_scan(&self, scan: &ScanRecord) -> PortResult<()> {
         self.write(&self.dir, &self.dir.join(SCAN_FILE), scan)
     }
@@ -285,6 +299,7 @@ mod tests {
             cost_key: None,
             held_by: vec![],
             contains_protected: false,
+            last_used_ms: None,
             identity: None,
             selected: true,
         }
@@ -491,6 +506,46 @@ mod tests {
         assert!(store.load_policy().is_err(), "unknown fields are refused");
         fs::write(&file, b"{").unwrap();
         assert!(store.load_policy().is_err());
+    }
+
+    #[test]
+    fn settings_round_trip_missing_file_is_none_and_bad_files_are_errors() {
+        let t = TempDir::new("settings");
+        let store = FsStateStore::new(t.0.join("state"));
+        assert_eq!(store.load_settings().unwrap(), None);
+        let s = UserSettings {
+            project_roots: vec!["/home/u/code".into()],
+            exclusions: vec!["/home/u/keep".into()],
+            ..UserSettings::default()
+        };
+        store.save_settings(&s).unwrap();
+        assert!(t.0.join("state/settings.json").is_file());
+        assert_eq!(store.load_settings().unwrap(), Some(s));
+        let file = t.0.join("state/settings.json");
+        let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        v["allow"] = serde_json::json!(["/home/u/.ssh"]);
+        fs::write(&file, serde_json::to_vec(&v).unwrap()).unwrap();
+        assert!(store.load_settings().is_err(), "unknown fields are refused");
+        fs::write(&file, b"{").unwrap();
+        assert!(store.load_settings().is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn settings_file_is_private_and_links_are_refused() {
+        use std::os::unix::fs::{MetadataExt, symlink};
+
+        let t = TempDir::new("settings-perm");
+        let store = FsStateStore::new(t.0.join("state"));
+        let s = UserSettings::default();
+        store.save_settings(&s).unwrap();
+        let file = t.0.join("state/settings.json");
+        assert_eq!(fs::metadata(&file).unwrap().mode() & 0o777, 0o600);
+        let outside = t.0.join("outside.json");
+        fs::write(&outside, serde_json::to_vec(&s).unwrap()).unwrap();
+        fs::remove_file(&file).unwrap();
+        symlink(&outside, &file).unwrap();
+        assert!(matches!(store.load_settings(), Err(PortError::IsLink(_))));
     }
 
     #[cfg(unix)]

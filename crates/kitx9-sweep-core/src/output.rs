@@ -14,7 +14,7 @@ use crate::{
     TicketSkipReason, Timestamp, Totals, schema_tag,
 };
 
-/// `kitx9-sweep/error@5`: printed on stdout for every failed command.
+/// `kitx9-sweep/error@6`: printed on stdout for every failed command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ErrorView {
     pub schema: String,
@@ -69,6 +69,10 @@ pub struct ItemView {
     /// Part of the item is protected: it can never be planned.
     #[serde(default)]
     pub contains_protected: bool,
+    /// When the project the item belongs to was last used (newest change
+    /// under the item, unix ms). Present for project build folders only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_ms: Option<i64>,
     pub selected: bool,
     /// Whether the engine would plan this item if a human selected it.
     /// Surfaces lock the items where this is false, so a ticked item never
@@ -109,6 +113,7 @@ impl ItemView {
             rule: item.rule.clone(),
             held_by: item.held_by.clone(),
             contains_protected: item.contains_protected,
+            last_used_ms: item.last_used_ms,
             selected: item.selected,
             plannable: exclusion.is_none(),
             exclusion: exclusion.map(|e| ReasonView {
@@ -198,8 +203,26 @@ pub struct ScanProgress {
     /// Plain-language name of the place just checked, in the selected
     /// language.
     pub current_label: String,
+    /// The project folder the place is in; present for project build
+    /// folders only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_root: Option<String>,
+    /// Every place this scan checks, in order, each once. Sent with the
+    /// first update only, so a surface can list the places still to come.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<ScanPlaceView>,
     /// Reclaimable bytes found so far; an estimate until the scan ends.
     pub found_bytes: u64,
+}
+
+/// One place a scan checks, as a surface names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ScanPlaceView {
+    /// Plain-language name, in the selected language.
+    pub label: String,
+    /// The project folder, for project build folders.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root: Option<String>,
 }
 
 /// Size and free space of the volume that holds the user's home directory.
@@ -759,7 +782,7 @@ mod tests {
         assert_eq!(en.exit_code, 75);
         let json = serde_json::to_value(&en).unwrap();
         assert_eq!(json["code"], "pending_approval");
-        assert_eq!(json["schema"], "kitx9-sweep/error@5");
+        assert_eq!(json["schema"], "kitx9-sweep/error@6");
     }
 }
 

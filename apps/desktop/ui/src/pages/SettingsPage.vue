@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { ChevronRight } from 'lucide-vue-next';
+import { Check, ChevronRight } from 'lucide-vue-next';
 import AutoApproveSection from '../components/settings/AutoApproveSection.vue';
+import ExclusionsSection from '../components/settings/ExclusionsSection.vue';
+import ProjectFoldersSection from '../components/settings/ProjectFoldersSection.vue';
 import { ADVANCED_ITEMS } from '../components/shell/nav';
 import Card from '../components/ui/Card.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
+import StateBlock from '../components/StateBlock.vue';
+import { useUserSettings } from '../composables/useUserSettings';
 import { t } from '../i18n';
 
-// Advanced is closed by default. The auto-approve settings load from the
+const userSettings = useUserSettings();
+onMounted(userSettings.load);
+
+// Developer tools (for agents and the command line) are closed by default and
+// sit below the end-user settings. The auto-approve settings load from the
 // engine, so they mount the first time it opens and then stay mounted:
 // collapsing the section keeps what was changed in it.
 const advancedOpen = ref(false);
@@ -22,8 +30,20 @@ function toggleAdvanced(): void {
 
 <template>
   <div class="h-full min-h-0 overflow-y-auto p-page" data-page="settings">
-    <div class="mx-auto flex max-w-[720px] flex-col gap-6">
+    <div class="mx-auto flex max-w-[600px] flex-col gap-6">
       <PageHeader :title="t('settings.title')" :subtitle="t('settings.subtitle')" />
+      <StateBlock
+        v-if="userSettings.loadError"
+        kind="error"
+        :title="t('settings.errorTitle')"
+        :message="userSettings.loadError"
+        :retry-label="t('settings.retry')"
+        @retry="userSettings.load"
+      />
+      <template v-else-if="userSettings.settings">
+        <ProjectFoldersSection :store="userSettings" />
+        <ExclusionsSection :store="userSettings" />
+      </template>
       <section class="flex min-w-0 flex-col gap-1.5" data-section="advanced">
         <!-- The heading and its explanation are one disclosure button, laid
              out like the heading of a Card. -->
@@ -37,9 +57,9 @@ function toggleAdvanced(): void {
             @click="toggleAdvanced"
           >
             <span class="min-w-0">
-              <span class="block text-text">{{ t('settings.advanced.title') }}</span>
+              <span class="block text-text">{{ t('settings.developer.title') }}</span>
               <span class="mt-0.5 block text-caption font-normal text-muted" data-testid="advanced-hint">
-                {{ t('settings.advanced.hint') }}
+                {{ t('settings.developer.hint') }}
               </span>
             </span>
             <ChevronRight
@@ -81,6 +101,15 @@ function toggleAdvanced(): void {
           </div>
         </Transition>
       </section>
+      <p v-if="userSettings.saveError" role="alert" class="px-1 text-caption text-danger" data-testid="save-error">
+        {{ userSettings.saveError }}
+      </p>
+      <p v-else role="status" class="flex min-h-4 items-center gap-1.5 px-1 text-caption text-muted">
+        <template v-if="userSettings.saved">
+          <Check class="size-3.5 text-ok" :stroke-width="2" aria-hidden="true" />
+          <span data-testid="saved">{{ t('settings.saved') }}</span>
+        </template>
+      </p>
     </div>
   </div>
 </template>

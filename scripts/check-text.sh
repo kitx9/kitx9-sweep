@@ -9,11 +9,14 @@ if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
 fi
 
 cd "$(dirname "$0")/.."
+# Skipped: the vi catalogs, this script, images, and design mockups, which
+# show proposed Vietnamese wording next to the English.
+skip='(^|/)vi\.(toml|json)$|^scripts/check-text\.sh$|^docs/design/.*/mockups\.html$|\.png$|\.ico$|\.icns$'
 # Letters that only Vietnamese uses among the Latin alphabets we expect here.
 pattern='[ăâđêôơưĂÂĐÊÔƠƯạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]'
 
 if matches="$(git ls-files -z \
-    | grep -zv -E '(^|/)vi\.(toml|json)$|^scripts/check-text\.sh$|\.png$|\.ico$|\.icns$' \
+    | grep -zv -E "$skip" \
     | xargs -0 grep -n -I -E "$pattern" -- 2>/dev/null)"; then
   echo "Vietnamese text found outside the vi catalogs:" >&2
   echo "$matches" >&2

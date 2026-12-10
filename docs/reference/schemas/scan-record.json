@@ -150,6 +150,14 @@
             }
           ]
         },
+        "last_used_ms": {
+          "description": "Newest modification time (unix ms) of the item and everything under\nit. Set for project build folders only, where it tells how long ago\nthe project was last used.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
         "path": {
           "description": "Absolute path as UTF-8. Non-UTF-8 paths are reported as scan warnings\nand never become items.",
           "type": "string"

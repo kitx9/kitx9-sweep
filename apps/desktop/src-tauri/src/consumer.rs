@@ -9,21 +9,27 @@
 //! commands cannot be undone and are left out), and is recorded as approved
 //! `by: gui` with method `gui_confirm`.
 
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use kitx9_sweep_core::i18n::{self, format, text};
 use kitx9_sweep_core::output::{
-    CleanResultView, CleanSkippedView, DiskSpaceView, ErrorView, ScanProgress, ScanView,
+    CleanResultView, CleanSkippedView, DiskSpaceView, ErrorView, ScanPlaceView, ScanProgress,
+    ScanView,
 };
+use kitx9_sweep_core::run::SkipReason;
 use kitx9_sweep_core::{
     Approval, ApprovalMethod, ApprovedBy, ErrorCode, Item, ItemId, Lang, Plan, PlanAction, Risk,
-    RunEntry, RunOutcome, Timestamp,
+    RuleId, RunEntry, RunOutcome, Timestamp,
 };
-use kitx9_sweep_engine::Engine;
+use kitx9_sweep_engine::error::SelectionError;
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
-use kitx9_sweep_engine::usecases::scan::{ScanRequest, ScanStep};
+use kitx9_sweep_engine::usecases::scan::{CancelToken, ScanRequest, ScanScope, ScanStep};
+use kitx9_sweep_engine::{Engine, EngineError};
+use kitx9_sweep_rules::{Scope, Var};
 
 use crate::commands::{map_engine_error, render_scan};
+use crate::project_roots;
 
 /// The plain-language title of an item; the rule id when the rule has none.
 pub(crate) fn item_title(lang: Lang, item: &Item) -> String {
@@ -34,26 +40,87 @@ fn to_u32(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
+/// What the consumer scan looks at: the global caches and the build folders
+/// of projects under the user's project folders (Settings), or under the
+/// common ones that exist when none are saved.
+pub(crate) fn scan_request(engine: &Engine, lang: Lang) -> Result<ScanRequest, ErrorView> {
+    let settings = engine.settings().map_err(|e| map_engine_error(lang, &e))?;
+    Ok(ScanRequest {
+        scope: ScanScope::All,
+        roots: project_roots::effective(
+            &settings.project_roots,
+            engine.vars().get(Var::Home).map(|h| h.as_path()),
+            engine.os(),
+            project_roots::is_real_dir,
+        ),
+    })
+}
+
+/// The place a location belongs to, as the Scanning screen names it: its
+/// rule's title, or for a project build folder the projects group and the
+/// project folder it is under.
+fn scan_place(
+    engine: &Engine,
+    lang: Lang,
+    roots: &[PathBuf],
+    rule: &RuleId,
+    path: &Path,
+) -> ScanPlaceView {
+    let in_project = engine
+        .rules()
+        .get(rule)
+        .is_some_and(|r| r.scope == Scope::Projects);
+    if !in_project {
+        return ScanPlaceView {
+            label: i18n::lookup(lang, &rule.title_key()).unwrap_or_else(|| rule.to_string()),
+            root: None,
+        };
+    }
+    ScanPlaceView {
+        label: text(lang, "scan.progress.projects"),
+        root: roots
+            .iter()
+            .filter(|root| path.starts_with(root))
+            .max_by_key(|root| root.components().count())
+            .map(|root| root.display().to_string()),
+    }
+}
+
 /// Scans and stores the scan like `scan`, sending `on_progress` one update
 /// per location checked and a last one when the results are ready.
+///
+/// A scan stopped by [`scan_cancel_inner`], or replaced by a newer scan,
+/// fails with the `cancelled` error and is not stored.
 pub(crate) fn scan_stream_inner(
     engine: &Engine,
     lang: Lang,
     on_progress: &(dyn Fn(ScanProgress) + Sync),
 ) -> Result<ScanView, ErrorView> {
     let total = AtomicU32::new(0);
+    let request = scan_request(engine, lang)?;
     let on_step = |step: &ScanStep<'_>| {
         total.store(to_u32(step.total), Ordering::Relaxed);
+        let current = scan_place(engine, lang, &request.roots, step.rule, step.path);
+        let mut places: Vec<ScanPlaceView> = Vec::new();
+        if step.done == 1 {
+            for (rule, path) in step.planned {
+                let place = scan_place(engine, lang, &request.roots, rule, path);
+                if !places.contains(&place) {
+                    places.push(place);
+                }
+            }
+        }
         on_progress(ScanProgress {
             done: to_u32(step.done),
             total: to_u32(step.total),
-            current_label: i18n::lookup(lang, &step.rule.title_key())
-                .unwrap_or_else(|| step.rule.to_string()),
+            current_label: current.label,
+            current_root: current.root,
+            places,
             found_bytes: step.found_bytes,
         });
     };
     let items = engine
-        .scan_and_save_with_progress(&ScanRequest::default(), &on_step)
+        .scan_and_save_with_progress(&request, &CancelToken::new(), &on_step)
         .map_err(|e| map_engine_error(lang, &e))?;
     let view = render_scan(engine, lang, &items)?;
     let total = total.load(Ordering::Relaxed);
@@ -61,9 +128,27 @@ pub(crate) fn scan_stream_inner(
         done: total,
         total,
         current_label: text(lang, "scan.progress.finishing"),
+        current_root: None,
+        places: Vec::new(),
         found_bytes: view.totals.bytes.bytes_reclaimable,
     });
     Ok(view)
+}
+
+/// Stops the running scan; nothing happens when no scan runs.
+pub(crate) fn scan_cancel_inner(engine: &Engine) {
+    engine.cancel_scan();
+}
+
+/// The saved latest scan rendered like `scan`; `None` when there is none.
+pub(crate) fn last_scan_inner(engine: &Engine, lang: Lang) -> Result<Option<ScanView>, ErrorView> {
+    let Some(record) = engine
+        .latest_scan()
+        .map_err(|e| map_engine_error(lang, &e))?
+    else {
+        return Ok(None);
+    };
+    render_scan(engine, lang, &record.items).map(Some)
 }
 
 /// Size, free space and mount point of the volume holding the home folder.
@@ -108,6 +193,10 @@ impl Approver for GuiConfirmApprover {
 
 fn skip_reason(lang: Lang, entry: &RunEntry) -> String {
     match &entry.outcome {
+        // The engine's wording speaks of a plan, which this screen never shows.
+        RunOutcome::Skipped {
+            reason: SkipReason::Changed,
+        } => text(lang, "clean.skipped_changed"),
         RunOutcome::Skipped { reason } => text(lang, reason.message_key()),
         RunOutcome::Failed { code } => format(lang, "clean.skipped_failed", &[("code", code)]),
         // Not reported as skipped by `apply`.
@@ -121,6 +210,26 @@ fn titles(lang: Lang, items: &[&Item]) -> String {
         .map(|i| item_title(lang, i))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// A refused selection in the window's words: the engine's message speaks of
+/// plans and item ids. The code stays the engine's.
+fn selection_error(lang: Lang, scanned: &[Item], err: &EngineError) -> ErrorView {
+    let mut view = map_engine_error(lang, err);
+    let EngineError::Selection(why) = err else {
+        return view;
+    };
+    view.message = match why {
+        SelectionError::Rejected { unknown, refused } if unknown.is_empty() => {
+            let items: Vec<&Item> = refused
+                .iter()
+                .filter_map(|(id, _)| scanned.iter().find(|i| &i.id == id))
+                .collect();
+            format(lang, "clean.refused", &[("items", &titles(lang, &items))])
+        }
+        _ => text(lang, "clean.stale"),
+    };
+    view
 }
 
 /// Builds a plan from the ticked items, approves it by the in-app
@@ -199,7 +308,7 @@ pub(crate) fn clean_selected_inner(
     let free_before = engine.home_disk_space().map(|d| d.free_bytes).ok();
     let plan = engine
         .plan_selected(&to_trash)
-        .map_err(|e| map_engine_error(lang, &e))?
+        .map_err(|e| selection_error(lang, &scanned, &e))?
         .plan;
     engine
         .approve_plan(
@@ -244,10 +353,11 @@ mod tests {
     use std::sync::Mutex;
 
     use kitx9_sweep_core::audit::AuditEvent;
-    use kitx9_sweep_core::{Os, PlanHash};
+    use kitx9_sweep_core::{Os, PlanHash, UserSettings};
     use kitx9_sweep_engine::ports::StateStore;
     use kitx9_sweep_engine::testing::FakeWorld;
     use kitx9_sweep_engine::usecases::approve::GUI_CONFIRM_TTL_MS;
+    use kitx9_sweep_engine::usecases::scan::ScanScope;
     use kitx9_sweep_rules::{PathVars, RuleSet, Var};
 
     use super::*;
@@ -503,6 +613,35 @@ paths.linux = ["{home}/Archives"]
     }
 
     #[test]
+    fn a_refused_clean_is_worded_without_plans_or_ids() {
+        let w = world();
+        let ids = scan_ids(&w.engine);
+        let id = ids["go.build-cache"].clone();
+        // Excluded after the scan, so the selection is now refused.
+        w.engine
+            .set_settings(UserSettings {
+                exclusions: vec!["/home/u/.cache/go-build".into()],
+                ..UserSettings::default()
+            })
+            .unwrap();
+        let err = clean_selected_inner(&w.engine, Lang::En, std::slice::from_ref(&id), false)
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::EmptySelection);
+        assert!(
+            err.message
+                .contains(&text(Lang::En, "rule.go.build-cache.title")),
+            "{}",
+            err.message
+        );
+        assert!(!err.message.contains(&id), "{}", err.message);
+        assert!(!err.message.contains("plan"), "{}", err.message);
+        assert!(w.trash.tickets().is_empty());
+
+        let stale = clean_selected_inner(&w.engine, Lang::En, &["x".into()], false).unwrap_err();
+        assert_eq!(stale.message, text(Lang::En, "clean.stale"));
+    }
+
+    #[test]
     fn clean_reports_free_space_before_and_after() {
         let w = world();
         w.fs.set_free_bytes(1_000);
@@ -576,6 +715,164 @@ paths.linux = ["{home}/Archives"]
         );
         assert_eq!(view.groups.len(), 2);
         assert_eq!(view.groups[0].title, text(Lang::Vi, "category.go"));
+    }
+
+    fn project_world() -> FakeWorld {
+        let src = r#"
+[[rule]]
+id = "projects.rust-target"
+category = "project_build"
+risk = "regenerable"
+scope = "projects"
+reason_key = "rule.projects.rust-target.reason"
+cost_key = "rule.projects.rust-target.cost"
+min_age_days = 14
+dir_names = ["target"]
+markers = ["Cargo.toml"]
+"#;
+        let rules = RuleSet::from_sources([("test.toml", src)]).expect("valid test rules");
+        let vars = PathVars::new(Os::Linux)
+            .with(Var::Home, "/home/u")
+            .with(Var::Cache, "/home/u/.cache")
+            .with(Var::Config, "/home/u/.config")
+            .with(Var::Data, "/home/u/.local/share")
+            .with(Var::Temp, "/tmp");
+        let w = FakeWorld::with(vars, rules);
+        let now = w.engine.now().unix_ms();
+        for (name, days) in [("old-app", 60), ("fresh-app", 3)] {
+            let root = format!("/home/u/code/{name}");
+            w.fs.add_file(format!("{root}/Cargo.toml"), 10);
+            w.fs.add_file(format!("{root}/target/debug/bin"), 4096);
+            for path in [
+                format!("{root}/target"),
+                format!("{root}/target/debug"),
+                format!("{root}/target/debug/bin"),
+            ] {
+                w.fs.set_mtime(path, Timestamp::from_unix_ms(now - days * 86_400_000));
+            }
+        }
+        w
+    }
+
+    #[test]
+    fn the_scan_covers_projects_under_the_saved_folders() {
+        let w = project_world();
+        w.engine
+            .set_settings(UserSettings {
+                project_roots: vec!["/home/u/code".into()],
+                ..UserSettings::default()
+            })
+            .unwrap();
+        let request = scan_request(&w.engine, Lang::En).unwrap();
+        assert_eq!(request.scope, ScanScope::All);
+        assert_eq!(request.roots, [std::path::PathBuf::from("/home/u/code")]);
+
+        let view = scan_stream_inner(&w.engine, Lang::En, &|_| {}).unwrap();
+        let mut found: Vec<(&str, bool, Option<i64>)> = view
+            .items
+            .iter()
+            .map(|i| (i.path.as_str(), i.selected, i.last_used_ms))
+            .collect();
+        found.sort();
+        let now = w.engine.now().unix_ms();
+        assert_eq!(
+            found,
+            [
+                (
+                    "/home/u/code/fresh-app/target",
+                    false,
+                    Some(now - 3 * 86_400_000)
+                ),
+                (
+                    "/home/u/code/old-app/target",
+                    true,
+                    Some(now - 60 * 86_400_000)
+                ),
+            ]
+        );
+        // The recent project is listed with the minimum-age reason.
+        let fresh = view
+            .items
+            .iter()
+            .find(|i| i.path.contains("fresh"))
+            .unwrap();
+        assert_eq!(
+            fresh.cost,
+            Some(text(Lang::En, "scan.not_selected.min_age"))
+        );
+        assert_eq!(
+            view.groups[0].title,
+            text(Lang::En, "category.project_build")
+        );
+    }
+
+    #[test]
+    fn progress_lists_the_places_up_front_and_names_the_project_folder() {
+        let w = project_world();
+        w.engine
+            .set_settings(UserSettings {
+                project_roots: vec!["/home/u/code".into()],
+                ..UserSettings::default()
+            })
+            .unwrap();
+        let updates: Mutex<Vec<ScanProgress>> = Mutex::new(Vec::new());
+        scan_stream_inner(&w.engine, Lang::En, &|p| updates.lock().unwrap().push(p)).unwrap();
+        let updates = updates.into_inner().unwrap();
+        let place = ScanPlaceView {
+            label: text(Lang::En, "scan.progress.projects"),
+            root: Some("/home/u/code".into()),
+        };
+        // Two build folders under one project folder are one place.
+        assert_eq!(updates[0].places, std::slice::from_ref(&place));
+        assert_eq!(updates[0].current_label, place.label);
+        assert_eq!(updates[0].current_root, place.root);
+        assert!(updates[1..].iter().all(|u| u.places.is_empty()));
+    }
+
+    #[test]
+    fn without_saved_folders_nothing_outside_the_detected_ones_is_scanned() {
+        // The fake home does not exist on the real disk, so nothing is
+        // detected and no project folder is walked.
+        let w = project_world();
+        let request = scan_request(&w.engine, Lang::En).unwrap();
+        assert!(request.roots.is_empty());
+        let view = scan_stream_inner(&w.engine, Lang::En, &|_| {}).unwrap();
+        assert!(view.items.is_empty());
+    }
+
+    #[test]
+    fn scan_cancel_stops_the_stream_and_keeps_the_previous_scan() {
+        let w = world();
+        let before = scan_inner(&w.engine, Lang::En).unwrap();
+        let other = w.engine.clone();
+        let updates = AtomicU32::new(0);
+        let err = scan_stream_inner(&w.engine, Lang::Vi, &|_| {
+            updates.fetch_add(1, Ordering::Relaxed);
+            scan_cancel_inner(&other);
+        })
+        .unwrap_err();
+        assert_eq!(err.code, ErrorCode::Cancelled);
+        assert_eq!(err.message, text(Lang::Vi, "error.cancelled"));
+        assert!(updates.load(Ordering::Relaxed) <= 3, "no last update");
+        // The previous scan is still the one a selection is planned from.
+        assert_eq!(
+            w.engine.latest_scan().unwrap().unwrap().items.len(),
+            before.items.len()
+        );
+        // See last results shows the scan saved before the stopped one.
+        assert_eq!(
+            last_scan_inner(&w.engine, Lang::En).unwrap(),
+            Some(before.clone())
+        );
+        // With nothing running, Stop does nothing and the next scan saves.
+        scan_cancel_inner(&w.engine);
+        assert_eq!(scan_inner(&w.engine, Lang::En).unwrap(), before);
+    }
+
+    #[test]
+    fn last_scan_is_none_before_the_first_scan() {
+        let w = world();
+        assert_eq!(last_scan_inner(&w.engine, Lang::En).unwrap(), None);
     }
 
     #[test]

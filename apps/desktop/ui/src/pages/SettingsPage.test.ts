@@ -12,9 +12,17 @@ vi.mock('../api/policy', () => ({
   policyGaps: vi.fn(),
 }));
 vi.mock('../api/approval', () => ({ approvalStatus: vi.fn() }));
+vi.mock('../api/settings', () => ({
+  getSettings: vi.fn(),
+  setSettings: vi.fn(),
+  detectedProjectFolders: vi.fn(),
+}));
+vi.mock('../api/dialog', () => ({ pickFolder: vi.fn() }));
 
 import { approvalStatus } from '../api/approval';
+import { pickFolder } from '../api/dialog';
 import { getPolicy, proposePolicy, setPolicy, turnOffPolicy } from '../api/policy';
+import { detectedProjectFolders, getSettings, setSettings } from '../api/settings';
 import SettingsPage from './SettingsPage.vue';
 
 const GIB = 1024 ** 3;
@@ -53,7 +61,7 @@ function proposal(widens: boolean): PolicyProposal {
   return { policy: doc(), current: null, widens, code: 'AB12' };
 }
 
-/** Mounts Settings as it opens for everyone: Advanced closed. */
+/** Mounts Settings as it opens for everyone: Developer tools closed. */
 async function mountPage() {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -72,7 +80,7 @@ async function openAdvanced(w: Awaited<ReturnType<typeof mountPage>>) {
   await flushPromises();
 }
 
-/** Mounts Settings with Advanced open, where the auto-approve settings are. */
+/** Mounts Settings with Developer tools open, where the auto-approve settings are. */
 async function mountOpenedPage() {
   const w = await mountPage();
   await openAdvanced(w);
@@ -103,14 +111,71 @@ beforeEach(() => {
   vi.mocked(setPolicy).mockReset().mockResolvedValue(on);
   vi.mocked(turnOffPolicy).mockReset().mockResolvedValue(off);
   vi.mocked(approvalStatus).mockReset().mockResolvedValue({ attempts_left: 3, locked: false });
+  vi.mocked(getSettings).mockReset().mockResolvedValue({ schema: 'kitx9-sweep/settings@1' });
+  vi.mocked(setSettings).mockReset().mockImplementation(async (s) => s);
+  vi.mocked(detectedProjectFolders).mockReset().mockResolvedValue([]);
+  vi.mocked(pickFolder).mockReset();
 });
 
-describe('SettingsPage Advanced', () => {
+describe('SettingsPage folders', () => {
+  it('shows Project folders and Exclusions, open, above Developer tools', async () => {
+    const w = await mountPage();
+    const order = w.findAll('[data-section]').map((s) => s.attributes('data-section'));
+    expect(order).toEqual(['project-folders', 'exclusions', 'advanced']);
+    expect(w.findAll('[data-testid="add-folder"]')).toHaveLength(2);
+    w.unmount();
+  });
+
+  it('confirms a save, and reports one that fails', async () => {
+    const w = await mountPage();
+    const addExclusion = async (path: string) => {
+      vi.mocked(pickFolder).mockResolvedValueOnce(path);
+      await w.get('[data-section="exclusions"] [data-testid="add-folder"]').trigger('click');
+      await flushPromises();
+    };
+    expect(w.find('[data-testid="saved"]').exists()).toBe(false);
+
+    await addExclusion('/a');
+    expect(w.get('[data-testid="saved"]').text()).toBe('Saved');
+
+    vi.mocked(setSettings).mockRejectedValueOnce({ code: 'io', message: 'disk full' });
+    await addExclusion('/b');
+    expect(w.get('[data-testid="save-error"]').text()).toContain('disk full');
+    expect(w.find('[data-testid="saved"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('offers a retry when the settings cannot be loaded', async () => {
+    vi.mocked(getSettings).mockRejectedValueOnce({ code: 'io', message: 'unreadable' });
+    const w = await mountPage();
+    expect(w.get('[role="alert"]').text()).toContain('unreadable');
+
+    await w.get('[role="alert"] button').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-section="exclusions"]').exists()).toBe(true);
+    w.unmount();
+  });
+});
+
+describe('SettingsPage Developer tools', () => {
+  it('has no plan, approval or policy wording outside Developer tools', async () => {
+    const w = await mountPage();
+    const outside = w.element.cloneNode(true) as HTMLElement;
+    outside.querySelector('[data-testid="advanced-body"]')!.remove();
+    expect(outside.textContent).not.toMatch(/plan|approv|polic|code|auto-/i);
+    // The entry is one collapsed disclosure at the bottom, labelled as for agents.
+    const sections = w.findAll('[data-page="settings"] section');
+    expect(sections.at(-1)!.attributes('data-section')).toBe('advanced');
+    expect(w.get('[data-testid="advanced-toggle"]').text()).toContain('Developer tools');
+    expect(w.get('[data-testid="advanced-toggle"]').text()).toContain('AI agents and the command line');
+    w.unmount();
+  });
+
   it('is closed until opened, and nothing of auto-approve loads before that', async () => {
     const w = await mountPage();
     const toggle = w.get('[data-testid="advanced-toggle"]');
     expect(toggle.attributes('aria-expanded')).toBe('false');
-    expect(toggle.text()).toContain('For developers and AI agents.');
+    expect(toggle.text()).toContain('For AI agents and the command line.');
     expect(w.find('[data-testid="policy-state"]').exists()).toBe(false);
     expect(getPolicy).not.toHaveBeenCalled();
 

@@ -13,7 +13,7 @@ use kitx9_sweep_core::output::{
 };
 use kitx9_sweep_core::{
     ApplyReport, Approval, ApprovedBy, ErrorCode, HumanSurface, ItemId, Lang, PendingApproval,
-    Plan, PlanHash, Policy, PolicyGapView, PolicySettings, RunId, Timestamp,
+    Plan, PlanHash, Policy, PolicyGapView, PolicySettings, RunId, Timestamp, UserSettings,
 };
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PolicyDecision, PortResult};
 use kitx9_sweep_engine::usecases::apply::ApplyOutcome;
@@ -282,6 +282,23 @@ pub(crate) fn approve_inner(
     }
 }
 
+/// The user's settings; the defaults when none are stored.
+pub(crate) fn get_settings_inner(engine: &Engine, lang: Lang) -> Result<UserSettings, ErrorView> {
+    engine.settings().map_err(|e| map_engine_error(lang, &e))
+}
+
+/// Validates and stores the user's settings, replacing the previous ones.
+/// Exclusions only add to the protected list, so no code is asked for.
+pub(crate) fn set_settings_inner(
+    engine: &Engine,
+    lang: Lang,
+    settings: UserSettings,
+) -> Result<UserSettings, ErrorView> {
+    engine
+        .set_settings(settings)
+        .map_err(|e| map_engine_error(lang, &e))
+}
+
 pub(crate) fn get_policy_inner(engine: &Engine, lang: Lang) -> PolicyStateView {
     engine.policy_status().view(lang)
 }
@@ -477,6 +494,64 @@ pub fn window_look(look: State<'_, crate::chrome::WindowLook>) -> crate::chrome:
     *look
 }
 
+/// Whether the app can read the folders macOS protects. `not_applicable` on
+/// other systems. Reads only.
+#[tauri::command]
+pub async fn full_disk_access(
+    state: State<'_, AppState>,
+) -> Result<crate::fda::FullDiskAccessState, ErrorView> {
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(crate::fda::check)
+        .await
+        .map_err(|e| spawn_err(lang, e))
+}
+
+/// Opens the Full Disk Access pane of System Settings (macOS only).
+#[tauri::command]
+pub fn open_full_disk_access_settings(state: State<'_, AppState>) -> Result<(), ErrorView> {
+    crate::fda::open_settings().map_err(|detail| {
+        ErrorView::new(
+            state.lang.get(),
+            ErrorCode::Internal,
+            &[("detail", &detail)],
+        )
+    })
+}
+
+/// Whether a path this app reported (a scanned item, or an entry of `run_id`)
+/// is still on disk. Anything else is refused.
+#[tauri::command]
+pub async fn path_exists(
+    state: State<'_, AppState>,
+    path: String,
+    run_id: Option<String>,
+) -> Result<bool, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::reveal::path_exists_inner(&engine, lang, &path, run_id.as_deref())
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?
+}
+
+/// Shows a path this app reported in Finder, Explorer or the file manager.
+#[tauri::command]
+pub async fn reveal_path(
+    state: State<'_, AppState>,
+    path: String,
+    run_id: Option<String>,
+) -> Result<(), ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = crate::reveal::reveal_target(&engine, lang, &path, run_id.as_deref())?;
+        crate::reveal::reveal(lang, &target)
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?
+}
+
 #[tauri::command]
 pub fn get_home_dir(state: State<'_, AppState>) -> Option<String> {
     home_dir_of(&state.engine)
@@ -507,6 +582,24 @@ pub async fn scan_stream(
     })
     .await
     .map_err(|e| spawn_err(lang, e))?
+}
+
+/// Stops the running scan (Stop on the Scanning page). The stopped scan is
+/// not saved: the previous scan stays the latest one.
+#[tauri::command]
+pub fn scan_cancel(state: State<'_, AppState>) {
+    crate::consumer::scan_cancel_inner(&state.engine);
+}
+
+/// The saved latest scan as a `scan` document, `None` before the first scan
+/// (See last results after a stopped scan).
+#[tauri::command]
+pub async fn last_scan(state: State<'_, AppState>) -> Result<Option<ScanView>, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || crate::consumer::last_scan_inner(&engine, lang))
+        .await
+        .map_err(|e| spawn_err(lang, e))?
 }
 
 #[tauri::command]
@@ -624,6 +717,32 @@ pub async fn apply(state: State<'_, AppState>, hash: String) -> Result<ApplyResu
         tray.refresh();
     }
     result
+}
+
+/// The project folders the scan uses while none are saved; Settings show
+/// them as "auto-detected".
+#[tauri::command]
+pub fn detected_project_folders(state: State<'_, AppState>) -> Vec<String> {
+    let Some(home) = state.engine.vars().get(Var::Home) else {
+        return Vec::new();
+    };
+    crate::project_roots::detect(home, state.engine.os(), crate::project_roots::is_real_dir)
+        .iter()
+        .filter_map(|path| path.to_str().map(str::to_owned))
+        .collect()
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, AppState>) -> Result<UserSettings, ErrorView> {
+    get_settings_inner(&state.engine, state.lang.get())
+}
+
+#[tauri::command]
+pub fn set_settings(
+    state: State<'_, AppState>,
+    settings: UserSettings,
+) -> Result<UserSettings, ErrorView> {
+    set_settings_inner(&state.engine, state.lang.get(), settings)
 }
 
 #[tauri::command]
@@ -1013,6 +1132,35 @@ paths.windows = ["{home}/Downloads/archive"]
             max_bytes: None,
             expires_at: None,
         }
+    }
+
+    #[test]
+    fn settings_default_round_trip_and_exclusions_reach_the_scan() {
+        let (_world, engine) = test_world();
+        assert_eq!(
+            get_settings_inner(&engine, Lang::En).unwrap(),
+            UserSettings::default()
+        );
+        let before = scan_inner(&engine, Lang::En).unwrap();
+        assert!(before.items.iter().any(|i| i.path.ends_with("go-build")));
+
+        let s = UserSettings {
+            project_roots: vec!["/home/u/code".into()],
+            exclusions: vec!["/home/u/.cache/go-build".into()],
+            ..UserSettings::default()
+        };
+        assert_eq!(set_settings_inner(&engine, Lang::En, s.clone()).unwrap(), s);
+        assert_eq!(get_settings_inner(&engine, Lang::En).unwrap(), s);
+        let after = scan_inner(&engine, Lang::En).unwrap();
+        assert!(!after.items.iter().any(|i| i.path.ends_with("go-build")));
+
+        let bad = UserSettings {
+            exclusions: vec!["relative".into()],
+            ..UserSettings::default()
+        };
+        let err = set_settings_inner(&engine, Lang::En, bad).unwrap_err();
+        assert_eq!(err.code, ErrorCode::InvalidArguments);
+        assert_eq!(get_settings_inner(&engine, Lang::En).unwrap(), s);
     }
 
     #[test]

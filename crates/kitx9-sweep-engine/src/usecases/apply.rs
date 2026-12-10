@@ -13,8 +13,11 @@ use kitx9_sweep_core::{
     PlanHash, PlanItem, PolicyHash, Run, RunEntry, RunId, RunOutcome, RunStatus, Timestamp,
 };
 
+use kitx9_sweep_rules::Scope;
+
 use crate::ports::{EntryKind, PortError, ToolInvocation};
 use crate::usecases::guard::Guard;
+use crate::usecases::scan::has_marker_on_disk;
 use crate::{Engine, EngineError};
 
 /// Most entries the apply-time protected check looks at per item.
@@ -107,8 +110,7 @@ impl Engine {
         self.ensure_not_applied(plan)?;
         let authority = self.authority(plan, now)?;
 
-        let state_dir = self.ports().state.state_dir();
-        let guard = self.guard(&state_dir, &[])?;
+        let guard = self.active_guard()?;
         let mut run = Run::new(self.new_run_id(now), plan.plan_hash.clone(), now);
         // Saved as failed until it finishes: an apply killed partway through
         // leaves a run that undo and purge can use.
@@ -368,6 +370,19 @@ impl Engine {
         {
             return skip(SkipReason::Changed);
         }
+        // A project directory whose marker (the `Cargo.toml` beside a
+        // `target`) is gone is no longer the project's build output.
+        if let Some(rule) = self.rules().get(&item.rule)
+            && rule.scope == Scope::Projects
+            && !has_marker_on_disk(
+                self.ports().fs.as_ref(),
+                self.os().case_insensitive(),
+                rule,
+                path,
+            )
+        {
+            return skip(SkipReason::Changed);
+        }
         // The plan file is untrusted, so the flag is only a hint: look inside
         // directories again. A walk that cannot finish counts as protected.
         if item.contains_protected
@@ -439,6 +454,7 @@ mod tests {
             cost_key: None,
             held_by: vec![],
             contains_protected: false,
+            last_used_ms: None,
             identity: Some(identity),
             selected: true,
         }
@@ -622,6 +638,90 @@ mod tests {
         // The untouched item `b` was still trashed: partial success.
         assert_eq!(report.status, RunStatus::Partial);
         assert_eq!(w.trash.tickets().len(), 1);
+    }
+
+    /// A user exclusion keeps an item out of the scan, out of a new plan, and
+    /// stops an approved plan that already holds it (made before the
+    /// exclusion, or by hand) at apply time.
+    #[test]
+    fn user_exclusions_hold_at_scan_plan_and_apply() {
+        use crate::usecases::scan::ScanRequest;
+        use kitx9_sweep_core::UserSettings;
+
+        let (w, plan) = setup(&[PATH, "/home/u/.cache/other"]);
+        // Planned and approved before the exclusion exists.
+        approve(&w, &plan);
+        let before = w.engine.scan(&ScanRequest::default()).unwrap();
+        assert!(before.iter().any(|i| i.path == PATH));
+        w.engine
+            .set_settings(UserSettings {
+                exclusions: vec![PATH.into()],
+                ..UserSettings::default()
+            })
+            .unwrap();
+
+        let scanned = w.engine.scan(&ScanRequest::default()).unwrap();
+        assert!(
+            scanned.iter().all(|i| i.path != PATH),
+            "excluded path was scanned: {scanned:?}"
+        );
+        // A new plan refuses it.
+        let excl = w
+            .engine
+            .selection_exclusions(&[plan.items[0].item.clone()])
+            .unwrap();
+        assert!(excl[0].is_some(), "excluded item is plannable");
+        let planned = w
+            .engine
+            .plan_from(
+                &[plan.items[0].item.clone()],
+                &crate::usecases::plan::PlanRequest::selection(),
+            )
+            .unwrap();
+        assert!(planned.plan.items.is_empty(), "{:?}", planned.plan);
+
+        let report = w.engine.apply_plan(&plan).unwrap();
+        assert_eq!(report.status, RunStatus::Partial);
+        assert_eq!(
+            report.skipped.len(),
+            1,
+            "only the excluded item is skipped: {:?}",
+            report.skipped
+        );
+        assert_eq!(report.skipped[0].path, PATH);
+        assert_eq!(
+            report.skipped[0].outcome,
+            RunOutcome::Skipped {
+                reason: SkipReason::Protected
+            }
+        );
+        assert!(w.fs.exists(PATH), "excluded path was touched");
+        assert!(!w.fs.exists("/home/u/.cache/other"));
+
+        // An exclusion inside a planned folder protects the whole folder.
+        let (w, plan) = setup(&["/home/u/.cache/a"]);
+        w.fs.add_file("/home/u/.cache/a/keep/x", 1);
+        approve(&w, &plan);
+        w.engine
+            .set_settings(UserSettings {
+                exclusions: vec!["/home/u/.cache/a/keep".into()],
+                ..UserSettings::default()
+            })
+            .unwrap();
+        let report = w.engine.apply_plan(&plan).unwrap();
+        assert_eq!(report.skipped.len(), 1);
+        assert!(w.trash.tickets().is_empty());
+        assert!(w.fs.exists("/home/u/.cache/a/keep/x"));
+    }
+
+    #[test]
+    fn unreadable_settings_stop_apply_before_anything_is_touched() {
+        let (w, plan) = setup(&[PATH]);
+        approve(&w, &plan);
+        w.state.set_settings_unreadable();
+        assert!(w.engine.apply_plan(&plan).is_err());
+        assert!(w.fs.exists(PATH));
+        assert!(w.trash.tickets().is_empty());
     }
 
     #[test]

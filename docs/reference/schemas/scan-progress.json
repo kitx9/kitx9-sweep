@@ -8,6 +8,13 @@
       "description": "Plain-language name of the place just checked, in the selected\nlanguage.",
       "type": "string"
     },
+    "current_root": {
+      "description": "The project folder the place is in; present for project build\nfolders only.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "done": {
       "description": "Locations checked so far.",
       "type": "integer",
@@ -19,6 +26,13 @@
       "type": "integer",
       "format": "uint64",
       "minimum": 0
+    },
+    "places": {
+      "description": "Every place this scan checks, in order, each once. Sent with the\nfirst update only, so a surface can list the places still to come.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ScanPlaceView"
+      }
     },
     "total": {
       "description": "Locations to check in this scan.",
@@ -32,5 +46,27 @@
     "total",
     "current_label",
     "found_bytes"
-  ]
+  ],
+  "$defs": {
+    "ScanPlaceView": {
+      "description": "One place a scan checks, as a surface names it.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "Plain-language name, in the selected language.",
+          "type": "string"
+        },
+        "root": {
+          "description": "The project folder, for project build folders.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ]
+    }
+  }
 }

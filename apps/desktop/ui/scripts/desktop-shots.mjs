@@ -342,6 +342,12 @@ function installMock({ d, holdScan }) {
     runs: () => d.runs,
     doctor: () => d.doctor,
     approval_status: () => ({ attempts_left: 3, locked: false }),
+    get_settings: () => ({
+      schema: 'kitx9-sweep/settings@1',
+      project_roots: [],
+      exclusions: ['/Users/me/Movies/Video Projects'],
+    }),
+    detected_project_folders: () => ['/Users/me/Developer', '/Users/me/Projects'],
     get_policy: () => ({
       state: 'off',
       message: 'Auto-approve is off: every plan waits for a human to type its code.',
@@ -446,9 +452,8 @@ const scenes = [
     wait: '[data-part="disk-space"]',
     act: async (page) => {
       await runScanToResults(page);
+      // Only safe items are ticked, so Clean runs at once, with no sheet.
       await page.click('[data-action="clean"]');
-      await page.waitForSelector('dialog, [role="dialog"]');
-      await page.locator('[role="dialog"] button').filter({ hasText: /^Clean/ }).click();
       await page.waitForSelector('[data-view="cleaned"] [data-part="space-card"]');
     },
   },

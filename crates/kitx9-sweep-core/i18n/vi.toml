@@ -1,30 +1,29 @@
 # Vietnamese message catalog.
 #
-# Placeholder copy of en.toml: every value marked TODO(vi) is still English
-# and waits for a translator. Keep keys and {placeholders} identical to en.toml.
+# Keep keys and {placeholders} identical to en.toml.
 
 [cli]
-about = "Agent-first disk cleaner: scan, plan, approve, apply, undo."  # TODO(vi)
+about = "Công cụ dọn đĩa ưu tiên tác tử: quét, lập kế hoạch, duyệt, áp dụng, hoàn tác."
 
 [cli.cmd]
-scan = "Scan read-only for cleanable items"  # TODO(vi)
-plan = "Build a plan from the latest scan"  # TODO(vi)
-explain = "Explain why an item is or is not in a plan"  # TODO(vi)
-approve = "Approve a plan (requires a TTY and the confirmation code)"  # TODO(vi)
-apply = "Apply an approved plan"  # TODO(vi)
-runs = "List past runs"  # TODO(vi)
-runs_show = "Show details of a single run"  # TODO(vi)
-undo = "Restore the items of a run from the trash"  # TODO(vi)
+scan = "Quét chỉ đọc để tìm các mục có thể dọn"
+plan = "Lập kế hoạch từ lần quét gần nhất"
+explain = "Giải thích vì sao một mục có hoặc không có trong kế hoạch"
+approve = "Duyệt một kế hoạch (cần terminal tương tác và mã xác nhận)"
+apply = "Áp dụng một kế hoạch đã duyệt"
+runs = "Liệt kê các lần chạy trước đây"
+runs_show = "Xem chi tiết một lần chạy"
+undo = "Khôi phục các mục của một lần chạy từ thùng rác"
 purge = "Xóa vĩnh viễn các mục do công cụ này chuyển vào thùng rác"
 policy = "Xem hoặc thay đổi chính sách tự động duyệt"
-doctor = "Check permissions, snapshots and the state directory"  # TODO(vi)
-emergency = "Free the reserve file when the disk is full, then clean"  # TODO(vi)
-tui = "Open the terminal UI"  # TODO(vi)
-mcp = "Run the MCP server on stdio"  # TODO(vi)
-agent = "Agent subset: always JSON, cannot approve"  # TODO(vi)
-agent_scan = "Scan (JSON)"  # TODO(vi)
-agent_plan = "Build a plan (JSON)"  # TODO(vi)
-agent_apply = "Apply an approved plan (JSON; exit 75 while unapproved)"  # TODO(vi)
+doctor = "Kiểm tra quyền truy cập, ảnh chụp nhanh và thư mục trạng thái"
+emergency = "Giải phóng tệp dự phòng khi đĩa đầy, rồi dọn dẹp"
+tui = "Mở giao diện terminal"
+mcp = "Chạy máy chủ MCP qua stdio"
+agent = "Tập lệnh cho tác tử: luôn xuất JSON, không thể duyệt"
+agent_scan = "Quét (JSON)"
+agent_plan = "Lập kế hoạch (JSON)"
+agent_apply = "Áp dụng một kế hoạch đã duyệt (JSON; thoát 75 khi chưa được duyệt)"
 agent_status = "Xem trạng thái một kế hoạch, hoặc các kế hoạch và lần chạy gần đây (JSON; thoát 75 khi chưa được duyệt)"
 agent_policy = "Xem chính sách tự động duyệt (JSON, chỉ đọc)"
 policy_show = "Xem chính sách tự động duyệt"
@@ -33,40 +32,40 @@ policy_auto_on = "Bật hoặc nới rộng tự động duyệt (cần TTY và 
 policy_auto_off = "Tắt tự động duyệt (không cần mã)"
 
 [doctor]
-title = "kitx9-sweep doctor"  # TODO(vi)
-version = "Version: {version}"  # TODO(vi)
-os = "Operating system: {os}"  # TODO(vi)
-lang = "Language: {lang} (from {source})"  # TODO(vi)
-state_dir = "State directory: {path}"  # TODO(vi)
-config_dir = "Config directory: {path}"  # TODO(vi)
-checks_heading = "Checks:"  # TODO(vi)
-check_line = "[{status}] {code}: {message}"  # TODO(vi)
-check_remediation = "  -> {remediation}"  # TODO(vi)
+title = "kitx9-sweep doctor"
+version = "Phiên bản: {version}"
+os = "Hệ điều hành: {os}"
+lang = "Ngôn ngữ: {lang} (từ {source})"
+state_dir = "Thư mục trạng thái: {path}"
+config_dir = "Thư mục cấu hình: {path}"
+checks_heading = "Các mục kiểm tra:"
+check_line = "[{status}] {code}: {message}"
+check_remediation = "  -> {remediation}"
 
 [doctor.status]
-ok = "OK"  # TODO(vi)
-warn = "WARN"  # TODO(vi)
-fail = "FAIL"  # TODO(vi)
+ok = "OK"
+warn = "CẢNH BÁO"
+fail = "LỖI"
 
 [doctor.check.full_disk_access]
-ok = "Full Disk Access is granted."  # TODO(vi)
-missing = "Full Disk Access is not granted; protected caches and application directories cannot be scanned."  # TODO(vi)
-unknown = "Could not verify Full Disk Access because none of the probe directories exist."  # TODO(vi)
-howto = "Open System Settings > Privacy & Security > Full Disk Access, enable your terminal application, and restart it."  # TODO(vi)
+ok = "Đã cấp quyền Truy cập toàn bộ đĩa (Full Disk Access)."
+missing = "Chưa cấp quyền Truy cập toàn bộ đĩa; không thể quét các bộ nhớ đệm và thư mục ứng dụng được bảo vệ."
+unknown = "Không xác minh được quyền Truy cập toàn bộ đĩa vì không có thư mục thăm dò nào tồn tại."
+howto = "Mở Cài đặt hệ thống > Quyền riêng tư & Bảo mật > Truy cập toàn bộ đĩa, bật ứng dụng terminal của bạn rồi khởi động lại nó."
 
 [doctor.check.local_snapshots]
-none = "No local APFS snapshots present on /."  # TODO(vi)
+none = "Không có ảnh chụp nhanh APFS cục bộ nào trên /."
 present_one = "Có {count} ảnh chụp nhanh APFS cục bộ trên /; các tệp đã xóa có thể chưa giải phóng dung lượng ngay."
 present_other = "Có {count} ảnh chụp nhanh APFS cục bộ trên /; các tệp đã xóa có thể chưa giải phóng dung lượng ngay."
-unavailable = "Could not check local APFS snapshots: {detail}"  # TODO(vi)
-howto = "macOS reclaims local snapshots automatically when space is needed, or you can thin them with `tmutil thinlocalsnapshots /`."  # TODO(vi)
+unavailable = "Không kiểm tra được ảnh chụp nhanh APFS cục bộ: {detail}"
+howto = "macOS tự thu hồi ảnh chụp nhanh cục bộ khi cần dung lượng, hoặc bạn có thể thu gọn chúng bằng `tmutil thinlocalsnapshots /`."
 
 [doctor.check.state_dir_writable]
-ok = "State directory is writable: {path}"  # TODO(vi)
-fail = "State directory is not writable ({path}): {detail}"  # TODO(vi)
-symlink = "State directory is a symlink and will not be followed: {path}"  # TODO(vi)
-not_dir = "State directory path is not a directory: {path}"  # TODO(vi)
-howto = "Ensure {path} is a real directory owned by your user with write permission."  # TODO(vi)
+ok = "Thư mục trạng thái ghi được: {path}"
+fail = "Thư mục trạng thái không ghi được ({path}): {detail}"
+symlink = "Thư mục trạng thái là một liên kết tượng trưng (symlink) và sẽ không được đi theo: {path}"
+not_dir = "Đường dẫn thư mục trạng thái không phải là một thư mục: {path}"
+howto = "Hãy đảm bảo {path} là một thư mục thật, thuộc về người dùng của bạn và có quyền ghi."
 
 [doctor.check.auto_approve]
 off = "Tự động duyệt đang tắt: mọi kế hoạch đều chờ người dùng nhập mã."
@@ -76,44 +75,44 @@ invalid = "Không đọc được policy.json trong thư mục trạng thái; t�
 howto = "Chạy `kitx9-sweep policy auto off` để đặt lại, hoặc `kitx9-sweep policy auto on` để bật lại."
 
 [doctor.check.home_volume_space]
-ok = "Home volume has {free} free of {total} ({used_percent}% used)."  # TODO(vi)
-low = "Home volume is {used_percent}% full ({free} free of {total}; warning threshold is 93%)."  # TODO(vi)
-unavailable = "Could not check free space on the home volume: {detail}"  # TODO(vi)
-howto = "Run `kitx9-sweep scan` to find reclaimable space on this volume."  # TODO(vi)
+ok = "Ổ chứa thư mục chính còn trống {free} trên tổng {total} (đã dùng {used_percent}%)."
+low = "Ổ chứa thư mục chính đã đầy {used_percent}% (còn trống {free} trên tổng {total}; ngưỡng cảnh báo là 93%)."
+unavailable = "Không kiểm tra được dung lượng trống của ổ chứa thư mục chính: {detail}"
+howto = "Chạy `kitx9-sweep scan` để tìm dung lượng có thể thu hồi trên ổ này."
 
 [scan]
-category = "{category} ({count})"  # TODO(vi)
-item = "  {size}  {risk}  {path}{marks}"  # TODO(vi)
-empty = "Nothing to clean was found."  # TODO(vi)
-mark_selected = " [selected]"  # TODO(vi)
-mark_not_selected = " [not selected]"  # TODO(vi)
-mark_held = " [held by {name}, pid {pid}]"  # TODO(vi)
-mark_estimate = " [estimate]"  # TODO(vi)
-totals = "Items: {items}"  # TODO(vi)
-total_logical = "Logical size: {size}"  # TODO(vi)
-total_reclaimable = "Reclaimable: {size}"  # TODO(vi)
-estimate_note = "Reclaimable sizes are estimates: clones, snapshots or unread parts may change the real figure."  # TODO(vi)
+category = "{category} ({count})"
+item = "  {size}  {risk}  {path}{marks}"
+empty = "Không tìm thấy gì cần dọn."
+mark_selected = " [đã chọn]"
+mark_not_selected = " [chưa chọn]"
+mark_held = " [{name} đang dùng, pid {pid}]"
+mark_estimate = " [ước tính]"
+totals = "Mục: {items}"
+total_logical = "Dung lượng tệp: {size}"
+total_reclaimable = "Có thể thu hồi: {size}"
+estimate_note = "Dung lượng thu hồi chỉ là ước tính: bản sao (clone), ảnh chụp nhanh hoặc phần chưa đọc có thể làm con số thực tế khác đi."
 
 [scan.native_only]
-compaction = "Reclaimable is the tool's own figure inside the VM (0 if unknown); the disk image needs compaction to shrink on the host."  # TODO(vi)
+compaction = "Dung lượng thu hồi là con số do chính công cụ đó báo trong máy ảo (0 nếu không biết); cần thu gọn ảnh đĩa thì dung lượng trên máy thật mới giảm."
 
 [scan.not_selected]
-min_age = "Not selected: modified more recently than the rule's minimum age."  # TODO(vi)
+min_age = "Chưa chọn: mục này được sửa đổi gần đây hơn thời gian tối thiểu của quy tắc."
 
 [apply]
-freed_now = "Freed now: {size}"  # TODO(vi)
+freed_now = "Đã giải phóng ngay: {size}"
 pending_trash = "Đã chuyển vào thùng rác (sẽ giải phóng khi xóa vĩnh viễn): {size}"
-skipped = "Skipped or failed: {count}"  # TODO(vi)
-skipped_item = "  {path}: {reason}"  # TODO(vi)
-run_id = "Run: {id}"  # TODO(vi)
+skipped = "Bỏ qua hoặc thất bại: {count}"
+skipped_item = "  {path}: {reason}"
+run_id = "Lần chạy: {id}"
 
 [apply.reason]
-missing = "no longer exists"  # TODO(vi)
-changed = "changed since the plan was made"  # TODO(vi)
-held = "in use by a running process"  # TODO(vi)
-protected = "protected"  # TODO(vi)
-link = "is a link"  # TODO(vi)
-failed = "failed ({code})"  # TODO(vi)
+missing = "không còn tồn tại"
+changed = "đã thay đổi kể từ khi lập kế hoạch"
+held = "đang được một tiến trình dùng"
+protected = "được bảo vệ"
+link = "là một liên kết"
+failed = "thất bại ({code})"
 
 [plan]
 empty = "Không có gì để lập kế hoạch: không có mục nào khớp với bộ lọc."
@@ -121,16 +120,16 @@ selection_empty = "Chưa chọn mục nào."
 no_scan = "Chưa có kết quả quét. Hãy chạy quét trước."
 selection_unknown = "Không có trong lần quét gần nhất (hãy quét lại và thử lại): {ids}."
 selection_refused = "{id} sẽ không được đưa vào kế hoạch: {reason}"
-heading = "Plan {code}"  # TODO(vi)
-item = "  {size}  {risk}  {path}{marks}"  # TODO(vi)
-action_native = " [runs {command}]"  # TODO(vi)
-action_trash = " [to trash]"  # TODO(vi)
-not_undoable = " (cannot be undone)"  # TODO(vi)
-totals = "Items: {items}"  # TODO(vi)
-total_reclaimable = "Reclaimable: {size}"  # TODO(vi)
-shortfall = "Shortfall: the plan frees {size} less than requested."  # TODO(vi)
+heading = "Kế hoạch {code}"
+item = "  {size}  {risk}  {path}{marks}"
+action_native = " [chạy {command}]"
+action_trash = " [chuyển vào thùng rác]"
+not_undoable = " (không thể hoàn tác)"
+totals = "Mục: {items}"
+total_reclaimable = "Có thể thu hồi: {size}"
+shortfall = "Thiếu hụt: kế hoạch giải phóng ít hơn yêu cầu {size}."
 expires = "Hết hạn: {at}"
-hash = "Plan hash: {hash}"  # TODO(vi)
+hash = "Mã băm kế hoạch: {hash}"
 confirm = "Duyệt bằng: {command}, rồi nhập mã {code}"
 file = "Tệp kế hoạch: {path}"
 
@@ -153,24 +152,24 @@ partly_applied = "Một số mục đã bị bỏ qua. Xem chi tiết bằng: ki
 undone = "Không cần làm gì thêm. Lần chạy đã được hoàn tác."
 
 [explain]
-rule = "Rule: {rule}"  # TODO(vi)
-risk = "Risk: {risk}"  # TODO(vi)
-path = "Path: {path}"  # TODO(vi)
-size = "Reclaimable: {size}"  # TODO(vi)
-in_plan = "In plan {hash}."  # TODO(vi)
-not_in_plan = "Not in a plan:"  # TODO(vi)
-reason_line = "  - {message}"  # TODO(vi)
-unknown_path = "No scan item matches this id or path."  # TODO(vi)
+rule = "Quy tắc: {rule}"
+risk = "Rủi ro: {risk}"
+path = "Đường dẫn: {path}"
+size = "Có thể thu hồi: {size}"
+in_plan = "Có trong kế hoạch {hash}."
+not_in_plan = "Không có trong kế hoạch nào:"
+reason_line = "  - {message}"
+unknown_path = "Không có mục quét nào khớp với mã hoặc đường dẫn này."
 
 [explain.reason]
-held = "In use by a running process, so it is never planned."  # TODO(vi)
-min_age = "Modified more recently than the rule's minimum age."  # TODO(vi)
-risk_filter = "Its risk level is not among the selected risks; pass --risk to include it."  # TODO(vi)
-protected_risk = "Protected risk: never part of a plan."  # TODO(vi)
-not_selected = "Not selected by the scan: part of it is protected or its age could not be established."  # TODO(vi)
-too_small = "Smaller than the minimum size."  # TODO(vi)
-too_new = "Modified more recently than the age limit."  # TODO(vi)
-not_in_plan = "It qualifies, but no saved plan contains it. Run plan."  # TODO(vi)
+held = "Đang được một tiến trình dùng nên không bao giờ được đưa vào kế hoạch."
+min_age = "Được sửa đổi gần đây hơn thời gian tối thiểu của quy tắc."
+risk_filter = "Mức rủi ro của mục này không nằm trong các mức đã chọn; hãy thêm --risk để đưa vào."
+protected_risk = "Rủi ro được bảo vệ: không bao giờ vào kế hoạch."
+not_selected = "Lần quét không chọn mục này: một phần của nó được bảo vệ hoặc không xác định được tuổi."
+too_small = "Nhỏ hơn dung lượng tối thiểu."
+too_new = "Được sửa đổi gần đây hơn giới hạn thời gian."
+not_in_plan = "Mục này đủ điều kiện nhưng chưa có kế hoạch nào đã lưu chứa nó. Hãy chạy plan."
 contains_protected = "Một phần bên trong được bảo vệ (ví dụ tệp thông tin xác thực), nên không bao giờ được đưa vào kế hoạch."
 contains_others = "Chứa các mục đã quét nhưng không nằm trong kế hoạch này, nên chuyển nó vào thùng rác sẽ kéo theo cả chúng."
 
@@ -233,23 +232,23 @@ identity_unknown = "không có thông tin nhận dạng tệp được ghi lại
 identity_unreadable = "không đọc được thông tin nhận dạng tệp"
 
 [lang_source]
-flag = "--lang flag"  # TODO(vi)
-env = "KITX9_SWEEP_LANG"  # TODO(vi)
-config = "config file"  # TODO(vi)
-default = "default"  # TODO(vi)
+flag = "cờ --lang"
+env = "KITX9_SWEEP_LANG"
+config = "tệp cấu hình"
+default = "mặc định"
 
 [approve]
 gui_locked = "Nhập sai mã quá nhiều lần. Kế hoạch này bị khóa cho đến khi khởi động lại ứng dụng."
 gui_policy_locked = "Nhập sai mã quá nhiều lần. Việc bật hoặc mở rộng tự động duyệt bị khóa cho đến khi khởi động lại ứng dụng."
-title = "Plan {hash}"  # TODO(vi)
-expires = "The plan expires in {duration}."  # TODO(vi)
-item = "  {size}  {risk}  {path}  ({action})"  # TODO(vi)
-action_trash = "move to trash"  # TODO(vi)
-action_native = "run `{command}`, not undoable"  # TODO(vi)
-totals = "{items} items, {reclaimable} reclaimable ({logical} dữ liệu tệp)"
-prompt = "Type {code} to approve this plan, or anything else to cancel: "  # TODO(vi)
-wrong_code = "The code does not match. Nothing was approved."  # TODO(vi)
-approved = "Approved plan {hash}. The approval expires in {duration}."  # TODO(vi)
+title = "Kế hoạch {hash}"
+expires = "Kế hoạch hết hạn sau {duration}."
+item = "  {size}  {risk}  {path}  ({action})"
+action_trash = "chuyển vào thùng rác"
+action_native = "chạy `{command}`, không thể hoàn tác"
+totals = "{items} mục, có thể thu hồi {reclaimable} ({logical} dữ liệu tệp)"
+prompt = "Nhập {code} để duyệt kế hoạch này, hoặc nhập bất kỳ thứ gì khác để hủy: "
+wrong_code = "Mã không khớp. Chưa có gì được duyệt."
+approved = "Đã duyệt kế hoạch {hash}. Phê duyệt hết hạn sau {duration}."
 
 [policy]
 heading = "Tự động duyệt"
@@ -288,26 +287,27 @@ over_max_bytes = "Kế hoạch lớn hơn giới hạn dung lượng của chín
 item_not_from_rule = "Có mục không khớp với những gì quy tắc của nó tìm thấy trên đĩa lúc này; hãy tạo kế hoạch mới."
 
 [error]
-not_implemented = "The \"{command}\" command is not implemented yet."  # TODO(vi)
-invalid_arguments = "Invalid arguments: {detail}"  # TODO(vi)
-invalid_plan = "The plan file is not valid: {detail}"  # TODO(vi)
+not_implemented = "Lệnh \"{command}\" chưa được triển khai."
+invalid_arguments = "Tham số không hợp lệ: {detail}"
+invalid_plan = "Tệp kế hoạch không hợp lệ: {detail}"
 empty_selection = "Không thể tạo kế hoạch từ lựa chọn này: {detail}"
-plan_expired = "The plan has expired. Create a new plan."  # TODO(vi)
-plan_hash_mismatch = "The plan content does not match its hash. Create a new plan."  # TODO(vi)
+plan_expired = "Kế hoạch đã hết hạn. Hãy tạo kế hoạch mới."
+plan_hash_mismatch = "Nội dung kế hoạch không khớp với mã băm của nó. Hãy tạo kế hoạch mới."
 pending_approval = "Kế hoạch này đang chờ người dùng duyệt. Hãy chạy lại sau khi đã được duyệt."
-approval_needs_tty = "Approval requires an interactive terminal."  # TODO(vi)
-approval_denied = "The plan was not approved."  # TODO(vi)
+approval_needs_tty = "Việc duyệt cần một terminal tương tác."
+approval_denied = "Kế hoạch chưa được duyệt."
 plan_already_applied = "Kế hoạch này đã được áp dụng trong lần chạy {run_id}. Mỗi phê duyệt chỉ dùng một lần; hãy tạo kế hoạch mới."
 run_unreadable = "Không đọc được một tệp lần chạy nên không biết kế hoạch này đã được áp dụng chưa: {file}. Chưa có gì được thực hiện. Hãy sửa hoặc xóa tệp đó."
 plan_apply_in_progress = "Một lần áp dụng khác của kế hoạch này đang chạy. Hãy đợi nó kết thúc."
 purge_needs_tty = "Xóa vĩnh viễn trước thời hạn lưu giữ mặc định {hours} giờ cần một terminal tương tác."
 invalid_policy = "Thiết lập tự động duyệt không hợp lệ: {detail}"
 policy_needs_approval = "Bật hoặc nới rộng tự động duyệt cần người dùng nhập mã của chính sách trong một terminal tương tác."
-audit_unavailable = "The audit log cannot be written, so no action was taken."  # TODO(vi)
-permission_denied = "Permission denied: {detail}"  # TODO(vi)
-partial_run = "Some items were skipped; see the report."  # TODO(vi)
-not_found = "Not found: {detail}"  # TODO(vi)
-internal = "Internal error: {detail}"  # TODO(vi)
+cancelled = "Quá trình quét đã dừng trước khi xong. Kết quả lần quét trước vẫn được giữ nguyên."
+audit_unavailable = "Không ghi được nhật ký kiểm toán nên chưa có hành động nào được thực hiện."
+permission_denied = "Không có quyền truy cập: {detail}"
+partial_run = "Một số mục đã bị bỏ qua; xem báo cáo."
+not_found = "Không tìm thấy: {detail}"
+internal = "Lỗi nội bộ: {detail}"
 
 [risk]
 regenerable = "Tái tạo được"
@@ -316,11 +316,11 @@ user_data = "Dữ liệu người dùng"
 protected = "Được bảo vệ"
 
 [protect]
-name = "Matches a protected name (credentials, cookies, keys or environment files)."  # TODO(vi)
-inside = "Inside a protected location."  # TODO(vi)
-contains = "Contains a protected location."  # TODO(vi)
-held = "In use by a running process."  # TODO(vi)
-held_temp_dir = "Temporary directory of a running process."  # TODO(vi)
+name = "Trùng với tên được bảo vệ (thông tin xác thực, cookie, khóa hoặc tệp môi trường)."
+inside = "Nằm trong một vị trí được bảo vệ."
+contains = "Chứa một vị trí được bảo vệ."
+held = "Đang được một tiến trình dùng."
+held_temp_dir = "Thư mục tạm của một tiến trình đang chạy."
 
 [category]
 xcode = "Xcode"
@@ -366,11 +366,15 @@ other = "Mục khác; xem chi tiết từng mục."
 [clean]
 check_first = "Một số mục cần kiểm tra trước: {items}. Hãy xác nhận bạn đã kiểm tra, rồi nhấn Dọn dẹp lần nữa."
 nothing_to_trash = "Không mục nào đã chọn có thể chuyển vào Thùng rác từ đây: {items}."
-skipped_native = "Chỉ dọn được bằng công cụ riêng của nó và không hoàn tác được. Hãy dọn trong Cài đặt > Nâng cao."
+skipped_native = "Chỉ dọn được bằng công cụ riêng của nó và không hoàn tác được. Hãy dọn trong Cài đặt > Công cụ cho nhà phát triển."
 skipped_failed = "Không chuyển được vào Thùng rác ({code})."
+skipped_changed = "Đã thay đổi sau lần quét. Hãy quét lại để xem hiện trạng."
+refused = "Chưa chuyển mục nào. Hiện chưa dọn được các mục này, ví dụ do một ứng dụng đang dùng: {items}. Hãy bỏ chọn chúng hoặc quét lại."
+stale = "Chưa chuyển mục nào. Kết quả này đã cũ. Hãy quét lại."
 
 [scan.progress]
 finishing = "Đang hoàn tất"
+projects = "Tệp build của dự án"
 
 [plan_status]
 pending = "Chờ phê duyệt"
@@ -387,290 +391,338 @@ undone = "Đã hoàn tác"
 [rule.xcode.derived-data]
 title = "Tệp build của Xcode"
 consequence = "Tự tạo lại ở lần build tiếp theo."
-reason = "Xcode build products and indexes; Xcode rebuilds them."  # TODO(vi)
-cost = "The next Xcode build of each project starts from scratch."  # TODO(vi)
+reason = "Tệp build và chỉ mục của Xcode; Xcode tự tạo lại."
+cost = "Lần build Xcode tiếp theo của mỗi dự án sẽ bắt đầu lại từ đầu."
 
 [rule.xcode.archives]
 title = "Bản lưu trữ Xcode cũ"
 consequence = "Các bản build ứng dụng cũ; mất hẳn khi dọn sạch Thùng rác."
-reason = "Signed Xcode archive bundles (.xcarchive) from past releases."  # TODO(vi)
-cost = "Archived builds and debug symbols (dSYMs) are moved to trash; rebuild from source if needed."  # TODO(vi)
+reason = "Các gói lưu trữ Xcode đã ký (.xcarchive) từ những lần phát hành trước."
+cost = "Bản build đã lưu và ký hiệu gỡ lỗi (dSYM) được chuyển vào thùng rác; nếu cần, hãy build lại từ mã nguồn."
 
 [rule.xcode.device-support]
 title = "Tệp hỗ trợ iPhone và thiết bị"
 consequence = "Tải lại khi bạn kết nối thiết bị lần sau."
-reason = "Symbol caches extracted for connected iOS, watchOS, tvOS, and visionOS devices."  # TODO(vi)
-cost = "Xcode re-extracts or downloads device symbols the next time a device connects."  # TODO(vi)
+reason = "Bộ nhớ đệm ký hiệu được trích xuất cho các thiết bị iOS, watchOS, tvOS và visionOS đã kết nối."
+cost = "Xcode sẽ trích xuất lại hoặc tải lại ký hiệu thiết bị khi bạn kết nối thiết bị lần sau."
 
 [rule.simulators.xcode-unavailable]
 title = "Trình giả lập không còn dùng"
 consequence = "Bị xoá hẳn; không hoàn tác được."
-reason = "Simulator devices whose runtime is no longer installed; removed via xcrun simctl."  # TODO(vi)
-cost = "Unavailable simulator device state and data are permanently deleted."  # TODO(vi)
+reason = "Các thiết bị giả lập mà runtime đã bị gỡ; được xoá bằng xcrun simctl."
+cost = "Trạng thái và dữ liệu của các thiết bị giả lập không còn dùng sẽ bị xoá vĩnh viễn."
 
 [rule.simulators.caches]
 title = "Bộ nhớ đệm của trình giả lập"
 consequence = "Tự tạo lại khi trình giả lập khởi động lần sau."
-reason = "CoreSimulator shared caches; Simulator rebuilds them on demand."  # TODO(vi)
-cost = "The next simulator boot for each runtime takes longer while caches rebuild."  # TODO(vi)
+reason = "Bộ nhớ đệm dùng chung của CoreSimulator; Trình giả lập tự tạo lại khi cần."
+cost = "Lần khởi động trình giả lập tiếp theo cho mỗi runtime sẽ lâu hơn trong lúc tạo lại bộ nhớ đệm."
 
 [rule.package-manager.homebrew]
 title = "Tệp tải về của Homebrew"
 consequence = "Tải lại nếu bạn cài lại gói."
-reason = "Downloaded Homebrew formula and cask archives cleaned via brew cleanup."  # TODO(vi)
-cost = "Outdated downloads and old formula versions are deleted and must be redownloaded if reinstalled."  # TODO(vi)
+reason = "Các gói công thức và cask Homebrew đã tải, được dọn bằng brew cleanup."
+cost = "Các bản tải về lỗi thời và phiên bản công thức cũ sẽ bị xoá; nếu cài lại bạn phải tải lại."
 
 [rule.package-manager.cocoapods]
 title = "Tệp tải về của CocoaPods"
 consequence = "Tải lại ở lần cài gói tiếp theo."
-reason = "CocoaPods downloaded pod archive and spec cache."  # TODO(vi)
-cost = "The next pod install downloads cached pods again."  # TODO(vi)
+reason = "Bộ nhớ đệm gói pod và spec CocoaPods đã tải."
+cost = "Lần pod install tiếp theo sẽ tải lại các pod đã lưu đệm."
 
 [rule.package-manager.swiftpm]
 title = "Gói Swift đã tải"
 consequence = "Tải lại ở lần build tiếp theo."
-reason = "Swift Package Manager repository and manifest download cache."  # TODO(vi)
-cost = "The next swift build or package resolve downloads dependencies again."  # TODO(vi)
+reason = "Bộ nhớ đệm kho mã và manifest do Swift Package Manager tải về."
+cost = "Lần swift build hoặc phân giải gói tiếp theo sẽ tải lại các phụ thuộc."
 
 [rule.package-manager.nuget]
 title = "Gói NuGet đã tải"
 consequence = "Tải lại ở lần cài gói tiếp theo."
-reason = ".NET NuGet global package cache and HTTP metadata caches."  # TODO(vi)
-cost = "The next dotnet restore downloads NuGet packages again."  # TODO(vi)
+reason = "Bộ nhớ đệm gói NuGet toàn cục của .NET và siêu dữ liệu HTTP."
+cost = "Lần dotnet restore tiếp theo sẽ tải lại các gói NuGet."
 
 [rule.node.npm-cache]
 title = "Gói npm đã tải"
 consequence = "Tải lại ở lần cài gói tiếp theo."
-reason = "npm content-addressable package download and npx cache."  # TODO(vi)
-cost = "The next npm install or npx run downloads packages again."  # TODO(vi)
+reason = "Kho gói npm đã tải (lưu theo nội dung) và bộ nhớ đệm npx."
+cost = "Lần npm install hoặc npx tiếp theo sẽ tải lại các gói."
 
 [rule.node.pnpm-store]
 title = "Kho gói pnpm"
 consequence = "Tải lại ở lần cài gói tiếp theo."
-reason = "pnpm content-addressable package store."  # TODO(vi)
-cost = "The next pnpm install downloads packages again."  # TODO(vi)
+reason = "Kho gói pnpm lưu theo nội dung."
+cost = "Lần pnpm install tiếp theo sẽ tải lại các gói."
 
 [rule.node.yarn-cache]
 title = "Gói Yarn đã tải"
 consequence = "Tải lại ở lần cài gói tiếp theo."
-reason = "Yarn downloaded package cache."  # TODO(vi)
-cost = "The next yarn install downloads packages again."  # TODO(vi)
+reason = "Bộ nhớ đệm gói Yarn đã tải."
+cost = "Lần yarn install tiếp theo sẽ tải lại các gói."
 
 [rule.node.bun-cache]
 title = "Gói Bun đã tải"
 consequence = "Tải lại ở lần cài gói tiếp theo."
-reason = "Bun package install cache."  # TODO(vi)
-cost = "The next bun install downloads packages again."  # TODO(vi)
+reason = "Bộ nhớ đệm cài gói của Bun."
+cost = "Lần bun install tiếp theo sẽ tải lại các gói."
 
 [rule.python.pip-cache]
 title = "Gói pip đã tải"
 consequence = "Tải lại ở lần cài gói tiếp theo."
-reason = "pip wheel and HTTP package download cache."  # TODO(vi)
-cost = "The next pip install downloads and builds uncached wheels again."  # TODO(vi)
+reason = "Bộ nhớ đệm wheel và gói HTTP đã tải của pip."
+cost = "Lần pip install tiếp theo sẽ tải và build lại các wheel chưa có trong bộ nhớ đệm."
 
 [rule.python.uv-cache]
 title = "Gói uv đã tải"
 consequence = "Tải lại ở lần cài gói tiếp theo."
-reason = "uv package and wheel cache."  # TODO(vi)
-cost = "The next uv install or sync downloads packages again."  # TODO(vi)
+reason = "Bộ nhớ đệm gói và wheel của uv."
+cost = "Lần uv install hoặc sync tiếp theo sẽ tải lại các gói."
 
 [rule.python.poetry-cache]
 title = "Gói Poetry đã tải"
 consequence = "Tải lại ở lần cài gói tiếp theo."
-reason = "Poetry HTTP and package artifact cache."  # TODO(vi)
-cost = "The next poetry install downloads package artifacts again."  # TODO(vi)
+reason = "Bộ nhớ đệm HTTP và tệp gói của Poetry."
+cost = "Lần poetry install tiếp theo sẽ tải lại các tệp gói."
 
 [rule.go.build-cache]
 title = "Tệp build của Go"
 consequence = "Tự tạo lại ở lần build tiếp theo."
-reason = "Go build cache; go rebuilds it on demand."  # TODO(vi)
-cost = "The next go build recompiles every package."  # TODO(vi)
+reason = "Bộ nhớ đệm build của Go; go tự tạo lại khi cần."
+cost = "Lần go build tiếp theo sẽ biên dịch lại mọi gói."
 
 [rule.go.mod-cache]
 title = "Module Go đã tải"
 consequence = "Tải lại ở lần build tiếp theo."
-reason = "Go module download cache cleaned via go clean -modcache."  # TODO(vi)
-cost = "The next go build or go mod download fetches Go modules again."  # TODO(vi)
+reason = "Bộ nhớ đệm module Go đã tải, được dọn bằng go clean -modcache."
+cost = "Lần go build hoặc go mod download tiếp theo sẽ tải lại các module Go."
 
 [rule.rust.cargo-registry]
 title = "Crate Rust đã tải"
 consequence = "Tải lại ở lần build tiếp theo."
-reason = "Cargo downloaded crate archives and unpacked registry sources."  # TODO(vi)
-cost = "The next cargo build downloads crates from the registry again."  # TODO(vi)
+reason = "Các crate Cargo đã tải và mã nguồn registry đã giải nén."
+cost = "Lần cargo build tiếp theo sẽ tải lại các crate từ registry."
 
 [rule.rust.cargo-git]
 title = "Phụ thuộc Git của Rust"
 consequence = "Tải lại ở lần build tiếp theo."
-reason = "Cargo cloned Git dependency repositories and checkouts."  # TODO(vi)
-cost = "The next cargo build clones Git dependencies again."  # TODO(vi)
+reason = "Các kho Git phụ thuộc và bản checkout mà Cargo đã clone."
+cost = "Lần cargo build tiếp theo sẽ clone lại các phụ thuộc Git."
 
 [rule.java.gradle-cache]
 title = "Tệp tải về của Gradle"
 consequence = "Tải lại ở lần build tiếp theo."
-reason = "Gradle dependency caches and downloaded wrapper distributions."  # TODO(vi)
-cost = "The next Gradle build downloads dependencies and wrapper distributions again."  # TODO(vi)
+reason = "Bộ nhớ đệm phụ thuộc Gradle và các bản wrapper đã tải."
+cost = "Lần build Gradle tiếp theo sẽ tải lại phụ thuộc và bản wrapper."
 
 [rule.java.maven-repository]
 title = "Tệp tải về của Maven"
 consequence = "Tải lại ở lần build tiếp theo."
-reason = "Maven local repository cache of downloaded artifacts."  # TODO(vi)
-cost = "The next Maven build downloads dependencies again."  # TODO(vi)
+reason = "Kho Maven cục bộ chứa các artifact đã tải."
+cost = "Lần build Maven tiếp theo sẽ tải lại các phụ thuộc."
 
 [rule.containers.docker-system]
 title = "Dữ liệu Docker không dùng"
 consequence = "Bị xoá hẳn; image sẽ được tải lại khi cần."
-reason = "Stopped Docker containers, dangling images, unused networks, and build cache."  # TODO(vi)
-cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Docker Desktop or WSL virtual disk images still need compaction to shrink on the host."  # TODO(vi)
+reason = "Container Docker đã dừng, image không có tag, mạng không dùng và bộ nhớ đệm build."
+cost = "Dữ liệu đã dọn không thể hoàn tác và các image bị xoá phải được pull lại; volume có tên vẫn được giữ. Trên macOS và Windows, ảnh đĩa ảo của Docker Desktop hoặc WSL vẫn cần được thu gọn thì dung lượng trên máy thật mới giảm."
 
 [rule.containers.podman-system]
 title = "Dữ liệu Podman không dùng"
 consequence = "Bị xoá hẳn; image sẽ được tải lại khi cần."
-reason = "Stopped Podman containers, dangling images, unused networks, and build cache."  # TODO(vi)
-cost = "Pruned objects cannot be undone and removed images must be pulled again; named volumes are kept. On macOS and Windows, Podman machine disk images still need compaction to shrink on the host."  # TODO(vi)
+reason = "Container Podman đã dừng, image không có tag, mạng không dùng và bộ nhớ đệm build."
+cost = "Dữ liệu đã dọn không thể hoàn tác và các image bị xoá phải được pull lại; volume có tên vẫn được giữ. Trên macOS và Windows, ảnh đĩa của máy Podman vẫn cần được thu gọn thì dung lượng trên máy thật mới giảm."
 
 [rule.browser.playwright]
 title = "Trình duyệt kiểm thử Playwright"
 consequence = "Tải lại ở lần cài tiếp theo."
-reason = "Downloaded browser binaries managed by Playwright."  # TODO(vi)
-cost = "The next playwright install downloads browser binaries again."  # TODO(vi)
+reason = "Các tệp trình duyệt do Playwright quản lý đã tải về."
+cost = "Lần playwright install tiếp theo sẽ tải lại các tệp trình duyệt."
 
 [rule.browser.puppeteer]
 title = "Trình duyệt kiểm thử Puppeteer"
 consequence = "Tải lại ở lần cài tiếp theo."
-reason = "Downloaded browser binaries managed by Puppeteer."  # TODO(vi)
-cost = "The next puppeteer browsers install downloads browser binaries again."  # TODO(vi)
+reason = "Các tệp trình duyệt do Puppeteer quản lý đã tải về."
+cost = "Lần puppeteer browsers install tiếp theo sẽ tải lại các tệp trình duyệt."
 
 [rule.browser.chrome-cache]
 title = "Bộ nhớ đệm Chrome"
 consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
-reason = "Google Chrome web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
-cost = "Chrome fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
+reason = "Thư mục bộ nhớ đệm web, mã và GPU của Google Chrome; hồ sơ, cookie và thông tin đăng nhập không bị đụng tới."
+cost = "Ở lần truy cập tiếp theo, Chrome sẽ tải lại tài nguyên web đã lưu đệm và biên dịch lại bộ nhớ đệm mã."
 
 [rule.browser.edge-cache]
 title = "Bộ nhớ đệm Edge"
 consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
-reason = "Microsoft Edge web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
-cost = "Edge fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
+reason = "Thư mục bộ nhớ đệm web, mã và GPU của Microsoft Edge; hồ sơ, cookie và thông tin đăng nhập không bị đụng tới."
+cost = "Ở lần truy cập tiếp theo, Edge sẽ tải lại tài nguyên web đã lưu đệm và biên dịch lại bộ nhớ đệm mã."
 
 [rule.browser.brave-cache]
 title = "Bộ nhớ đệm Brave"
 consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
-reason = "Brave web, code, and GPU cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
-cost = "Brave fetches cached web assets and recompiles script caches on next visit."  # TODO(vi)
+reason = "Thư mục bộ nhớ đệm web, mã và GPU của Brave; hồ sơ, cookie và thông tin đăng nhập không bị đụng tới."
+cost = "Ở lần truy cập tiếp theo, Brave sẽ tải lại tài nguyên web đã lưu đệm và biên dịch lại bộ nhớ đệm mã."
 
 [rule.browser.firefox-cache]
 title = "Bộ nhớ đệm Firefox"
 consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
-reason = "Firefox disk and startup cache directories; profiles, cookies, and logins are untouched."  # TODO(vi)
-cost = "Firefox fetches cached web assets and rebuilds startup caches on next launch."  # TODO(vi)
+reason = "Thư mục bộ nhớ đệm đĩa và bộ nhớ đệm khởi động của Firefox; hồ sơ, cookie và thông tin đăng nhập không bị đụng tới."
+cost = "Ở lần mở tiếp theo, Firefox sẽ tải lại tài nguyên web đã lưu đệm và tạo lại bộ nhớ đệm khởi động."
 
 [rule.browser.safari-cache]
 title = "Bộ nhớ đệm Safari"
 consequence = "Trang web tải chậm hơn một chút lúc đầu; thông tin đăng nhập vẫn được giữ."
-reason = "Safari WebKit cache directories; bookmarks, history, cookies, and logins are untouched."  # TODO(vi)
-cost = "Safari fetches cached web assets again on next visit."  # TODO(vi)
+reason = "Thư mục bộ nhớ đệm WebKit của Safari; dấu trang, lịch sử, cookie và thông tin đăng nhập không bị đụng tới."
+cost = "Ở lần truy cập tiếp theo, Safari sẽ tải lại tài nguyên web đã lưu đệm."
 
 [rule.app-cache.vscode]
 title = "Bộ nhớ đệm VS Code"
 consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
-reason = "Visual Studio Code cache, cached extension packages, and GPU cache directories."  # TODO(vi)
-cost = "VS Code rebuilds code caches and reloads cached assets on next launch."  # TODO(vi)
+reason = "Bộ nhớ đệm của Visual Studio Code, các gói tiện ích mở rộng đã lưu đệm và bộ nhớ đệm GPU."
+cost = "Ở lần mở tiếp theo, VS Code sẽ tạo lại bộ nhớ đệm mã và tải lại tài nguyên đã lưu đệm."
 
 [rule.app-cache.cursor]
 title = "Bộ nhớ đệm Cursor"
 consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
-reason = "Cursor cache, cached extension packages, and GPU cache directories."  # TODO(vi)
-cost = "Cursor rebuilds code caches and reloads cached assets on next launch."  # TODO(vi)
+reason = "Bộ nhớ đệm của Cursor, các gói tiện ích mở rộng đã lưu đệm và bộ nhớ đệm GPU."
+cost = "Ở lần mở tiếp theo, Cursor sẽ tạo lại bộ nhớ đệm mã và tải lại tài nguyên đã lưu đệm."
 
 [rule.app-cache.jetbrains]
 title = "Bộ nhớ đệm IDE JetBrains"
 consequence = "Dự án được lập chỉ mục lại khi bạn mở lần sau."
-reason = "JetBrains IDE caches and indexes."  # TODO(vi)
-cost = "JetBrains IDEs re-index projects on next open."  # TODO(vi)
+reason = "Bộ nhớ đệm và chỉ mục của các IDE JetBrains."
+cost = "Các IDE JetBrains sẽ lập chỉ mục lại dự án ở lần mở tiếp theo."
 
 [rule.app-cache.slack]
 title = "Bộ nhớ đệm Slack"
 consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
-reason = "Slack Electron web, code, and GPU cache directories."  # TODO(vi)
-cost = "Slack re-downloads cached media and rebuilds script caches on next launch."  # TODO(vi)
+reason = "Thư mục bộ nhớ đệm web, mã và GPU của Slack (Electron)."
+cost = "Ở lần mở tiếp theo, Slack sẽ tải lại ảnh và tệp đã lưu đệm, đồng thời tạo lại bộ nhớ đệm mã."
 
 [rule.app-cache.discord]
 title = "Bộ nhớ đệm Discord"
 consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
-reason = "Discord Electron web, code, and GPU cache directories."  # TODO(vi)
-cost = "Discord re-downloads cached media and rebuilds script caches on next launch."  # TODO(vi)
+reason = "Thư mục bộ nhớ đệm web, mã và GPU của Discord (Electron)."
+cost = "Ở lần mở tiếp theo, Discord sẽ tải lại ảnh và tệp đã lưu đệm, đồng thời tạo lại bộ nhớ đệm mã."
 
 [rule.app-cache.teams]
 title = "Bộ nhớ đệm Teams"
 consequence = "Tự tạo lại khi bạn mở ứng dụng lần sau."
-reason = "Microsoft Teams web, code, and GPU cache directories."  # TODO(vi)
-cost = "Teams re-downloads cached assets and rebuilds script caches on next launch."  # TODO(vi)
+reason = "Thư mục bộ nhớ đệm web, mã và GPU của Microsoft Teams."
+cost = "Ở lần mở tiếp theo, Teams sẽ tải lại tài nguyên đã lưu đệm và tạo lại bộ nhớ đệm mã."
 
 [rule.app-cache.user-apps]
 title = "Bộ nhớ đệm ứng dụng"
 consequence = "Ứng dụng tự tạo lại khi cần."
-reason = "Per-application regenerable cache directory."  # TODO(vi)
-cost = "The owning application regenerates its cache when needed."  # TODO(vi)
+reason = "Thư mục bộ nhớ đệm có thể tạo lại của từng ứng dụng."
+cost = "Ứng dụng sở hữu sẽ tự tạo lại bộ nhớ đệm khi cần."
 
 [rule.system-cache.thumbnails]
 title = "Bộ nhớ đệm ảnh thu nhỏ"
 consequence = "Ảnh thu nhỏ được tạo lại khi bạn duyệt thư mục."
-reason = "Desktop thumbnail and icon cache files."  # TODO(vi)
-cost = "The file manager regenerates thumbnails as folders are viewed."  # TODO(vi)
+reason = "Các tệp bộ nhớ đệm ảnh thu nhỏ và biểu tượng trên máy tính."
+cost = "Trình quản lý tệp sẽ tạo lại ảnh thu nhỏ khi bạn mở thư mục."
 
 [rule.system-cache.shader-cache]
 title = "Bộ nhớ đệm shader đồ hoạ"
 consequence = "Tự tạo lại khi ứng dụng chạy lần sau."
-reason = "User-level GPU shader cache files."  # TODO(vi)
-cost = "Applications recompile graphics shaders on next run."  # TODO(vi)
+reason = "Các tệp bộ nhớ đệm shader GPU ở cấp người dùng."
+cost = "Ứng dụng sẽ biên dịch lại shader đồ hoạ ở lần chạy tiếp theo."
 
 [rule.system-cache.fontconfig]
 title = "Bộ nhớ đệm phông chữ"
 consequence = "Tự tạo lại khi ứng dụng khởi động lần sau."
-reason = "User-level font configuration cache."  # TODO(vi)
-cost = "Applications rebuild the font cache on next launch."  # TODO(vi)
+reason = "Bộ nhớ đệm cấu hình phông chữ ở cấp người dùng."
+cost = "Ứng dụng sẽ tạo lại bộ nhớ đệm phông chữ ở lần khởi động tiếp theo."
 
 [rule.logs.vscode]
 title = "Nhật ký VS Code"
 consequence = "Nhật ký cũ chỉ cần khi xử lý sự cố."
-reason = "Visual Studio Code diagnostic log files."  # TODO(vi)
-cost = "Past VS Code session logs will no longer be available for troubleshooting."  # TODO(vi)
+reason = "Các tệp nhật ký chẩn đoán của Visual Studio Code."
+cost = "Nhật ký các phiên VS Code trước đó sẽ không còn để xử lý sự cố."
 
 [rule.logs.cursor]
 title = "Nhật ký Cursor"
 consequence = "Nhật ký cũ chỉ cần khi xử lý sự cố."
-reason = "Cursor diagnostic log files."  # TODO(vi)
-cost = "Past Cursor session logs will no longer be available for troubleshooting."  # TODO(vi)
+reason = "Các tệp nhật ký chẩn đoán của Cursor."
+cost = "Nhật ký các phiên Cursor trước đó sẽ không còn để xử lý sự cố."
 
 [rule.logs.jetbrains]
 title = "Nhật ký IDE JetBrains"
 consequence = "Nhật ký cũ chỉ cần khi xử lý sự cố."
-reason = "JetBrains IDE diagnostic log files."  # TODO(vi)
-cost = "Past JetBrains IDE session logs will no longer be available for troubleshooting."  # TODO(vi)
+reason = "Các tệp nhật ký chẩn đoán của các IDE JetBrains."
+cost = "Nhật ký các phiên IDE JetBrains trước đó sẽ không còn để xử lý sự cố."
 
 [rule.logs.user-apps]
 title = "Nhật ký ứng dụng"
 consequence = "Nhật ký cũ chỉ cần khi xử lý sự cố."
-reason = "Per-application diagnostic log files."  # TODO(vi)
-cost = "Past application logs will no longer be available for troubleshooting."  # TODO(vi)
+reason = "Các tệp nhật ký chẩn đoán của từng ứng dụng."
+cost = "Nhật ký ứng dụng trước đó sẽ không còn để xử lý sự cố."
 
 [rule.logs.crash-reports]
 title = "Báo cáo sự cố"
 consequence = "Báo cáo cũ chỉ cần khi xử lý sự cố."
-reason = "User-level application crash reports and dump files."  # TODO(vi)
-cost = "Past crash reports will no longer be available for debugging."  # TODO(vi)
+reason = "Báo cáo sự cố và tệp dump của ứng dụng ở cấp người dùng."
+cost = "Các báo cáo sự cố trước đó sẽ không còn để gỡ lỗi."
 
 [rule.temp.windows-user-temp]
 title = "Tệp tạm cũ"
 consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
-reason = "Windows user temporary files (%TEMP%) older than 7 days."  # TODO(vi)
-cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)
+reason = "Tệp tạm của người dùng Windows (%TEMP%) cũ hơn 7 ngày."
+cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xoá; ứng dụng tự tạo lại phần cần thiết."
 
 [rule.temp.windows-local-temp]
 title = "Tệp tạm cũ của ứng dụng"
 consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
-reason = "Windows local application temporary files (%LOCALAPPDATA%\\Temp) older than 7 days."  # TODO(vi)
-cost = "Temporary files older than 7 days are removed; applications recreate needed temp files."  # TODO(vi)
+reason = "Tệp tạm của ứng dụng cục bộ trên Windows (%LOCALAPPDATA%\\Temp) cũ hơn 7 ngày."
+cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xoá; ứng dụng tự tạo lại phần cần thiết."
+
+[rule.projects.node-modules]
+title = "Thư viện dự án (Node.js)"
+consequence = "Tải lại ở lần cài gói tiếp theo."
+reason = "Thư mục node_modules của các dự án Node.js bạn đã không mở trong hai tuần trở lên."
+cost = "Mỗi dự án cần cài lại gói trước khi chạy hoặc build."
+
+[rule.projects.node-build]
+title = "Tệp build của dự án web"
+consequence = "Tự tạo lại ở lần chạy hoặc build tiếp theo."
+reason = "Các thư mục .next, .nuxt và .svelte-kit do dự án web tự sinh ra, đã không được dùng trong hai tuần trở lên."
+cost = "Lần chạy dev hoặc build tiếp theo sẽ tạo lại, chậm hơn một chút ở lần đầu."
+
+[rule.projects.rust-target]
+title = "Tệp build của dự án Rust"
+consequence = "Tự build lại ở lần build tiếp theo."
+reason = "Thư mục target của Cargo trong các dự án Rust bạn đã không mở trong hai tuần trở lên."
+cost = "Lần cargo build tiếp theo phải biên dịch lại toàn bộ dự án và thư viện, có thể mất khá lâu."
+
+[rule.projects.python-venv]
+title = "Môi trường ảo của dự án Python"
+consequence = "Cần tạo và cài lại gói trước khi chạy dự án."
+reason = "Thư mục môi trường ảo (.venv, venv) của các dự án Python bạn đã không mở trong hai tuần trở lên."
+cost = "Phải tạo lại môi trường và cài lại gói; những gói bạn cài thủ công sẽ mất."
+
+[rule.projects.gradle-build]
+title = "Tệp build của dự án Gradle"
+consequence = "Tự build lại ở lần build tiếp theo."
+reason = "Thư mục .gradle và build của các dự án Gradle bạn đã không mở trong hai tuần trở lên."
+cost = "Lần build Gradle tiếp theo sẽ biên dịch lại dự án, có thể mất khá lâu."
+
+[rule.projects.cocoapods]
+title = "Pods của dự án (CocoaPods)"
+consequence = "Tải lại ở lần cài pod tiếp theo."
+reason = "Thư mục Pods của các dự án iOS và macOS bạn đã không mở trong hai tuần trở lên."
+cost = "Chạy lại pod install trước khi build dự án; cần có mạng."
+
+[rule.temp.macos-user-temp]
+title = "Tệp tạm cũ"
+consequence = "Ứng dụng tự tạo lại các tệp cần thiết."
+reason = "Tệp tạm của người dùng macOS ($TMPDIR) cũ hơn 7 ngày."
+cost = "Tệp tạm cũ hơn 7 ngày sẽ bị xoá; ứng dụng tự tạo lại phần cần thiết."
+
+[rule.downloads.old-installers]
+title = "Bộ cài cũ trong Tải xuống"
+consequence = "Bộ cài bạn có thể còn cần; mất hẳn khi đã dọn thùng rác."
+reason = "Tệp cài đặt (.dmg, .pkg, .exe, .msi, .deb, .rpm, .AppImage) trong thư mục Tải xuống cũ hơn 30 ngày."
+cost = "Các bộ cài được chuyển vào thùng rác; hãy tải lại nếu cần cài lại."
 
 [tui]
 coming_soon = "{screen}: sắp ra mắt."

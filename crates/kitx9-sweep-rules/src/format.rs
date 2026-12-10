@@ -9,6 +9,9 @@
 //! reason_key = "rule.go.build-cache.reason"   # message key (i18n)
 //! cost_key = "rule.go.build-cache.cost"       # optional message key
 //! dir_names = []                 # projects scope: directory names to match
+//! markers = []                   # projects scope: a sibling that must exist
+//!                                # next to a matched directory (any one of
+//!                                # these names, e.g. "Cargo.toml" for "target")
 //!
 //! [rule.paths]                   # at least one OS; templates use `/`
 //! macos = ["{cache}/go-build"]
@@ -98,6 +101,11 @@ pub struct RuleDef {
     pub paths: OsPaths,
     #[serde(default)]
     pub dir_names: Vec<String>,
+    /// Projects scope: names of files or directories of which at least one
+    /// must exist in the parent of a matched directory, so a `target` with
+    /// no `Cargo.toml` beside it is never a candidate. Plain names only.
+    #[serde(default)]
+    pub markers: Vec<String>,
     #[serde(default)]
     pub native: Option<NativeCommand>,
 }
@@ -143,7 +151,18 @@ impl RuleDef {
             Scope::Projects if self.dir_names.is_empty() => {
                 return Err(invalid("projects rule without dir_names".into()));
             }
+            Scope::Projects if self.markers.is_empty() => {
+                return Err(invalid("projects rule without markers".into()));
+            }
+            Scope::Global if !self.markers.is_empty() => {
+                return Err(invalid("markers are only valid for projects rules".into()));
+            }
             _ => {}
+        }
+        if let Some(bad) = self.markers.iter().find(|m| !is_plain_name(m)) {
+            return Err(invalid(format!(
+                "marker `{bad}` must be a plain file or directory name"
+            )));
         }
         if let Some(native) = &self.native
             && native.program.trim().is_empty()
@@ -157,6 +176,16 @@ impl RuleDef {
         }
         Ok(())
     }
+}
+
+/// A single path component: not empty, not `.` or `..`, no separator and no
+/// wildcard, so a marker can only name an entry in the matched directory's
+/// parent.
+fn is_plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains(['/', '\\', '*', '?', ':', '\0'])
 }
 
 #[derive(Debug, Deserialize)]
@@ -310,7 +339,8 @@ mod tests {
                     .with(Var::Cache, "/Users/user/Library/Caches")
                     .with(Var::Config, "/Users/user/Library/Application Support")
                     .with(Var::Data, "/Users/user/Library/Application Support")
-                    .with(Var::Temp, "/var/folders/xx/yy/T"),
+                    .with(Var::Temp, "/var/folders/xx/yy/T")
+                    .with(Var::Downloads, "/Users/user/Downloads"),
                 "/Users/user/Library/Application Support/kitx9-sweep",
             ),
             (
@@ -322,7 +352,8 @@ mod tests {
                     .with(Var::Data, "C:/Users/user/AppData/Local")
                     .with(Var::Temp, "C:/Users/user/AppData/Local/Temp")
                     .with(Var::AppData, "C:/Users/user/AppData/Roaming")
-                    .with(Var::LocalAppData, "C:/Users/user/AppData/Local"),
+                    .with(Var::LocalAppData, "C:/Users/user/AppData/Local")
+                    .with(Var::Downloads, "C:/Users/user/Downloads"),
                 "C:/Users/user/AppData/Local/kitx9-sweep",
             ),
             (
@@ -332,7 +363,8 @@ mod tests {
                     .with(Var::Cache, "/home/user/.cache")
                     .with(Var::Config, "/home/user/.config")
                     .with(Var::Data, "/home/user/.local/share")
-                    .with(Var::Temp, "/tmp"),
+                    .with(Var::Temp, "/tmp")
+                    .with(Var::Downloads, "/home/user/Downloads"),
                 "/home/user/.local/state/kitx9-sweep",
             ),
         ];
@@ -340,7 +372,8 @@ mod tests {
         for (os, vars, state_dir) in test_cases {
             let mut protected = ProtectedList::embedded(&vars).unwrap();
             protected.add_path(state_dir);
-            for rule in set.for_os(os) {
+            // Projects rules have no fixed paths; they match by directory name.
+            for rule in set.for_os(os).filter(|r| r.scope == Scope::Global) {
                 let paths = rule.expand_paths(&vars).unwrap();
                 assert!(
                     !paths.is_empty(),
@@ -381,6 +414,45 @@ mod tests {
         assert!(RuleSet::from_sources([("a.toml", ok.as_str()), ("b.toml", ok.as_str())]).is_err());
         let unknown_field = format!("{ok}\nextra = 1");
         assert!(RuleSet::from_sources([("a.toml", unknown_field.as_str())]).is_err());
+    }
+
+    #[test]
+    fn projects_rules_need_plain_markers() {
+        let base = r#"
+            [[rule]]
+            id = "rust.target"
+            category = "rust"
+            risk = "regenerable"
+            scope = "projects"
+            reason_key = "k"
+            dir_names = ["target"]
+        "#;
+        assert!(matches!(
+            RuleSet::from_sources([("a.toml", base)]),
+            Err(RulesError::Invalid { ref message, .. }) if message.contains("markers")
+        ));
+        let ok = format!("{base}\nmarkers = [\"Cargo.toml\"]");
+        let set = RuleSet::from_sources([("a.toml", ok.as_str())]).unwrap();
+        assert_eq!(set.all()[0].markers, ["Cargo.toml"]);
+        for bad in ["", ".", "..", "a/Cargo.toml", "..\\\\x", "*.toml"] {
+            let src = format!("{base}\nmarkers = [{bad:?}]");
+            assert!(
+                RuleSet::from_sources([("a.toml", src.as_str())]).is_err(),
+                "marker {bad:?} must be refused"
+            );
+        }
+
+        let global_with_markers = r#"
+            [[rule]]
+            id = "x.y"
+            category = "other"
+            risk = "regenerable"
+            scope = "global"
+            reason_key = "k"
+            paths.linux = ["{home}/x"]
+            markers = ["Cargo.toml"]
+        "#;
+        assert!(RuleSet::from_sources([("a.toml", global_with_markers)]).is_err());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import type { RunSummary, UndoReport } from '../../api/runs';
-import type { ApprovedBy } from '../../api/types.gen';
+import type { ApprovedBy, RunEntry, TrashTicket } from '../../api/types.gen';
 import { formatTime } from '../../format';
 import { currentLang, t, tp } from '../../i18n';
 
@@ -79,4 +79,50 @@ export function formatUndoOutcomeLines(report: UndoReport): string[] {
     lines.push(t('history.undo.nothing'));
   }
   return lines;
+}
+
+/** An entry that moved something to the Trash; its ticket says where it is now. */
+export interface TrashedEntry {
+  itemId: string;
+  /** The item's own name: the last part of where it was. */
+  title: string;
+  bytes: number;
+  /**
+   * What "Show in folder" opens: the item inside the Trash, or at its
+   * original place once undone. `null` once it is gone for good.
+   */
+  revealPath: string | null;
+}
+
+/** The last part of a path, whichever separator it uses. */
+export function baseName(path: string): string {
+  const trimmed = path.replace(/[/\\]+$/, '');
+  const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+  return cut >= 0 && cut < trimmed.length - 1 ? trimmed.slice(cut + 1) : trimmed || path;
+}
+
+export function ticketRevealPath(ticket: TrashTicket): string | null {
+  switch (ticket.state?.kind ?? 'in_trash') {
+    case 'in_trash':
+      return ticket.trash_path;
+    case 'restored':
+      return ticket.original_path;
+    default:
+      return null;
+  }
+}
+
+/** The items of a run that were moved to the Trash, as History lists them. */
+export function trashedEntries(entries: readonly RunEntry[]): TrashedEntry[] {
+  const out: TrashedEntry[] = [];
+  for (const entry of entries) {
+    if (entry.outcome !== 'trashed') continue;
+    out.push({
+      itemId: entry.item_id,
+      title: baseName(entry.ticket.original_path || entry.path),
+      bytes: entry.ticket.bytes_reclaimable,
+      revealPath: ticketRevealPath(entry.ticket),
+    });
+  }
+  return out;
 }

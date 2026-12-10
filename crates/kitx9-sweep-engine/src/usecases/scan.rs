@@ -26,15 +26,22 @@
 //! * `bytes_reclaimable` counts allocated blocks. A hardlinked file is
 //!   counted once, and only if every link to it lies inside the item;
 //!   otherwise deleting the item frees nothing for that file.
+//! * A project rule matches a directory named in its `dir_names` only when
+//!   one of its `markers` (such as `Cargo.toml` for `target`) exists beside
+//!   it. The walk never descends into a match, a hidden VCS directory, a
+//!   protected path or a link, and the marker is checked again before apply.
 //! * `estimate` is set where the figure may be an upper or lower bound: on
 //!   macOS (APFS clones and snapshots may share blocks), when the entry
 //!   budget ran out, when part of the tree was unreadable, and for held items
 //!   that were not walked.
+//! * A scan stops early when its [`CancelToken`] is cancelled: the token is
+//!   checked between locations and for every directory walked, and the scan
+//!   then returns [`EngineError::Cancelled`] instead of a partial result.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use kitx9_sweep_core::{Bytes, HeldBy, Item, ItemId, Os, RuleId, Timestamp};
 use kitx9_sweep_rules::{RuleDef, Scope, glob};
@@ -133,9 +140,42 @@ pub struct ScanStep<'a> {
     /// The rule the location belongs to.
     pub rule: &'a RuleId,
     pub path: &'a Path,
+    /// Every location this scan checks, with its rule, in the order the
+    /// scan takes them.
+    pub planned: &'a [(&'a RuleId, &'a Path)],
     /// Reclaimable bytes found so far. Nested items are not yet deducted,
     /// so it can be a little above the final total.
     pub found_bytes: u64,
+}
+
+/// Stops a running scan. Clones share one flag, so a surface keeps a clone
+/// and cancels from another thread while the scan runs.
+#[derive(Debug, Clone, Default)]
+pub struct CancelToken(Arc<AtomicBool>);
+
+impl CancelToken {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Asks every scan holding this token to stop. It cannot be undone.
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+/// The scans of one engine (and its clones) that may save: each started
+/// [`Engine::scan_and_save_with_progress`] takes the next generation, and
+/// only the newest generation saves.
+#[derive(Debug, Default)]
+pub(crate) struct ScanSlot {
+    pub(crate) generation: u64,
+    /// The token of the newest scan, while it runs.
+    pub(crate) current: Option<CancelToken>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -174,19 +214,24 @@ impl Engine {
         request: &ScanRequest,
         budget: ScanBudget,
     ) -> Result<Vec<Item>, EngineError> {
-        self.scan_with_progress(request, budget, &|_| {})
+        self.scan_with_progress(request, budget, &CancelToken::new(), &|_| {})
     }
 
     /// [`Engine::scan_with`], calling `on_step` after each location is
     /// checked. Calls are serialized, so `done` only grows.
+    ///
+    /// `cancel` is checked between locations and for every directory walked;
+    /// once it is cancelled the scan stops and returns
+    /// [`EngineError::Cancelled`].
     pub fn scan_with_progress(
         &self,
         request: &ScanRequest,
         budget: ScanBudget,
+        cancel: &CancelToken,
         on_step: &(dyn Fn(&ScanStep<'_>) + Sync),
     ) -> Result<Vec<Item>, EngineError> {
         let ports = self.ports();
-        let guard = self.guard(&ports.state.state_dir(), &[])?;
+        let guard = self.active_guard()?;
         let ctx = Ctx {
             fs: ports.fs.as_ref(),
             probe: ports.process.as_ref(),
@@ -194,6 +239,7 @@ impl Engine {
             guard: &guard,
             budget,
             now: ports.clock.now(),
+            cancel,
         };
 
         let mut candidates: BTreeMap<PathBuf, &RuleDef> = BTreeMap::new();
@@ -219,12 +265,18 @@ impl Engine {
                 .filter(|r| r.scope == Scope::Projects)
                 .collect();
             for root in &request.roots {
+                if cancel.is_cancelled() {
+                    break;
+                }
                 for (path, rule) in ctx.find_project_dirs(root, &rules) {
                     candidates.entry(path).or_insert(rule);
                 }
             }
         }
 
+        if cancel.is_cancelled() {
+            return Err(EngineError::Cancelled);
+        }
         let candidates: Vec<(PathBuf, &RuleDef)> = candidates.into_iter().collect();
         // One `system df` per native-only rule; the first path carries it.
         let mut native: HashMap<usize, Option<u64>> = HashMap::new();
@@ -233,6 +285,9 @@ impl Engine {
             let Some(n) = rule.native.as_ref().filter(|n| n.native_only) else {
                 continue;
             };
+            if cancel.is_cancelled() {
+                return Err(EngineError::Cancelled);
+            }
             if !asked.contains_key(rule.id.as_str()) {
                 let figure = self.tool_reclaimable(&n.program);
                 asked.insert(rule.id.as_str(), figure);
@@ -246,16 +301,27 @@ impl Engine {
         // (locations done, bytes found); held while `on_step` runs.
         let progress: Mutex<(usize, u64)> = Mutex::new((0, 0));
         let total = candidates.len();
+        let planned: Vec<(&RuleId, &Path)> = candidates
+            .iter()
+            .map(|(path, rule)| (&rule.id, path.as_path()))
+            .collect();
         let workers = budget.threads.clamp(1, candidates.len().max(1));
         std::thread::scope(|scope| {
             for _ in 0..workers {
                 scope.spawn(|| {
                     loop {
+                        if cancel.is_cancelled() {
+                            break;
+                        }
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some((path, rule)) = candidates.get(i) else {
                             break;
                         };
                         let measured = ctx.measure(path, rule, native.get(&i).copied());
+                        if cancel.is_cancelled() {
+                            // The walk may have stopped part way.
+                            break;
+                        }
                         let bytes = measured
                             .as_ref()
                             .map_or(0, |item| item.bytes.bytes_reclaimable);
@@ -270,12 +336,16 @@ impl Engine {
                             total,
                             rule: &rule.id,
                             path,
+                            planned: &planned,
                             found_bytes: p.1,
                         });
                     }
                 });
             }
         });
+        if cancel.is_cancelled() {
+            return Err(EngineError::Cancelled);
+        }
         let mut items = found.into_inner().unwrap();
         items.sort_by_key(|(i, _)| *i);
         let items: Vec<Item> = items.into_iter().map(|(_, item)| item).collect();
@@ -366,6 +436,7 @@ struct Ctx<'a> {
     guard: &'a Guard,
     budget: ScanBudget,
     now: Timestamp,
+    cancel: &'a CancelToken,
 }
 
 /// Result of walking one candidate.
@@ -422,37 +493,39 @@ impl Ctx<'_> {
     }
 
     /// Finds directories named like a project rule's `dir_names` under
-    /// `root`. Matches are not descended into; links, protected paths and
-    /// live-process directories are skipped.
+    /// `root` that have one of the rule's `markers` beside them (a `target`
+    /// with no `Cargo.toml` next to it is never a candidate). Matches are not
+    /// descended into, so a project nested inside a matched directory is
+    /// never counted twice; links, hidden VCS directories, protected paths
+    /// and live-process directories are skipped.
     fn find_project_dirs<'r>(
         &self,
         root: &Path,
         rules: &[&'r RuleDef],
     ) -> Vec<(PathBuf, &'r RuleDef)> {
+        let ci = self.case_insensitive();
         let mut out = Vec::new();
         let mut stack = vec![root.to_owned()];
         let mut visited = 0u64;
         while let Some(dir) = stack.pop() {
+            if self.cancel.is_cancelled() {
+                return out;
+            }
             let Ok(entries) = self.fs.read_dir(&dir) else {
                 continue;
             };
-            for e in entries {
+            let names: Vec<String> = entries.iter().map(|e| entry_name(&e.path)).collect();
+            for (e, name) in entries.into_iter().zip(&names) {
                 visited += 1;
                 if visited > self.budget.max_entries {
                     return out;
                 }
-                if e.meta.kind != EntryKind::Dir {
+                if e.meta.kind != EntryKind::Dir || is_vcs_dir(name, ci) {
                     continue;
                 }
-                let name = e
-                    .path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
                 let rule = rules.iter().copied().find(|r| {
-                    r.dir_names
-                        .iter()
-                        .any(|d| glob::matches(d, &name, self.case_insensitive()))
+                    project_dir_name(r, name, ci)
+                        && has_marker(r, names.iter().map(String::as_str), ci)
                 });
                 if let Some(rule) = rule {
                     out.push((e.path, rule));
@@ -540,6 +613,7 @@ impl Ctx<'_> {
                 && rule.risk.auto_selectable(),
             held_by: held,
             contains_protected,
+            last_used_ms: (rule.scope == Scope::Projects).then_some(newest),
             identity: Some(meta.identity),
         })
     }
@@ -574,6 +648,10 @@ impl Ctx<'_> {
         let mut stack = vec![root.to_owned()];
         let mut visited = 0u64;
         while let Some(dir) = stack.pop() {
+            if self.cancel.is_cancelled() {
+                w.partial = true;
+                return;
+            }
             let entries = match self.fs.read_dir(&dir) {
                 Ok(e) => e,
                 Err(PortError::IsLink(_)) => continue,
@@ -678,7 +756,7 @@ impl Engine {
                 }),
             Scope::Projects => got
                 .last()
-                .is_some_and(|name| rule.dir_names.iter().any(|d| glob::matches(d, name, ci))),
+                .is_some_and(|name| project_dir_name(rule, name, ci)),
         }
     }
 
@@ -686,7 +764,8 @@ impl Engine {
     /// through its rule, as a scan would find it now, and returns the items
     /// that differ. An item differs when its rule does not resolve to its
     /// path now (wildcards listed without following links, or a project
-    /// directory that is missing or a link), when the fresh measurement is
+    /// directory that is missing, a link or without any of its rule's
+    /// markers beside it), when the fresh measurement is
     /// protected, held, inside its rule's minimum age, contains something
     /// protected or another rule's path, names another object, or is larger
     /// than the plan says, or when any rule field (category, risk, reason)
@@ -697,7 +776,8 @@ impl Engine {
         items: &[&Item],
     ) -> Result<Vec<NotFromRule>, EngineError> {
         let ports = self.ports();
-        let guard = self.guard(&ports.state.state_dir(), &[])?;
+        let guard = self.active_guard()?;
+        let never = CancelToken::new();
         let ctx = Ctx {
             fs: ports.fs.as_ref(),
             probe: ports.process.as_ref(),
@@ -705,6 +785,7 @@ impl Engine {
             guard: &guard,
             budget: ScanBudget::default(),
             now: ports.clock.now(),
+            cancel: &never,
         };
         let os = self.os();
         // Every global candidate as the scanner resolves it now, to find
@@ -767,10 +848,12 @@ impl Engine {
                     p.to_str()
                         .is_some_and(|p| same_components(os, p, &item.path))
                 }),
-            Scope::Projects => ctx
-                .fs
-                .symlink_metadata(path)
-                .is_ok_and(|m| m.kind == EntryKind::Dir),
+            Scope::Projects => {
+                ctx.fs
+                    .symlink_metadata(path)
+                    .is_ok_and(|m| m.kind == EntryKind::Dir)
+                    && has_marker_on_disk(ctx.fs, os.case_insensitive(), rule, path)
+            }
         };
         if !resolved {
             return false;
@@ -806,6 +889,61 @@ impl Engine {
             && (native_only.is_some()
                 || within(fresh.bytes.bytes_reclaimable, item.bytes.bytes_reclaimable))
     }
+}
+
+/// Directories of version control systems: never walked for projects.
+const VCS_DIRS: &[&str] = &[".git", ".hg", ".svn", ".bzr", ".jj"];
+
+fn is_vcs_dir(name: &str, ci: bool) -> bool {
+    VCS_DIRS.iter().any(|v| glob::matches(v, name, ci))
+}
+
+fn entry_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Whether `name` is one of a project rule's `dir_names`.
+fn project_dir_name(rule: &RuleDef, name: &str, ci: bool) -> bool {
+    rule.dir_names.iter().any(|d| glob::matches(d, name, ci))
+}
+
+/// Whether one of `rule`'s markers is among `siblings` (entry names of the
+/// matched directory's parent). Markers are plain names, compared with the
+/// OS's case rule. A rule without markers never matches.
+fn has_marker<'a>(
+    rule: &RuleDef,
+    siblings: impl Iterator<Item = &'a str> + Clone,
+    ci: bool,
+) -> bool {
+    rule.markers.iter().any(|m| {
+        siblings.clone().any(|s| {
+            if ci {
+                s.to_lowercase() == m.to_lowercase()
+            } else {
+                s == m
+            }
+        })
+    })
+}
+
+/// [`has_marker`] for `path` as it is on disk now, listing its parent
+/// through the port (links are listed, never followed). Fails closed.
+pub(crate) fn has_marker_on_disk(
+    fs: &dyn FileSystem,
+    ci: bool,
+    rule: &RuleDef,
+    path: &Path,
+) -> bool {
+    let Some(parent) = path.parent() else {
+        return false;
+    };
+    let Ok(entries) = fs.read_dir(parent) else {
+        return false;
+    };
+    let names: Vec<String> = entries.iter().map(|e| entry_name(&e.path)).collect();
+    has_marker(rule, names.iter().map(String::as_str), ci)
 }
 
 /// Whether `a` and `b` name the same path, compared by component with the
@@ -845,6 +983,8 @@ mod tests {
         let w = FakeWorld::new();
         w.fs.add_file("/home/u/.cache/go-build/a", 5000);
         let steps: Mutex<Vec<(usize, usize, String, u64)>> = Mutex::new(Vec::new());
+        let planned: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
+        let paths: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
         let items = w
             .engine
             .scan_with_progress(
@@ -853,7 +993,14 @@ mod tests {
                     threads: 4,
                     ..ScanBudget::default()
                 },
+                &CancelToken::new(),
                 &|s: &ScanStep<'_>| {
+                    *planned.lock().unwrap() = s
+                        .planned
+                        .iter()
+                        .map(|(rule, path)| (rule.as_str().to_owned(), path.to_path_buf()))
+                        .collect();
+                    paths.lock().unwrap().push(s.path.to_path_buf());
                     steps.lock().unwrap().push((
                         s.done,
                         s.total,
@@ -872,6 +1019,17 @@ mod tests {
             assert_eq!(step.1, total);
         }
         assert!(steps.iter().any(|s| s.2 == "go.build-cache"));
+        // `planned` names every location up front: the same ones, once each.
+        let mut planned: Vec<PathBuf> = planned
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .map(|(_, path)| path)
+            .collect();
+        let mut paths = paths.into_inner().unwrap();
+        planned.sort();
+        paths.sort();
+        assert_eq!(planned, paths);
         let last = steps.last().unwrap();
         assert_eq!(
             last.3,
@@ -879,6 +1037,134 @@ mod tests {
         );
         // The same scan without progress finds the same items.
         assert_eq!(w.engine.scan(&global()).unwrap(), items);
+    }
+
+    /// One worker, so steps arrive one location at a time.
+    fn one_thread() -> ScanBudget {
+        ScanBudget {
+            threads: 1,
+            ..ScanBudget::default()
+        }
+    }
+
+    #[test]
+    fn a_cancelled_token_stops_the_walk_inside_an_item() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a/b/c", 5000);
+        let guard = w.engine.guard(Path::new("/state"), &[]).unwrap();
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        let ctx = Ctx {
+            fs: w.fs.as_ref(),
+            probe: w.process.as_ref(),
+            os: w.engine.os(),
+            guard: &guard,
+            budget: one_thread(),
+            now: w.engine.now(),
+            cancel: &cancel,
+        };
+        let walked = ctx.walk(Path::new("/home/u/.cache/go-build"), EntryKind::Dir, 0, 0);
+        assert!(walked.partial);
+        assert_eq!(walked.logical, 0, "no directory was read");
+    }
+
+    #[test]
+    fn a_cancelled_scan_stops_and_returns_cancelled() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 5000);
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        let steps = AtomicUsize::new(0);
+        let out = w
+            .engine
+            .scan_with_progress(&global(), one_thread(), &cancel, &|_| {
+                steps.fetch_add(1, Ordering::Relaxed);
+            });
+        assert!(matches!(out, Err(EngineError::Cancelled)));
+        assert_eq!(steps.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn cancel_mid_scan_returns_quickly_and_keeps_the_previous_scan() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 5000);
+        w.engine.scan_and_save(&global()).unwrap();
+        let before = w.engine.latest_scan().unwrap().unwrap();
+
+        w.fs.add_file("/home/u/.cache/go-build/b", 7000);
+        let cancel = CancelToken::new();
+        let steps = Mutex::new(Vec::new());
+        let out = w
+            .engine
+            .scan_and_save_with_progress(&global(), &cancel, &|s: &ScanStep<'_>| {
+                steps.lock().unwrap().push((s.done, s.total));
+                cancel.cancel();
+            });
+        assert!(matches!(out, Err(EngineError::Cancelled)));
+        let steps = steps.into_inner().unwrap();
+        let total = steps[0].1;
+        assert!(total > 1);
+        assert!(
+            steps.len() <= ScanBudget::default().threads,
+            "each worker stops after its current location: {steps:?}"
+        );
+        assert_eq!(w.engine.latest_scan().unwrap().unwrap(), before);
+    }
+
+    #[test]
+    fn cancel_scan_stops_the_running_saving_scan() {
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 5000);
+        w.engine.scan_and_save(&global()).unwrap();
+        let before = w.engine.latest_scan().unwrap().unwrap();
+        w.fs.add_file("/home/u/.cache/go-build/b", 7000);
+        // A clone, as each desktop command holds one.
+        let other = w.engine.clone();
+        let out = w
+            .engine
+            .scan_and_save_with_progress(&global(), &CancelToken::new(), &|_| other.cancel_scan());
+        assert!(matches!(out, Err(EngineError::Cancelled)));
+        assert_eq!(w.engine.latest_scan().unwrap().unwrap(), before);
+        // Nothing runs now: cancelling is a no-op and the next scan saves.
+        w.engine.cancel_scan();
+        let items = w.engine.scan_and_save(&global()).unwrap();
+        assert_eq!(w.engine.latest_scan().unwrap().unwrap().items, items);
+        assert_ne!(items, before.items);
+    }
+
+    #[test]
+    fn of_two_overlapping_scans_only_the_last_started_is_saved() {
+        use std::sync::Barrier;
+        let w = FakeWorld::new();
+        w.fs.add_file("/home/u/.cache/go-build/a", 5000);
+        let started = Barrier::new(2);
+        let newer_done = Barrier::new(2);
+        let first_step = AtomicBool::new(true);
+        let older = w.engine.clone();
+        let (older_out, newer_items) = std::thread::scope(|s| {
+            let older_scan = s.spawn(|| {
+                older.scan_and_save_with_progress(&global(), &CancelToken::new(), &|_| {
+                    if first_step.swap(false, Ordering::Relaxed) {
+                        started.wait();
+                        newer_done.wait();
+                    }
+                })
+            });
+            started.wait();
+            // The older scan is paused mid-way; the newer one starts, runs
+            // and saves while it waits.
+            w.fs.add_file("/home/u/.cache/go-build/b", 7000);
+            let newer = w.engine.scan_and_save(&global()).unwrap();
+            newer_done.wait();
+            (older_scan.join().unwrap(), newer)
+        });
+        assert!(matches!(older_out, Err(EngineError::Cancelled)));
+        let latest = w.engine.latest_scan().unwrap().unwrap();
+        assert_eq!(latest.items, newer_items);
+        assert!(
+            newer_items.iter().any(|i| i.bytes.bytes_logical == 12_000),
+            "the newer scan saw both files"
+        );
     }
 
     #[test]
@@ -989,6 +1275,66 @@ linux = ["/tmp/aged"]
         assert!(items[0].selected);
     }
 
+    #[test]
+    fn old_installers_are_never_ticked_and_respect_min_age() {
+        let w = FakeWorld::new();
+        let now = crate::ports::Clock::now(w.clock.as_ref()).unix_ms();
+        for (path, age_days) in [
+            ("/home/u/Downloads/young.dmg", 10),
+            ("/home/u/Downloads/old.dmg", 40),
+            ("/home/u/Downloads/old.AppImage", 40),
+            ("/home/u/Downloads/notes.txt", 400),
+        ] {
+            w.fs.add_file(path, 4096);
+            w.fs.set_mtime(path, Timestamp::from_unix_ms(now - age_days * DAY_MS));
+        }
+        let items = w.engine.scan(&global()).unwrap();
+        let find = |p: &str| items.iter().find(|i| i.path == p).unwrap();
+
+        let young = find("/home/u/Downloads/young.dmg");
+        assert_eq!(young.rule.as_str(), "downloads.old-installers");
+        assert_eq!(young.category, kitx9_sweep_core::Category::Downloads);
+        assert_eq!(young.risk, kitx9_sweep_core::Risk::UserData);
+        assert!(!young.selected);
+        assert_eq!(young.cost_key.as_deref(), Some(MIN_AGE_KEY));
+
+        // Old enough to be eligible, but user data is never ticked by default.
+        let old = find("/home/u/Downloads/old.dmg");
+        assert_eq!(old.risk, kitx9_sweep_core::Risk::UserData);
+        assert!(!old.selected);
+        assert_ne!(old.cost_key.as_deref(), Some(MIN_AGE_KEY));
+        assert!(!find("/home/u/Downloads/old.AppImage").selected);
+
+        assert!(
+            items
+                .iter()
+                .all(|i| i.path != "/home/u/Downloads/notes.txt"),
+            "only installer patterns match"
+        );
+    }
+
+    #[test]
+    fn macos_user_temp_is_age_gated() {
+        let w = FakeWorld::macos();
+        let now = crate::ports::Clock::now(w.clock.as_ref()).unix_ms();
+        for (path, age_days) in [("/tmp/young/f", 2), ("/tmp/stale/f", 20)] {
+            w.fs.add_file(path, 4096);
+            let dir = path.trim_end_matches("/f");
+            for p in [path, dir] {
+                w.fs.set_mtime(p, Timestamp::from_unix_ms(now - age_days * DAY_MS));
+            }
+        }
+        let items = w.engine.scan(&global()).unwrap();
+        let find = |p: &str| {
+            items
+                .iter()
+                .find(|i| i.rule.as_str() == "temp.macos-user-temp" && i.path == p)
+                .unwrap()
+        };
+        assert!(!find("/tmp/young").selected);
+        assert!(find("/tmp/stale").selected);
+    }
+
     fn container_world() -> FakeWorld {
         use kitx9_sweep_rules::RuleSet;
         let rules = RuleSet::from_sources([(
@@ -1012,6 +1358,177 @@ native_only = true
         let w = FakeWorld::with(FakeWorld::new().engine.vars().clone(), rules);
         w.fs.add_file("/vm/disk/image", 8192);
         w
+    }
+
+    fn project_world() -> FakeWorld {
+        use kitx9_sweep_rules::RuleSet;
+        let rules = RuleSet::from_sources([(
+            "t.toml",
+            r#"
+[[rule]]
+id = "rust.target"
+category = "rust"
+risk = "regenerable"
+scope = "projects"
+reason_key = "rule.test.reason"
+dir_names = ["target"]
+markers = ["Cargo.toml"]
+
+[[rule]]
+id = "node.modules"
+category = "node"
+risk = "redownload"
+scope = "projects"
+reason_key = "rule.test.reason"
+dir_names = ["node_modules"]
+markers = ["package.json"]
+"#,
+        )])
+        .unwrap();
+        FakeWorld::with(FakeWorld::new().engine.vars().clone(), rules)
+    }
+
+    fn projects(root: &str) -> ScanRequest {
+        ScanRequest {
+            scope: ScanScope::Projects,
+            roots: vec![PathBuf::from(root)],
+        }
+    }
+
+    fn paths(items: &[Item]) -> Vec<&str> {
+        items.iter().map(|i| i.path.as_str()).collect()
+    }
+
+    #[test]
+    fn project_dir_with_marker_is_a_candidate() {
+        let w = project_world();
+        w.fs.add_file("/p/app/Cargo.toml", 100);
+        w.fs.add_file("/p/app/target/debug/app", 5000);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert_eq!(paths(&items), ["/p/app/target"]);
+        assert_eq!(items[0].rule, RuleId::new("rust.target").unwrap());
+        assert_eq!(items[0].bytes.bytes_logical, 5000);
+    }
+
+    #[test]
+    fn project_items_report_when_the_project_was_last_used() {
+        let w = project_world();
+        w.fs.add_file("/p/app/Cargo.toml", 100);
+        w.fs.add_file("/p/app/target/debug/app", 5000);
+        let now = crate::ports::Clock::now(w.clock.as_ref()).unix_ms();
+        let used = now - 40 * DAY_MS;
+        for path in [
+            "/p/app/target",
+            "/p/app/target/debug",
+            "/p/app/target/debug/app",
+        ] {
+            w.fs.set_mtime(path, Timestamp::from_unix_ms(used));
+        }
+        // The newest file under the folder decides, not the folder itself.
+        w.fs.set_mtime(
+            "/p/app/target/debug/app",
+            Timestamp::from_unix_ms(used + DAY_MS),
+        );
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert_eq!(items[0].last_used_ms, Some(used + DAY_MS));
+        // Global items carry no such figure.
+        let global_world = FakeWorld::new();
+        global_world.fs.add_file("/home/u/.cache/go-build/a", 10);
+        let items = global_world.engine.scan(&global()).unwrap();
+        assert!(items.iter().all(|i| i.last_used_ms.is_none()));
+    }
+
+    #[test]
+    fn project_dir_without_marker_is_never_a_candidate() {
+        let w = project_world();
+        // A `target` with no `Cargo.toml` beside it, and one whose only
+        // `Cargo.toml` is inside it rather than next to it.
+        w.fs.add_file("/p/notes/target/draft.txt", 5000);
+        w.fs.add_file("/p/other/target/Cargo.toml", 10);
+        // The other rule's marker does not count.
+        w.fs.add_file("/p/web/package.json", 10);
+        w.fs.add_file("/p/web/target/x", 10);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert!(items.is_empty(), "{:?}", paths(&items));
+    }
+
+    #[test]
+    fn nested_project_inside_node_modules_is_not_counted_twice() {
+        let w = project_world();
+        w.fs.add_file("/p/web/package.json", 10);
+        w.fs.add_file("/p/web/node_modules/dep/package.json", 10);
+        w.fs.add_file("/p/web/node_modules/dep/node_modules/inner/index.js", 1000);
+        w.fs.add_file("/p/web/node_modules/dep/Cargo.toml", 10);
+        w.fs.add_file("/p/web/node_modules/dep/target/lib", 2000);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert_eq!(paths(&items), ["/p/web/node_modules"]);
+        assert_eq!(items[0].bytes.bytes_logical, 3020);
+    }
+
+    #[test]
+    fn project_walk_skips_vcs_dirs_links_and_protected_paths() {
+        let w = project_world();
+        w.fs.add_file("/p/repo/.git/Cargo.toml", 10);
+        w.fs.add_file("/p/repo/.git/target/x", 10);
+        w.fs.add_file("/p/repo/.git/sub/Cargo.toml", 10);
+        w.fs.add_file("/p/repo/.git/sub/target/x", 10);
+        w.fs.add_file("/p/Cargo.toml", 10);
+        w.fs.add_link("/p/target");
+        w.fs.add_file("/p/secrets/.env/Cargo.toml", 10);
+        w.fs.add_file("/p/secrets/.env/target/x", 10);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert!(items.is_empty(), "{:?}", paths(&items));
+    }
+
+    #[test]
+    fn marker_is_checked_again_before_apply() {
+        use kitx9_sweep_core::run::SkipReason;
+        use kitx9_sweep_core::{Approval, ApprovedBy, Plan, PlanAction, PlanItem, RunOutcome};
+
+        use crate::ports::{Clock, StateStore};
+
+        let w = project_world();
+        w.fs.add_file("/p/app/Cargo.toml", 100);
+        w.fs.add_file("/p/app/target/debug/app", 5000);
+        let items = w.engine.scan(&projects("/p")).unwrap();
+        assert_eq!(items.len(), 1);
+        let refs: Vec<&Item> = items.iter().collect();
+        assert!(w.engine.items_not_from_rules(&refs).unwrap().is_empty());
+
+        // The project around the build output goes away after planning.
+        w.fs.remove_tree(Path::new("/p/app/Cargo.toml"));
+        let differ = w.engine.items_not_from_rules(&refs).unwrap();
+        assert_eq!(differ.len(), 1);
+
+        let now = w.clock.now();
+        let plan = Plan::new(
+            Os::Linux,
+            now,
+            items
+                .into_iter()
+                .map(|item| PlanItem {
+                    item,
+                    action: PlanAction::Trash,
+                })
+                .collect(),
+        );
+        w.state
+            .save_approval(&Approval::new(
+                plan.plan_hash.clone(),
+                ApprovedBy::Tty,
+                now,
+                now.plus_hours(1),
+            ))
+            .unwrap();
+        let report = w.engine.apply_plan(&plan).unwrap();
+        assert!(matches!(
+            report.skipped[0].outcome,
+            RunOutcome::Skipped {
+                reason: SkipReason::Changed
+            }
+        ));
+        assert!(w.trash.tickets().is_empty());
+        assert!(w.fs.exists("/p/app/target/debug/app"));
     }
 
     const DF: &[&str] = &["system", "df"];
@@ -1175,6 +1692,7 @@ linux = ["/c/Google/Chrome/Cache"]
             cost_key: None,
             held_by: vec![],
             contains_protected: false,
+            last_used_ms: None,
             identity: None,
             selected: true,
         }

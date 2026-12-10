@@ -98,12 +98,12 @@ describe('HistoryView', () => {
     // Row 1: agent clean with code, nothing left in Trash
     expect(rows[1]!.get('[data-part="moved-size"]').text()).toBe('~2.05 KB moved to Trash');
     expect(rows[1]!.get('[data-part="item-count"]').text()).toBe('1 item');
-    expect(rows[1]!.get('[data-part="approval-label"]').text()).toBe('By an agent with code');
+    expect(rows[1]!.get('[data-part="approval-label"]').text()).toBe('By an agent');
     expect(rows[1]!.get('[data-part="relative-date"]').text()).toBe('Yesterday');
     expect(rows[1]!.get('[data-part="pending-trash"]').text()).toBe('Nothing left in Trash');
 
     // Row 2: auto-approve clean that was undone
-    expect(rows[2]!.get('[data-part="approval-label"]').text()).toBe('Auto-approve');
+    expect(rows[2]!.get('[data-part="approval-label"]').text()).toBe('By an agent, automatically');
     expect(rows[2]!.get('[data-part="relative-date"]').text()).toBe('4 days ago');
     expect(rows[2]!.get('[data-part="status-undone"]').text()).toBe('Undone');
 
@@ -249,5 +249,71 @@ describe('HistoryView', () => {
     expect(row.get('[data-part="approval-label"]').text()).toBe(viHistory.approved.app);
     expect(row.get('[data-part="relative-date"]').text()).toBe(viHistory.relative.hoursAgo_other.replace('{count}', '2'));
     expect(wrapper.get('[data-part="technical-details"]').text()).toBe(viHistory.technicalDetails);
+  });
+
+  it('opens the items of a run, each with a "Show in folder" button for where it is now', async () => {
+    const entry = (id: string, name: string, state?: object) => ({
+      item_id: id,
+      path: `/home/u/${name}`,
+      outcome: 'trashed',
+      ticket: {
+        bytes_reclaimable: 2048,
+        original_path: `/home/u/${name}`,
+        trash_path: `/home/u/.Trash/${name}`,
+        trashed_at: NOW,
+        ...(state ? { state } : {}),
+      },
+    });
+    const detail = {
+      ...sampleRuns[0]!,
+      schema: 'kitx9-sweep/run-detail@1',
+      entries: [
+        entry('a', 'target'),
+        entry('b', 'node_modules', { kind: 'restored', at: NOW }),
+        entry('c', 'dist', { kind: 'purged', at: NOW, freed_bytes: 1 }),
+        { item_id: 'd', path: '/home/u/x', outcome: 'skipped', reason: 'held' },
+      ],
+    };
+    vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd === 'runs') return { schema: 'kitx9-sweep/runs@1', runs: sampleRuns };
+      if (cmd === 'run_detail') return detail;
+      if (cmd === 'path_exists') return !(args as { path: string }).path.endsWith('target');
+      return undefined;
+    });
+
+    const wrapper = await mountHistory();
+    const first = wrapper.findAll('[data-part="history-row"]')[0]!;
+    expect(first.find('[data-part="run-items"]').exists()).toBe(false);
+    await first.get('[data-action="toggle-items"]').trigger('click');
+    await flushPromises();
+
+    expect(invoke).toHaveBeenCalledWith('run_detail', { runId: 'run-2026-03' });
+    const items = first.findAll('[data-part="run-item"]');
+    expect(items.map((li) => li.find('span').text())).toEqual(['target', 'node_modules', 'dist']);
+
+    // In the Trash: shown there. Restored: shown at the original place. Purged: nothing to show.
+    expect(invoke).toHaveBeenCalledWith('path_exists', {
+      path: '/home/u/.Trash/target',
+      runId: 'run-2026-03',
+    });
+    expect(invoke).toHaveBeenCalledWith('path_exists', {
+      path: '/home/u/node_modules',
+      runId: 'run-2026-03',
+    });
+    const buttons = items.map((li) => li.get('[data-action="reveal"]'));
+    expect(buttons[0]!.attributes('aria-label')).toBe('Show target in folder');
+    // `target` is gone and `dist` has no path: both are off; the restored one is on.
+    expect(buttons[0]!.attributes('disabled')).toBeDefined();
+    expect(buttons[1]!.attributes('disabled')).toBeUndefined();
+    expect(buttons[2]!.attributes('disabled')).toBeDefined();
+
+    await buttons[1]!.trigger('click');
+    expect(invoke).toHaveBeenCalledWith('reveal_path', {
+      path: '/home/u/node_modules',
+      runId: 'run-2026-03',
+    });
+
+    await first.get('[data-action="toggle-items"]').trigger('click');
+    expect(first.find('[data-part="run-items"]').exists()).toBe(false);
   });
 });

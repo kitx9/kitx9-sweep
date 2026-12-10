@@ -8,6 +8,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), Channel: class {} }));
 import { invoke } from '@tauri-apps/api/core';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { currentLang } from '../../i18n';
+import viCatalog from '../../i18n/vi.json';
 import ResultsView from './ResultsView.vue';
 
 const MB = 1_000_000;
@@ -38,8 +39,13 @@ const items = [
     consequence: 'The next Xcode build of each project starts from scratch.',
   }),
   item('npm-cache', 189 * MB, { category: 'node', rule: 'node.npm-cache' }),
-  item('archives', 157 * MB, { rule: 'xcode.archives', risk: 'user_data', title: 'Xcode archives' }),
-  item('device-support', 12 * MB, { plannable: false, exclusion: { code: 'held', message: 'Held by Xcode' } }),
+  item('archives', 157 * MB, { rule: 'xcode.archives', risk: 'user_data', title: 'Xcode archives', selected: false }),
+  item('device-support', 12 * MB, {
+    selected: false,
+    plannable: false,
+    held_by: [{ pid: 42, name: 'Xcode' }],
+    exclusion: { code: 'held', message: 'In use by a running process, so it is never planned.' },
+  }),
 ];
 
 const cleanResult = {
@@ -118,8 +124,15 @@ describe('ResultsView', () => {
     expect(row('archives').get('[data-testid="check-first"]').text()).toBe('Check first');
     expect(row('derived-data').find('[data-testid="check-first"]').exists()).toBe(false);
 
+    // Every row says, in a few words, whether the item comes back.
+    const label = row('derived-data').get('[data-testid="risk-label"]');
+    expect(label.text()).toBe('Rebuilds itself');
+    expect(label.find('svg').exists()).toBe(true);
+
     expect(row('device-support').get('input').attributes('disabled')).toBeDefined();
-    expect(row('device-support').get('[data-testid="exclusion"]').text()).toBe('Held by Xcode');
+    expect(row('device-support').get('[data-testid="left-out"]').text()).toBe(
+      'In use by Xcode. Close it, then scan again.',
+    );
   });
 
   it('shows the path of a row on request', async () => {
@@ -156,15 +169,11 @@ describe('ResultsView', () => {
     expect(clean.attributes('disabled')).toBeDefined();
   });
 
-  it('cleans the ticked items after the confirmation and opens the Cleaned screen', async () => {
+  it('cleans a safe-only selection at once, with no sheet, and opens the Cleaned screen', async () => {
     vi.mocked(invoke).mockResolvedValue(cleanResult);
     const { wrapper, router } = await openView();
     await wrapper.get('[data-action="clean"]').trigger('click');
-
-    const dialog = wrapper.get('[role="dialog"]');
-    expect(dialog.get('h2').text()).toBe('Move ~629 MB (2 items) to Trash?');
-    expect(dialog.find('[data-testid="check-first"]').exists()).toBe(false);
-    await dialog.findAll('button')[1]!.trigger('click');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     await flushPromises();
 
     expect(invoke).toHaveBeenCalledTimes(1);
@@ -174,7 +183,21 @@ describe('ResultsView', () => {
     });
     expect(flow.state.result).toEqual(cleanResult);
     expect(flow.state.phase).toBe('cleaned');
+    expect(flow.state.undoBanner).toBe(true);
     expect(router.currentRoute.value.path).toBe('/cleaned');
+  });
+
+  it('shows the cleaning state while the items move to the Trash', async () => {
+    let finish!: (value: typeof cleanResult) => void;
+    vi.mocked(invoke).mockReturnValue(new Promise<typeof cleanResult>((resolve) => (finish = resolve)));
+    const { wrapper } = await openView();
+    await wrapper.get('[data-action="clean"]').trigger('click');
+    expect(wrapper.get('[data-part="cleaning"]').text()).toBe('Moving to Trash…');
+    expect(wrapper.get('[data-action="clean"]').attributes('disabled')).toBeDefined();
+
+    finish(cleanResult);
+    await flushPromises();
+    expect(wrapper.find('[data-part="cleaning"]').exists()).toBe(false);
   });
 
   it('locks an item that needs a command in Terminal and never sends it to the clean', async () => {
@@ -186,15 +209,14 @@ describe('ResultsView', () => {
     const box = row.get('input');
     expect(box.attributes('disabled')).toBeDefined();
     expect((box.element as HTMLInputElement).checked).toBe(false);
-    expect(row.get('[data-testid="exclusion"]').text()).toBe(
-      'Needs a command in Terminal; see Settings > Advanced',
+    expect(row.get('[data-testid="left-out"]').text()).toBe(
+      'Needs a command in Terminal, so it is not cleaned here.',
     );
     // The map toggles through the flow, not the row's box.
     flow.setIncluded('npm-cache', true);
     expect(flow.state.included.has('npm-cache')).toBe(false);
 
     await wrapper.get('[data-action="clean"]').trigger('click');
-    await wrapper.get('[role="dialog"]').findAll('button')[1]!.trigger('click');
     await flushPromises();
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data'],
@@ -202,7 +224,7 @@ describe('ResultsView', () => {
     });
   });
 
-  it('lets a Check first item through only after it is confirmed, and says so to the backend', async () => {
+  it('asks once for a selection with a Check first item, listing only those, and passes consent', async () => {
     vi.mocked(invoke).mockResolvedValue(cleanResult);
     const { wrapper, router } = await openView();
     await showList(wrapper);
@@ -210,40 +232,48 @@ describe('ResultsView', () => {
     await wrapper.get('[data-action="clean"]').trigger('click');
 
     const dialog = wrapper.get('[role="dialog"]');
-    expect(dialog.get('h2').text()).toBe('Move ~786 MB (3 items) to Trash?');
+    expect(dialog.get('h2').text()).toBe('Check these before they go to Trash');
     expect(dialog.findAll('[data-testid="check-first"] li').map((li) => li.text())).toEqual([
       'Xcode archives~157 MB',
     ]);
-    const clean = dialog.findAll('button')[1]!;
-    expect(clean.attributes('disabled')).toBeDefined();
-
-    await clean.trigger('click');
+    // No extra tick and no code: Cancel and Move to Trash only.
+    expect(dialog.find('input').exists()).toBe(false);
+    expect(dialog.findAll('button').map((b) => b.text())).toEqual(['Cancel', 'Move to Trash']);
     expect(invoke).not.toHaveBeenCalled();
 
-    await dialog.get('[data-testid="check-first"] input').setValue(true);
-    expect(clean.attributes('disabled')).toBeUndefined();
-    await clean.trigger('click');
+    await dialog.get('[data-action="confirm"]').trigger('click');
     await flushPromises();
 
+    expect(invoke).toHaveBeenCalledTimes(1);
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data', 'npm-cache', 'archives'],
       confirmedCheckFirst: true,
     });
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(router.currentRoute.value.path).toBe('/cleaned');
   });
 
-  it('shows a failed clean inside the confirmation and keeps the selection', async () => {
+  it('cancelling the Check first sheet cleans nothing', async () => {
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    await wrapper.get('[data-item-id="archives"] input').setValue(true);
+    await wrapper.get('[data-action="clean"]').trigger('click');
+    await wrapper.get('[role="dialog"] [data-action="cancel"]').trigger('click');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed clean on the results and keeps the selection', async () => {
     vi.mocked(invoke).mockRejectedValue({ code: 'held', message: 'Files are in use' });
     const { wrapper, router } = await openView();
     await wrapper.get('[data-action="clean"]').trigger('click');
-    await wrapper.get('[role="dialog"]').findAll('button')[1]!.trigger('click');
     await flushPromises();
 
-    const alert = wrapper.get('[role="alert"]');
-    expect(alert.text()).toBe('Files are in use (held)');
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    expect(wrapper.get('[role="alert"]').text()).toBe('Files are in use (held)');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(flow.state.phase).toBe('results');
     expect(flow.state.result).toBeNull();
+    expect(flow.state.included.size).toBe(2);
     expect(router.currentRoute.value.path).toBe('/results');
   });
 
@@ -256,5 +286,195 @@ describe('ResultsView', () => {
     await wrapper.get('[data-state="empty"] button').trigger('click');
     await flushPromises();
     expect(router.currentRoute.value.path).toBe('/');
+  });
+});
+
+describe('Projects in the results', () => {
+  const DAY = 86_400_000;
+  const project = (id: string, path: string, days: number, extra: Partial<ConsumerItem> = {}) =>
+    item(id, 50 * MB, {
+      path,
+      category: 'project_build',
+      rule: 'projects.rust-target',
+      last_used_ms: Date.now() - days * DAY - 1000,
+      ...extra,
+    });
+
+  beforeEach(() => {
+    // No project folders saved: the detected ones are the code folders.
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === 'get_settings') return { project_roots: [] };
+      if (command === 'detected_project_folders') return ['/home/u/code', '/home/u/Developer'];
+      return undefined;
+    });
+    flow.setItems([
+      ...items,
+      project('old', '/home/u/code/invoice-api/target', 41),
+      project('fresh', '/home/u/code/photo-sorter/node_modules', 3, { selected: false, risk: 'redownload' }),
+    ]);
+  });
+
+  it('lists a Projects group first, one row per build folder', async () => {
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    const group = wrapper.findAll('[data-part="results-list"] [data-group]')[0]!;
+    expect(group.attributes('data-group')).toBe('project_build');
+    expect(group.get('h2').text()).toBe('Projects');
+    await flushPromises();
+    expect(group.get('[data-part="group-caption"]').text()).toBe('2 build folders in 1 code folder');
+
+    const row = wrapper.get('[data-item-id="old"]');
+    expect(row.get('[data-testid="project-name"]').text()).toBe('invoice-api');
+    expect(row.get('[data-testid="project-kind"]').text()).toBe('target');
+    expect(row.get('[data-testid="project-line"]').text()).toBe('/home/u/code/invoice-api · Last used 41 days ago');
+  });
+
+  it('counts the code folders the build folders are in', async () => {
+    flow.setItems([
+      project('a', '/home/u/code/a/target', 41),
+      project('b', '/home/u/code/b/target', 41),
+      project('c', '/home/u/Developer/c/target', 41),
+    ]);
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    await flushPromises();
+    expect(wrapper.get('[data-part="group-caption"]').text()).toBe('3 build folders in 2 code folders');
+  });
+
+  it('counts the saved project folders when there are any', async () => {
+    vi.mocked(invoke).mockImplementation(async (command) =>
+      command === 'get_settings' ? { project_roots: ['/srv/work/'] } : undefined,
+    );
+    flow.setItems([project('a', '/srv/work/a/target', 41)]);
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    await flushPromises();
+    expect(wrapper.get('[data-part="group-caption"]').text()).toBe('1 build folder in 1 code folder');
+    expect(invoke).not.toHaveBeenCalledWith('detected_project_folders');
+  });
+
+  it('leaves the code folders out of the caption when one is under none of them', async () => {
+    flow.setItems([project('a', '/home/u/code/a/target', 41), project('b', '/srv/b/target', 41)]);
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    await flushPromises();
+    expect(wrapper.get('[data-part="group-caption"]').text()).toBe('2 build folders');
+  });
+
+  it('leaves a recent project unticked with the reason, and lets the user tick it', async () => {
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    const row = wrapper.get('[data-item-id="fresh"]');
+    const box = row.get('input[type="checkbox"]');
+    expect((box.element as HTMLInputElement).checked).toBe(false);
+    expect((box.element as HTMLInputElement).disabled).toBe(false);
+    expect(row.get('[data-testid="left-out"]').text()).toBe('Used 3 days ago. Recent projects are left out.');
+
+    await box.trigger('change');
+    expect(flow.state.included.has('fresh')).toBe(true);
+    expect(row.find('[data-testid="left-out"]').exists()).toBe(false);
+    expect(row.get('[data-testid="project-line"]').text()).toContain('Last used 3 days ago');
+  });
+
+  it('says it in Vietnamese', async () => {
+    currentLang.value = 'vi';
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    expect(wrapper.get('[data-group="project_build"] h2').text()).toBe(viCatalog.results.groups.projects);
+    expect(wrapper.get('[data-item-id="old"] [data-testid="project-line"]').text()).toContain(
+      viCatalog.results.project.lastUsed_other.replace('{count}', '41'),
+    );
+  });
+});
+
+describe('The first ticks follow the engine', () => {
+  const DAY = 86_400_000;
+  const minAge = { code: 'min_age', message: "Modified more recently than the rule's minimum age." };
+
+  /** The shapes the engine sends for each case. */
+  const scanned = [
+    item('normal', 10 * MB),
+    item('young-temp', 20 * MB, { category: 'temp', selected: false, plannable: false, exclusion: minAge }),
+    item('young-project', 30 * MB, {
+      category: 'project_build',
+      path: '/home/u/code/app/target',
+      last_used_ms: Date.now() - 3 * DAY - 1000,
+      selected: false,
+      plannable: false,
+      exclusion: minAge,
+    }),
+    item('held', 0, {
+      selected: false,
+      plannable: false,
+      held_by: [{ pid: 0, name: 'unknown' }],
+      exclusion: { code: 'held', message: 'In use by a running process, so it is never planned.' },
+    }),
+    item('mine', 40 * MB, { risk: 'user_data', selected: false, consequence: 'Old builds cannot be made again.' }),
+    item('unpicked', 50 * MB, { selected: false }),
+  ];
+
+  async function openList() {
+    flow.setItems(scanned);
+    const { wrapper } = await openView();
+    await showList(wrapper);
+    const row = (id: string) => wrapper.get(`[data-item-id="${id}"]`);
+    const box = (id: string) => row(id).get('input').element as HTMLInputElement;
+    const reason = (id: string) => row(id).get('[data-testid="left-out"]').text();
+    return { wrapper, row, box, reason };
+  }
+
+  it('ticks a normal item and gives it no reason', async () => {
+    const { row, box } = await openList();
+    expect(box('normal').checked).toBe(true);
+    expect(row('normal').find('[data-testid="left-out"]').exists()).toBe(false);
+    expect([...flow.state.included]).toEqual(['normal']);
+  });
+
+  it('leaves an item inside its minimum age unticked, with the reason', async () => {
+    const { box, reason } = await openList();
+    expect(box('young-temp').checked).toBe(false);
+    expect(box('young-temp').disabled).toBe(true);
+    expect(reason('young-temp')).toBe('Changed recently, so it is left out for now.');
+    expect(box('young-project').checked).toBe(false);
+    expect(reason('young-project')).toBe('Used 3 days ago. Recent projects are left out.');
+  });
+
+  it('leaves an item in use unticked and locked, with the reason', async () => {
+    const { box, reason } = await openList();
+    expect(box('held').checked).toBe(false);
+    expect(box('held').disabled).toBe(true);
+    expect(reason('held')).toBe('In use right now. Close the app using it, then scan again.');
+  });
+
+  it('leaves a "Check first" item unticked but tickable, with the reason and what it costs', async () => {
+    const { row, box, reason } = await openList();
+    expect(box('mine').checked).toBe(false);
+    expect(box('mine').disabled).toBe(false);
+    expect(reason('mine')).toBe('May hold files you want to keep. Tick it once you have checked.');
+    expect(row('mine').get('[data-testid="consequence"]').text()).toBe('Old builds cannot be made again.');
+
+    await row('mine').get('input').trigger('change');
+    expect(flow.state.included.has('mine')).toBe(true);
+    expect(row('mine').find('[data-testid="left-out"]').exists()).toBe(false);
+  });
+
+  it('leaves unticked whatever else the engine did not select', async () => {
+    const { box, reason } = await openList();
+    expect(box('unpicked').checked).toBe(false);
+    expect(reason('unpicked')).toBe('Left out by the scan. Tick it to clean it too.');
+  });
+
+  it('never ticks a "Check first" item, even if the engine says selected', () => {
+    flow.setItems([item('mine', MB, { risk: 'user_data', selected: true })]);
+    expect(flow.state.included.size).toBe(0);
+  });
+
+  it('never talks about plans, in either language', async () => {
+    const { wrapper } = await openList();
+    expect(wrapper.text()).not.toMatch(/plan|approv/i);
+    currentLang.value = 'vi';
+    await flushPromises();
+    // "plan" and "approve" in Vietnamese, escaped to keep this file English only.
+    expect(wrapper.text()).not.toMatch(/k\u1ebf ho\u1ea1ch|ph\u00ea duy\u1ec7t/i);
   });
 });

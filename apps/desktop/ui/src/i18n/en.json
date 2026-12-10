@@ -2,6 +2,8 @@
   "app": {
     "title": "kitx9-sweep",
     "nav": {
+      "groupClean": "Clean up",
+      "groupApp": "App",
       "scan": "Scan",
       "plan": "Plan",
       "approve": "Approve",
@@ -29,6 +31,21 @@
       "en": "EN",
       "vi": "VI"
     }
+  },
+  "fda": {
+    "title": "Allow Full Disk Access",
+    "body": "To find caches and logs in every folder, macOS needs you to allow Full Disk Access. Without it, some places are skipped and the scan can miss things.",
+    "step1": "Open System Settings, then Privacy & Security, then Full Disk Access.",
+    "step2": "Turn on kitx9-sweep in the list.",
+    "step3": "Come back here. This window closes by itself.",
+    "notNow": "Not now",
+    "open": "Open System Settings",
+    "openAgain": "Open System Settings again",
+    "openFailed": "System Settings could not be opened. Open it from the Apple menu.",
+    "waiting": "Waiting for access…",
+    "waitingBody": "Turn on kitx9-sweep in the Full Disk Access list. We check again each time you come back to this window.",
+    "granted": "Full Disk Access is on",
+    "grantedBody": "Thanks. Scans can now look in every folder."
   },
   "health": {
     "ok": "Disk access granted",
@@ -205,6 +222,14 @@
   "scanning": {
     "title": "Scanning your computer",
     "stop": "Stop",
+    "stoppingButton": "Stopping…",
+    "stopping": "Stopping the scan…",
+    "stoppingBody": "Your last results stay as they were. This takes a second or two.",
+    "stoppedTitle": "Scan stopped",
+    "stoppedBody": "Nothing was saved from this scan. Your last results are still there.",
+    "stoppedBodyNone": "Nothing was saved from this scan.",
+    "seeLast": "See last results",
+    "again": "Scan again",
     "foundSize": "~{size}",
     "found": "found",
     "ringLabel": "Scan",
@@ -219,7 +244,10 @@
     "emptyBody": "The scan is finished and found nothing to remove.",
     "back": "Back",
     "errorTitle": "Scan failed",
-    "retry": "Try again"
+    "retry": "Try again",
+    "statusIn": "Scanning {label} in {root}…",
+    "placeIn": "{label} in {root}",
+    "placeQueued": "Waiting"
   },
   "explain": {
     "title": "Item details",
@@ -463,10 +491,33 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Choose how much kitx9-sweep may do without asking.",
+    "subtitle": "Choose what gets scanned and how the app looks.",
     "loading": "Loading settings…",
     "errorTitle": "Could not load the settings",
     "retry": "Retry",
+    "saved": "Saved",
+    "saveFailed": "Could not save the settings.",
+    "pickFailed": "Could not open the folder picker.",
+    "projectFolders": {
+      "title": "Project folders",
+      "hint": "Smart Scan looks for build folders such as node_modules, target and .venv only inside these folders. Never your whole home folder.",
+      "autoDetected": "Auto-detected",
+      "addedByYou": "Added by you",
+      "add": "Add Folder…",
+      "remove": "Remove {path}",
+      "reset": "Reset to auto-detected",
+      "recentNote": "Folders used in the last 14 days are always left out.",
+      "empty": "No project folders found. Add the folder where you keep your projects.",
+      "keepOne": "Add another folder before removing this one.",
+      "homeRefused": "Choose a folder inside your home folder, not the whole home folder."
+    },
+    "exclusions": {
+      "title": "Exclusions",
+      "hint": "Nothing inside these folders is ever scanned or cleaned. Built-in protected folders stay protected either way.",
+      "empty": "No exclusions. Add a folder to keep it out of every scan and clean.",
+      "add": "Add Folder…",
+      "remove": "Remove {path}"
+    },
     "autoApprove": {
       "title": "Auto-approve",
       "subtitle": "Let safe cleanups run without typing a code each time.",
@@ -521,9 +572,9 @@
         "safety": "Turning auto-approve on or giving it more room needs the code shown here. Turning it off or narrowing it applies at once."
       }
     },
-    "advanced": {
-      "title": "Advanced",
-      "hint": "For developers and AI agents."
+    "developer": {
+      "title": "Developer tools",
+      "hint": "For AI agents and the command line. You do not need this to clean your Mac."
     }
   },
   "history": {
@@ -545,8 +596,8 @@
     "statusFailed": "Failed",
     "approved": {
       "app": "In app",
-      "agentCode": "By an agent with code",
-      "autoApprove": "Auto-approve"
+      "agentCode": "By an agent",
+      "autoApprove": "By an agent, automatically"
     },
     "relative": {
       "justNow": "Just now",
@@ -591,22 +642,45 @@
       "resultSkippedYoung_other": "Kept {count} recent items still within the 72-hour safety window.",
       "resultSkippedIdentity_one": "Left {count} item in Trash because it could not be verified.",
       "resultSkippedIdentity_other": "Left {count} items in Trash because they could not be verified."
+    },
+    "showItems": "Show items",
+    "hideItems": "Hide items",
+    "itemsLoading": "Loading items...",
+    "itemsError": "Could not load the items of this clean.",
+    "noItems": "Nothing was moved to Trash in this clean.",
+    "revealGone": "This item is no longer there.",
+    "reveal": {
+      "macos": "Show {title} in Finder",
+      "windows": "Show {title} in Explorer",
+      "linux": "Show {title} in folder"
     }
   },
   "smartScan": {
     "title": "Smart Scan",
     "subtitle": "Find caches, build files, and old logs your computer can safely let go of. Everything goes to Trash first, so you can undo anytime.",
-    "illustrationLabel": "Illustration of a drive being swept clean",
-    "diskSpace": "~{free} free of {total}",
-    "diskSpaceWithMount": "{mount} · ~{free} free of {total}",
     "highlights": {
       "caches": "App and developer caches",
       "builds": "Temporary build files",
-      "logs": "Old logs and crash reports"
+      "logs": "Old logs and crash reports",
+      "cachesHint": "Browsers, package managers, toolchains",
+      "buildsHint": "Build caches your tools make again",
+      "projects": "Project builds",
+      "projectsHint": "node_modules, target, .venv in projects you have not opened lately",
+      "logsHint": "Records apps keep of what they did"
     },
     "scanButton": "Scan",
     "scanHint": "Nothing changes on your disk until you press Clean.",
-    "seeLastResults": "See last results"
+    "seeLastResults": "See last results",
+    "disk": {
+      "title": "This disk",
+      "free": "{free} free of {total}",
+      "legend": {
+        "used": "Used {size}",
+        "cleanable": "of which cleanable at last scan ~{size} ({when})",
+        "free": "Free {size}"
+      }
+    },
+    "newBadge": "New"
   },
   "cleaned": {
     "headline": "~{size} moved to Trash",
@@ -663,6 +737,12 @@
       "skippedYoung_other": "{count} recent items stayed in Trash during the 72-hour safety window.",
       "skippedIdentity_one": "{count} item stayed in Trash because it could not be verified.",
       "skippedIdentity_other": "{count} items stayed in Trash because they could not be verified."
+    },
+    "undoHint": "You can undo this until you empty the Trash.",
+    "banner": {
+      "text": "~{size} moved to Trash.",
+      "hint": "You can undo this.",
+      "dismiss": "Dismiss"
     }
   },
   "results": {
@@ -675,10 +755,30 @@
       "map": "Map",
       "list": "List"
     },
+    "groups": {
+      "projects": "Projects",
+      "projectsCaption_one": "{count} build folder",
+      "projectsCaption_other": "{count} build folders",
+      "projectsIn": "{folders} in {roots}",
+      "codeFolders_one": "{count} code folder",
+      "codeFolders_other": "{count} code folders"
+    },
+    "project": {
+      "lastUsedToday": "Last used today",
+      "lastUsed_one": "Last used {count} day ago",
+      "lastUsed_other": "Last used {count} days ago",
+      "recentToday": "Used today. Recent projects are left out.",
+      "recent_one": "Used {count} day ago. Recent projects are left out.",
+      "recent_other": "Used {count} days ago. Recent projects are left out.",
+      "recentUnknown": "Used recently. Recent projects are left out.",
+      "today": "today",
+      "daysAgo_one": "{count} day ago",
+      "daysAgo_other": "{count} days ago"
+    },
     "list": {
       "label": "Found items",
       "locked": "Cannot be cleaned",
-      "needsTerminal": "Needs a command in Terminal; see Settings > Advanced",
+      "needsTerminal": "Needs a command in Terminal, so it is not cleaned here.",
       "showPaths": "Show the path of {title}",
       "hidePaths": "Hide the path of {title}"
     },
@@ -686,20 +786,26 @@
       "none": "Nothing selected",
       "selected_one": "~{size} selected · {count} item",
       "selected_other": "~{size} selected · {count} items",
-      "note": "Moves to Trash. You can undo it from History.",
+      "note": "Moves to Trash. You can undo this.",
       "clean": "Clean"
     },
     "confirm": {
-      "title_one": "Move ~{size} ({count} item) to Trash?",
-      "title_other": "Move ~{size} ({count} items) to Trash?",
-      "body": "You can undo this from History.",
-      "checkFirstTitle": "Check these items before you clean",
-      "checkFirstBody": "You ticked items that may be worth keeping. Look at each one before you continue.",
-      "checked": "I checked these",
+      "body": "These may hold files you want to keep. They move to Trash, and you can undo this.",
       "cancel": "Cancel",
-      "clean": "Clean",
-      "cleaning": "Cleaning...",
-      "failed": "Could not clean the selected items."
+      "clean": "Move to Trash",
+      "failed": "Could not clean the selected items.",
+      "title": "Check these before they go to Trash"
+    },
+    "cleaning": "Moving to Trash…",
+    "leftOut": {
+      "recent": "Changed recently, so it is left out for now.",
+      "notPicked": "Left out by the scan. Tick it to clean it too.",
+      "inUse": "In use right now. Close the app using it, then scan again.",
+      "inUseBy": "In use by {apps}. Close it, then scan again.",
+      "protected": "Protected, so it is never removed.",
+      "containsProtected": "Holds protected files, so it is never removed.",
+      "containsOthers": "Holds other items on this list, so it stays where it is.",
+      "checkFirst": "May hold files you want to keep. Tick it once you have checked."
     }
   },
   "treemap": {
@@ -720,6 +826,20 @@
     "morePaths_other": "Show {count} more paths",
     "fewerPaths": "Show less",
     "include": "Include in clean",
-    "checkFirst": "Check first"
+    "checkFirst": "Check first",
+    "reveal": {
+      "macos": "Show in Finder",
+      "windows": "Show in Explorer",
+      "linux": "Show in folder"
+    },
+    "revealGone": "This folder is no longer there.",
+    "lastUsed": "Last used",
+    "project": "Project",
+    "path": "Path"
+  },
+  "riskLabel": {
+    "regenerable": "Rebuilds itself",
+    "redownload": "Downloads again when needed",
+    "userData": "Check first"
   }
 }

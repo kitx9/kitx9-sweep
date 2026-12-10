@@ -153,6 +153,7 @@ mod tests {
             cost_key: None,
             held_by: vec![],
             contains_protected: false,
+            last_used_ms: None,
             identity: None,
             selected: true,
         };
@@ -305,6 +306,12 @@ mod tests {
                 panic!("must not save")
             }
             fn load_policy(&self) -> PortResult<Option<kitx9_sweep_core::Policy>> {
+                Ok(None)
+            }
+            fn save_settings(&self, _: &kitx9_sweep_core::UserSettings) -> PortResult<()> {
+                panic!("must not save")
+            }
+            fn load_settings(&self) -> PortResult<Option<kitx9_sweep_core::UserSettings>> {
                 Ok(None)
             }
             fn save_run(&self, _: &kitx9_sweep_core::Run) -> PortResult<()> {

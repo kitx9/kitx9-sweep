@@ -3,6 +3,8 @@ import { ChevronRight } from 'lucide-vue-next';
 import { computed, ref, useId, watch } from 'vue';
 import { formatEstimate } from '../../format';
 import { t, tp } from '../../i18n';
+import RevealButton from '../reveal/RevealButton.vue';
+import RiskLabel from '../RiskLabel.vue';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
 import { describeNode, type TreemapNode } from './treemap';
@@ -37,6 +39,8 @@ watch(
   },
 );
 
+const note = computed(() => props.node?.note ?? (view.value?.locked ? t('results.list.locked') : null));
+
 function onToggle(event: Event): void {
   if (props.node) {
     emit('toggle', props.node.id, (event.target as HTMLInputElement).checked);
@@ -56,6 +60,9 @@ function onToggle(event: Event): void {
       </header>
 
       <p class="text-figure font-semibold text-text" data-part="size">{{ view.size }}</p>
+      <div v-if="node.risk" class="flex self-start" data-part="risk">
+        <RiskLabel :risk="node.risk" />
+      </div>
       <p v-if="node.consequence" class="text-body text-muted" data-part="consequence">
         {{ node.consequence }}
       </p>
@@ -65,7 +72,22 @@ function onToggle(event: Event): void {
         <ChevronRight class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
       </Button>
 
-      <div v-if="view.paths.length > 0" class="flex flex-col gap-1.5">
+      <dl
+        v-if="node.project"
+        class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-caption"
+        data-part="facts"
+      >
+        <template v-if="node.project.lastUsed">
+          <dt class="text-muted">{{ t('details.lastUsed') }}</dt>
+          <dd class="text-text" data-fact="last-used">{{ node.project.lastUsed }}</dd>
+        </template>
+        <dt class="text-muted">{{ t('details.project') }}</dt>
+        <dd class="wrap-anywhere text-text" data-fact="project">{{ node.project.folder }}</dd>
+        <dt class="text-muted">{{ t('details.path') }}</dt>
+        <dd class="wrap-anywhere font-mono text-text" data-fact="path">{{ view.paths[0] }}</dd>
+      </dl>
+
+      <div v-else-if="view.paths.length > 0" class="flex flex-col gap-1.5">
         <h3 class="text-caption font-medium text-subtle">{{ t('details.paths') }}</h3>
         <ul class="flex list-none flex-col gap-1" data-part="paths">
           <li
@@ -110,24 +132,24 @@ function onToggle(event: Event): void {
         </template>
       </div>
 
+      <RevealButton v-if="node.revealPath" :path="node.revealPath" />
+
       <label class="flex items-start gap-2.5 border-t border-line pt-3">
         <input
           type="checkbox"
           class="mt-px"
           :checked="view.excluded !== 'excluded'"
           :indeterminate="view.excluded === 'partly'"
-          :disabled="view.needsTerminal"
+          :disabled="view.locked"
           data-part="include"
           @change="onToggle"
         />
         <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span class="text-body font-medium text-text">{{ t('details.include') }}</span>
-          <Badge v-if="view.risky" data-part="check-first">{{ t('details.checkFirst') }}</Badge>
+          <Badge v-if="view.risky && !node.risk" data-part="check-first">{{ t('details.checkFirst') }}</Badge>
         </span>
       </label>
-      <p v-if="view.needsTerminal" class="text-caption text-muted" data-part="needs-terminal">
-        {{ t('results.list.needsTerminal') }}
-      </p>
+      <p v-if="note" class="text-caption text-muted" data-part="left-out">{{ note }}</p>
     </template>
 
     <p v-else class="text-body text-subtle">{{ t('details.empty') }}</p>

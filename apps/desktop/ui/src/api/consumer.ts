@@ -16,7 +16,9 @@ import type {
 // `disk-space`, `clean-result`); the names below are the ones pages use.
 
 /** One update per place checked: `done`/`total`, the localized plain-language
- * `current_label`, and `found_bytes` so far (an estimate until the scan ends). */
+ * `current_label` (with `current_root` for a project folder), and `found_bytes`
+ * so far (an estimate until the scan ends). The first update lists every
+ * place in `places`. */
 export type ScanProgress = ScanProgressView;
 
 /** The volume that holds the home folder. */
@@ -38,6 +40,17 @@ export function scanStream(onProgress: (p: ScanProgress) => void): Promise<ScanV
   const channel = new Channel<ScanProgress>();
   channel.onmessage = onProgress;
   return invoke<ScanView>('scan_stream', { onProgress: channel });
+}
+
+/** Stops the running scan. The stopped scan is not saved (its `scanStream`
+ * fails with `cancelled`), so the previous scan stays the latest one. */
+export function scanCancel(): Promise<void> {
+  return invoke<void>('scan_cancel');
+}
+
+/** The saved latest scan (what a stopped scan left in place); `null` before the first scan. */
+export function lastScan(): Promise<ScanView | null> {
+  return invoke<ScanView | null>('last_scan');
 }
 
 export function diskSpace(): Promise<DiskSpace> {

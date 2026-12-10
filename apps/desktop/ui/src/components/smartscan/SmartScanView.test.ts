@@ -62,39 +62,79 @@ describe('SmartScanView', () => {
     currentLang.value = 'en';
   });
 
-  it('renders heading, three highlights, illustration and free disk space', async () => {
-    const disk: DiskSpace = {
-      mount: 'Macintosh HD',
-      free_bytes: 65_500_000_000,
-      total_bytes: 530_000_000_000,
-    };
-    vi.mocked(invoke).mockResolvedValue(disk);
+  /** Answers `disk_space` and `overview`. */
+  function backend(disk: DiskSpace, latestScan: { created_at: number; bytes: number } | null = null) {
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === 'overview') {
+        return {
+          latest_scan: latestScan && {
+            created_at: latestScan.created_at,
+            totals: { items: 1, bytes_logical: latestScan.bytes, bytes_reclaimable: latestScan.bytes, estimate: true },
+          },
+        };
+      }
+      return disk;
+    });
+  }
+
+  const disk: DiskSpace = {
+    mount: '/',
+    free_bytes: 118_000_000_000,
+    total_bytes: 494_000_000_000,
+  };
+
+  it('leads with the disk and four highlight cards, Project builds marked new', async () => {
+    backend(disk);
 
     const { wrapper } = await mountView();
 
     expect(invoke).toHaveBeenCalledWith('disk_space');
     expect(wrapper.get('h1').text()).toBe('Smart Scan');
-    expect(wrapper.find('[data-part="illustration"]').exists()).toBe(true);
-    expect(wrapper.findAll('[data-part="highlights"] li')).toHaveLength(3);
-    expect(wrapper.get('[data-part="disk-space"]').text()).toBe(
-      'Macintosh HD · ~65.5 GB free of 530 GB',
-    );
+    const cards = wrapper.findAll('[data-part="highlights"] li');
+    expect(cards.map((c) => c.attributes('data-highlight'))).toEqual(['caches', 'builds', 'projects', 'logs']);
+    expect(cards[2]!.text()).toContain('Project builds');
+    expect(cards[2]!.get('[data-part="new-badge"]').text()).toBe('New');
+    expect(wrapper.findAll('[data-part="new-badge"]')).toHaveLength(1);
+    const card = wrapper.get('[data-part="disk-space"]');
+    expect(card.get('h2').text()).toBe('This disk');
+    expect(card.get('[data-part="disk-free"]').text()).toBe('118 GB free of 494 GB');
     expect(useCleanFlow().state.disk).toEqual(disk);
   });
 
-  it('omits a bare root mount prefix in the disk space label', async () => {
-    vi.mocked(invoke).mockResolvedValue({
-      mount: '/',
-      free_bytes: 120_000_000_000,
-      total_bytes: 500_000_000_000,
-    } satisfies DiskSpace);
+  it('shows what the last scan found as part of the used space', async () => {
+    backend(disk, { created_at: Date.now() - 2 * 86_400_000 - 1000, bytes: 41_200_000_000 });
 
     const { wrapper } = await mountView();
 
-    expect(wrapper.get('[data-part="disk-space"]').text()).toBe('~120 GB free of 500 GB');
+    const legend = wrapper.findAll('[data-part="disk-legend"] li').map((li) => li.text());
+    expect(legend).toEqual([
+      'Used 376 GB',
+      'of which cleanable at last scan ~41.2 GB (2 days ago)',
+      'Free 118 GB',
+    ]);
+    // The two segments add up to the used share of the disk.
+    expect(wrapper.get('[data-segment="used"]').attributes('style')).toContain('67.8%');
+    expect(wrapper.get('[data-segment="cleanable"]').attributes('style')).toContain('8.3%');
   });
 
-  it('hides free disk space gracefully when diskSpace fails', async () => {
+  it('has no cleanable segment before the first scan', async () => {
+    backend(disk);
+
+    const { wrapper } = await mountView();
+
+    expect(wrapper.find('[data-segment="cleanable"]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-part="disk-legend"] li')).toHaveLength(2);
+  });
+
+  it('names a drive by its letter', async () => {
+    backend({ ...disk, mount: 'C:\\' });
+
+    const { wrapper } = await mountView();
+
+    expect(wrapper.get('[data-part="disk-space"] h2').text()).toBe('C:\\');
+  });
+
+  it('hides the disk card gracefully when diskSpace fails', async () => {
     vi.mocked(invoke).mockRejectedValue(new Error('disk unavailable'));
 
     const { wrapper } = await mountView();
@@ -176,7 +216,8 @@ describe('SmartScanView', () => {
       viCatalog.smartScan.seeLastResults,
     );
     expect(wrapper.get('[data-part="disk-space"]').text()).toContain('Macintosh HD');
-    expect(wrapper.get('[data-part="disk-space"]').text()).toContain('~65.5 GB');
+    expect(wrapper.get('[data-part="disk-space"]').text()).toContain('65.5 GB');
+    expect(wrapper.get('[data-highlight="projects"]').text()).toContain(viCatalog.smartScan.highlights.projects);
     expect(wrapper.get('[data-part="disk-space"]').text()).toContain('530 GB');
     expect(wrapper.get('h1').text()).not.toBe('Smart Scan');
   });
