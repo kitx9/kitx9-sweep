@@ -552,7 +552,6 @@
         "lockedNext": "Restart the app to try again. Nothing was changed."
       },
       "explain": {
-        "doesTitle": "What it does",
         "does": "When auto-approve is on, a plan made only of cache and build output that fits the limits runs when you or an agent applies it, without a code. Everything still goes to the trash first, so you can undo it from Runs, and each run is marked as approved by policy.",
         "asksTitle": "What still asks for a code",
         "asksUserData": "Items that hold your own files, unless you allow them above.",

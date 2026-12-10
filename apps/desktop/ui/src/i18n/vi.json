@@ -552,7 +552,6 @@
         "lockedNext": "Hãy khởi động lại ứng dụng để thử lại. Chưa có gì bị thay đổi."
       },
       "explain": {
-        "doesTitle": "Tính năng này làm gì",
         "does": "Khi bật tự động duyệt, một kế hoạch chỉ gồm bộ nhớ đệm và kết quả build, nằm trong giới hạn, sẽ chạy khi bạn hoặc một agent áp dụng nó mà không cần mã. Mọi thứ vẫn được chuyển vào thùng rác trước, nên bạn có thể hoàn tác trong Lượt chạy, và mỗi lượt chạy được đánh dấu là duyệt theo chính sách.",
         "asksTitle": "Những gì vẫn yêu cầu nhập mã",
         "asksUserData": "Các mục chứa tệp của chính bạn, trừ khi bạn cho phép ở trên.",
