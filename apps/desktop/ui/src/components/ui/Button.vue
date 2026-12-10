@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoaderCircle } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed } from 'vue';
 import type { ButtonSize, ButtonVariant } from './types';
 
@@ -52,11 +52,11 @@ function onClick(event: MouseEvent): void {
     :class="classes"
     @click="onClick"
   >
-    <LoaderCircle
+    <Icon
       v-if="loading"
-      class="size-3.5 animate-spin motion-reduce:animate-none"
-      :stroke-width="2"
-      aria-hidden="true"
+      name="spinner"
+      :size="14"
+      spin
     />
     <slot />
   </button>

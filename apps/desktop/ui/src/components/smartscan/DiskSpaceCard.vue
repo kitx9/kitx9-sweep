@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The disk at a glance: what is used, how much of that the last scan found
 // cleanable, and what is free.
-import { HardDrive } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed } from 'vue';
 import type { DiskSpace } from '../../api/consumer';
 import type { LatestScanView } from '../../api/types.gen';
@@ -54,7 +54,7 @@ const HATCH =
 <template>
   <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5" data-part="disk-space">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <HardDrive class="size-4 shrink-0 text-muted" :stroke-width="1.75" aria-hidden="true" />
+      <Icon name="hard-drive" class="shrink-0 text-muted" />
       <h2 class="mr-auto text-body font-semibold text-text">{{ name }}</h2>
       <p class="text-body text-muted tabular-nums" data-part="disk-free">
         {{ t('smartScan.disk.free', { free: formatSize(disk.free_bytes), total: formatSize(disk.total_bytes) }) }}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Minus, Plus } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { ref } from 'vue';
 import { pickFolder } from '../../api/dialog';
 import { formatApiError } from '../../api/errors';
@@ -62,7 +62,7 @@ function lockReason(path: string): string | undefined {
         data-testid="remove-folder"
         @click="emit('remove', path)"
       >
-        <Minus class="size-3" :stroke-width="2" aria-hidden="true" />
+        <Icon name="minus" :size="12" />
       </button>
     </li>
     <li v-if="paths.length === 0 && emptyText" class="px-card py-2.5 text-caption text-muted" data-testid="folder-empty">
@@ -70,7 +70,7 @@ function lockReason(path: string): string | undefined {
     </li>
     <li class="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-card py-2">
       <Button size="sm" :disabled="addDisabled || picking" data-testid="add-folder" @click="add">
-        <Plus class="size-3" :stroke-width="2" aria-hidden="true" />
+        <Icon name="plus" :size="12" />
         {{ addLabel }}
       </Button>
       <slot name="footer" />

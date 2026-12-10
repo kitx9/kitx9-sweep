@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RotateCcw, X } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { computed, ref } from 'vue';
 import { formatApiError } from '../../api/errors';
 import { undoRun } from '../../api/runs';
@@ -55,7 +55,7 @@ async function onUndo(): Promise<void> {
         <span class="text-muted">{{ t('cleaned.banner.hint') }}</span>
       </p>
       <Button variant="secondary" size="sm" :loading="undoing" :disabled="undoing" data-action="banner-undo" @click="onUndo">
-        <RotateCcw v-if="!undoing" class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
+        <Icon v-if="!undoing" name="undo" :size="14" />
         {{ undoing ? t('cleaned.actions.undoing') : t('cleaned.actions.undo') }}
       </Button>
     </template>
@@ -69,7 +69,7 @@ async function onUndo(): Promise<void> {
       data-action="banner-dismiss"
       @click="flow.closeUndoBanner()"
     >
-      <X class="size-4" :stroke-width="1.75" aria-hidden="true" />
+      <Icon name="close" />
     </button>
   </div>
 </template>

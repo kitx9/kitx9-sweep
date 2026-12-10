@@ -3,6 +3,9 @@
 Open `mockups.html` in a browser. Every screen is a live window (click Scan, tick rows, switch to Map, Clean,
 Undo). The page has a light/dark/auto switch and a Reduce motion switch. Design only: no app code changes here.
 
+`icons.html` is the contact sheet of the app's own icon set (`apps/desktop/ui/src/components/icons`), light and
+dark; `pnpm gen:icons` in `apps/desktop/ui` writes it again after an icon changes.
+
 Owner decisions this follows: end users never see plan or approve (Settings > Developer tools only); Clean moves
 to Trash at once with Undo, with one light confirm only when Check-first items are ticked; Results open in List
 (Map is the second view); recent projects (inside the minimum age) stay disabled.

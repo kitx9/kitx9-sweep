@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue';
-import { ChevronRight } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { t, tp } from '../../i18n';
 import { formatEstimate } from '../../format';
 import { isLocked, type ScanGroup } from './groups';
@@ -63,11 +63,10 @@ const name = computed(() => t(`category.${props.group.category}`));
         data-testid="group-toggle"
         @click="emit('toggle-expanded')"
       >
-        <ChevronRight
-          class="size-4 shrink-0 text-muted transition-transform duration-200 ease-native"
+        <Icon
+          name="chevron-right"
+          class="shrink-0 text-muted transition-transform duration-200 ease-native"
           :class="expanded ? 'rotate-90' : ''"
-          :stroke-width="1.75"
-          aria-hidden="true"
         />
         <span class="text-body font-medium text-text">{{ name }}</span>
         <span class="text-caption tabular-nums text-muted">{{

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { X } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { onMounted, onUnmounted } from 'vue';
 import type { RunDetail } from '../../api/runs';
 import { formatPath, formatTime } from '../../format';
@@ -33,7 +33,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
     <div class="flex h-11 shrink-0 items-center justify-between border-b border-line pr-2 pl-4">
       <h2 class="text-body font-semibold text-text">{{ t('runs.detail.title') }}</h2>
       <Button variant="ghost" size="sm" :aria-label="t('runs.detail.close')" @click="emit('close')">
-        <X class="size-4" :stroke-width="1.75" aria-hidden="true" />
+        <Icon name="close" />
         <span class="sr-only">{{ t('runs.detail.close') }}</span>
       </Button>
     </div>

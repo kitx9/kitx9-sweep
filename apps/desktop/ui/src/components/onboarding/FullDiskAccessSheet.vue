@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpRight, LoaderCircle, LockKeyhole, ShieldCheck } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { getFullDiskAccess, openFullDiskAccessSettings } from '../../api/system';
 import { t } from '../../i18n';
@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
   >
     <div :data-stage="stage" data-testid="fda-sheet">
       <template v-if="stage === 'needed'">
-        <LockKeyhole class="mb-2 size-5 text-accent" :stroke-width="1.5" aria-hidden="true" />
+        <Icon name="lock-keyhole" :size="20" class="mb-2 text-accent" />
         <p>{{ t('fda.body') }}</p>
         <ol class="mt-3 list-decimal space-y-1 pl-5 text-caption text-muted">
           <li>{{ t('fda.step1') }}</li>
@@ -99,13 +99,13 @@ onBeforeUnmount(() => {
       </template>
       <template v-else-if="stage === 'waiting'">
         <p class="flex items-center gap-2 font-medium" role="status">
-          <LoaderCircle class="size-4 shrink-0 animate-spin text-accent" aria-hidden="true" />
+          <Icon name="spinner" spin class="shrink-0 text-accent" />
           {{ t('fda.waiting') }}
         </p>
         <p class="mt-2 text-caption text-muted">{{ t('fda.waitingBody') }}</p>
       </template>
       <template v-else>
-        <ShieldCheck class="mb-2 size-5 text-ok" :stroke-width="1.5" aria-hidden="true" />
+        <Icon name="shield-check" :size="20" class="mb-2 text-ok" />
         <p role="status">{{ t('fda.grantedBody') }}</p>
       </template>
       <p
@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
         @click="openSettings"
       >
         {{ stage === 'needed' ? t('fda.open') : t('fda.openAgain') }}
-        <ArrowUpRight class="size-4" aria-hidden="true" />
+        <Icon name="arrow-up-right" />
       </Button>
     </template>
   </Sheet>

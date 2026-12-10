@@ -80,6 +80,7 @@ desktop-build:
 desktop-check:
     pnpm --dir apps/desktop/ui install --frozen-lockfile
     pnpm --dir apps/desktop/ui check:i18n
+    pnpm --dir apps/desktop/ui check:icons
     pnpm --dir apps/desktop/ui typecheck
     pnpm --dir apps/desktop/ui test
     cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml

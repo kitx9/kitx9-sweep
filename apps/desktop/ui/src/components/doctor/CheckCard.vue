@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { CircleAlert, CircleCheck, CircleX } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { Doctor } from '../../api/system';
 import { t } from '../../i18n';
+import { Icon, type IconName } from '../icons';
 import Badge from '../ui/Badge.vue';
 
 type Check = Doctor['checks'][number];
 const props = defineProps<{ check: Check }>();
 
-const icon = computed(() =>
-  props.check.status === 'ok' ? CircleCheck : props.check.status === 'warn' ? CircleAlert : CircleX,
+const icon = computed<IconName>(() =>
+  props.check.status === 'ok' ? 'check-circle' : props.check.status === 'warn' ? 'alert-circle' : 'x-circle',
 );
 const tone = computed(() =>
   props.check.status === 'ok' ? 'ok' : props.check.status === 'warn' ? 'pending' : 'danger',
@@ -22,13 +22,7 @@ const iconClass = computed(() =>
 <template>
   <!-- One row of the grouped checks list. -->
   <article class="flex gap-3 px-card py-3" :data-status="check.status" data-testid="doctor-check">
-    <component
-      :is="icon"
-      class="mt-px size-4 shrink-0"
-      :class="iconClass"
-      :stroke-width="1.75"
-      aria-hidden="true"
-    />
+    <Icon :name="icon" class="mt-px shrink-0" :class="iconClass" />
     <div class="min-w-0 flex-1">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-body font-medium text-text">{{ t(`doctor.check.${check.code}`) }}</h2>

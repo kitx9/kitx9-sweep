@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import type { DesktopPlanView } from '../../api/plans';
 import { formatRelativeExpiry, shortHash } from '../../format';
 import { t, tp } from '../../i18n';
@@ -29,7 +29,7 @@ const emit = defineEmits<{ pick: [plan: DesktopPlanView] }>();
           <span class="rounded-full bg-pending-soft px-2 py-0.5 text-pending">
             {{ t('approve.expiresAt', { when: formatRelativeExpiry(p.expires_at) }) }}
           </span>
-          <ChevronRight :size="16" aria-hidden="true" />
+          <Icon name="chevron-right" />
         </span>
       </button>
     </li>

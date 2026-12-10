@@ -1,5 +1,4 @@
 import { mount } from '@vue/test-utils';
-import { CloudDownload, Eye, RefreshCw } from 'lucide-vue-next';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { currentLang, t } from '../i18n';
 import RiskLabel from './RiskLabel.vue';
@@ -13,17 +12,17 @@ describe('riskLabelFor', () => {
   it('maps each risk to its words, icon and --kx-risk-* tone', () => {
     expect(riskLabelFor('regenerable')).toMatchObject({
       key: 'riskLabel.regenerable',
-      icon: RefreshCw,
+      icon: 'refresh',
       tone: 'risk-regenerable',
     });
     expect(riskLabelFor('redownload')).toMatchObject({
       key: 'riskLabel.redownload',
-      icon: CloudDownload,
+      icon: 'cloud-download',
       tone: 'risk-redownload',
     });
     expect(riskLabelFor('user_data')).toMatchObject({
       key: 'riskLabel.userData',
-      icon: Eye,
+      icon: 'eye',
       tone: 'risk-user-data',
     });
   });
