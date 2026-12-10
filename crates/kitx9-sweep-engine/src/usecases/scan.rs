@@ -140,6 +140,9 @@ pub struct ScanStep<'a> {
     /// The rule the location belongs to.
     pub rule: &'a RuleId,
     pub path: &'a Path,
+    /// Every location this scan checks, with its rule, in the order the
+    /// scan takes them.
+    pub planned: &'a [(&'a RuleId, &'a Path)],
     /// Reclaimable bytes found so far. Nested items are not yet deducted,
     /// so it can be a little above the final total.
     pub found_bytes: u64,
@@ -298,6 +301,10 @@ impl Engine {
         // (locations done, bytes found); held while `on_step` runs.
         let progress: Mutex<(usize, u64)> = Mutex::new((0, 0));
         let total = candidates.len();
+        let planned: Vec<(&RuleId, &Path)> = candidates
+            .iter()
+            .map(|(path, rule)| (&rule.id, path.as_path()))
+            .collect();
         let workers = budget.threads.clamp(1, candidates.len().max(1));
         std::thread::scope(|scope| {
             for _ in 0..workers {
@@ -329,6 +336,7 @@ impl Engine {
                             total,
                             rule: &rule.id,
                             path,
+                            planned: &planned,
                             found_bytes: p.1,
                         });
                     }
@@ -975,6 +983,8 @@ mod tests {
         let w = FakeWorld::new();
         w.fs.add_file("/home/u/.cache/go-build/a", 5000);
         let steps: Mutex<Vec<(usize, usize, String, u64)>> = Mutex::new(Vec::new());
+        let planned: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
+        let paths: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
         let items = w
             .engine
             .scan_with_progress(
@@ -985,6 +995,12 @@ mod tests {
                 },
                 &CancelToken::new(),
                 &|s: &ScanStep<'_>| {
+                    *planned.lock().unwrap() = s
+                        .planned
+                        .iter()
+                        .map(|(rule, path)| (rule.as_str().to_owned(), path.to_path_buf()))
+                        .collect();
+                    paths.lock().unwrap().push(s.path.to_path_buf());
                     steps.lock().unwrap().push((
                         s.done,
                         s.total,
@@ -1003,6 +1019,17 @@ mod tests {
             assert_eq!(step.1, total);
         }
         assert!(steps.iter().any(|s| s.2 == "go.build-cache"));
+        // `planned` names every location up front: the same ones, once each.
+        let mut planned: Vec<PathBuf> = planned
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .map(|(_, path)| path)
+            .collect();
+        let mut paths = paths.into_inner().unwrap();
+        planned.sort();
+        paths.sort();
+        assert_eq!(planned, paths);
         let last = steps.last().unwrap();
         assert_eq!(
             last.3,

@@ -242,7 +242,10 @@
     "emptyBody": "The scan is finished and found nothing to remove.",
     "back": "Back",
     "errorTitle": "Scan failed",
-    "retry": "Try again"
+    "retry": "Try again",
+    "statusIn": "Scanning {label} in {root}…",
+    "placeIn": "{label} in {root}",
+    "placeQueued": "Waiting"
   },
   "explain": {
     "title": "Item details",
@@ -653,17 +656,29 @@
   "smartScan": {
     "title": "Smart Scan",
     "subtitle": "Find caches, build files, and old logs your computer can safely let go of. Everything goes to Trash first, so you can undo anytime.",
-    "illustrationLabel": "Illustration of a drive being swept clean",
-    "diskSpace": "~{free} free of {total}",
-    "diskSpaceWithMount": "{mount} · ~{free} free of {total}",
     "highlights": {
       "caches": "App and developer caches",
       "builds": "Temporary build files",
-      "logs": "Old logs and crash reports"
+      "logs": "Old logs and crash reports",
+      "cachesHint": "Browsers, package managers, toolchains",
+      "buildsHint": "Build caches your tools make again",
+      "projects": "Project builds",
+      "projectsHint": "node_modules, target, .venv in projects you have not opened lately",
+      "logsHint": "Records apps keep of what they did"
     },
     "scanButton": "Scan",
     "scanHint": "Nothing changes on your disk until you press Clean.",
-    "seeLastResults": "See last results"
+    "seeLastResults": "See last results",
+    "disk": {
+      "title": "This disk",
+      "free": "{free} free of {total}",
+      "legend": {
+        "used": "Used {size}",
+        "cleanable": "of which cleanable at last scan ~{size} ({when})",
+        "free": "Free {size}"
+      }
+    },
+    "newBadge": "New"
   },
   "cleaned": {
     "headline": "~{size} moved to Trash",
@@ -741,7 +756,10 @@
     "groups": {
       "projects": "Projects",
       "projectsCaption_one": "{count} build folder",
-      "projectsCaption_other": "{count} build folders"
+      "projectsCaption_other": "{count} build folders",
+      "projectsIn": "{folders} in {roots}",
+      "codeFolders_one": "{count} code folder",
+      "codeFolders_other": "{count} code folders"
     },
     "project": {
       "lastUsedToday": "Last used today",
@@ -750,7 +768,10 @@
       "recentToday": "Used today. Recent projects are left out.",
       "recent_one": "Used {count} day ago. Recent projects are left out.",
       "recent_other": "Used {count} days ago. Recent projects are left out.",
-      "recentUnknown": "Used recently. Recent projects are left out."
+      "recentUnknown": "Used recently. Recent projects are left out.",
+      "today": "today",
+      "daysAgo_one": "{count} day ago",
+      "daysAgo_other": "{count} days ago"
     },
     "list": {
       "label": "Found items",
@@ -773,7 +794,17 @@
       "failed": "Could not clean the selected items.",
       "title": "Check these before they go to Trash"
     },
-    "cleaning": "Moving to Trash…"
+    "cleaning": "Moving to Trash…",
+    "leftOut": {
+      "recent": "Changed recently, so it is left out for now.",
+      "notPicked": "Left out by the scan. Tick it to clean it too.",
+      "inUse": "In use right now. Close the app using it, then scan again.",
+      "inUseBy": "In use by {apps}. Close it, then scan again.",
+      "protected": "Protected, so it is never removed.",
+      "containsProtected": "Holds protected files, so it is never removed.",
+      "containsOthers": "Holds other items on this list, so it stays where it is.",
+      "checkFirst": "May hold files you want to keep. Tick it once you have checked."
+    }
   },
   "treemap": {
     "label": "Space map. Bigger block means more space.",
@@ -799,7 +830,10 @@
       "windows": "Show in Explorer",
       "linux": "Show in folder"
     },
-    "revealGone": "This folder is no longer there."
+    "revealGone": "This folder is no longer there.",
+    "lastUsed": "Last used",
+    "project": "Project",
+    "path": "Path"
   },
   "riskLabel": {
     "regenerable": "Rebuilds itself",

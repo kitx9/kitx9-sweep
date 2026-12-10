@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, CircleCheck, LoaderCircle, Sparkles } from 'lucide-vue-next';
+import { Ban, Check, LoaderCircle, Sparkles } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import {
@@ -12,7 +12,7 @@ import {
 import { formatApiError } from '../../api/errors';
 import type { ScanView } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
-import { formatSize } from '../../format';
+import { formatPath, formatSize } from '../../format';
 import { t } from '../../i18n';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
@@ -24,12 +24,15 @@ import ProgressRing from './ProgressRing.vue';
  * did, and nothing from this scan was saved. */
 type Stage = 'scanning' | 'stopping' | 'stopped' | 'empty' | 'error';
 
-/** A place the scan reported, with the bytes it found there (an estimate). */
+/** A place the scan checks, with the bytes it found there (an estimate). */
 interface Place {
+  key: string;
   label: string;
+  /** The project folder, for project build folders. */
+  root: string | null;
   bytes: number;
-  /** A later place has been reported since, so the row shows a tick. */
-  done: boolean;
+  /** `done`: a later place has been reported since, so the row shows a tick. */
+  state: 'queued' | 'active' | 'done';
 }
 
 const router = useRouter();
@@ -38,7 +41,7 @@ const flow = useCleanFlow();
 const stage = ref<Stage>('scanning');
 const errorMessage = ref('');
 const places = reactive<Place[]>([]);
-/** The place reported last; the rows before it are ticked. */
+/** The place reported last; the places reported before it are ticked. */
 const current = ref<Place | null>(null);
 const placeList = ref<HTMLElement | null>(null);
 /** `found_bytes` of the previous event: the difference is what the reported place found. */
@@ -47,7 +50,7 @@ let foundSoFar = 0;
 let run: object | null = null;
 /** The saved scan a stopped scan left in place; `null` when there is none. */
 const lastResults = ref<ScanView | null>(null);
-/** Follow new rows only while the user has not scrolled up in the list. */
+/** Follow the current row only while the user has not scrolled away from it. */
 let follow = true;
 
 const progress = computed(() => flow.state.progress);
@@ -67,56 +70,90 @@ const foundText = computed(() => sizeText(progress.value?.found_bytes ?? 0));
 const ringText = computed(() =>
   t('scanning.ringValue', { percent: percent.value, size: foundText.value }),
 );
-const statusText = computed(() =>
-  current.value
-    ? t('scanning.status', { label: current.value.label })
-    : t('scanning.statusGeneric'),
-);
+const statusText = computed(() => {
+  const place = current.value;
+  if (!place) {
+    return t('scanning.statusGeneric');
+  }
+  return place.root
+    ? t('scanning.statusIn', { label: place.label, root: formatPath(place.root) })
+    : t('scanning.status', { label: place.label });
+});
+
+function placeName(place: Place): string {
+  return place.root
+    ? t('scanning.placeIn', { label: place.label, root: formatPath(place.root) })
+    : place.label;
+}
 
 function placeText(place: Place): string {
-  if (!place.done) {
+  if (place.state === 'queued') {
+    return '';
+  }
+  if (place.state === 'active') {
     return t('scanning.placeScanning');
   }
   return place.bytes > 0 ? sizeText(place.bytes) : t('scanning.placeNothing');
+}
+
+/** The row of a place, added as queued when the list does not have it yet. */
+function placeRow(label: string, root: string | null): Place {
+  const key = `${root ?? ''}\n${label}`;
+  let place = places.find((candidate) => candidate.key === key);
+  if (!place) {
+    places.push({ key, label, root, bytes: 0, state: 'queued' });
+    place = places[places.length - 1];
+  }
+  return place;
 }
 
 /** Adds one progress event to the list of places. */
 function trackPlace(p: ScanProgress): void {
   const gained = Math.max(0, p.found_bytes - foundSoFar);
   foundSoFar = p.found_bytes;
+  // The first update names every place to come.
+  for (const next of p.places ?? []) {
+    placeRow(next.label.trim(), next.root ?? null);
+  }
   const label = p.current_label.trim();
   if (!label) {
     return;
   }
-  let place = places.find((candidate) => candidate.label === label);
-  if (!place) {
-    places.push({ label, bytes: 0, done: false });
-    place = places[places.length - 1];
-  }
+  const place = placeRow(label, p.current_root ?? null);
   place.bytes += gained;
   // Reported again after a later place: it keeps its tick, so rows never flicker.
-  if (place.done) {
+  if (place.state === 'done') {
     return;
   }
   const previous = current.value;
   if (previous && previous !== place) {
-    previous.done = true;
+    previous.state = 'done';
   }
+  place.state = 'active';
   current.value = place;
+}
+
+function currentRow(): HTMLElement | null {
+  return placeList.value?.querySelector<HTMLElement>('[data-state="active"]') ?? null;
 }
 
 function onPlaceListScroll(): void {
   const list = placeList.value;
-  if (list) {
-    follow = list.scrollTop + list.clientHeight >= list.scrollHeight - 4;
+  const row = currentRow();
+  if (list && row) {
+    follow =
+      row.offsetTop >= list.scrollTop - 4 &&
+      row.offsetTop + row.offsetHeight <= list.scrollTop + list.clientHeight + 4;
   }
 }
 
-// A new row is the place being checked: keep it in view.
+// Keep the place being checked in view, with the next one showing under it.
 watch(current, async () => {
   await nextTick();
-  if (placeList.value && follow) {
-    placeList.value.scrollTop = placeList.value.scrollHeight;
+  const list = placeList.value;
+  const row = currentRow();
+  if (list && row && follow) {
+    list.scrollTop = Math.max(0, row.offsetTop + 2 * row.offsetHeight - list.clientHeight);
   }
 });
 
@@ -319,43 +356,47 @@ onBeforeUnmount(() => {
         </div>
 
         <section
-          class="flex w-[360px] max-w-full flex-col gap-1.5"
+          class="w-[360px] max-w-full overflow-hidden rounded-card border border-line bg-surface"
           :aria-label="t('scanning.lookingIn')"
         >
-          <h2 class="mb-1.5 text-[12px] font-semibold text-muted">
+          <h2 class="px-3.5 py-2.5 text-caption font-semibold text-subtle">
             {{ t('scanning.lookingIn') }}
           </h2>
           <div
             ref="placeList"
-            class="max-h-72 overflow-y-auto"
+            class="relative max-h-[17.5rem] overflow-y-auto"
             data-part="places"
             @scroll="onPlaceListScroll"
           >
-            <TransitionGroup tag="ul" name="kx-page" class="flex flex-col gap-1.5">
+            <ul>
               <li
                 v-for="place in places"
-                :key="place.label"
-                class="flex items-center gap-3 rounded-card border px-3.5 py-2.5 text-[14px] text-text"
-                :class="place.done ? 'border-line bg-surface' : 'border-transparent bg-surface-3'"
-                :data-state="place.done ? 'done' : 'active'"
+                :key="place.key"
+                class="flex min-h-[34px] items-center gap-2.5 border-t border-line px-3.5 py-1 text-body"
+                :class="place.state === 'queued' ? 'text-subtle' : 'text-text'"
+                :data-state="place.state"
               >
-                <CircleCheck
-                  v-if="place.done"
-                  class="size-5 shrink-0 text-ok"
-                  :stroke-width="1.75"
+                <Check
+                  v-if="place.state === 'done'"
+                  class="size-3.5 shrink-0 text-ok"
+                  :stroke-width="2"
                   aria-hidden="true"
                 />
                 <LoaderCircle
-                  v-else
-                  class="size-5 shrink-0 animate-spin text-accent motion-reduce:animate-none"
+                  v-else-if="place.state === 'active'"
+                  class="size-3.5 shrink-0 animate-spin text-accent motion-reduce:animate-none"
                   :stroke-width="1.75"
                   aria-hidden="true"
                 />
-                <span v-if="place.done" class="sr-only">{{ t('scanning.placeDone') }}</span>
-                <span class="min-w-0 flex-1 truncate" data-part="place-label">{{ place.label }}</span>
-                <span class="shrink-0" data-part="place-size">{{ placeText(place) }}</span>
+                <span v-else class="grid size-3.5 shrink-0 place-items-center" aria-hidden="true">
+                  <span class="size-[5px] rounded-full bg-line-strong" />
+                </span>
+                <span v-if="place.state === 'done'" class="sr-only">{{ t('scanning.placeDone') }}</span>
+                <span v-else-if="place.state === 'queued'" class="sr-only">{{ t('scanning.placeQueued') }}</span>
+                <span class="min-w-0 flex-1 truncate" :title="placeName(place)" data-part="place-label">{{ placeName(place) }}</span>
+                <span class="shrink-0 text-muted tabular-nums" data-part="place-size">{{ placeText(place) }}</span>
               </li>
-            </TransitionGroup>
+            </ul>
           </div>
         </section>
       </div>

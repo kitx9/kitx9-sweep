@@ -29,7 +29,7 @@ const item: ItemView = {
   cost: 'Rebuilds the next time you build',
   rule: 'xcode.derived-data',
   held_by: [],
-  selected: false,
+  selected: true,
   plannable: true,
 };
 
@@ -232,6 +232,55 @@ describe('ScanningView', () => {
     expect(flow.state.items).toEqual(scanView.items);
     expect(flow.state.phase).toBe('results');
     expect(push).toHaveBeenCalledWith('/results');
+  });
+
+  it('lists every place up front as done, current or queued', async () => {
+    const { wrapper: view, channel } = await mountScanning();
+    const root = '/Users/u/Developer';
+    channel.onmessage?.({
+      done: 1,
+      total: 3,
+      current_label: 'Xcode',
+      places: [{ label: 'Xcode' }, { label: 'Project builds', root }, { label: 'Logs' }],
+      found_bytes: 626_000_000,
+    });
+    await flushPromises();
+
+    expect(places(view)).toEqual([
+      { state: 'active', label: 'Xcode', size: 'Scanning…' },
+      { state: 'queued', label: `Project builds in ${root}`, size: '' },
+      { state: 'queued', label: 'Logs', size: '' },
+    ]);
+    expect(text(view, 'status')).toBe('Scanning Xcode…');
+
+    channel.onmessage?.({
+      done: 2,
+      total: 3,
+      current_label: 'Project builds',
+      current_root: root,
+      found_bytes: 900_000_000,
+    });
+    await flushPromises();
+
+    expect(places(view).map((p) => p.state)).toEqual(['done', 'active', 'queued']);
+    expect(text(view, 'status')).toBe(`Scanning Project builds in ${root}…`);
+  });
+
+  it('keeps two project folders as two places', async () => {
+    const { wrapper: view, channel } = await mountScanning();
+    channel.onmessage?.({
+      done: 1,
+      total: 2,
+      current_label: 'Project builds',
+      current_root: '/p/a',
+      places: [
+        { label: 'Project builds', root: '/p/a' },
+        { label: 'Project builds', root: '/p/b' },
+      ],
+      found_bytes: 0,
+    });
+    await flushPromises();
+    expect(places(view).map((p) => p.label)).toEqual(['Project builds in /p/a', 'Project builds in /p/b']);
   });
 
   /** Answers `scan_cancel` and `last_scan`; `scan_stream` keeps the queued promises. */

@@ -1245,6 +1245,11 @@ export interface ScanProgress {
    */
   current_label: string;
   /**
+   * The project folder the place is in; present for project build
+   * folders only.
+   */
+  current_root?: string | null;
+  /**
    * Locations checked so far.
    */
   done: number;
@@ -1253,9 +1258,30 @@ export interface ScanProgress {
    */
   found_bytes: number;
   /**
+   * Every place this scan checks, in order, each once. Sent with the
+   * first update only, so a surface can list the places still to come.
+   */
+  places?: ScanPlaceView[];
+  /**
    * Locations to check in this scan.
    */
   total: number;
+}
+/**
+ * One place a scan checks, as a surface names it.
+ *
+ * This interface was referenced by `Kitx9SweepSchemas`'s JSON-Schema
+ * via the `definition` "ScanPlaceView".
+ */
+export interface ScanPlaceView {
+  /**
+   * Plain-language name, in the selected language.
+   */
+  label: string;
+  /**
+   * The project folder, for project build folders.
+   */
+  root?: string | null;
 }
 /**
  * The latest scan, stored so `plan` and `explain` can reuse it.

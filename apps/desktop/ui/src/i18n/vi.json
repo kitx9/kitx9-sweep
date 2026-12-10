@@ -242,7 +242,10 @@
     "emptyBody": "Đã quét xong và không tìm thấy gì cần xóa.",
     "back": "Quay lại",
     "errorTitle": "Quét thất bại",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "statusIn": "Đang quét {label} trong {root}…",
+    "placeIn": "{label} trong {root}",
+    "placeQueued": "Đang chờ"
   },
   "explain": {
     "title": "Chi tiết mục",
@@ -653,17 +656,29 @@
   "smartScan": {
     "title": "Quét thông minh",
     "subtitle": "Tìm bộ nhớ đệm, tệp build và nhật ký cũ có thể dọn an toàn. Mọi thứ đều vào Thùng rác trước để bạn có thể hoàn tác bất cứ lúc nào.",
-    "illustrationLabel": "Minh họa ổ đĩa đang được dọn sạch",
-    "diskSpace": "Còn trống ~{free} trên {total}",
-    "diskSpaceWithMount": "{mount} · Còn trống ~{free} trên {total}",
     "highlights": {
       "caches": "Bộ nhớ đệm ứng dụng và công cụ lập trình",
       "builds": "Tệp build tạm thời",
-      "logs": "Nhật ký cũ và báo cáo sự cố"
+      "logs": "Nhật ký cũ và báo cáo sự cố",
+      "cachesHint": "Trình duyệt, trình quản lý gói, bộ công cụ lập trình",
+      "buildsHint": "Bộ nhớ đệm build mà công cụ sẽ tự tạo lại",
+      "projects": "Tệp build của dự án",
+      "projectsHint": "node_modules, target, .venv trong các dự án lâu rồi bạn không mở",
+      "logsHint": "Ghi chép của ứng dụng về những gì đã xảy ra"
     },
     "scanButton": "Quét",
     "scanHint": "Không có gì thay đổi trên ổ đĩa cho đến khi bạn nhấn Dọn dẹp.",
-    "seeLastResults": "Xem kết quả gần nhất"
+    "seeLastResults": "Xem kết quả gần nhất",
+    "disk": {
+      "title": "Ổ đĩa này",
+      "free": "Còn trống {free} trên {total}",
+      "legend": {
+        "used": "Đã dùng {size}",
+        "cleanable": "trong đó có thể dọn ~{size} theo lần quét trước ({when})",
+        "free": "Còn trống {size}"
+      }
+    },
+    "newBadge": "Mới"
   },
   "cleaned": {
     "headline": "Đã chuyển ~{size} vào Thùng rác",
@@ -741,7 +756,10 @@
     "groups": {
       "projects": "Dự án",
       "projectsCaption_one": "{count} thư mục build",
-      "projectsCaption_other": "{count} thư mục build"
+      "projectsCaption_other": "{count} thư mục build",
+      "projectsIn": "{folders} trong {roots}",
+      "codeFolders_one": "{count} thư mục mã nguồn",
+      "codeFolders_other": "{count} thư mục mã nguồn"
     },
     "project": {
       "lastUsedToday": "Dùng lần cuối hôm nay",
@@ -750,7 +768,10 @@
       "recentToday": "Vừa dùng hôm nay. Dự án dùng gần đây được giữ lại.",
       "recent_one": "Dùng {count} ngày trước. Dự án dùng gần đây được giữ lại.",
       "recent_other": "Dùng {count} ngày trước. Dự án dùng gần đây được giữ lại.",
-      "recentUnknown": "Mới dùng gần đây. Dự án dùng gần đây được giữ lại."
+      "recentUnknown": "Mới dùng gần đây. Dự án dùng gần đây được giữ lại.",
+      "today": "hôm nay",
+      "daysAgo_one": "{count} ngày trước",
+      "daysAgo_other": "{count} ngày trước"
     },
     "list": {
       "label": "Các mục tìm thấy",
@@ -773,7 +794,17 @@
       "failed": "Không dọn được các mục đã chọn.",
       "title": "Xem lại những mục này trước khi chuyển vào Thùng rác"
     },
-    "cleaning": "Đang chuyển vào Thùng rác…"
+    "cleaning": "Đang chuyển vào Thùng rác…",
+    "leftOut": {
+      "recent": "Mới thay đổi gần đây nên tạm thời được giữ lại.",
+      "notPicked": "Lần quét không chọn mục này. Đánh dấu nếu bạn muốn dọn luôn.",
+      "inUse": "Đang được sử dụng. Hãy đóng ứng dụng đang dùng rồi quét lại.",
+      "inUseBy": "{apps} đang dùng mục này. Hãy đóng lại rồi quét lại.",
+      "protected": "Được bảo vệ nên không bao giờ bị xóa.",
+      "containsProtected": "Có chứa tệp được bảo vệ nên không bao giờ bị xóa.",
+      "containsOthers": "Có chứa mục khác trong danh sách này nên được giữ nguyên.",
+      "checkFirst": "Có thể chứa tệp bạn muốn giữ. Hãy kiểm tra rồi mới đánh dấu."
+    }
   },
   "treemap": {
     "label": "Bản đồ dung lượng. Ô càng to thì chiếm càng nhiều chỗ.",
@@ -799,7 +830,10 @@
       "windows": "Hiện trong Explorer",
       "linux": "Hiện trong thư mục"
     },
-    "revealGone": "Thư mục này không còn nữa."
+    "revealGone": "Thư mục này không còn nữa.",
+    "lastUsed": "Dùng lần cuối",
+    "project": "Dự án",
+    "path": "Đường dẫn"
   },
   "riskLabel": {
     "regenerable": "Tự tạo lại",

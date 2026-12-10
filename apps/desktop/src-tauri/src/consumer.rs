@@ -9,20 +9,22 @@
 //! commands cannot be undone and are left out), and is recorded as approved
 //! `by: gui` with method `gui_confirm`.
 
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use kitx9_sweep_core::i18n::{self, format, text};
 use kitx9_sweep_core::output::{
-    CleanResultView, CleanSkippedView, DiskSpaceView, ErrorView, ScanProgress, ScanView,
+    CleanResultView, CleanSkippedView, DiskSpaceView, ErrorView, ScanPlaceView, ScanProgress,
+    ScanView,
 };
 use kitx9_sweep_core::{
     Approval, ApprovalMethod, ApprovedBy, ErrorCode, Item, ItemId, Lang, Plan, PlanAction, Risk,
-    RunEntry, RunOutcome, Timestamp,
+    RuleId, RunEntry, RunOutcome, Timestamp,
 };
 use kitx9_sweep_engine::Engine;
 use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
 use kitx9_sweep_engine::usecases::scan::{CancelToken, ScanRequest, ScanScope, ScanStep};
-use kitx9_sweep_rules::Var;
+use kitx9_sweep_rules::{Scope, Var};
 
 use crate::commands::{map_engine_error, render_scan};
 use crate::project_roots;
@@ -52,6 +54,36 @@ pub(crate) fn scan_request(engine: &Engine, lang: Lang) -> Result<ScanRequest, E
     })
 }
 
+/// The place a location belongs to, as the Scanning screen names it: its
+/// rule's title, or for a project build folder the projects group and the
+/// project folder it is under.
+fn scan_place(
+    engine: &Engine,
+    lang: Lang,
+    roots: &[PathBuf],
+    rule: &RuleId,
+    path: &Path,
+) -> ScanPlaceView {
+    let in_project = engine
+        .rules()
+        .get(rule)
+        .is_some_and(|r| r.scope == Scope::Projects);
+    if !in_project {
+        return ScanPlaceView {
+            label: i18n::lookup(lang, &rule.title_key()).unwrap_or_else(|| rule.to_string()),
+            root: None,
+        };
+    }
+    ScanPlaceView {
+        label: text(lang, "scan.progress.projects"),
+        root: roots
+            .iter()
+            .filter(|root| path.starts_with(root))
+            .max_by_key(|root| root.components().count())
+            .map(|root| root.display().to_string()),
+    }
+}
+
 /// Scans and stores the scan like `scan`, sending `on_progress` one update
 /// per location checked and a last one when the results are ready.
 ///
@@ -63,17 +95,28 @@ pub(crate) fn scan_stream_inner(
     on_progress: &(dyn Fn(ScanProgress) + Sync),
 ) -> Result<ScanView, ErrorView> {
     let total = AtomicU32::new(0);
+    let request = scan_request(engine, lang)?;
     let on_step = |step: &ScanStep<'_>| {
         total.store(to_u32(step.total), Ordering::Relaxed);
+        let current = scan_place(engine, lang, &request.roots, step.rule, step.path);
+        let mut places: Vec<ScanPlaceView> = Vec::new();
+        if step.done == 1 {
+            for (rule, path) in step.planned {
+                let place = scan_place(engine, lang, &request.roots, rule, path);
+                if !places.contains(&place) {
+                    places.push(place);
+                }
+            }
+        }
         on_progress(ScanProgress {
             done: to_u32(step.done),
             total: to_u32(step.total),
-            current_label: i18n::lookup(lang, &step.rule.title_key())
-                .unwrap_or_else(|| step.rule.to_string()),
+            current_label: current.label,
+            current_root: current.root,
+            places,
             found_bytes: step.found_bytes,
         });
     };
-    let request = scan_request(engine, lang)?;
     let items = engine
         .scan_and_save_with_progress(&request, &CancelToken::new(), &on_step)
         .map_err(|e| map_engine_error(lang, &e))?;
@@ -83,6 +126,8 @@ pub(crate) fn scan_stream_inner(
         done: total,
         total,
         current_label: text(lang, "scan.progress.finishing"),
+        current_root: None,
+        places: Vec::new(),
         found_bytes: view.totals.bytes.bytes_reclaimable,
     });
     Ok(view)
@@ -704,6 +749,29 @@ markers = ["Cargo.toml"]
             view.groups[0].title,
             text(Lang::En, "category.project_build")
         );
+    }
+
+    #[test]
+    fn progress_lists_the_places_up_front_and_names_the_project_folder() {
+        let w = project_world();
+        w.engine
+            .set_settings(UserSettings {
+                project_roots: vec!["/home/u/code".into()],
+                ..UserSettings::default()
+            })
+            .unwrap();
+        let updates: Mutex<Vec<ScanProgress>> = Mutex::new(Vec::new());
+        scan_stream_inner(&w.engine, Lang::En, &|p| updates.lock().unwrap().push(p)).unwrap();
+        let updates = updates.into_inner().unwrap();
+        let place = ScanPlaceView {
+            label: text(Lang::En, "scan.progress.projects"),
+            root: Some("/home/u/code".into()),
+        };
+        // Two build folders under one project folder are one place.
+        assert_eq!(updates[0].places, std::slice::from_ref(&place));
+        assert_eq!(updates[0].current_label, place.label);
+        assert_eq!(updates[0].current_root, place.root);
+        assert!(updates[1..].iter().all(|u| u.places.is_empty()));
     }
 
     #[test]

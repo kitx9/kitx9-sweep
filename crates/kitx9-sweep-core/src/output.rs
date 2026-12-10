@@ -203,8 +203,26 @@ pub struct ScanProgress {
     /// Plain-language name of the place just checked, in the selected
     /// language.
     pub current_label: String,
+    /// The project folder the place is in; present for project build
+    /// folders only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_root: Option<String>,
+    /// Every place this scan checks, in order, each once. Sent with the
+    /// first update only, so a surface can list the places still to come.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<ScanPlaceView>,
     /// Reclaimable bytes found so far; an estimate until the scan ends.
     pub found_bytes: u64,
+}
+
+/// One place a scan checks, as a surface names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ScanPlaceView {
+    /// Plain-language name, in the selected language.
+    pub label: String,
+    /// The project folder, for project build folders.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root: Option<String>,
 }
 
 /// Size and free space of the volume that holds the user's home directory.

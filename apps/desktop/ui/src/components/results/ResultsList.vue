@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { Code, Cog, FileText, Folder, FolderCode, Hammer, Package, type LucideIcon } from 'lucide-vue-next';
 import type { ConsumerItem } from '../../api/consumer';
+import { detectedProjectFolders, getSettings } from '../../api/settings';
 import type { Category } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { t, tp } from '../../i18n';
 import { formatEstimate } from '../../format';
 import { groupItems, type ScanGroup } from '../scan/groups';
+import { codeFolderCount, isProjectBuild } from './project';
 import ResultRow from './ResultRow.vue';
 
 interface ResultGroup extends Omit<ScanGroup, 'items'> {
@@ -35,6 +37,29 @@ const groups = computed(() =>
     (a, b) => Number(b.category === 'project_build') - Number(a.category === 'project_build'),
   ),
 );
+
+/** The code folders the scan looks in, for the Projects caption. */
+const codeFolders = ref<string[]>([]);
+
+onMounted(async () => {
+  if (!state.items.some((item) => isProjectBuild(item as ConsumerItem))) return;
+  try {
+    // The saved project folders, or the detected ones while none are saved.
+    const saved = (await getSettings()).project_roots ?? [];
+    codeFolders.value = saved.length > 0 ? saved : await detectedProjectFolders();
+  } catch {
+    // The caption simply leaves the code folders out.
+  }
+});
+
+function caption(group: ResultGroup): string {
+  if (group.category !== 'project_build') return tp('scan.itemCount', group.items.length);
+  const folders = tp('results.groups.projectsCaption', group.items.length);
+  const roots = codeFolderCount(group.items, codeFolders.value);
+  return roots === null
+    ? folders
+    : t('results.groups.projectsIn', { folders, roots: tp('results.groups.codeFolders', roots) });
+}
 </script>
 
 <template>
@@ -57,11 +82,7 @@ const groups = computed(() =>
         <h2 class="text-body font-semibold text-text">
           {{ group.category === 'project_build' ? t('results.groups.projects') : t(`category.${group.category}`) }}
         </h2>
-        <span class="text-caption text-muted">
-          {{
-            tp(group.category === 'project_build' ? 'results.groups.projectsCaption' : 'scan.itemCount', group.items.length)
-          }}
-        </span>
+        <span class="text-caption text-muted" data-part="group-caption">{{ caption(group) }}</span>
         <span class="ml-auto text-caption text-muted">{{ formatEstimate(group.bytes) }}</span>
       </header>
       <ul class="list-none">

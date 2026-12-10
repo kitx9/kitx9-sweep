@@ -373,6 +373,7 @@ skipped_failed = "Could not be moved to Trash ({code})."
 
 [scan.progress]
 finishing = "Finishing up"
+projects = "Project builds"
 
 [plan_status]
 pending = "Pending approval"

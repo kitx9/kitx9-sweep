@@ -371,6 +371,7 @@ skipped_failed = "Không chuyển được vào Thùng rác ({code})."
 
 [scan.progress]
 finishing = "Đang hoàn tất"
+projects = "Tệp build của dự án"
 
 [plan_status]
 pending = "Chờ phê duyệt"

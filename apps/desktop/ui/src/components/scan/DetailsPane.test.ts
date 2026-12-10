@@ -131,14 +131,42 @@ describe('DetailsPane', () => {
     expect(w.attributes('aria-label')).toBe('Details');
   });
 
-  it('locks a node that needs a command in Terminal', () => {
-    const w = mount(DetailsPane, {
-      props: { node: { id: 'store', label: 'Package store', sizeBytes: 10, needsTerminal: true } },
-    });
+  it('locks a node that cannot be cleaned and says why', () => {
+    const node: TreemapNode = {
+      id: 'store',
+      label: 'Package store',
+      sizeBytes: 10,
+      locked: true,
+      note: 'Needs a command in Terminal, so it is not cleaned here.',
+    };
+    const w = mount(DetailsPane, { props: { node } });
     const box = w.get('[data-part="include"]');
     expect(box.attributes('disabled')).toBeDefined();
     expect((box.element as HTMLInputElement).checked).toBe(false);
-    expect(w.get('[data-part="needs-terminal"]').text()).toContain('not cleaned here');
+    expect(w.get('[data-part="left-out"]').text()).toContain('not cleaned here');
+  });
+
+  it('shows the facts of a project build folder in place of the path list', () => {
+    const node: TreemapNode = {
+      ...derived,
+      paths: ['~/Developer/invoice-api/target'],
+      project: { folder: '~/Developer/invoice-api', lastUsed: '41 days ago' },
+    };
+    const w = mount(DetailsPane, { props: { node } });
+    const facts = w.get('[data-part="facts"]');
+    expect(facts.findAll('dt').map((dt) => dt.text())).toEqual(['Last used', 'Project', 'Path']);
+    expect(facts.findAll('dd').map((dd) => dd.text())).toEqual([
+      '41 days ago',
+      '~/Developer/invoice-api',
+      '~/Developer/invoice-api/target',
+    ]);
+    expect(w.find('[data-part="paths"]').exists()).toBe(false);
+  });
+
+  it('leaves out "Last used" when the scan did not record it', () => {
+    const node: TreemapNode = { ...derived, project: { folder: '~/code/app', lastUsed: null } };
+    const w = mount(DetailsPane, { props: { node } });
+    expect(w.findAll('[data-part="facts"] dt').map((dt) => dt.text())).toEqual(['Project', 'Path']);
   });
 
   it('says if it comes back, above what removing it costs', () => {

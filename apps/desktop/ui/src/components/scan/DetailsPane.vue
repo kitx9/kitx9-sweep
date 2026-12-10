@@ -39,6 +39,8 @@ watch(
   },
 );
 
+const note = computed(() => props.node?.note ?? (view.value?.locked ? t('results.list.locked') : null));
+
 function onToggle(event: Event): void {
   if (props.node) {
     emit('toggle', props.node.id, (event.target as HTMLInputElement).checked);
@@ -70,7 +72,22 @@ function onToggle(event: Event): void {
         <ChevronRight class="size-3.5" :stroke-width="1.75" aria-hidden="true" />
       </Button>
 
-      <div v-if="view.paths.length > 0" class="flex flex-col gap-1.5">
+      <dl
+        v-if="node.project"
+        class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-caption"
+        data-part="facts"
+      >
+        <template v-if="node.project.lastUsed">
+          <dt class="text-muted">{{ t('details.lastUsed') }}</dt>
+          <dd class="text-text" data-fact="last-used">{{ node.project.lastUsed }}</dd>
+        </template>
+        <dt class="text-muted">{{ t('details.project') }}</dt>
+        <dd class="wrap-anywhere text-text" data-fact="project">{{ node.project.folder }}</dd>
+        <dt class="text-muted">{{ t('details.path') }}</dt>
+        <dd class="wrap-anywhere font-mono text-text" data-fact="path">{{ view.paths[0] }}</dd>
+      </dl>
+
+      <div v-else-if="view.paths.length > 0" class="flex flex-col gap-1.5">
         <h3 class="text-caption font-medium text-subtle">{{ t('details.paths') }}</h3>
         <ul class="flex list-none flex-col gap-1" data-part="paths">
           <li
@@ -123,7 +140,7 @@ function onToggle(event: Event): void {
           class="mt-px"
           :checked="view.excluded !== 'excluded'"
           :indeterminate="view.excluded === 'partly'"
-          :disabled="view.needsTerminal"
+          :disabled="view.locked"
           data-part="include"
           @change="onToggle"
         />
@@ -132,9 +149,7 @@ function onToggle(event: Event): void {
           <Badge v-if="view.risky && !node.risk" data-part="check-first">{{ t('details.checkFirst') }}</Badge>
         </span>
       </label>
-      <p v-if="view.needsTerminal" class="text-caption text-muted" data-part="needs-terminal">
-        {{ t('results.list.needsTerminal') }}
-      </p>
+      <p v-if="note" class="text-caption text-muted" data-part="left-out">{{ note }}</p>
     </template>
 
     <p v-else class="text-body text-subtle">{{ t('details.empty') }}</p>

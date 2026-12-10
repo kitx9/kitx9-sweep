@@ -31,8 +31,12 @@ export interface TreemapNode {
   itemCount?: number;
   /** Losing it costs the user something: it starts left out and says "Check first". */
   risky?: boolean;
-  /** Cannot join the clean because it needs a command in Terminal. A group is locked when all its children are. */
-  needsTerminal?: boolean;
+  /** Cannot join the clean. A group is locked when all its children are. */
+  locked?: boolean;
+  /** Why it is not in the clean, when the scan is what left it out. */
+  note?: string;
+  /** For a project build folder: which project, and when it was last used. */
+  project?: { folder: string; lastUsed: string | null };
 }
 
 /** The `--kx-map-*` colours: the macOS system colours of the design tokens. */
@@ -47,7 +51,7 @@ export interface NodeState {
   excluded: ExcludedState;
   risky: boolean;
   /** The node cannot be included; it counts as left out. */
-  needsTerminal: boolean;
+  locked: boolean;
   paths: string[];
   itemCount: number;
 }
@@ -58,19 +62,19 @@ export function describeNode(node: TreemapNode): NodeState {
   if (children.length === 0) {
     return {
       canOpen: false,
-      excluded: node.excluded || node.needsTerminal ? 'excluded' : 'included',
+      excluded: node.excluded || node.locked ? 'excluded' : 'included',
       risky: node.risky === true,
-      needsTerminal: node.needsTerminal === true,
+      locked: node.locked === true,
       paths: node.paths ?? [],
       itemCount: node.itemCount ?? 1,
     };
   }
   const kids = children.map(describeNode);
-  const needsTerminal = node.needsTerminal ?? kids.every((kid) => kid.needsTerminal);
+  const locked = node.locked ?? kids.every((kid) => kid.locked);
   // Locked children do not make a group "partly": it cannot do better without them.
-  const open = needsTerminal ? [] : kids.filter((kid) => !kid.needsTerminal);
+  const open = locked ? [] : kids.filter((kid) => !kid.locked);
   let excluded: ExcludedState;
-  if (needsTerminal || node.excluded === true) {
+  if (locked || node.excluded === true) {
     excluded = 'excluded';
   } else if (node.excluded === false) {
     excluded = 'included';
@@ -85,7 +89,7 @@ export function describeNode(node: TreemapNode): NodeState {
     canOpen: children.length > 1,
     excluded,
     risky: node.risky ?? kids.some((kid) => kid.risky),
-    needsTerminal,
+    locked,
     paths: node.paths ?? kids.flatMap((kid) => kid.paths),
     itemCount: node.itemCount ?? children.length,
   };

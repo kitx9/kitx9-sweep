@@ -16,7 +16,9 @@ import type {
 // `disk-space`, `clean-result`); the names below are the ones pages use.
 
 /** One update per place checked: `done`/`total`, the localized plain-language
- * `current_label`, and `found_bytes` so far (an estimate until the scan ends). */
+ * `current_label` (with `current_root` for a project folder), and `found_bytes`
+ * so far (an estimate until the scan ends). The first update lists every
+ * place in `places`. */
 export type ScanProgress = ScanProgressView;
 
 /** The volume that holds the home folder. */
