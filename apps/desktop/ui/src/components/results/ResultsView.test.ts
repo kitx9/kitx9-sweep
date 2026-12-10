@@ -59,6 +59,8 @@ const cleanResult = {
 };
 
 const flow = useCleanFlow();
+/** The cleans asked of the backend; the Details pane makes calls of its own. */
+const cleans = () => vi.mocked(invoke).mock.calls.filter(([command]) => command === 'clean_selected');
 const mounted: VueWrapper[] = [];
 
 async function openView(slots: Record<string, string> = {}) {
@@ -92,7 +94,7 @@ afterEach(() => {
 describe('ResultsView', () => {
   it('names the total found in the toolbar and opens on the list, with Map first in the toggle', async () => {
     const { wrapper } = await openView({ map: '<div data-slot="map">Space map</div>' });
-    expect(toolbarTextFor('results').title).toBe('We found ~798 MB to clean');
+    expect(toolbarTextFor('results')).toEqual({ title: 'Results', subtitle: '~798 MB found' });
     expect(wrapper.find('h1').exists()).toBe(false);
     expect(wrapper.findAll('[role="radio"]').map((r) => r.text())).toEqual(['List', 'Map']);
     expect(wrapper.find('[data-slot="map"]').exists()).toBe(false);
@@ -116,14 +118,14 @@ describe('ResultsView', () => {
     const { wrapper } = await openView();
     const row = (id: string) => wrapper.get(`[data-item-id="${id}"]`);
 
-    expect(row('derived-data').get('label').text()).toBe('Xcode build files');
-    expect(row('derived-data').get('[data-testid="consequence"]').text()).toBe(
-      'The next Xcode build of each project starts from scratch.',
-    );
+    expect(row('derived-data').get('[data-testid="name"]').text()).toBe('Xcode build files');
+    expect(row('derived-data').get('[data-testid="path-line"]').text()).toBe('/Users/u/Library/derived-data');
+    // What it costs to remove is in the Details pane, not on the row.
+    expect(row('derived-data').text()).not.toContain('starts from scratch');
     // Sizes from the scan keep their ~.
     expect(row('derived-data').text()).toContain('~440 MB');
     // No title from the backend: the rule in words, never the rule id.
-    expect(row('npm-cache').get('label').text()).toBe('Npm cache');
+    expect(row('npm-cache').get('[data-testid="name"]').text()).toBe('Npm cache');
     expect(wrapper.text()).not.toContain('node.npm-cache');
 
     expect(row('archives').get('[data-testid="check-first"]').text()).toBe('Check first');
@@ -140,17 +142,34 @@ describe('ResultsView', () => {
     );
   });
 
-  it('shows the path of a row on request', async () => {
+  it('selects a row on click and shows its details, without ticking it', async () => {
     const { wrapper } = await openView();
-    const row = wrapper.get('[data-item-id="derived-data"]');
-    const toggle = row.get('button[aria-expanded]');
-    expect(row.get('ul').isVisible()).toBe(false);
-    expect(toggle.attributes('aria-label')).toBe('Show the path of Xcode build files');
+    const details = () => wrapper.get('[data-part="inspector"]');
+    // The first row is selected from the start.
+    expect(wrapper.get('[aria-current="true"]').attributes('data-item-id')).toBe('derived-data');
+    expect(details().get('h2').text()).toBe('Xcode build files');
+    expect(details().get('[data-part="consequence"]').text()).toBe(
+      'The next Xcode build of each project starts from scratch.',
+    );
 
-    await toggle.trigger('click');
-    expect(row.get('ul').isVisible()).toBe(true);
-    expect(row.get('ul').text()).toBe('/Users/u/Library/derived-data');
-    expect(toggle.attributes('aria-expanded')).toBe('true');
+    await wrapper.get('[data-item-id="archives"]').trigger('click');
+    expect(wrapper.findAll('[aria-current="true"]').map((r) => r.attributes('data-item-id'))).toEqual([
+      'archives',
+    ]);
+    expect(details().get('h2').text()).toBe('Xcode archives');
+    expect(flow.state.included.has('archives')).toBe(false);
+
+    // The pane's box ticks the same item as the row's.
+    await details().get('[data-part="include"]').setValue(true);
+    expect(flow.state.included.has('archives')).toBe(true);
+    expect((wrapper.get('[data-item-id="archives"] input').element as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('rescans from the toolbar', async () => {
+    const { wrapper, router } = await openView();
+    const push = vi.spyOn(router, 'push').mockResolvedValue(undefined);
+    await wrapper.get('[data-action="rescan"]').trigger('click');
+    expect(push).toHaveBeenCalledWith('/scanning');
   });
 
   it('updates the Clean bar as rows are ticked', async () => {
@@ -179,7 +198,7 @@ describe('ResultsView', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     await flushPromises();
 
-    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(cleans()).toHaveLength(1);
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data', 'npm-cache'],
       confirmedCheckFirst: false,
@@ -240,12 +259,12 @@ describe('ResultsView', () => {
     // No extra tick and no code: Cancel and Move to Trash only.
     expect(dialog.find('input').exists()).toBe(false);
     expect(dialog.findAll('button').map((b) => b.text())).toEqual(['Cancel', 'Move to Trash']);
-    expect(invoke).not.toHaveBeenCalled();
+    expect(cleans()).toHaveLength(0);
 
     await dialog.get('[data-action="confirm"]').trigger('click');
     await flushPromises();
 
-    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(cleans()).toHaveLength(1);
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data', 'npm-cache', 'archives'],
       confirmedCheckFirst: true,
@@ -260,7 +279,7 @@ describe('ResultsView', () => {
     await wrapper.get('[data-action="clean"]').trigger('click');
     await wrapper.get('[role="dialog"] [data-action="cancel"]').trigger('click');
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-    expect(invoke).not.toHaveBeenCalled();
+    expect(cleans()).toHaveLength(0);
   });
 
   it('shows a failed clean on the results and keeps the selection', async () => {
@@ -325,7 +344,7 @@ describe('Projects in the results', () => {
     const row = wrapper.get('[data-item-id="old"]');
     expect(row.get('[data-testid="project-name"]').text()).toBe('invoice-api');
     expect(row.get('[data-testid="project-kind"]').text()).toBe('target');
-    expect(row.get('[data-testid="project-line"]').text()).toBe('/home/u/code/invoice-api · Last used 41 days ago');
+    expect(row.get('[data-testid="path-line"]').text()).toBe('/home/u/code/invoice-api · Last used 41 days ago');
   });
 
   it('counts the code folders the build folders are in', async () => {
@@ -368,14 +387,14 @@ describe('Projects in the results', () => {
     await box.trigger('change');
     expect(flow.state.included.has('fresh')).toBe(true);
     expect(row.find('[data-testid="left-out"]').exists()).toBe(false);
-    expect(row.get('[data-testid="project-line"]').text()).toContain('Last used 3 days ago');
+    expect(row.get('[data-testid="path-line"]').text()).toContain('Last used 3 days ago');
   });
 
   it('says it in Vietnamese', async () => {
     currentLang.value = 'vi';
     const { wrapper } = await openView();
     expect(wrapper.get('[data-group="project_build"] h2').text()).toBe(viCatalog.results.groups.projects);
-    expect(wrapper.get('[data-item-id="old"] [data-testid="project-line"]').text()).toContain(
+    expect(wrapper.get('[data-item-id="old"] [data-testid="path-line"]').text()).toContain(
       viCatalog.results.project.lastUsed_other.replace('{count}', '41'),
     );
   });
@@ -440,15 +459,20 @@ describe('The first ticks follow the engine', () => {
   });
 
   it('leaves a "Check first" item unticked but tickable, with the reason and what it costs', async () => {
-    const { row, box, reason } = await openList();
+    const { wrapper, row, box } = await openList();
     expect(box('mine').checked).toBe(false);
     expect(box('mine').disabled).toBe(false);
-    expect(reason('mine')).toBe('May hold files you want to keep. Tick it once you have checked.');
-    expect(row('mine').get('[data-testid="consequence"]').text()).toBe('Old builds cannot be made again.');
+    expect(row('mine').get('[data-testid="check-first"]').text()).toBe('Check first');
+    await row('mine').trigger('click');
+    const details = wrapper.get('[data-part="inspector"]');
+    expect(details.get('[data-part="left-out"]').text()).toBe(
+      'May hold files you want to keep. Tick it once you have checked.',
+    );
+    expect(details.get('[data-part="consequence"]').text()).toBe('Old builds cannot be made again.');
 
     await row('mine').get('input').trigger('change');
     expect(flow.state.included.has('mine')).toBe(true);
-    expect(row('mine').find('[data-testid="left-out"]').exists()).toBe(false);
+    expect(details.find('[data-part="left-out"]').exists()).toBe(false);
   });
 
   it('leaves unticked whatever else the engine did not select', async () => {

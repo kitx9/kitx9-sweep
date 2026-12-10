@@ -1,36 +1,35 @@
 import type { Risk } from '../api/types.gen';
 import type { IconName } from './icons';
-import type { BadgeTone } from './ui/types';
 
 /** How one level of `Risk` is told to the user: words, icon and colour. */
 export interface RiskLabelView {
   /** The i18n key of the one-line label. */
   key: string;
   icon: IconName;
-  /** A `--kx-risk-*` tone. */
-  tone: BadgeTone;
-  /** Text colour class of the compact (inline) form. */
-  textClass: string;
+  /** The `--kx-risk-*` colour, for the icon. */
+  iconClass: string;
+  /** Its soft fill, behind the pill form. */
+  softClass: string;
 }
 
 const LABELS: Partial<Record<Risk, RiskLabelView>> = {
   regenerable: {
     key: 'riskLabel.regenerable',
     icon: 'refresh',
-    tone: 'risk-regenerable',
-    textClass: 'text-risk-regenerable',
+    iconClass: 'text-risk-regenerable',
+    softClass: 'bg-risk-regenerable-soft',
   },
   redownload: {
     key: 'riskLabel.redownload',
     icon: 'cloud-download',
-    tone: 'risk-redownload',
-    textClass: 'text-risk-redownload',
+    iconClass: 'text-risk-redownload',
+    softClass: 'bg-risk-redownload-soft',
   },
   user_data: {
     key: 'riskLabel.userData',
     icon: 'eye',
-    tone: 'risk-user-data',
-    textClass: 'text-risk-user-data',
+    iconClass: 'text-risk-user-data',
+    softClass: 'bg-risk-user-data-soft',
   },
 };
 
