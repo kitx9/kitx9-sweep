@@ -7,12 +7,11 @@ import Treemap from '../scan/Treemap.vue';
 import type { TreemapNode } from '../scan/treemap';
 import { buildMapNodes, itemIdsFor } from './mapNodes';
 
-const { state, setIncluded } = useCleanFlow();
+const { state, setIncluded, select } = useCleanFlow();
 
 const items = computed(() => state.items as ConsumerItem[]);
 const nodes = computed(() => buildMapNodes(items.value, state.included));
 
-const pickedId = ref<string | null>(null);
 const hoveredId = ref<string | null>(null);
 const openId = ref<string | null>(null);
 
@@ -25,9 +24,9 @@ function find(list: TreemapNode[], id: string | null): TreemapNode | null {
   return null;
 }
 
-/** The selected tile or group; the largest item of the largest group until the user picks one. */
+/** The selected tile or group, shared with the List; the largest item of the largest group without one. */
 const selected = computed(
-  () => find(nodes.value, pickedId.value) ?? nodes.value[0]?.children?.[0] ?? null,
+  () => find(nodes.value, state.selectedId) ?? nodes.value[0]?.children?.[0] ?? null,
 );
 /** The Details pane follows the pointer, and goes back to the selection when it leaves the map. */
 const shown = computed(() => find(nodes.value, hoveredId.value) ?? selected.value);
@@ -48,7 +47,9 @@ function toggle(id: string, included: boolean): void {
       class="flex-1"
       :nodes="nodes"
       :selected-id="selected?.id ?? null"
-      @inspect="pickedId = $event"
+      :leaving="state.departed"
+      :returning="state.returned"
+      @inspect="select($event)"
       @hover="hoveredId = $event"
     />
     <div class="w-inspector shrink-0 overflow-y-auto border-l border-line bg-bg" data-part="inspector">

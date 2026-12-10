@@ -3,7 +3,7 @@
 // seconds, then leaves. History keeps Undo until the Trash is emptied.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { formatApiError } from '../../api/errors';
-import { undoRun, type UndoReport } from '../../api/runs';
+import { undoRun } from '../../api/runs';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { formatSize } from '../../format';
 import { t, tp } from '../../i18n';
@@ -15,9 +15,10 @@ const RESULT_MS = 3200;
 
 const flow = useCleanFlow();
 const offer = computed(() => flow.state.undoOffer);
+/** The result of an Undo: from here, or from the Cleaned screen that sent the user back. */
+const report = computed(() => flow.state.undoNotice);
 
 const undoing = ref(false);
-const report = ref<UndoReport | null>(null);
 const failure = ref<string | null>(null);
 // The toast waits while the pointer or the keyboard is on it.
 const hovered = ref(false);
@@ -25,7 +26,13 @@ const focused = ref(false);
 
 /** Something did not come back: the user has to see it and close it. */
 const incomplete = computed(
-  () => (report.value?.failed_count ?? 0) > 0 || (report.value?.skipped_count ?? 0) > 0,
+  () =>
+    report.value !== null &&
+    report.value.failed_count +
+      report.value.skipped_count +
+      report.value.gone_count +
+      report.value.not_undoable_count >
+      0,
 );
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -33,7 +40,6 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 watch(
   () => offer.value?.run_id,
   () => {
-    report.value = null;
     failure.value = null;
     hovered.value = false;
     focused.value = false;
@@ -45,7 +51,7 @@ watch(
   () => {
     clearTimeout(timer);
     const waiting = hovered.value || focused.value || undoing.value || failure.value !== null;
-    if (!offer.value || waiting || incomplete.value) {
+    if ((!offer.value && !report.value) || waiting || incomplete.value) {
       return;
     }
     timer = setTimeout(() => flow.closeUndoOffer(), report.value ? RESULT_MS : OFFER_MS);
@@ -72,8 +78,7 @@ async function onUndo(): Promise<void> {
     if (flow.state.result?.run_id === current.run_id) {
       flow.setUndoReport(done);
     }
-    report.value = done;
-    flow.noteToastUndo();
+    flow.showUndoNotice(done);
     // The Undo button is gone, and took the focus with it.
     focused.value = false;
   } catch (err) {
@@ -96,7 +101,7 @@ function onFocusOut(event: FocusEvent): void {
   <div class="pointer-events-none absolute inset-x-0 bottom-[70px] z-30 flex justify-center px-page">
     <Transition appear name="kx-toast">
       <div
-        v-if="offer"
+        v-if="offer || report"
         class="pointer-events-auto flex max-w-full items-center gap-2.5 rounded-[18px] bg-toast py-[5px] pr-2 pl-3.5 text-body text-toast-fg shadow-overlay"
         role="status"
         aria-live="polite"
@@ -121,6 +126,12 @@ function onFocusOut(event: FocusEvent): void {
                   : t('history.undo.nothing')
               }}
             </p>
+            <p v-if="report.gone_count > 0" class="m-0 text-toast-warn">
+              {{ tp('history.undo.gone', report.gone_count) }}
+            </p>
+            <p v-if="report.not_undoable_count > 0" class="m-0 text-toast-warn">
+              {{ tp('history.undo.notUndoable', report.not_undoable_count) }}
+            </p>
             <p v-if="report.skipped_count > 0" class="m-0 text-toast-warn">
               {{ tp('history.undo.skipped', report.skipped_count) }}
             </p>
@@ -128,7 +139,7 @@ function onFocusOut(event: FocusEvent): void {
               {{ tp('history.undo.failed', report.failed_count) }}
             </p>
           </template>
-          <p v-else class="m-0" data-part="undo-toast-text">
+          <p v-else-if="offer" class="m-0" data-part="undo-toast-text">
             {{ t('cleaned.toast.text', { size: formatSize(offer.moved_bytes) }) }}
           </p>
           <p v-if="failure" role="alert" class="m-0 text-toast-warn" data-part="undo-toast-error">

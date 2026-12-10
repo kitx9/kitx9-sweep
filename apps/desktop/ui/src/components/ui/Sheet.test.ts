@@ -59,6 +59,18 @@ describe('Sheet', () => {
     expect(document.activeElement).toBe(w.get('#go').element);
   });
 
+  it('starts on the primary button, so Return never presses the one that dismisses', async () => {
+    const w = open({}, '<button>Not now</button><button id="go" data-variant="primary">Open</button>');
+    await nextTick();
+    expect(document.activeElement).toBe(w.get('#go').element);
+  });
+
+  it('starts on Cancel when the action is destructive', async () => {
+    const w = open({}, '<button id="no" data-variant="secondary">Cancel</button><button data-variant="danger">Empty</button>');
+    await nextTick();
+    expect(document.activeElement).toBe(w.get('#no').element);
+  });
+
   it('slides away after it is closed, as a picture that is no longer a dialog', () => {
     vi.useFakeTimers();
     const w = open();

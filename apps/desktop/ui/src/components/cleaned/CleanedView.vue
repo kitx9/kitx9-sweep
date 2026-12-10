@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { formatApiError } from '../../api/errors';
 import { purgeTrash, undoRun, type PurgeReport } from '../../api/runs';
@@ -29,8 +29,6 @@ const actionError = ref<string | null>(null);
 const showItems = ref(false);
 
 const result = computed(() => flow.state.result);
-// The report lives in the flow, so an Undo from the toast shows here too.
-const undoReport = computed(() => flow.state.undoReport);
 const busy = computed(() => undoing.value || purging.value);
 
 useToolbarText(() => {
@@ -57,7 +55,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (!command || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'z') {
     return;
   }
-  if (confirmingEmpty.value || undoReport.value || purgeReport.value) {
+  if (confirmingEmpty.value || purgeReport.value) {
     return;
   }
   event.preventDefault();
@@ -65,7 +63,8 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => {
-  if (!result.value) {
+  // Nothing to show, or the clean was already undone from somewhere else.
+  if (!result.value || flow.state.undoReport) {
     void router.push('/');
     return;
   }
@@ -75,12 +74,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
-
-// The buttons change with the screen's state: keep the default one focused.
-watch(
-  () => undoReport.value !== null,
-  () => void focusDefault(),
-);
 
 const movedBytes = computed(() => result.value?.moved_bytes ?? 0);
 const movedSize = computed(() => formatSize(movedBytes.value));
@@ -138,11 +131,8 @@ const diskBar = computed(() => {
   };
 });
 
-/** What went to the Trash: the ticked items, without the ones the clean skipped. */
-const movedItems = computed(() => {
-  const skipped = new Set(result.value?.skipped.map((item) => item.id));
-  return flow.selectedItems.value.filter((item) => !skipped.has(item.id));
-});
+/** What went to the Trash. */
+const movedItems = computed(() => flow.movedItems.value);
 
 async function onUndo(): Promise<void> {
   const r = result.value;
@@ -152,8 +142,9 @@ async function onUndo(): Promise<void> {
   undoing.value = true;
   actionError.value = null;
   try {
-    flow.setUndoReport(await undoRun(r.run_id));
-    flow.closeUndoOffer();
+    // Back to Results, where the rows slide in again.
+    flow.returnToResults(await undoRun(r.run_id));
+    await router.push('/results');
   } catch (err) {
     actionError.value = formatApiError(err, t('error.unknown'));
   } finally {
@@ -213,43 +204,7 @@ function onDone(): void {
     data-view="cleaned"
   >
     <div class="my-auto flex w-full max-w-[520px] flex-col items-center text-center">
-      <template v-if="undoReport">
-        <span class="grid size-16 place-items-center rounded-full bg-ok-soft text-ok-solid">
-          <Icon name="undo" :size="32" data-part="restored-icon" />
-        </span>
-
-        <div class="kx-rise mt-3 flex flex-col items-center gap-1.5" aria-live="polite" data-part="undo-result">
-          <h1 class="m-0 text-figure font-bold tracking-[-0.02em] text-text" data-part="restored-title">
-            {{ t('cleaned.undoResult.title') }}
-          </h1>
-          <p class="m-0 max-w-[440px] text-body text-muted">
-            {{
-              undoReport.restored_count > 0
-                ? tp('cleaned.undoResult.restored', undoReport.restored_count)
-                : t('cleaned.undoResult.nothing')
-            }}
-          </p>
-          <p v-if="undoReport.gone_count > 0" class="m-0 text-caption text-muted">
-            {{ tp('cleaned.undoResult.gone', undoReport.gone_count) }}
-          </p>
-          <p v-if="undoReport.not_undoable_count > 0" class="m-0 text-caption text-muted">
-            {{ tp('cleaned.undoResult.notUndoable', undoReport.not_undoable_count) }}
-          </p>
-          <p v-if="undoReport.skipped_count > 0" class="m-0 text-caption text-pending">
-            {{ tp('cleaned.undoResult.leftInTrash', undoReport.skipped_count) }}
-          </p>
-          <p v-if="undoReport.failed_count > 0" class="m-0 text-caption text-danger">
-            {{ tp('cleaned.undoResult.failed', undoReport.failed_count) }}
-          </p>
-        </div>
-
-        <Button variant="primary" class="mt-5 h-8! px-4!" data-action="done" @click="onDone">
-          {{ t('cleaned.undoResult.backHome') }}
-        </Button>
-      </template>
-
-      <template v-else>
-        <SuccessMark class="mb-3" data-part="checkmark" />
+      <SuccessMark class="mb-3" data-part="checkmark" />
 
         <!-- The size counts up on screen; screen readers get the final line. -->
         <h1
@@ -437,7 +392,6 @@ function onDone(): void {
             </li>
           </ul>
         </section>
-      </template>
     </div>
 
     <Sheet

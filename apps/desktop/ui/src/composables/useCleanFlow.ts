@@ -13,6 +13,10 @@ const state = reactive({
   phase: 'idle' as Phase,
   progress: null as ScanProgress | null,
   items: [] as ConsumerItem[],
+  /** When the scan behind these items ran; `null` while it is not known. */
+  scannedAt: null as number | null,
+  /** The item the Details pane shows, the same in List and Map. */
+  selectedId: null as string | null,
   /** Ids the user has included in the clean. */
   included: new Set<string>(),
   disk: null as DiskSpace | null,
@@ -21,12 +25,16 @@ const state = reactive({
   cleanedAt: null as number | null,
   /** The clean the Undo toast offers on other screens. It outlives Done. */
   undoOffer: null as Pick<CleanResult, 'run_id' | 'moved_bytes'> | null,
-  /** The running clean, for the Clean bar. `done` stays null until the backend answers. */
+  /** The running clean, for the Clean bar. `done` stays null until the first item has moved. */
   cleaning: null as { total: number; done: number | null } | null,
   /** Ids that left the list for the Trash; Undo brings them back. */
   departed: new Set<string>(),
+  /** Ids an Undo just put back, so their rows slide in again. */
+  returned: new Set<string>(),
   /** What the last Undo put back; set from the Cleaned page or from the toast. */
   undoReport: null as UndoReport | null,
+  /** The Undo result the toast is showing. */
+  undoNotice: null as UndoReport | null,
   /** Bumps after an Undo from the toast; an open History list reads its runs again. */
   toastUndos: 0,
   error: null as string | null,
@@ -45,28 +53,65 @@ let listVersion = 0;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Takes the moved rows off the list, counting them up in the Clean bar. */
-async function leaveRows(ids: string[]): Promise<void> {
+/**
+ * Takes moved rows off the list one after another, counting them up in the
+ * Clean bar. Ids arrive as the backend moves them; a burst leaves in at most
+ * `MAX_STEPS` steps, and all at once under reduced motion.
+ */
+function rowQueue(total: number) {
   const version = listVersion;
   const reduced = reducedMotion();
-  const steps = reduced ? Math.min(ids.length, 1) : Math.min(ids.length, MAX_STEPS);
-  for (let step = 1; step <= steps && version === listVersion; step++) {
-    const done = Math.ceil((ids.length * step) / steps);
-    state.departed = new Set(ids.slice(0, done));
-    state.cleaning = { total: ids.length, done };
-    await wait(step < steps ? STAGGER_MS : reduced ? LEAVE_REDUCED_MS : LEAVE_MS);
+  const seen = new Set<string>();
+  const waiting: string[] = [];
+  let steps = 0;
+  let running: Promise<void> | null = null;
+
+  async function run(): Promise<void> {
+    while (waiting.length > 0 && version === listVersion) {
+      const size = reduced ? waiting.length : Math.ceil(waiting.length / Math.max(1, MAX_STEPS - steps));
+      steps++;
+      state.departed = new Set([...state.departed, ...waiting.splice(0, size)]);
+      state.cleaning = { total, done: state.departed.size };
+      await wait(STAGGER_MS);
+    }
+    running = null;
   }
+
+  return {
+    add(ids: string[]): void {
+      for (const id of ids) {
+        if (!seen.has(id)) {
+          seen.add(id);
+          waiting.push(id);
+        }
+      }
+      if (waiting.length > 0) running ??= run();
+    },
+    /** Resolves once every row has left, the last one's motion included. */
+    async finished(): Promise<void> {
+      await running;
+      if (seen.size > 0 && version === listVersion) {
+        await wait((reduced ? LEAVE_REDUCED_MS : LEAVE_MS) - STAGGER_MS);
+      }
+    },
+  };
 }
 
 function forgetClean(): void {
   listVersion++;
   state.cleaning = null;
   state.departed = new Set();
+  state.returned = new Set();
 }
 
 /** Whether the row has left the list for the Trash. */
 export function isLeaving(id: string): boolean {
   return state.departed.has(id);
+}
+
+/** Whether an Undo just put the row back on the list. */
+export function isReturning(id: string): boolean {
+  return state.returned.has(id);
 }
 
 /** Risky items start left out and say "Check first". */
@@ -83,6 +128,7 @@ function storeResult(result: CleanResult | null): void {
   state.result = result;
   state.cleanedAt = result ? Date.now() : null;
   state.undoReport = null;
+  state.undoNotice = null;
   state.undoOffer = result ? { run_id: result.run_id, moved_bytes: result.moved_bytes } : null;
 }
 
@@ -93,13 +139,28 @@ function clearFlow(): void {
     phase: 'idle',
     progress: null,
     items: [],
+    scannedAt: null,
+    selectedId: null,
     included: new Set<string>(),
     result: null,
     cleanedAt: null,
     undoOffer: null,
     undoReport: null,
+    undoNotice: null,
     error: null,
   });
+}
+
+/** How long returned rows keep their mark: long enough to slide in once. */
+const RETURN_MS = 600;
+
+/** The moved items an Undo put back: all of them, unless the report says otherwise. */
+function restoredIds(report: UndoReport): Set<string> {
+  const partial =
+    report.gone_count + report.failed_count + report.skipped_count + report.not_undoable_count > 0;
+  if (!partial) return new Set(report.restored_count > 0 ? state.departed : []);
+  const back = report.entries.filter((e) => e.outcome === 'restored' || e.outcome === 'already_restored');
+  return new Set(back.map((e) => e.item_id).filter((id) => state.departed.has(id)));
 }
 
 export function useCleanFlow() {
@@ -127,9 +188,10 @@ export function useCleanFlow() {
      * leaves out recent, in-use and "Check first" items. Locked items and
      * "Check first" items never start ticked, whatever it says.
      */
-    setItems(items: ConsumerItem[]) {
+    setItems(items: ConsumerItem[], scannedAt: number | null = null) {
       forgetClean();
       state.items = items;
+      state.scannedAt = scannedAt;
       state.included = new Set(
         items.filter((i) => i.selected && !isLocked(i) && !isCheckFirst(i)).map((i) => i.id),
       );
@@ -143,6 +205,12 @@ export function useCleanFlow() {
       if (included) next.add(id);
       else next.delete(id);
       state.included = next;
+    },
+    setScannedAt(timestampMs: number) {
+      state.scannedAt = timestampMs;
+    },
+    select(id: string | null) {
+      state.selectedId = id;
     },
     setDisk(d: DiskSpace | null) {
       state.disk = d;
@@ -159,12 +227,37 @@ export function useCleanFlow() {
     clearCleanProgress() {
       if (state.phase !== 'cleaning') state.cleaning = null;
     },
-    noteToastUndo() {
+    /**
+     * Undo from the Cleaned screen: back to Results, with what was restored on
+     * the list again (still ticked) and the toast saying what happened.
+     */
+    returnToResults(report: UndoReport) {
+      const back = restoredIds(report);
+      const gone = new Set([...state.departed].filter((id) => !back.has(id)));
+      forgetClean();
+      state.items = state.items.filter((item) => !gone.has(item.id));
+      state.included = new Set([...state.included].filter((id) => !gone.has(id)));
+      state.returned = back;
+      const version = listVersion;
+      setTimeout(() => {
+        if (version === listVersion) state.returned = new Set();
+      }, RETURN_MS);
+      state.result = null;
+      state.cleanedAt = null;
+      state.undoOffer = null;
+      state.undoReport = null;
+      state.undoNotice = report;
+      state.phase = 'results';
+    },
+    /** The toast undid the offered clean: it shows the result instead. */
+    showUndoNotice(report: UndoReport) {
+      state.undoNotice = report;
       state.toastUndos += 1;
     },
     /** The toast goes away: timed out, dismissed, or nothing is left to undo. */
     closeUndoOffer() {
       state.undoOffer = null;
+      state.undoNotice = null;
     },
     /**
      * Moves the ticked items to the Trash, then takes their rows off the list.
@@ -177,9 +270,12 @@ export function useCleanFlow() {
       const ids = selectedItems.value.map((item) => item.id);
       state.phase = 'cleaning';
       state.cleaning = { total: ids.length, done: null };
+      const rows = rowQueue(ids.length);
       let result: CleanResult;
       try {
-        result = await cleanSelected(ids, confirmedCheckFirst);
+        result = await cleanSelected(ids, confirmedCheckFirst, (progress) => {
+          if (progress.moved) rows.add([progress.item_id]);
+        });
       } catch (err) {
         state.phase = 'results';
         state.cleaning = null;
@@ -187,7 +283,8 @@ export function useCleanFlow() {
       }
       // Rows the clean left alone stay where they are.
       const skipped = new Set(result.skipped.map((s) => s.id));
-      await leaveRows(ids.filter((id) => !skipped.has(id)));
+      rows.add(ids.filter((id) => !skipped.has(id)));
+      await rows.finished();
       storeResult(result);
       state.phase = 'cleaned';
       return null;
@@ -205,5 +302,7 @@ export function useCleanFlow() {
       clearFlow();
       state.undoOffer = offer;
     },
+    /** What the last clean moved to the Trash. */
+    movedItems: computed(() => state.items.filter((i) => state.departed.has(i.id))),
   };
 }

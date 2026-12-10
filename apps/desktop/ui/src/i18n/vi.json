@@ -735,21 +735,6 @@
       "confirm": "Dọn sạch Thùng rác",
       "confirming": "Đang dọn sạch…"
     },
-    "undoResult": {
-      "title": "Đã khôi phục tệp",
-      "restored_one": "Đã khôi phục {count} mục về vị trí ban đầu.",
-      "restored_other": "Đã khôi phục {count} mục về vị trí ban đầu.",
-      "nothing": "Không còn mục nào trong Thùng rác để khôi phục.",
-      "gone_one": "{count} mục đã không còn trong Thùng rác.",
-      "gone_other": "{count} mục đã không còn trong Thùng rác.",
-      "failed_one": "Không thể khôi phục {count} mục.",
-      "failed_other": "Không thể khôi phục {count} mục.",
-      "notUndoable_one": "{count} mục không thể hoàn tác.",
-      "notUndoable_other": "{count} mục không thể hoàn tác.",
-      "leftInTrash_one": "{count} mục được giữ lại trong Thùng rác vì không còn khớp.",
-      "leftInTrash_other": "{count} mục được giữ lại trong Thùng rác vì không còn khớp.",
-      "backHome": "Quay lại Quét thông minh"
-    },
     "purgeResult": {
       "title": "Đã dọn Thùng rác",
       "purged_one": "Đã xóa vĩnh viễn {count} mục ({size}).",
@@ -845,6 +830,7 @@
       "checkFirst": "Có thể chứa tệp bạn muốn giữ. Hãy kiểm tra rồi mới đánh dấu."
     },
     "toolbarTitle": "Kết quả",
+    "toolbarFoundWhen": "Tìm thấy ~{size} {when}",
     "toolbarFound": "Tìm thấy ~{size}",
     "rescan": "Quét lại",
     "search": {

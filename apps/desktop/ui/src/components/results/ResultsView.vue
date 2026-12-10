@@ -9,6 +9,7 @@ import { formatSize } from '../../format';
 import { Icon } from '../icons';
 import DetailsPane from '../scan/DetailsPane.vue';
 import ToolbarActions from '../shell/ToolbarActions.vue';
+import { scanWhen } from '../smartscan/when';
 import Button from '../ui/Button.vue';
 import EmptyState from '../ui/EmptyState.vue';
 import SegmentedControl from '../ui/SegmentedControl.vue';
@@ -32,10 +33,10 @@ const query = ref('');
 const sort = ref<SortKey>('size');
 const searchField = ref<HTMLInputElement | null>(null);
 const list = ref<InstanceType<typeof ResultsList> | null>(null);
-/** The row of the list the Details pane shows. */
-const selectedId = ref<string | null>(null);
-
-const { state, selectedItems, needsCheckFirstConfirm, setIncluded, cleanSelectedItems } = useCleanFlow();
+const { state, selectedItems, needsCheckFirstConfirm, setIncluded, select, cleanSelectedItems } =
+  useCleanFlow();
+/** The item the Details pane shows; the Map shares it. */
+const selectedId = computed({ get: () => state.selectedId, set: select });
 const router = useRouter();
 const confirmOpen = ref(false);
 const cleanError = ref<string | null>(null);
@@ -43,11 +44,17 @@ const cleaning = computed(() => state.phase === 'cleaning');
 
 const items = computed(() => state.items);
 const found = computed(() => items.value.reduce((sum, item) => sum + item.bytes_reclaimable, 0));
-useToolbarText(() =>
-  items.value.length > 0
-    ? { title: t('results.toolbarTitle'), subtitle: t('results.toolbarFound', { size: formatSize(found.value) }) }
-    : {},
-);
+useToolbarText(() => {
+  if (items.value.length === 0) return {};
+  const size = formatSize(found.value);
+  return {
+    title: t('results.toolbarTitle'),
+    subtitle:
+      state.scannedAt === null
+        ? t('results.toolbarFound', { size })
+        : t('results.toolbarFoundWhen', { size, when: scanWhen(state.scannedAt) }),
+  };
+});
 
 const inspected = computed(() => {
   const item = state.items.find((i) => i.id === selectedId.value);

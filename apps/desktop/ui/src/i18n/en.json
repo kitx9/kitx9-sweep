@@ -735,21 +735,6 @@
       "confirm": "Empty Trash",
       "confirming": "Emptying…"
     },
-    "undoResult": {
-      "title": "Files restored",
-      "restored_one": "Restored {count} item back to its original location.",
-      "restored_other": "Restored {count} items back to their original location.",
-      "nothing": "No items were left in Trash to restore.",
-      "gone_one": "{count} item was already gone from Trash.",
-      "gone_other": "{count} items were already gone from Trash.",
-      "failed_one": "{count} item could not be restored.",
-      "failed_other": "{count} items could not be restored.",
-      "notUndoable_one": "{count} item could not be undone.",
-      "notUndoable_other": "{count} items could not be undone.",
-      "leftInTrash_one": "{count} item was left in Trash because it no longer matched.",
-      "leftInTrash_other": "{count} items were left in Trash because they no longer matched.",
-      "backHome": "Back to Smart Scan"
-    },
     "purgeResult": {
       "title": "Trash emptied",
       "purged_one": "Permanently removed {count} item ({size}).",
@@ -845,6 +830,7 @@
       "checkFirst": "May hold files you want to keep. Tick it once you have checked."
     },
     "toolbarTitle": "Results",
+    "toolbarFoundWhen": "~{size} found {when}",
     "toolbarFound": "~{size} found",
     "rescan": "Scan again",
     "search": {
