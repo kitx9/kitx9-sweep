@@ -49,10 +49,27 @@ async function addFolder(w: Wrapper, path: string | null) {
   await flushPromises();
 }
 
-async function removeFolder(w: Wrapper, label: string) {
-  await w.get(`[aria-label="Remove ${label}"]`).trigger('click');
+const row = (w: Wrapper, path: string) => w.get(`[data-testid="folder-row"][data-path="${path}"]`);
+const removeButton = (w: Wrapper) => w.get('[data-testid="remove-folder"]');
+
+/** Selects the folder's row and presses −, without waiting for the save. */
+async function pressRemove(w: Wrapper, path: string) {
+  await row(w, path).trigger('click');
+  await removeButton(w).trigger('click');
+}
+
+async function removeFolder(w: Wrapper, path: string) {
+  await pressRemove(w, path);
   await flushPromises();
 }
+
+async function press(w: Wrapper, path: string, key: string) {
+  await row(w, path).trigger('keydown', { key });
+  await flushPromises();
+}
+
+const selectedRows = (w: Wrapper) =>
+  w.findAll('[data-testid="folder-row"][aria-selected="true"]').map((r) => r.attributes('data-path'));
 
 beforeEach(() => {
   homeDir.value = '/Users/me';
@@ -87,8 +104,14 @@ describe('ExclusionsSection', () => {
     vi.mocked(getSettings).mockResolvedValue(doc({ exclusions: ['/a', '/b', '/c'] }));
     const w = await mountSection(ExclusionsSection);
 
-    void w.get('[aria-label="Remove /a"]').trigger('click');
-    void w.get('[aria-label="Remove /b"]').trigger('click');
+    let finishFirst = () => {};
+    vi.mocked(setSettings).mockImplementationOnce(
+      (s) => new Promise((resolve) => (finishFirst = () => resolve(s))),
+    );
+
+    await pressRemove(w, '/a');
+    await pressRemove(w, '/b');
+    finishFirst();
     await flushPromises();
     expect(vi.mocked(setSettings).mock.lastCall![0].exclusions).toEqual(['/c']);
     w.unmount();
@@ -110,6 +133,48 @@ describe('ExclusionsSection', () => {
 
     await addFolder(w, '/a');
     expect(rows(w)).toEqual([]);
+    w.unmount();
+  });
+
+  it('removes only the selected row, and nothing while none is selected', async () => {
+    vi.mocked(getSettings).mockResolvedValue(doc({ exclusions: ['/a', '/b'] }));
+    const w = await mountSection(ExclusionsSection);
+    expect(selectedRows(w)).toEqual([]);
+    expect(removeButton(w).attributes('disabled')).toBeDefined();
+
+    await row(w, '/b').trigger('click');
+    expect(selectedRows(w)).toEqual(['/b']);
+    expect(removeButton(w).attributes('aria-label')).toBe('Remove /b');
+    expect(removeButton(w).attributes('disabled')).toBeUndefined();
+    expect(setSettings).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it('selects with the arrows, removes with Delete and moves on to the next row', async () => {
+    vi.mocked(getSettings).mockResolvedValue(doc({ exclusions: ['/a', '/b', '/c'] }));
+    const w = await mountSection(ExclusionsSection);
+    // One row is in the tab order; the arrows reach the others.
+    expect(w.findAll('[data-testid="folder-row"]').map((r) => r.attributes('tabindex'))).toEqual(['0', '-1', '-1']);
+
+    await press(w, '/a', 'ArrowDown');
+    expect(selectedRows(w)).toEqual(['/b']);
+    await press(w, '/b', 'Delete');
+    expect(rows(w)).toEqual(['/a', '/c']);
+    expect(selectedRows(w)).toEqual(['/c']);
+    await press(w, '/c', 'Backspace');
+    expect(selectedRows(w)).toEqual(['/a']);
+    await press(w, '/a', 'Escape');
+    expect(selectedRows(w)).toEqual([]);
+    expect(rows(w)).toEqual(['/a']);
+    w.unmount();
+  });
+
+  it('selects the folder that was just added', async () => {
+    vi.mocked(getSettings).mockResolvedValue(doc({ exclusions: ['/a'] }));
+    const w = await mountSection(ExclusionsSection);
+
+    await addFolder(w, '/b');
+    expect(selectedRows(w)).toEqual(['/b']);
     w.unmount();
   });
 
@@ -181,7 +246,12 @@ describe('ProjectFoldersSection', () => {
   it('does not offer to remove the only auto-detected folder, which would come straight back', async () => {
     vi.mocked(detectedProjectFolders).mockResolvedValue([DEV]);
     const w = await mountSection(ProjectFoldersSection);
-    expect(w.get('[data-testid="remove-folder"]').attributes('disabled')).toBeDefined();
+    await row(w, DEV).trigger('click');
+    expect(removeButton(w).attributes('disabled')).toBeDefined();
+    expect(removeButton(w).attributes('title')).toBe('Add another folder before removing this one.');
+
+    await press(w, DEV, 'Delete');
+    expect(setSettings).not.toHaveBeenCalled();
     w.unmount();
   });
 });

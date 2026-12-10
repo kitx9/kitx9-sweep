@@ -483,7 +483,7 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Choose what gets scanned and how the app looks.",
+    "toolbarSub": "Changes save as you make them",
     "loading": "Loading settings…",
     "errorTitle": "Could not load the settings",
     "retry": "Retry",
@@ -571,7 +571,17 @@
     "general": {
       "title": "General"
     },
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "advancedGroup": "Advanced",
+    "list": {
+      "remove": "Remove selected folder"
+    },
+    "fda": {
+      "label": "Full Disk Access",
+      "on": "On",
+      "off": "Off",
+      "open": "Open System Settings…"
+    }
   },
   "history": {
     "title": "History",
