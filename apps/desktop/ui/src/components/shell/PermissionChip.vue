@@ -27,17 +27,21 @@ defineEmits<{ open: [] }>();
 </template>
 
 <style scoped>
-/* Fades in when the doctor reports access off, fades out once it is on.
-   Reduced motion shortens it to a blink (style.css). */
-.kx-chip-enter-active,
-.kx-chip-leave-active {
+/* Rises in when the doctor reports access off, fades out once it is on.
+   Reduced motion leaves only the fade (style.css). */
+.kx-chip-enter-active {
   transition:
-    opacity 220ms var(--kx-ease-out),
-    transform 220ms var(--kx-ease-out);
+    opacity var(--kx-duration-spring) var(--kx-spring),
+    transform var(--kx-duration-spring) var(--kx-spring);
 }
-.kx-chip-enter-from,
-.kx-chip-leave-to {
+.kx-chip-leave-active {
+  transition: opacity var(--kx-duration-sheet-leave) var(--kx-ease-in);
+}
+.kx-chip-enter-from {
   opacity: 0;
   transform: translateY(4px);
+}
+.kx-chip-leave-to {
+  opacity: 0;
 }
 </style>

@@ -39,7 +39,11 @@ CSS reads only these attributes; the `mac:` Tailwind variant matches `data-os="m
 * Window effects code lives only in `chrome.rs`, behind `cfg(target_os)`, and compiles for all three targets.
 * The toolbar and the sidebar's top strip carry `data-tauri-drag-region` (permission
   `core:window:allow-start-dragging`; double-click zooms through `core:window:allow-internal-toggle-maximize`).
-* The theme control also tells the window (`core:window:allow-set-theme`, `null` for System), so the traffic lights,
+* `shell/AppWindow.vue` is the frame: the sidebar, then the content column under one 52 px toolbar with a `#title`
+  slot (title and one short subtitle line) and an `#actions` slot. A screen sets the toolbar text with
+  `useToolbarText()` and puts its buttons there with `shell/ToolbarActions.vue`; the screen itself has no second
+  heading. The sidebar footer shows `PermissionChip` only while Full Disk Access is off; it reopens the sheet.
+* The theme control (Settings > General) also tells the window (`core:window:allow-set-theme`, `null` for System), so the traffic lights,
   title bar and the sidebar material match a forced light or dark choice.
 * The headless screenshot page cannot show a window material: `scripts/desktop-shots.mjs` reports
   `{ os: "macos", translucent: false }`, so the images show the macOS layout with the solid sidebar colour.
