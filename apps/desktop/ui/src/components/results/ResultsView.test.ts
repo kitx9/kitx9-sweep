@@ -75,10 +75,6 @@ async function openView(slots: Record<string, string> = {}) {
   return { wrapper, router };
 }
 
-async function showList(wrapper: VueWrapper) {
-  await wrapper.get('[data-value="list"]').trigger('click');
-}
-
 beforeEach(() => {
   currentLang.value = 'en';
   vi.mocked(invoke).mockReset();
@@ -93,22 +89,29 @@ afterEach(() => {
 });
 
 describe('ResultsView', () => {
-  it('names the total found and switches between the map slot and the list', async () => {
+  it('names the total found and opens on the list, with Map first in the toggle', async () => {
     const { wrapper } = await openView({ map: '<div data-slot="map">Space map</div>' });
     expect(wrapper.get('h1').text()).toBe('We found ~798 MB to clean');
-    expect(wrapper.find('[data-slot="map"]').exists()).toBe(true);
-    expect(wrapper.find('[data-part="results-list"]').exists()).toBe(false);
-
-    await wrapper.get('[data-value="list"]').trigger('click');
+    expect(wrapper.findAll('[role="radio"]').map((r) => r.text())).toEqual(['List', 'Map']);
     expect(wrapper.find('[data-slot="map"]').exists()).toBe(false);
     const groups = wrapper.findAll('[data-part="results-list"] [data-group]');
     expect(groups.map((g) => g.attributes('data-group'))).toEqual(['xcode', 'node']);
     expect(groups[0]!.get('h2').text()).toBe('Xcode');
   });
 
+  it('switches from the list to the map slot and back', async () => {
+    const { wrapper } = await openView({ map: '<div data-slot="map">Space map</div>' });
+    await wrapper.get('[data-value="map"]').trigger('click');
+    expect(wrapper.find('[data-slot="map"]').exists()).toBe(true);
+    expect(wrapper.find('[data-part="results-list"]').exists()).toBe(false);
+
+    await wrapper.get('[data-value="list"]').trigger('click');
+    expect(wrapper.find('[data-slot="map"]').exists()).toBe(false);
+    expect(wrapper.find('[data-part="results-list"]').exists()).toBe(true);
+  });
+
   it('names rows by their title, marks Check first items and locks items the engine will not plan', async () => {
     const { wrapper } = await openView();
-    await showList(wrapper);
     const row = (id: string) => wrapper.get(`[data-item-id="${id}"]`);
 
     expect(row('derived-data').get('label').text()).toBe('Xcode build files');
@@ -137,7 +140,6 @@ describe('ResultsView', () => {
 
   it('shows the path of a row on request', async () => {
     const { wrapper } = await openView();
-    await showList(wrapper);
     const row = wrapper.get('[data-item-id="derived-data"]');
     const toggle = row.get('button[aria-expanded]');
     expect(row.get('ul').isVisible()).toBe(false);
@@ -156,7 +158,6 @@ describe('ResultsView', () => {
     expect(summary()).toBe('~629 MB selected · 2 items');
     const clean = wrapper.get('[data-action="clean"]');
 
-    await showList(wrapper);
     await wrapper.get('[data-item-id="derived-data"] input').setValue(false);
     expect(summary()).toBe('~189 MB selected · 1 item');
 
@@ -204,7 +205,6 @@ describe('ResultsView', () => {
     vi.mocked(invoke).mockResolvedValue(cleanResult);
     flow.setItems(items.map((i) => (i.id === 'npm-cache' ? { ...i, needs_terminal: true } : i)));
     const { wrapper } = await openView();
-    await showList(wrapper);
     const row = wrapper.get('[data-item-id="npm-cache"]');
     const box = row.get('input');
     expect(box.attributes('disabled')).toBeDefined();
@@ -227,7 +227,6 @@ describe('ResultsView', () => {
   it('asks once for a selection with a Check first item, listing only those, and passes consent', async () => {
     vi.mocked(invoke).mockResolvedValue(cleanResult);
     const { wrapper, router } = await openView();
-    await showList(wrapper);
     await wrapper.get('[data-item-id="archives"] input').setValue(true);
     await wrapper.get('[data-action="clean"]').trigger('click');
 
@@ -255,7 +254,6 @@ describe('ResultsView', () => {
 
   it('cancelling the Check first sheet cleans nothing', async () => {
     const { wrapper } = await openView();
-    await showList(wrapper);
     await wrapper.get('[data-item-id="archives"] input').setValue(true);
     await wrapper.get('[data-action="clean"]').trigger('click');
     await wrapper.get('[role="dialog"] [data-action="cancel"]').trigger('click');
@@ -316,7 +314,6 @@ describe('Projects in the results', () => {
 
   it('lists a Projects group first, one row per build folder', async () => {
     const { wrapper } = await openView();
-    await showList(wrapper);
     const group = wrapper.findAll('[data-part="results-list"] [data-group]')[0]!;
     expect(group.attributes('data-group')).toBe('project_build');
     expect(group.get('h2').text()).toBe('Projects');
@@ -336,7 +333,6 @@ describe('Projects in the results', () => {
       project('c', '/home/u/Developer/c/target', 41),
     ]);
     const { wrapper } = await openView();
-    await showList(wrapper);
     await flushPromises();
     expect(wrapper.get('[data-part="group-caption"]').text()).toBe('3 build folders in 2 code folders');
   });
@@ -347,7 +343,6 @@ describe('Projects in the results', () => {
     );
     flow.setItems([project('a', '/srv/work/a/target', 41)]);
     const { wrapper } = await openView();
-    await showList(wrapper);
     await flushPromises();
     expect(wrapper.get('[data-part="group-caption"]').text()).toBe('1 build folder in 1 code folder');
     expect(invoke).not.toHaveBeenCalledWith('detected_project_folders');
@@ -356,14 +351,12 @@ describe('Projects in the results', () => {
   it('leaves the code folders out of the caption when one is under none of them', async () => {
     flow.setItems([project('a', '/home/u/code/a/target', 41), project('b', '/srv/b/target', 41)]);
     const { wrapper } = await openView();
-    await showList(wrapper);
     await flushPromises();
     expect(wrapper.get('[data-part="group-caption"]').text()).toBe('2 build folders');
   });
 
   it('leaves a recent project unticked with the reason, and lets the user tick it', async () => {
     const { wrapper } = await openView();
-    await showList(wrapper);
     const row = wrapper.get('[data-item-id="fresh"]');
     const box = row.get('input[type="checkbox"]');
     expect((box.element as HTMLInputElement).checked).toBe(false);
@@ -379,7 +372,6 @@ describe('Projects in the results', () => {
   it('says it in Vietnamese', async () => {
     currentLang.value = 'vi';
     const { wrapper } = await openView();
-    await showList(wrapper);
     expect(wrapper.get('[data-group="project_build"] h2').text()).toBe(viCatalog.results.groups.projects);
     expect(wrapper.get('[data-item-id="old"] [data-testid="project-line"]').text()).toContain(
       viCatalog.results.project.lastUsed_other.replace('{count}', '41'),
@@ -416,7 +408,6 @@ describe('The first ticks follow the engine', () => {
   async function openList() {
     flow.setItems(scanned);
     const { wrapper } = await openView();
-    await showList(wrapper);
     const row = (id: string) => wrapper.get(`[data-item-id="${id}"]`);
     const box = (id: string) => row(id).get('input').element as HTMLInputElement;
     const reason = (id: string) => row(id).get('[data-testid="left-out"]').text();

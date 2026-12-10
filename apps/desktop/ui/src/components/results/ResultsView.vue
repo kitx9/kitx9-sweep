@@ -15,10 +15,10 @@ import ResultsList from './ResultsList.vue';
 
 type View = 'map' | 'list';
 
-const view = ref<View>('map');
+const view = ref<View>('list');
 const options = computed<SegmentedOption<View>[]>(() => [
-  { value: 'map', label: t('results.view.map'), icon: LayoutPanelLeft },
   { value: 'list', label: t('results.view.list'), icon: List },
+  { value: 'map', label: t('results.view.map'), icon: LayoutPanelLeft },
 ]);
 
 const { state, selectedItems, needsCheckFirstConfirm, cleanSelectedItems } = useCleanFlow();
