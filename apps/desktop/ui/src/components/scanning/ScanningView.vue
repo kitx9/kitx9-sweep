@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { lastScan, scanCancel, scanStream, type ConsumerItem, type ScanProgress } from '../../api/consumer';
 import { formatApiError } from '../../api/errors';
+import { getOverview } from '../../api/system';
 import type { ScanView } from '../../api/types.gen';
 import { useCleanFlow } from '../../composables/useCleanFlow';
 import { useCountUp } from '../../composables/useCountUp';
@@ -112,8 +113,8 @@ useToolbarText(() => {
   }
 });
 
-function showResults(items: ScanView['items']): void {
-  flow.setItems(items as ConsumerItem[]);
+function showResults(items: ScanView['items'], scannedAt: number | null): void {
+  flow.setItems(items as ConsumerItem[], scannedAt);
   flow.setPhase('results');
 }
 
@@ -127,7 +128,7 @@ function finish(result: ScanView): void {
   total.value = result.items.reduce((sum, item) => sum + item.bytes_reclaimable, 0);
   scanned.finish(result.items);
   stage.value = 'done';
-  showResults(result.items);
+  showResults(result.items, Date.now());
   openResults = setTimeout(() => void router.push('/results'), DONE_HOLD_MS);
 }
 
@@ -213,7 +214,15 @@ function seeLastResults(): void {
   if (!saved) {
     return;
   }
-  showResults(saved.items);
+  showResults(saved.items, null);
+  // A saved scan does not carry its time; the overview knows it.
+  void getOverview().then(
+    (overview) => {
+      const at = overview?.latest_scan?.created_at;
+      if (at !== undefined) flow.setScannedAt(at);
+    },
+    () => undefined,
+  );
   void router.push('/results');
 }
 

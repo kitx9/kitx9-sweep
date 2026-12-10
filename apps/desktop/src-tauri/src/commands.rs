@@ -634,12 +634,22 @@ pub async fn clean_selected(
     state: State<'_, AppState>,
     item_ids: Vec<String>,
     confirmed_check_first: bool,
+    on_progress: Channel<crate::consumer::CleanProgress>,
 ) -> Result<CleanResultView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang.get();
     let tray = state.tray.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        crate::consumer::clean_selected_inner(&engine, lang, &item_ids, confirmed_check_first)
+        crate::consumer::clean_selected_stream_inner(
+            &engine,
+            lang,
+            &item_ids,
+            confirmed_check_first,
+            &|progress| {
+                // A closed window stops listening; the clean still finishes.
+                let _ = on_progress.send(progress);
+            },
+        )
     })
     .await
     .map_err(|e| spawn_err(lang, e))?;

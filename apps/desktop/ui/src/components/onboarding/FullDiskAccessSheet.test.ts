@@ -46,6 +46,12 @@ describe('FullDiskAccessSheet', () => {
     expect(getFullDiskAccess).not.toHaveBeenCalled();
   });
 
+  it('puts the focus on Open System Settings, so Return does not dismiss it for good', async () => {
+    const w = open();
+    await flushPromises();
+    expect(document.activeElement).toBe(w.get('[data-action="open"]').element);
+  });
+
   it('"Not now" asks the caller to remember the dismissal', async () => {
     const w = open();
     await w.get('[data-action="not-now"]').trigger('click');

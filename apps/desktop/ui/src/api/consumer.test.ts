@@ -8,7 +8,14 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import { invoke } from '@tauri-apps/api/core';
-import { cleanSelected, diskSpace, scanCancel, scanStream, type ScanProgress } from './consumer';
+import {
+  cleanSelected,
+  diskSpace,
+  scanCancel,
+  scanStream,
+  type CleanProgress,
+  type ScanProgress,
+} from './consumer';
 
 beforeEach(() => vi.mocked(invoke).mockReset());
 
@@ -55,9 +62,18 @@ it('cleanSelected sends the ids and the check-first confirmation', async () => {
     free_after: 10,
   };
   vi.mocked(invoke).mockResolvedValue(result);
-  expect(await cleanSelected(['a', 'b'], true)).toEqual(result);
+  const seen: CleanProgress[] = [];
+  expect(await cleanSelected(['a', 'b'], true, (p) => seen.push(p))).toEqual(result);
   expect(invoke).toHaveBeenCalledWith('clean_selected', {
     itemIds: ['a', 'b'],
     confirmedCheckFirst: true,
+    onProgress: expect.anything(),
   });
+  const [, args] = vi.mocked(invoke).mock.calls[0] as [
+    string,
+    { onProgress: { onmessage: (p: CleanProgress) => void } },
+  ];
+  const update = { done: 1, total: 2, item_id: 'a', moved: true };
+  args.onProgress.onmessage(update);
+  expect(seen).toEqual([update]);
 });

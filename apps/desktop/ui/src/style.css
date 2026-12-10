@@ -15,8 +15,8 @@
 /* The theme is chosen by `data-theme` on <html> (set by useTheme), not by the
    media query, so the toolbar control can override the system setting. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
-/* macOS-only layout (traffic lights, sheets from the toolbar). `data-os` is
-   set on <html> by useWindowLook. */
+/* macOS-only layout (the traffic lights). `data-os` is set on <html> by
+   useWindowLook. */
 @custom-variant mac (&:where([data-os='macos'], [data-os='macos'] *));
 
 :root {
@@ -173,7 +173,7 @@
      goes with the duration of the same name. Where `linear()` is not known
      they stay a plain ease-out (see the `@supports` block below).
        spring  rows, view switch, map zoom, popovers (response 0.35, damping 0.85)
-       sheet   a sheet coming down                   (response 0.45, damping 0.9)
+       sheet   a dialog growing into place           (response 0.45, damping 0.9)
        bounce  the success mark settling             (response 0.5,  damping 0.7)
        snap    press, checkbox, switch knob          (response 0.25, damping 1) */
   --kx-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
@@ -184,8 +184,8 @@
   --kx-spring-bounce: var(--kx-ease-out);
   --kx-spring-snap: var(--kx-ease-out);
   --kx-duration-spring: 450ms;
-  --kx-duration-sheet: 500ms;
-  --kx-duration-sheet-leave: 220ms;
+  --kx-duration-sheet: 340ms;
+  --kx-duration-sheet-leave: 180ms;
   --kx-duration-bounce: 730ms;
   --kx-duration-snap: 340ms;
   /* Disk bar segments, a check path drawing. */
@@ -300,7 +300,7 @@
   --kx-sidebar: transparent;
 }
 
-/* macOS: sheets barely dim the window. */
+/* macOS: a dialog dims the window only lightly. */
 :root[data-os='macos'] {
   --kx-scrim: rgb(0 0 0 / 0.16);
 }
@@ -615,24 +615,23 @@
   transform: translateY(8px) scale(0.996);
 }
 
-/* A sheet: the scrim fades while the panel comes down on its spring. The
-   overlay lasts as long as its panel (`visibility` holds it), so the panel can
-   finish. */
+/* A sheet is a dialog in the middle of the window: the scrim fades while the
+   panel grows into place on its spring. The overlay lasts as long as its panel
+   (`visibility` holds it), so the panel can finish. */
 .kx-sheet-enter-active {
   transition:
-    background-color 250ms var(--kx-ease),
-    opacity var(--kx-duration-fade) var(--kx-ease),
+    background-color 200ms var(--kx-ease),
     visibility var(--kx-duration-sheet);
 }
 .kx-sheet-leave-active {
   transition:
     background-color var(--kx-duration-sheet-leave) var(--kx-ease-in),
-    opacity var(--kx-duration-sheet-leave) var(--kx-ease-in);
+    visibility var(--kx-duration-sheet-leave);
 }
 .kx-sheet-enter-active .kx-sheet-panel {
   transition:
     transform var(--kx-duration-sheet) var(--kx-spring-sheet),
-    opacity 250ms var(--kx-ease);
+    opacity 160ms var(--kx-ease);
 }
 .kx-sheet-leave-active .kx-sheet-panel {
   transition:
@@ -646,19 +645,14 @@
 .kx-sheet-enter-from .kx-sheet-panel,
 .kx-sheet-leave-to .kx-sheet-panel {
   opacity: 0;
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
-/* Elsewhere than macOS the dialog fades as one with its scrim. */
-:root:not([data-os='macos']) .kx-sheet-enter-from,
-:root:not([data-os='macos']) .kx-sheet-leave-to {
-  opacity: 0;
-}
-/* On macOS a sheet slides down from under the toolbar: all of it, and the gap
-   above it, starts out of sight. */
-[data-os='macos'] .kx-sheet-enter-from .kx-sheet-panel,
-[data-os='macos'] .kx-sheet-leave-to .kx-sheet-panel {
-  opacity: 1;
-  transform: translateY(calc(-100% - 14px));
+/* Reduced motion: the dialog only fades. */
+@media (prefers-reduced-motion: reduce) {
+  .kx-sheet-enter-from .kx-sheet-panel,
+  .kx-sheet-leave-to .kx-sheet-panel {
+    transform: none;
+  }
 }
 
 .kx-inspector-enter-active,
@@ -737,17 +731,6 @@
 }
 .kx-rise {
   animation: kx-rise var(--kx-duration-spring) var(--kx-spring) backwards;
-}
-
-/* Data drawing in: the progress ring fills from empty up to its own
-   `stroke-dasharray`. */
-@keyframes kx-draw {
-  from {
-    stroke-dasharray: 0 999;
-  }
-}
-.kx-draw {
-  animation: kx-draw 1.6s var(--kx-ease-out) backwards;
 }
 
 @keyframes kx-fade {

@@ -62,12 +62,12 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 /** `--kx-duration-sheet-leave`, with a frame or two to spare. */
-const LEAVE_MS = 260;
+const LEAVE_MS = 220;
 
 /**
  * Callers close a sheet by removing it, and a `<Transition>` that goes with its
  * component cannot animate that. So a picture of the sheet, which nothing can
- * click, focus or find as a dialog, slides away in its place.
+ * click, focus or find as a dialog, fades away in its place.
  */
 function leave(sheet: HTMLElement): void {
   const ghost = sheet.cloneNode(true) as HTMLElement;
@@ -92,10 +92,13 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeydown, true);
   await nextTick();
   // The default button when the sheet marks one, else a text field, else the
-  // first button, else the sheet itself.
+  // primary button (Return must never fall on the button that dismisses), else
+  // the first button, else the sheet itself. A destructive sheet has no
+  // primary button, so it starts on Cancel.
   const target =
     panel.value?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ??
     panel.value?.querySelector<HTMLElement>('input:not([disabled])') ??
+    panel.value?.querySelector<HTMLElement>('button[data-variant="primary"]:not([disabled])') ??
     focusables()[0] ??
     panel.value;
   target?.focus();
@@ -109,12 +112,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- A sheet for confirmations, over a scrim. On macOS it slides down from
-       under the toolbar, which stays clear; elsewhere it is a centred dialog. -->
+  <!-- A dialog for confirmations, in the middle of the window over a scrim. -->
   <Transition appear name="kx-sheet">
     <div
       ref="overlay"
-      class="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-scrim p-4 mac:top-toolbar mac:items-start mac:pt-2.5"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-scrim p-4"
       data-part="sheet-scrim"
       @mousedown.self="close"
     >

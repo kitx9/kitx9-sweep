@@ -214,6 +214,7 @@ describe('ResultsView', () => {
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data', 'npm-cache'],
       confirmedCheckFirst: false,
+      onProgress: expect.anything(),
     });
     expect(flow.state.result).toEqual(cleanResult);
     expect(flow.state.phase).toBe('cleaned');
@@ -251,6 +252,28 @@ describe('ResultsView', () => {
     // The Cleaned screen waits for the last row to be gone.
     expect(router.currentRoute.value.path).toBe('/results');
     await cleaned(router);
+  });
+
+  it('takes each row off as the backend reports it moved, before the clean has ended', async () => {
+    let report!: (p: unknown) => void;
+    let finish!: (value: typeof cleanResult) => void;
+    vi.mocked(invoke).mockImplementation((command: string, args?: unknown) => {
+      if (command !== 'clean_selected') return new Promise(() => {});
+      report = (args as { onProgress: { onmessage: (p: unknown) => void } }).onProgress.onmessage;
+      return new Promise<typeof cleanResult>((resolve) => (finish = resolve));
+    });
+    const { wrapper, router } = await openView();
+    await wrapper.get('[data-action="clean"]').trigger('click');
+    const leaving = () => wrapper.findAll('[data-leaving]').map((r) => r.attributes('data-item-id'));
+
+    report({ done: 1, total: 2, item_id: 'npm-cache', moved: true });
+    await flushPromises();
+    expect(leaving()).toEqual(['npm-cache']);
+    expect(wrapper.get('[data-part="clean-bar"] [data-part="summary"]').text()).toBe('Moving to Trash… 1 of 2');
+
+    finish(cleanResult);
+    await cleaned(router);
+    expect(leaving()).toEqual(['derived-data', 'npm-cache']);
   });
 
   it('keeps the rows the clean skipped, and brings the others back after an Undo', async () => {
@@ -325,6 +348,7 @@ describe('ResultsView', () => {
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data'],
       confirmedCheckFirst: false,
+      onProgress: expect.anything(),
     });
   });
 
@@ -351,6 +375,7 @@ describe('ResultsView', () => {
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data', 'npm-cache', 'archives'],
       confirmedCheckFirst: true,
+      onProgress: expect.anything(),
     });
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
   });

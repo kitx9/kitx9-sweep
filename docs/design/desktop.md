@@ -30,7 +30,7 @@ CSS reads only these attributes; the `mac:` Tailwind variant matches `data-os="m
 | Title bar | None: the traffic lights sit in the sidebar's top-left, in line with the toolbar title | Standard system title bar and buttons | Standard system title bar |
 | Sidebar | Translucent (`data-translucent`): the system sidebar material shows through | Mica on Windows 11 (`translucent: true`); solid `sidebar` colour on Windows 10, where Mica fails | Solid `sidebar` colour |
 | Accent | The System Settings accent (`-apple-system-control-accent`, a little darker, tints mixed with `color-mix`) | Blue | Blue |
-| Sheets | Slide down from under the toolbar over a light scrim; the toolbar is not dimmed | Centred dialog | Centred dialog |
+| Dialogs | Centred in the window over a light scrim | Centred in the window | Centred in the window |
 
 * The content column (toolbar, page, inspector) is always opaque `bg`. Only `<html>` (`window`) and the sidebar turn
   transparent, and only with `data-translucent`.
@@ -145,58 +145,55 @@ ease-out. Each has its own duration. Use the utilities (`ease-spring duration-sp
 | Curve | Duration | Use |
 | --- | --- | --- |
 | `ease-spring` | `duration-spring`, 450 ms | Row insert and remove, view switch, map zoom, popovers. |
-| `ease-spring-sheet` | `duration-sheet`, 500 ms | A sheet sliding down. It leaves with `ease-in duration-sheet-leave` (220 ms). |
+| `ease-spring-sheet` | `duration-sheet`, 340 ms | A dialog growing into place (scale 0.96 to 1, fading in). It leaves with `ease-in duration-sheet-leave` (180 ms). |
 | `ease-spring-bounce` | `duration-bounce`, 730 ms | The success mark settling. |
 | `ease-spring-snap` | `duration-snap`, 340 ms | Press, checkbox, switch knob. |
 | `ease-out` | `duration-draw`, 600 ms | Disk bar segments, a check path drawing. |
 
 Count-ups run in script (`--kx-duration-count`, 900 ms, ease-out). Hover and selection colours change in about
 150 ms (`ease-native`). A block of content rises into place with the `kx-rise` class; a stagger sets
-`animation-delay` inline. The progress ring fills from empty up to its own `stroke-dasharray` with the `kx-draw`
-class (1.6 s).
+`animation-delay` inline.
 
 Under `prefers-reduced-motion: reduce` there is no travel, no spring and no count-up: only opacity eases (120 ms),
 everything else changes at once. Script that animates must check the same query.
 
 ## Theme
 
-`composables/useTheme.ts` owns the theme; dark mode follows the system by default. The toolbar's compact,
-icon-only segmented control offers System, Light and Dark (each icon has its name as tooltip and accessible name). The choice is
-stored in `localStorage` under `kitx9-sweep.theme` (every access is wrapped in `try/catch`; without storage the
-choice lasts for the session). System follows `prefers-color-scheme` live. The resolved theme is written to
-`<html data-theme="light|dark">` and `color-scheme` before the app mounts, so there is no flash, and the choice is
-passed to the native window (`setTheme`). Tailwind's `dark:`
-variant follows `data-theme`, but with tokens a page should almost never need it.
+`composables/useTheme.ts` owns the theme; dark mode follows the system by default. Settings > General offers System,
+Light and Dark (`settings/ThemeControl.vue`). The choice is stored in `localStorage` under `kitx9-sweep.theme` (every
+access is wrapped in `try/catch`; without storage the choice lasts for the session). System follows
+`prefers-color-scheme` live. The resolved theme is written to `<html data-theme="light|dark">` and `color-scheme`
+before the app mounts, so there is no flash, and the choice is passed to the native window (`setTheme`). Tailwind's
+`dark:` variant follows `data-theme`, but with tokens a page should almost never need it.
 
 ## Shell
 
 * **Sidebar** (`components/shell/AppSidebar.vue`, 200 px): a source list. A toolbar-high strip on top (the traffic
-  lights on macOS; the app name elsewhere), then three pages defined in `components/shell/nav.ts`: Smart Scan (`/`),
-  History (`/history`) and Settings (`/settings`), the last one at the bottom, above the footer. Smart Scan stays
-  current on its steps, `/scanning`, `/results` and `/cleaned`. Rows are 28 px
-  high with 13 px text and a 16 px line icon in the accent; the current row has a rounded `sidebar-active` pill, hover
-  a `sidebar-hover` fill. The footer holds the permission dot (`useHealth`: ok, missing or not checked; it says "not
-  checked" until the doctor reports) and the EN/VI switch.
+  lights on macOS; the app name elsewhere), then two groups defined in `components/shell/nav.ts`: Clean up (Smart
+  Scan `/`, History `/history`) and App (Settings `/settings`). Smart Scan stays current on its steps, `/scanning`,
+  `/results` and `/cleaned`. Rows are 28 px high with 13 px text and a 16 px line icon in the accent; the current row
+  has a rounded `sidebar-active` pill, hover a `sidebar-hover` fill. The footer shows `PermissionChip` only while Full
+  Disk Access is off.
 * **Pages** (`router.ts`): the consumer flow is `/` (Smart Scan), `/scanning`, `/results` and `/cleaned`, then
   `/history` and `/settings`. The developer and agent pages live under `/advanced/` (`scan`, `plan`, `approve`, `runs`,
-  `doctor`) and are linked from Settings > Advanced (`ADVANCED_ITEMS` in `nav.ts`): a disclosure that is closed by
-  default and says who it is for. Its auto-approve section loads from the engine the first time it opens and stays
-  mounted when the section closes again. The route names of the advanced pages did not change, so pages link to them
-  by name; the tray opens Approve by its path, `/advanced/approve`.
-* **Toolbar** (`components/shell/AppHeader.vue`, 52 px): the unified toolbar, in line with the traffic lights. The
-  page title (`h1`, from route `meta.titleKey`) on the left, then the page's actions, then the theme control. Empty
-  parts drag the window. `PageHeader` teleports its `actions` slot into the toolbar (`composables/useToolbar.ts`)
-  and keeps only its subtitle in the page; a page mounted without the shell (tests) shows its own title and actions.
-* **Inspector**: detail panes (the run detail) sit beside the list as a 260 px pane with a hairline edge, not over
-  it, and close with Escape or their close button.
-* **Language**: the footer switch changes the UI language at once and remembers it under `kitx9-sweep.lang`.
+  `doctor`) and are linked from Settings > Developer tools (`ADVANCED_ITEMS` in `nav.ts`): a disclosure that is closed
+  by default and says who it is for. The auto-approve settings load from the engine the first time it opens and stay
+  mounted when it closes again. The tray opens Approve by its path, `/advanced/approve`.
+* **Toolbar** (`components/shell/AppWindow.vue`, 52 px): the unified toolbar, in line with the traffic lights. The
+  title and one short subtitle line on the left, then the screen's actions. Empty parts drag the window. `PageHeader`
+  and `ToolbarActions` teleport into it (`composables/useToolbar.ts`); a page mounted without the shell (tests) shows
+  its own title and actions.
+* **Inspector**: detail panes sit beside the list as a 260 px pane with a hairline edge, not over it.
+* **Language**: Settings > General changes the UI language at once and remembers it under `kitx9-sweep.lang`.
   Text the backend renders (reasons, errors, tray) still follows the configured language.
 
 ## Icons
 
-`lucide-vue-next`, pinned to an exact version. Line icons only (the closest to SF Symbols' line style),
-`currentColor`, `stroke-width` 1.5 to 1.75, sized `size-4` (16 px) in the sidebar and buttons, `size-5`/`size-6` in empty states. Always `aria-hidden="true"` next to text. No filled
-or coloured icon backgrounds.
+Every icon is the app's own drawing: no icon library and nobody else's marks. They live in `components/icons/`
+(`icons.ts` holds the path data, `<Icon name="…" :size="16" />` renders them) on a 24 px grid with round caps and
+joins in `currentColor`; the stroke is 1.5 at 24 px and a little heavier at small sizes. Each rule group has one
+(`categories.ts`). Icons are hidden from screen readers unless given a `title`. `pnpm gen:icons` writes the contact
+sheet `redesign-2/icons.html`, and `pnpm check:icons` fails when it is stale. No filled or coloured icon backgrounds.
 
 ## Components
 
@@ -214,7 +211,7 @@ Their prop types are in `components/ui/types.ts`.
 | `EmptyState` | `title`, `body?`, `icon?`; slot `action` | Centred quiet text, no box. Say what will appear and how to get there. |
 | `SegmentedControl` | `options`, `modelValue`, `label`, `iconOnly?` | A radio group: arrow keys move the selection. A `surface-3` track with a raised `control` thumb. `iconOnly` hides the labels and uses them as tooltip and accessible name (the theme control). |
 | `Switch` | `modelValue`, `label?`, `disabled?`; emits `update:modelValue` | An on/off toggle (`role="switch"`): accent track when on, a sliding knob. Name it with `label` or a `<label for>`. |
-| `Sheet` | `title`, `dismissible?`; slots default, `actions`; emits `close` | Every confirmation. A modal dialog named by its title; focus moves in (the button marked `data-autofocus`, else a text field first) and back to the opener on close; removing it slides it away; Tab stays inside; Escape and a click outside close it unless `dismissible` is false (while the action runs). Escape never reaches what is behind it. |
+| `Sheet` | `title`, `dismissible?`; slots default, `actions`; emits `close` | Every confirmation. A modal dialog in the middle of the window, named by its title; focus moves in (the button marked `data-autofocus`, else a text field, else the primary button; a destructive sheet starts on Cancel) and back to the opener on close; removing it fades it away; Tab stays inside; Escape and a click outside close it unless `dismissible` is false (while the action runs). Escape never reaches what is behind it. |
 
 Form controls without a component: checkboxes are styled globally (14 px, accent fill and a check mark when checked
 or indeterminate); text fields use the `kx-field` class (inset look, accent focus ring) and pop-up menus (`select`)
@@ -227,21 +224,26 @@ tokens.
 
 The main flow, for people who are not developers, has no plan, approval or hash words. Each step is a view in
 `components/<step>/`, routed directly from `router.ts`; the flow's state (phase, scan progress, items, the ticked
-ids, disk space, the clean result) lives in `composables/useCleanFlow.ts`, one instance for the app. The toolbar keeps
-the Smart Scan title on every step; each step has its own heading.
+ids, the selected item, disk space, the clean result) lives in `composables/useCleanFlow.ts`, one instance for the
+app. The window toolbar names the step; the screens have no second heading.
 
-1. **Smart Scan** (`/`, `smartscan/SmartScanView`): a line illustration, three lines on what gets cleaned, one round
-   Scan button (flat accent fill, no pulse) and the free space of the home volume in the corner. "See last results"
-   appears while results are still in the flow.
+1. **Smart Scan** (`/`, `smartscan/SmartScanView`): one column with the disk card, the round Scan button and a grouped
+   list of what a scan looks at, with the sizes the last scan found. The toolbar says when that was. Command-R scans.
+   "See last results" appears while results are still in the flow.
 2. **Scanning** (`/scanning`, `scanning/ScanningView`): the Smart Scan column in place (`smartscan/ScanColumn`), where
    the Scan button turns into the progress ring (`smartscan/ScanOrb`) with the size found counting up inside it and
    on the disk bar. `scan_stream` reports each place checked with its category; `scanning/scanRows.ts` folds them into
    the rows Smart Scan lists, each ticked once all its places are done. A line under the ring names the folder being
    read. Stop (toolbar or `Esc`) saves nothing and offers "See last results" and "Scan again"; a finished scan holds
    for 700 ms before Results opens, and one that finds nothing stays here with an empty state.
-3. **Results** (`/results`, `pages/ResultsPage` around `results/ResultsView`): a header with the total found (`~`), a
-   List/Map `SegmentedControl` (List first, the default), and the Clean bar.
-   * **Map** (`results/ResultsMap`): `scan/Treemap` and `scan/DetailsPane` side by side. `results/mapNodes.ts` builds
+3. **Results** (`/results`, `pages/ResultsPage` around `results/ResultsView`): the toolbar says how much was found
+   and when, with Search, Sort, a List/Map `SegmentedControl` and Scan again. It opens on the **List**; the Map is the
+   second view. Both share one selection and the same ticks, and both have the Clean bar under them.
+   * **List** (`results/ResultsList`, Command-1): collapsible groups, Projects first, with tri-state boxes and sticky
+     headers. Each 44 px row has the name (a project's name and build folder), then the risk icon and label, the path
+     and when it was last used, or why the scan left it out. "Check first" items (`user_data`) start unticked; recent
+     projects are left unticked; locked items say why and cannot be ticked.
+   * **Map** (`results/ResultsMap`, Command-2): `scan/Treemap` and `scan/DetailsPane` side by side. `results/mapNodes.ts` builds
      the tree from the flow's items: one frame per tool group, largest first, with one tile per item inside it, sized
      by space (`scan/treemapLayout.ts` on top of `scan/squarify.ts`). A group has one colour (Projects indigo, Xcode
      blue, Node.js green, Rust orange, Python teal, Browser purple, the others grey). A filled tile will be cleaned; a
@@ -252,9 +254,6 @@ the Smart Scan title on every step; each step has its own heading.
      Escape goes back. Including or leaving out happens with the Details pane checkbox, through
      `useCleanFlow().setIncluded` (on a group it ticks every item that is not locked). Items that need a terminal or
      that the engine will not plan are locked.
-   * **List** (`results/ResultsList`): one row per item, grouped by tool, named by the title the backend gives it
-     (else its rule in words, never the rule id), with what happens if it is removed, its path one click away, and a
-     "Check first" badge on `user_data` items, which start unticked. Locked items say why.
    * **Details** (`scan/DetailsPane`): a 260 px inspector beside the list and the map, always there. For one item:
      name and group, size, whether it comes back, what removing it costs, the facts (last used, project, path, rule),
      "Show in Finder" and "Include in clean". A "Check first" folder also lists its five largest files and folders
@@ -266,26 +265,28 @@ the Smart Scan title on every step; each step has its own heading.
    * `CleanBar` shows the ticked size and count, with a meter of ticked against found; Clean is also Cmd+Backspace.
      With only safe items ticked it cleans at once. When a "Check first" item is ticked, `CleanConfirmSheet` (a
      `Sheet`) asks once: it lists those items with "Show in Finder", says what else goes with them, and Move to Trash
-     is the default button. While the clean runs the bar shows its progress, then the moved rows leave the list and
-     Cleaned opens. Pressing Clean (or Move to Trash) is the human approval for a plan built in the app
+     is the default button. While the clean runs the bar fills as `clean_selected` reports each item, the moved rows
+     (or Map tiles) leave one after another, and Cleaned opens. Pressing Clean (or Move to Trash) is the human approval
+     for a plan built in the app
      ([ADR 0011](../adr/0011-in-app-confirmation.md)): `clean_selected` approves and applies it in one step, and takes
      `confirmedCheckFirst` as the consent for "Check first" items. Plans made by an agent (CLI, MCP) still need the
      typed code.
 4. **Cleaned** (`/cleaned`, `cleaned/CleanedView`): a check mark that draws itself (`SuccessMark`), the size moved to
    Trash counting up, one disk bar with the striped Trash segment ("before → after available"), then Undo, Empty
    Trash… (after a confirmation sheet) and Done, the default button. "N items moved to Trash" opens the list in place;
-   items the clean left alone are listed with why. Command-Z undoes while the screen is open. Undo restores the run and
-   shows what came back; Done resets the flow and returns to Smart Scan. On every other screen `cleaned/UndoToast`
-   offers Undo for 8 seconds after a clean; History keeps it until the Trash is emptied. Under reduced motion all of
-   this is static. Trash plus Undo is the safety net.
+   items the clean left alone are listed with why. Undo (also Command-Z) restores the run and goes back to Results,
+   where the rows slide in again and a toast says what came back. Done resets the flow and returns to Smart Scan; on
+   every other screen `cleaned/UndoToast` then offers Undo for 8 seconds, and History keeps it until the Trash is
+   emptied. Under reduced motion all of this is static. Trash plus Undo is the safety net.
 
-**History** (`/history`, `history/HistoryView`) lists past cleans, newest first, in plain words: when, how much was
-moved to Trash and how much is still there, how it was approved (in the app, by an agent with a code, by the
-auto-approve policy), with Undo per run and Empty Trash. Hashes and run ids stay under "Technical details".
+**History** (`/history`, `history/HistoryView`) lists past cleans under Today, Yesterday and Earlier: how much was
+moved to Trash, how many items, where it came from (in the app, an agent, the auto-approve policy) and a status (In
+Trash, Restored, Emptied, Failed), with Undo per run. Rows open in place to their items. Empty Trash asks first.
+Hashes and run ids stay under "Technical details".
 
-**Settings > Advanced** is the home of the developer and agent pages: Scan, Plan, Approve, Runs and Doctor
-(`/advanced/*`), and the auto-approve policy. The disclosure is closed by default and says who it is for. The tray
-still opens Approve at `/advanced/approve`.
+**Settings** (`/settings`) is a grouped form: General (appearance, language, Full Disk Access), Project folders and
+Exclusions as lists with a +/− bar, then **Developer tools**, closed by default: the developer and agent pages (Scan,
+Plan, Approve, Runs, Doctor under `/advanced/*`) and the auto-approve policy.
 
 **Sizes.** Every screen formats sizes with `formatSize` in `src/format.ts`: decimal units as Finder shows them, three
 significant digits, no trailing zeros (842 MiB reads `883 MB`). Sizes from a scan use `formatEstimate`, which adds the

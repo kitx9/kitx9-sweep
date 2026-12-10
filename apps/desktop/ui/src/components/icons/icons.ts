@@ -144,11 +144,12 @@ export const ICONS = {
     'M10 4Q11.2 10.8 18 12 11.2 13.2 10 20 8.8 13.2 2 12 8.8 10.8 10 4z',
     'M18.5 2.75Q18.95 5.05 21.25 5.5 18.95 5.95 18.5 8.25 18.05 5.95 15.75 5.5 18.05 5.05 18.5 2.75z',
   ],
-  // A chat bubble with a spark: AI coding assistants. A placeholder until
-  // the set draws its own.
+  // A chat bubble holding a command prompt, its corner left open for a spark:
+  // AI coding assistants.
   assistant: [
-    'M6.5 4.5h11a2.5 2.5 0 0 1 2.5 2.5v7.5a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V17a2.5 2.5 0 0 1-2.5-2.5V7a2.5 2.5 0 0 1 2.5-2.5z',
-    'M12 7.5Q12.5 10 15 10.75 12.5 11.5 12 14 11.5 11.5 9 10.75 11.5 10 12 7.5z',
+    'M12.5 5H6.5A2.5 2.5 0 0 0 4 7.5v7.75a2.5 2.5 0 0 0 2.5 2.5H7v3l4-3h6.5a2.5 2.5 0 0 0 2.5-2.5V12',
+    'M7.75 9.25l2.5 2.25-2.5 2.25M12.75 13.75h3',
+    'M18 2.5Q18.55 5.7 21.75 6.25 18.55 6.8 18 10 17.45 6.8 14.25 6.25 17.45 5.7 18 2.5z',
   ],
 
   // Status

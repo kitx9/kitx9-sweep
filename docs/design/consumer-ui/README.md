@@ -3,17 +3,17 @@
 A redesign of the desktop app for people who are not developers: scan, look, clean, undo. The agent workflow (plans,
 typed approval codes, MCP) stays in the product but moves out of this first screen set; it gets its own design later.
 
-Status: **implemented** in `apps/desktop/ui` (the wave that ended with the flow wired together). The rules of the app
-live in [desktop.md](../desktop.md), "Consumer flow"; this folder stays the visual reference. The open decisions
-below were settled as follows:
+Status: **implemented, and since replaced visually** by [redesign-2](../redesign-2/README.md): Results now opens on
+the List (the Map is the second view) and the icons are the app's own. The rules of the app live in
+[desktop.md](../desktop.md), "Consumer flow"; this folder keeps the first design and the reasons behind it. The open
+decisions below were settled as follows:
 
 * **Clean in the app is the approval** for a plan the user builds and confirms in the GUI
   ([ADR 0011](../../adr/0011-in-app-confirmation.md)): `clean_selected` approves with `method: gui_confirm` and
   applies in one step. Plans made by an agent (CLI, MCP) still need the typed code. Trash plus Undo is the safety net.
 * **Flat decoration.** The progress ring and the treemap stay because they carry data; the Scan button has a flat
   accent fill with no gradient or pulse, the ring has no glow, icons sit on no coloured tiles. The accent is the
-  system accent token (`--kx-map-blue` is the accent). Lucide icons, stroke 1.5 to 1.75. UI chrome motion stays at
-  150 to 220 ms; only the ring and the treemap draw in longer.
+  system accent token (`--kx-map-blue` is the accent). (Icons and motion have since changed: see redesign-2.)
 * **`~` kept.** Sizes from a scan show `~` (`~883 MB`); trashed bytes are "moved to Trash" or "pending in Trash",
   never "freed". Sizes are decimal, as Finder shows them, everywhere in the app.
 * **Sidebar:** Smart Scan, History, Settings. Plan, Approve, Runs, Doctor and the auto-approve policy moved under
@@ -23,26 +23,24 @@ The table "Conflicts with the current rules" below records the questions as they
 
 ## See it
 
-* **Screenshots:** `screenshots/<screen>-light.png` and `-dark.png`, below. They show the app as implemented, with
+* **Screenshots:** `screenshots/<screen>-light.png` and `-dark.png`, below. They show the app as it is today, with
   fixed demo data.
 * **Clickable prototype:** open `prototype/index.html` in a browser (plain HTML, CSS and JS, no build step, no
   network). The pages follow the system theme; add `?theme=light` or `?theme=dark` to force one. It works straight
   from `file://`; to serve it instead, run `python3 -m http.server -d docs/design/consumer-ui` and open
   `http://127.0.0.1:8000/prototype/`.
 
-The prototype is the design as first proposed; the screenshots follow the app, which has since gained the disk card,
-the Project builds card and Projects group, risk labels and the Clean up / App sidebar groups (see
-"Retaking screenshots").
+The prototype is the design as first proposed; the screenshots follow the app (see "Retaking screenshots").
 
 | Smart Scan | Scanning |
 | --- | --- |
-| ![Smart Scan, light: sidebar groups Clean up and App, the disk card, four cards with Project builds marked New, and the Scan button](screenshots/smart-scan-light.png) | ![Scanning, light: progress ring, size found so far and the places being checked, including project folders](screenshots/scanning-light.png) |
-| ![Smart Scan, dark: sidebar groups Clean up and App, the disk card, four cards with Project builds marked New, and the Scan button](screenshots/smart-scan-dark.png) | ![Scanning, dark: progress ring, size found so far and the places being checked, including project folders](screenshots/scanning-dark.png) |
+| ![Smart Scan, light: the disk card, the round Scan button and the list of what a scan looks at](screenshots/smart-scan-light.png) | ![Scanning, light: the Scan button turned into a progress ring, with the size found so far and the rows ticking off](screenshots/scanning-light.png) |
+| ![Smart Scan, dark: the disk card, the round Scan button and the list of what a scan looks at](screenshots/smart-scan-dark.png) | ![Scanning, dark: the Scan button turned into a progress ring, with the size found so far and the rows ticking off](screenshots/scanning-dark.png) |
 
-| Results (map) | Cleaned |
+| Results (list) | Cleaned |
 | --- | --- |
-| ![Results map, light: one block per group including Projects, a Details pane and the Clean bar](screenshots/results-light.png) | ![Cleaned, light: size moved to Trash, free space after emptying it, Undo and Empty Trash](screenshots/cleaned-light.png) |
-| ![Results map, dark: one block per group including Projects, a Details pane and the Clean bar](screenshots/results-dark.png) | ![Cleaned, dark: size moved to Trash, free space after emptying it, Undo and Empty Trash](screenshots/cleaned-dark.png) |
+| ![Results list, light: groups with Projects first, the Details pane and the Clean bar](screenshots/results-light.png) | ![Cleaned, light: size moved to Trash, space available after emptying it, Undo, Empty Trash and Done](screenshots/cleaned-light.png) |
+| ![Results list, dark: groups with Projects first, the Details pane and the Clean bar](screenshots/results-dark.png) | ![Cleaned, dark: size moved to Trash, space available after emptying it, Undo, Empty Trash and Done](screenshots/cleaned-dark.png) |
 
 ## Flow
 

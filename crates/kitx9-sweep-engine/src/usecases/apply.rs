@@ -87,6 +87,16 @@ impl Engine {
     /// approves, every item is also derived again from disk through its rule
     /// ([`Engine::policy_coverage`]).
     pub fn apply_plan(&self, plan: &Plan) -> Result<ApplyReport, EngineError> {
+        self.apply_plan_observed(plan, &|_| {})
+    }
+
+    /// [`Engine::apply_plan`], telling `observe` about each item once its
+    /// outcome is on disk, so a surface can show how far the run is.
+    pub fn apply_plan_observed(
+        &self,
+        plan: &Plan,
+        observe: &dyn Fn(&RunEntry),
+    ) -> Result<ApplyReport, EngineError> {
         if !plan.verify_hash() {
             return Err(EngineError::PlanHashMismatch);
         }
@@ -172,6 +182,9 @@ impl Engine {
             // run cannot be recorded, stop: an untracked trash move could be
             // neither undone nor purged.
             self.ports().state.save_run(&run)?;
+            if let Some(entry) = run.entries.last() {
+                observe(entry);
+            }
         }
 
         let skipped = run.entries.iter().any(|e| {

@@ -6,6 +6,7 @@ import type { Category } from '../../api/types.gen';
 import { isLocked, useCleanFlow } from '../../composables/useCleanFlow';
 import { t } from '../../i18n';
 import { listGroups, type SortKey } from './listGroups';
+import { groupNodeId } from './mapNodes';
 import { isProjectBuild } from './project';
 import ResultGroup from './ResultGroup.vue';
 
@@ -114,13 +115,15 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 // The first row is selected when the list opens, so the Details pane has
-// something to say; a selection that is still there is kept.
+// something to say; a selection that is still there is kept, and a group picked
+// on the Map becomes its first row.
 watch(
   items,
   () => {
-    if (!items.value.some((item) => item.id === selectedId.value)) {
-      selectedId.value = visibleIds.value[0] ?? null;
-    }
+    const current = selectedId.value;
+    if (items.value.some((item) => item.id === current)) return;
+    const group = groups.value.find((g) => groupNodeId(g.category) === current);
+    selectedId.value = group?.items[0]?.id ?? visibleIds.value[0] ?? null;
   },
   { immediate: true },
 );
@@ -130,6 +133,9 @@ const codeFolders = ref<string[]>([]);
 
 onMounted(async () => {
   window.addEventListener('keydown', onKeydown);
+  // The row picked on the Map may be far down the list.
+  const current = list.value?.querySelector<HTMLElement>('[aria-current="true"]');
+  current?.scrollIntoView?.({ block: 'nearest' });
   if (!items.value.some(isProjectBuild)) return;
   try {
     // The saved project folders, or the detected ones while none are saved.

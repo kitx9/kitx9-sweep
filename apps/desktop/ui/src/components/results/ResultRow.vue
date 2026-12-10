@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import type { ConsumerItem } from '../../api/consumer';
-import { isCheckFirst, isLeaving, isLocked } from '../../composables/useCleanFlow';
+import { isCheckFirst, isLeaving, isLocked, isReturning } from '../../composables/useCleanFlow';
 import { formatEstimate, formatPath } from '../../format';
 import { Icon, type IconName } from '../icons';
 import RiskLabel from '../RiskLabel.vue';
@@ -56,6 +56,7 @@ function onToggle(): void {
     :data-item-id="item.id"
     :data-locked="locked ? 'true' : undefined"
     :data-leaving="isLeaving(item.id) ? 'true' : undefined"
+    :data-returning="isReturning(item.id) ? 'true' : undefined"
     :inert="isLeaving(item.id)"
     :aria-current="selected ? 'true' : undefined"
     :tabindex="tabbable ? 0 : -1"
@@ -130,6 +131,18 @@ function onToggle(): void {
     height var(--kx-duration-spring) var(--kx-spring),
     transform var(--kx-duration-spring) var(--kx-spring),
     opacity var(--kx-duration-spring) var(--kx-spring);
+}
+
+/* Put back by Undo: the row slides in and opens its gap again. */
+.result-row[data-returning] {
+  animation: row-return var(--kx-duration-spring) var(--kx-spring) backwards;
+}
+@keyframes row-return {
+  from {
+    height: 0;
+    opacity: 0;
+    transform: translateX(-16px);
+  }
 }
 
 /* The hairline between rows starts under the text and gives way to the selection. */

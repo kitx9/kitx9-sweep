@@ -252,6 +252,32 @@ const scanItems = [
     reason: 'Cached Python packages and build wheels for uv.',
     cost: 'Future uv installs fetch packages again.',
   }),
+  // Demo paths: the assistant's real folder is not named here.
+  makeItem({
+    id: 'ai-assistant-old-chats',
+    rule: 'ai-assistant.sessions-of-deleted-folders',
+    category: 'ai_assistant',
+    risk: 'user_data',
+    path: '~/.assistant/projects/old-prototype',
+    bytes: 1.96 * GB,
+    title: 'Chats of deleted folders',
+    consequence: 'You can no longer resume these old sessions.',
+    reason: 'Chat history for folders that no longer exist.',
+    cost: 'You lose the ability to resume these old sessions. Notes the assistant saved for the project are kept.',
+    selected: false,
+  }),
+  makeItem({
+    id: 'ai-assistant-old-versions',
+    rule: 'ai-assistant.old-cli-versions',
+    category: 'ai_assistant',
+    risk: 'redownload',
+    path: '~/.local/share/assistant/versions/1.4.0',
+    bytes: 1.18 * GB,
+    title: 'Old assistant versions',
+    consequence: 'Downloaded again if you switch back to an old version.',
+    reason: "Older downloaded versions of the assistant's command-line tool. The version in use and the newest one are kept.",
+    cost: 'An old version is downloaded again if you ever need it.',
+  }),
   makeItem({
     id: 'logs-crash-reports',
     rule: 'logs.macos_diagnostic_reports',
@@ -284,12 +310,13 @@ const scanPlaces = [
   { label: 'Xcode archives', category: 'xcode', found: 11.43 * GB },
   { label: 'Project builds', category: 'project_build', root: `${HOME}/Developer`, found: 16.69 * GB },
   { label: 'Project builds', category: 'project_build', root: `${HOME}/Work`, found: 17.56 * GB },
+  { label: 'Chats of deleted folders', category: 'ai_assistant', found: 20.7 * GB },
   { label: 'Old crash reports', category: 'logs', found: totalScanBytes },
 ];
 // Updates up to the first project folder, which is still being checked.
 const scanProgress = scanPlaces.slice(0, 6).map((place, i) => ({
   done: i + 3,
-  total: 12,
+  total: 13,
   current_label: place.label,
   ...(place.root ? { current_root: place.root } : {}),
   found_bytes: place.found,
@@ -320,6 +347,7 @@ const demoData = {
       { category: 'node', title: 'Node.js', consequence: 'Package caches redownload on the next install.' },
       { category: 'rust', title: 'Rust', consequence: 'Cargo caches redownload or unpack on the next build.' },
       { category: 'python', title: 'Python', consequence: 'Cached wheels redownload on the next install.' },
+      { category: 'ai_assistant', title: 'AI coding assistants', consequence: 'Leftovers of AI coding assistants; check old sessions before cleaning.' },
       { category: 'logs', title: 'Logs', consequence: 'Old diagnostic logs and crash reports.' },
     ],
   },
@@ -422,9 +450,11 @@ const types = {
   '.svg': 'image/svg+xml',
 };
 const server = createServer((req, res) => {
-  const rel = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  // Checked before `normalize`, which turns "/" into a backslash on Windows.
+  const rel = path === '/' ? 'index.html' : normalize(path).replace(/^(\.\.[/\\])+/, '');
   try {
-    const file = join(dist, rel === '/' ? 'index.html' : rel);
+    const file = join(dist, rel);
     res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
     res.end(readFileSync(file));
   } catch {
@@ -435,9 +465,13 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
 // Runs in the page before the app starts: answers every Tauri command from the
-// demo data, and fixes Date.now() so relative dates in History are stable.
+// demo data, and moves Date.now() to the demo day so relative dates in History
+// are stable. The clock still runs: Vue ignores a bubbled event whose time
+// equals the time its listener was attached, so a frozen one drops key presses.
 function installMock({ d, home, holdScan }) {
-  Date.now = () => d.now;
+  const realNow = Date.now;
+  const offset = d.now - realNow();
+  Date.now = () => realNow() + offset;
 
   const handlers = {
     get_language: () => 'en',

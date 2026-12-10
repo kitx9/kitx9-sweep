@@ -12,6 +12,10 @@ const props = defineProps<{
   nodes: TreemapNode[];
   /** The inspected tile or group. The page sets it from `inspect`. */
   selectedId?: string | null;
+  /** Items on their way to the Trash: their tiles shrink away. */
+  leaving?: ReadonlySet<string>;
+  /** Items an Undo just put back: their tiles grow in. */
+  returning?: ReadonlySet<string>;
 }>();
 
 const emit = defineEmits<{
@@ -96,6 +100,9 @@ const frames = computed(() =>
     const total = formatEstimate(Math.max(0, group.node.sizeBytes));
     return {
       node: group.node,
+      // The frame goes with its last tile.
+      leaving:
+        group.tiles.length > 0 && group.tiles.every(({ node }) => props.leaving?.has(node.id) ?? false),
       hidden: group.hidden,
       named: group.named,
       selected: props.selectedId === group.node.id,
@@ -110,6 +117,8 @@ const frames = computed(() =>
           node,
           fill: out ? 'excluded' : 'included',
           selected: props.selectedId === node.id,
+          leaving: props.leaving?.has(node.id) ?? false,
+          returning: props.returning?.has(node.id) ?? false,
           named,
           sized: named && rect.height >= SIZE_FITS_HEIGHT,
           size: bytes,
@@ -199,6 +208,7 @@ watch(
           class="kx-map-node kx-map-frame"
           :style="group.style"
           :data-frame="group.node.id"
+          :data-leaving="group.leaving ? 'true' : undefined"
           :data-hidden="group.hidden ? 'true' : undefined"
           :data-selected="group.selected ? 'true' : undefined"
           @click="emit('inspect', group.node.id)"
@@ -223,6 +233,8 @@ watch(
           class="kx-map-node"
           :style="tile.style"
           :data-block="tile.node.id"
+          :data-leaving="tile.leaving ? 'true' : undefined"
+          :data-returning="tile.returning ? 'true' : undefined"
           :data-hidden="group.hidden ? 'true' : undefined"
           :data-selected="tile.selected ? 'true' : undefined"
         >
@@ -287,6 +299,25 @@ watch(
     height var(--kx-duration-spring) var(--kx-spring),
     opacity 300ms var(--kx-ease),
     visibility 0s linear var(--kx-duration-spring);
+}
+/* Moved to the Trash: the tile shrinks away where it was. */
+.kx-map-node[data-leaving] {
+  opacity: 0;
+  transform: scale(0.7);
+  pointer-events: none;
+  transition:
+    transform var(--kx-duration-spring) var(--kx-spring),
+    opacity var(--kx-duration-spring) var(--kx-spring);
+}
+/* Put back by Undo: it grows in again. */
+.kx-map-node[data-returning] {
+  animation: kx-tile-return var(--kx-duration-spring) var(--kx-spring) backwards;
+}
+@keyframes kx-tile-return {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
 }
 /* The selection ring lies over the neighbours. */
 .kx-map-node[data-selected]:not(.kx-map-frame) {
@@ -419,9 +450,16 @@ watch(
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kx-map-blue) 45%, var(--kx-surface));
 }
 
-/* Reduced motion: the zoom is instant. */
+/* Reduced motion: the zoom is instant, and a cleaned tile only fades. */
 @media (prefers-reduced-motion: reduce) {
-  .kx-map-node,
+  .kx-map-node[data-leaving] {
+    transform: none;
+    transition: opacity 120ms linear !important;
+  }
+  .kx-map-node[data-returning] {
+    animation: none !important;
+  }
+  .kx-map-node:not([data-leaving]),
   .kx-map-node[data-hidden],
   .kx-map-frame-name,
   .kx-map-tile,

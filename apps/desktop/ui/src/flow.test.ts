@@ -1,6 +1,6 @@
 // Walks the whole consumer flow through the real router and views, with the
 // Tauri commands mocked: Smart Scan -> Scanning -> Results (Map, then List) ->
-// Clean -> Cleaned -> Undo -> Done, then History and Settings >
+// Clean -> Cleaned -> Undo -> Results, then History and Settings >
 // Developer tools.
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -145,6 +145,10 @@ function path(): string {
 }
 
 beforeEach(() => {
+  // The clock is the test's: count-ups and holds never depend on how busy the machine is.
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+  });
   window.localStorage.clear();
   currentLang.value = 'en';
   useCleanFlow().reset();
@@ -156,7 +160,14 @@ afterEach(() => {
   wrapper?.unmount();
   wrapper = null;
   document.body.innerHTML = '';
+  vi.useRealTimers();
 });
+
+/** Lets the timers of a count-up, a hold or a leaving row run. */
+async function pass(ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+  await flushPromises();
+}
 
 describe('consumer flow', () => {
   it('scans, cleans, undoes and comes back, with History and Developer tools reachable', async () => {
@@ -175,17 +186,17 @@ describe('consumer flow', () => {
     await flushPromises();
     expect(app.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('50');
     // The size counts up to what was found.
-    await vi.waitFor(() => expect(app.get('[data-part="orb-found"]').text()).toBe('~800 MB'), { timeout: 2000 });
+    await pass(1000);
+    expect(app.get('[data-part="orb-found"]').text()).toBe('~800 MB');
 
     finishScan({ schema: 'kitx9-sweep/scan@1', items: ITEMS, totals: {} } as unknown as ScanView);
     // The finished ring stays a moment before the results open.
-    await vi.waitFor(() => expect(path()).toBe('/results'), { timeout: 2000 });
-    await flushPromises();
+    await pass(700);
 
     // Results open on the List; the toolbar names the total and switches to the Map.
     expect(path()).toBe('/results');
     expect(app.get('[data-testid="page-title"]').text()).toBe('Results');
-    expect(app.get('[data-testid="page-subtitle"]').text()).toBe('~1.07 GB found');
+    expect(app.get('[data-testid="page-subtitle"]').text()).toMatch(/^~1\.07 GB found today at \d\d:\d\d$/);
     expect(app.find('[data-part="results-list"]').exists()).toBe(true);
     await app.get('[data-part="toolbar-actions"] [role="radio"][data-value="map"]').trigger('click');
     await flushPromises();
@@ -225,16 +236,21 @@ describe('consumer flow', () => {
     await map.get('[data-part="include"]').setValue(false);
     expect(map.get('[data-block="target"] button').attributes('data-fade')).toBe('excluded');
 
-    // The List shows the same selection.
+    // The List shows the same ticks, and the same item is selected.
     const listButton = app.findAll('button').find((b) => b.text() === 'List');
     expect(listButton).toBeDefined();
     await listButton!.trigger('click');
     const list = app.get('[data-part="results-list"]');
     expect((list.get('[data-item-id="target"] input').element as HTMLInputElement).checked).toBe(false);
     expect((list.get('[data-item-id="npm"] input').element as HTMLInputElement).checked).toBe(true);
-    await vi.waitFor(() =>
-      expect(app.get('[data-part="clean-bar"] [data-part="summary"]').text()).toBe('~750 MB selected · 2 items'),
-    );
+    expect(list.get('[data-item-id="target"]').attributes('aria-current')).toBe('true');
+    // A row picked here is the one the Map shows.
+    await list.get('[data-item-id="npm"]').trigger('click');
+    await app.get('[data-part="toolbar-actions"] [role="radio"][data-value="map"]').trigger('click');
+    expect(app.get('[data-part="results-map"] aside h2').text()).toBe('npm files');
+    await app.get('[data-part="toolbar-actions"] [role="radio"][data-value="list"]').trigger('click');
+    await pass(400);
+    expect(app.get('[data-part="clean-bar"] [data-part="summary"]').text()).toBe('~750 MB selected · 2 items');
 
     // Safe items go to the Trash at once: no sheet, no code.
     await app.get('[data-action="clean"]').trigger('click');
@@ -244,26 +260,31 @@ describe('consumer flow', () => {
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived', 'npm'],
       confirmedCheckFirst: false,
+      onProgress: expect.anything(),
     });
 
-    // Cleaned, once the rows have left: moved to Trash, never "freed"; Undo, then Done.
-    await vi.waitFor(() => expect(path()).toBe('/cleaned'), { timeout: 3000 });
+    // Cleaned, once the rows have left: moved to Trash, never "freed".
+    await pass(1000);
+    expect(path()).toBe('/cleaned');
     // The size counts up to its value.
-    await vi.waitFor(() => expect(app.get('[data-part="headline"]').text()).toBe('~680 MB moved to Trash'), {
-      timeout: 2000,
-    });
+    await pass(1000);
+    expect(app.get('[data-part="headline"]').text()).toBe('~680 MB moved to Trash');
     expect(app.text()).not.toMatch(/freed/i);
     await app.get('[data-action="undo"]').trigger('click');
     await flushPromises();
     expect(invoke).toHaveBeenCalledWith('undo', { runId: 'run-1' });
-    expect(app.find('[data-part="undo-result"]').exists()).toBe(true);
-    await app.get('[data-action="done"]').trigger('click');
-    await flushPromises();
+    // Undo goes back to Results: the rows are there again, and a toast says so.
+    expect(path()).toBe('/results');
+    expect(app.find('[data-part="results-list"] [data-item-id="derived"]').exists()).toBe(true);
+    expect(app.find('[data-leaving]').exists()).toBe(false);
+    expect(app.get('[data-part="undo-toast-restored"]').text()).toBe('Restored 2 items.');
 
-    // Back at the start, with the flow reset.
+    // Smart Scan still offers those results.
+    await app.get('[data-nav="smart-scan"]').trigger('click');
+    await flushPromises();
     expect(path()).toBe('/');
-    expect(useCleanFlow().state.phase).toBe('idle');
     expect(app.find('[data-view="smart-scan"]').exists()).toBe(true);
+    expect(app.find('[data-action="last-results"]').exists()).toBe(true);
 
     // History, from the sidebar.
     await app.get('[data-nav="history"]').trigger('click');

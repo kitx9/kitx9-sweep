@@ -105,8 +105,10 @@ const percent = (view: VueWrapper) => view.get('[role="progressbar"]').attribute
 const found = (view: VueWrapper) => text(view, 'orb-found');
 
 /** The finished ring stays a moment before the results open. */
-const opened = (push: unknown) =>
-  vi.waitFor(() => expect(push).toHaveBeenCalledWith('/results'), { timeout: 2000 });
+async function opened(push: unknown): Promise<void> {
+  await vi.advanceTimersByTimeAsync(700);
+  expect(push).toHaveBeenCalledWith('/results');
+}
 
 /** Reduced motion shows every number at once; the count-up has its own test. */
 function stubMotion(reduce: boolean): void {
@@ -114,6 +116,10 @@ function stubMotion(reduce: boolean): void {
 }
 
 beforeEach(() => {
+  // The clock is the test's: count-ups and holds never depend on how busy the machine is.
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+  });
   stubMotion(true);
   vi.mocked(invoke).mockImplementation(() => deferred<ScanView>().promise);
 });
@@ -125,6 +131,7 @@ afterEach(() => {
   currentLang.value = 'en';
   vi.mocked(invoke).mockReset();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('ScanningView', () => {
@@ -304,7 +311,7 @@ describe('ScanningView', () => {
 
     view.unmount();
     wrapper = undefined;
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await vi.advanceTimersByTimeAsync(800);
 
     expect(push).not.toHaveBeenCalled();
     expect(useCleanFlow().state.phase).toBe('results');
@@ -330,7 +337,8 @@ describe('ScanningView', () => {
     expect(found(view)).not.toBe('~626 MB');
     // Screen readers get the real figure straight away.
     expect(view.get('[role="progressbar"]').attributes('aria-valuetext')).toContain('~626 MB');
-    await vi.waitFor(() => expect(found(view)).toBe('~626 MB'), { timeout: 2000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(found(view)).toBe('~626 MB');
   });
 
   it('stays on a calm empty state with a way back when nothing is found', async () => {

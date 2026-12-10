@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
-  Channel: vi.fn(),
+  Channel: class {},
 }));
 
 import { invoke } from '@tauri-apps/api/core';
@@ -37,6 +37,7 @@ async function mountView(attachTo?: HTMLElement) {
     routes: [
       { path: '/', name: 'home', component: { template: '<div>home</div>' } },
       { path: '/cleaned', name: 'cleaned', component: CleanedView },
+      { path: '/results', name: 'results', component: { template: '<div>results</div>' } },
     ],
   });
   await router.push('/cleaned');
@@ -47,6 +48,26 @@ async function mountView(attachTo?: HTMLElement) {
   });
   await flushPromises();
   return { wrapper, router };
+}
+
+const moved = (id: string, title: string) =>
+  ({
+    id,
+    title,
+    category: 'xcode',
+    bytes_reclaimable: 500 * MB,
+    estimate: true,
+    plannable: true,
+    selected: true,
+    risk: 'regenerable',
+  }) as unknown as ConsumerItem;
+
+/** A real clean of `items`, so the flow knows which of them went to the Trash. */
+async function runClean(items: ConsumerItem[], result: CleanResult): Promise<void> {
+  const flow = useCleanFlow();
+  flow.setItems(items);
+  vi.mocked(invoke).mockResolvedValueOnce(result);
+  await flow.cleanSelectedItems(false);
 }
 
 afterEach(() => {
@@ -132,17 +153,16 @@ describe('CleanedView', () => {
     wrapper.unmount();
   });
 
-  it('calls undo with run_id, shows restored result, and returns to / on Done', async () => {
+  it('calls undo with run_id and goes back to Results with the items on the list again', async () => {
     const flow = useCleanFlow();
-    flow.setPhase('cleaned');
-    flow.setResult(makeResult({ run_id: 'run-undo-99' }));
+    await runClean([moved('a', 'Build files'), moved('b', 'Old logs')], makeResult({ run_id: 'run-undo-99' }));
 
     const report: UndoReport = {
       schema: 'kitx9-sweep/undo@1',
       run_id: 'run-undo-99',
-      status: 'undone',
-      restored_count: 3,
-      gone_count: 1,
+      status: 'completed',
+      restored_count: 2,
+      gone_count: 0,
       not_undoable_count: 0,
       skipped_count: 0,
       failed_count: 0,
@@ -155,16 +175,38 @@ describe('CleanedView', () => {
     await flushPromises();
 
     expect(invoke).toHaveBeenCalledWith('undo', { runId: 'run-undo-99' });
-    const undoView = wrapper.get('[data-part="undo-result"]');
-    expect(undoView.text()).toContain('Files restored');
-    expect(undoView.text()).toContain('Restored 3 items back to their original location.');
-    expect(undoView.text()).toContain('1 item was already gone from Trash.');
+    expect(router.currentRoute.value.path).toBe('/results');
+    expect(flow.state.phase).toBe('results');
+    expect(flow.state.items.map((i) => i.id)).toEqual(['a', 'b']);
+    expect([...flow.state.departed]).toEqual([]);
+    expect([...flow.state.returned]).toEqual(['a', 'b']);
+    expect(flow.selectedItems.value).toHaveLength(2);
+    // The toast of the next screen says what happened.
+    expect(flow.state.undoNotice).toEqual(report);
+    expect(flow.state.undoOffer).toBeNull();
+    wrapper.unmount();
+  });
 
-    await wrapper.get('[data-action="done"]').trigger('click');
+  it('keeps off the list what an Undo could not put back', async () => {
+    const flow = useCleanFlow();
+    await runClean([moved('a', 'Build files'), moved('b', 'Old logs')], makeResult());
+    vi.mocked(invoke).mockResolvedValueOnce({
+      restored_count: 1,
+      gone_count: 1,
+      not_undoable_count: 0,
+      skipped_count: 0,
+      failed_count: 0,
+      entries: [
+        { item_id: 'a', path: '/a', outcome: 'restored' },
+        { item_id: 'b', path: '/b', outcome: 'gone' },
+      ],
+    });
+
+    const { wrapper } = await mountView();
+    await wrapper.get('[data-action="undo"]').trigger('click');
     await flushPromises();
-    expect(flow.state.result).toBeNull();
-    expect(flow.state.phase).toBe('idle');
-    expect(router.currentRoute.value.path).toBe('/');
+
+    expect(flow.state.items.map((i) => i.id)).toEqual(['a']);
     wrapper.unmount();
   });
 
@@ -284,11 +326,10 @@ describe('CleanedView actions and motion', () => {
   });
 
   it('lists what moved when the count is opened, without the skipped items', async () => {
-    const flow = useCleanFlow();
-    const item = (id: string, title: string) =>
-      ({ id, title, category: 'xcode', bytes_reclaimable: 500 * MB, estimate: true, plannable: true, selected: true, risk: 'regenerable' }) as unknown as ConsumerItem;
-    flow.setItems([item('a', 'Build files'), item('b', 'Old logs')]);
-    flow.setResult(makeResult({ item_count: 1, skipped: [{ id: 'b', title: 'Old logs', reason: 'In use' }] }));
+    await runClean(
+      [moved('a', 'Build files'), moved('b', 'Old logs')],
+      makeResult({ item_count: 1, skipped: [{ id: 'b', title: 'Old logs', reason: 'In use' }] }),
+    );
 
     const { wrapper } = await mountView();
     expect(wrapper.find('[data-part="moved-items"]').exists()).toBe(false);
