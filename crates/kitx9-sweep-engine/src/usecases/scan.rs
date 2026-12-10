@@ -34,10 +34,16 @@
 //!   macOS (APFS clones and snapshots may share blocks), when the entry
 //!   budget ran out, when part of the tree was unreadable, and for held items
 //!   that were not walked.
+//! * A global rule with a `[rule.condition]` lists only the entries that
+//!   pass it (see `kitx9_sweep_rules::format`); the condition is checked
+//!   once per folder, with bounded reads, and again before apply. For
+//!   `recorded_path_missing` the rule's `min_age_days` also covers the
+//!   newest record file in the entry's folder.
 //! * A scan stops early when its [`CancelToken`] is cancelled: the token is
 //!   checked between locations and for every directory walked, and the scan
 //!   then returns [`EngineError::Cancelled`] instead of a partial result.
 
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -47,6 +53,7 @@ use kitx9_sweep_core::{Bytes, HeldBy, Item, ItemId, Os, RuleId, Timestamp};
 use kitx9_sweep_rules::{RuleDef, Scope, glob};
 
 use crate::ports::{EntryKind, FileSystem, PortError, ProcessProbe, ToolInvocation};
+use crate::usecases::condition::Conditions;
 use crate::usecases::guard::{Guard, GuardVerdict};
 use crate::{Engine, EngineError};
 
@@ -243,6 +250,9 @@ impl Engine {
         };
 
         let mut candidates: BTreeMap<PathBuf, &RuleDef> = BTreeMap::new();
+        // Extra age floors from rule conditions, by candidate path.
+        let mut floors: HashMap<PathBuf, i64> = HashMap::new();
+        let conditions = Conditions::new(ports.fs.as_ref(), self.os(), self.vars());
         let global = matches!(request.scope, ScanScope::Global | ScanScope::All);
         let projects = matches!(request.scope, ScanScope::Projects | ScanScope::All);
         if global {
@@ -252,7 +262,19 @@ impl Engine {
                 }
                 for template in rule.expand_paths(self.vars()).unwrap_or_default() {
                     for path in ctx.resolve_wildcards(&template) {
-                        candidates.entry(path).or_insert(rule);
+                        if cancel.is_cancelled() {
+                            return Err(EngineError::Cancelled);
+                        }
+                        let Entry::Vacant(slot) = candidates.entry(path) else {
+                            continue;
+                        };
+                        let Some(passed) = conditions.check(rule, slot.key()) else {
+                            continue;
+                        };
+                        if let Some(floor) = passed.newest_ms {
+                            floors.insert(slot.key().clone(), floor);
+                        }
+                        slot.insert(rule);
                     }
                 }
             }
@@ -317,7 +339,12 @@ impl Engine {
                         let Some((path, rule)) = candidates.get(i) else {
                             break;
                         };
-                        let measured = ctx.measure(path, rule, native.get(&i).copied());
+                        let measured = ctx.measure(
+                            path,
+                            rule,
+                            native.get(&i).copied(),
+                            floors.get(path).copied(),
+                        );
                         if cancel.is_cancelled() {
                             // The walk may have stopped part way.
                             break;
@@ -539,7 +566,16 @@ impl Ctx<'_> {
         out
     }
 
-    fn measure(&self, path: &Path, rule: &RuleDef, native: Option<Option<u64>>) -> Option<Item> {
+    /// Measures one candidate. `floor` is a modification time (unix ms)
+    /// the rule's `min_age_days` must respect besides the item's own, from
+    /// its rule condition.
+    fn measure(
+        &self,
+        path: &Path,
+        rule: &RuleDef,
+        native: Option<Option<u64>>,
+        floor: Option<i64>,
+    ) -> Option<Item> {
         let path_str = path.to_str()?;
         let held = match self.guard.check(path, self.probe) {
             Ok(None) => Vec::new(),
@@ -558,7 +594,7 @@ impl Ctx<'_> {
         }
 
         let estimate_os = self.os == Os::Macos;
-        let mut newest = meta.identity.mtime.unix_ms();
+        let mut newest = meta.identity.mtime.unix_ms().max(floor.unwrap_or(i64::MIN));
         let (bytes, contains_protected) = if held.is_empty() {
             let w = self.walk(path, meta.kind, meta.allocated, meta.identity.size);
             newest = newest.max(w.newest);
@@ -704,7 +740,7 @@ fn record(w: &mut Walked, links: &mut HashMap<(u64, u64), Links>, m: &crate::por
 
 /// Whether `path` is absolute for `os`, without asking the host: plans
 /// name paths of the OS they were made on.
-fn is_absolute_for(os: Os, path: &str) -> bool {
+pub(crate) fn is_absolute_for(os: Os, path: &str) -> bool {
     match os {
         Os::Windows => {
             let b = path.as_bytes();
@@ -788,6 +824,7 @@ impl Engine {
             cancel: &never,
         };
         let os = self.os();
+        let conditions = Conditions::new(ports.fs.as_ref(), os, self.vars());
         // Every global candidate as the scanner resolves it now, to find
         // items that would contain another rule's item.
         let mut global: Vec<PathBuf> = Vec::new();
@@ -812,7 +849,8 @@ impl Engine {
                     || is_inside(os, &o.path, &item.path)
                     || is_inside(os, &item.path, &o.path)
             });
-            let fresh = !overlaps && self.rederive(&ctx, item, &global, &mut native_figures);
+            let fresh =
+                !overlaps && self.rederive(&ctx, &conditions, item, &global, &mut native_figures);
             if !fresh {
                 differ.push(NotFromRule {
                     path: item.path.clone(),
@@ -825,6 +863,7 @@ impl Engine {
     fn rederive<'r>(
         &'r self,
         ctx: &Ctx<'_>,
+        conditions: &Conditions<'_>,
         item: &Item,
         global: &[PathBuf],
         native_figures: &mut HashMap<&'r str, Option<u64>>,
@@ -858,13 +897,17 @@ impl Engine {
         if !resolved {
             return false;
         }
+        // The rule's condition must hold for it now.
+        let Some(passed) = conditions.check(rule, path) else {
+            return false;
+        };
         let native_only = rule.native.as_ref().filter(|n| n.native_only);
         let native = native_only.map(|n| {
             *native_figures
                 .entry(rule.id.as_str())
                 .or_insert_with(|| self.tool_reclaimable(&n.program))
         });
-        let Some(fresh) = ctx.measure(path, rule, native) else {
+        let Some(fresh) = ctx.measure(path, rule, native, passed.newest_ms) else {
             // Protected, a link, or gone.
             return false;
         };

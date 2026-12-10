@@ -15,6 +15,7 @@ testing = []
 [dependencies]
 kitx9-sweep-core.workspace = true
 kitx9-sweep-rules.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

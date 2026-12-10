@@ -24,12 +24,14 @@ pub enum Category {
     Temp,
     ProjectBuild,
     Downloads,
+    // Leftovers of AI coding assistants: old sessions, old CLI versions.
+    AiAssistant,
     LargeOld,
     Other,
 }
 
 impl Category {
-    pub const ALL: [Category; 18] = [
+    pub const ALL: [Category; 19] = [
         Category::Xcode,
         Category::Node,
         Category::Rust,
@@ -46,6 +48,7 @@ impl Category {
         Category::Temp,
         Category::ProjectBuild,
         Category::Downloads,
+        Category::AiAssistant,
         Category::LargeOld,
         Category::Other,
     ];
@@ -63,8 +66,31 @@ impl Category {
         format!("category.{}", self.code())
     }
 
+    /// Name of the group icon in the desktop icon set. Categories without
+    /// their own icon use `folder`.
+    pub fn icon(self) -> &'static str {
+        match self {
+            Category::AiAssistant => "assistant",
+            _ => "folder",
+        }
+    }
+
     /// Message key of the one-line, plain-language note for the group.
     pub fn note_key(self) -> String {
         format!("category_note.{}", self.code())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn assistant_category_has_its_code_and_icon() {
+        assert_eq!(Category::AiAssistant.code(), "ai_assistant");
+        assert_eq!(Category::AiAssistant.label_key(), "category.ai_assistant");
+        assert_eq!(Category::AiAssistant.icon(), "assistant");
+        assert_eq!(Category::Logs.icon(), "folder");
+        assert!(Category::ALL.contains(&Category::AiAssistant));
     }
 }

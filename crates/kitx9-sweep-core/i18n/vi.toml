@@ -339,6 +339,7 @@ logs = "Nhật ký"
 temp = "Tệp tạm"
 project_build = "Đầu ra build dự án"
 downloads = "Tải xuống"
+ai_assistant = "Trợ lý lập trình AI"
 large_old = "Tệp lớn và cũ"
 other = "Khác"
 
@@ -360,6 +361,7 @@ logs = "Nhật ký và báo cáo sự cố cũ; chỉ cần khi xử lý sự c�
 temp = "Tệp tạm cũ; ứng dụng tự tạo lại phần cần thiết."
 project_build = "Kết quả build trong dự án; tự tạo lại ở lần build tiếp theo."
 downloads = "Tệp bạn đã tải về; hãy kiểm tra trước khi dọn."
+ai_assistant = "Phần còn sót lại của trợ lý lập trình AI; hãy xem lại các phiên cũ trước khi dọn."
 large_old = "Tệp lớn lâu không mở; hãy kiểm tra trước khi dọn."
 other = "Mục khác; xem chi tiết từng mục."
 
@@ -723,6 +725,18 @@ title = "Bộ cài cũ trong Tải xuống"
 consequence = "Bộ cài bạn có thể còn cần; mất hẳn khi đã dọn thùng rác."
 reason = "Tệp cài đặt (.dmg, .pkg, .exe, .msi, .deb, .rpm, .AppImage) trong thư mục Tải xuống cũ hơn 30 ngày."
 cost = "Các bộ cài được chuyển vào thùng rác; hãy tải lại nếu cần cài lại."
+
+[rule.ai-assistant.sessions-of-deleted-folders]
+title = "Lịch sử trò chuyện của thư mục đã xoá"
+consequence = "Bạn sẽ không mở lại được các phiên cũ này."
+reason = "Lịch sử trò chuyện của những thư mục không còn tồn tại."
+cost = "Bạn sẽ không thể mở lại các phiên cũ này. Ghi chú mà trợ lý lưu cho dự án vẫn được giữ."
+
+[rule.ai-assistant.old-cli-versions]
+title = "Phiên bản trợ lý cũ"
+consequence = "Sẽ được tải lại nếu bạn quay về phiên bản cũ."
+reason = "Các phiên bản cũ đã tải về của công cụ dòng lệnh của trợ lý. Phiên bản đang dùng và phiên bản mới nhất được giữ lại."
+cost = "Phiên bản cũ sẽ được tải lại nếu bạn cần đến."
 
 [tui]
 coming_soon = "{screen}: sắp ra mắt."

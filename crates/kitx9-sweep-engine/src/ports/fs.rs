@@ -58,6 +58,17 @@ pub trait FileSystem: Send + Sync {
     /// Total bytes of the volume containing `path`.
     fn volume_total_bytes(&self, path: &Path) -> PortResult<u64>;
 
+    /// Reads at most `max` bytes from the start of the regular file at
+    /// `path`. A link at `path` fails with [`super::PortError::IsLink`] and
+    /// is never followed; anything other than a regular file (a directory,
+    /// a FIFO, a device) is an error, so the read can never block.
+    fn read_head(&self, path: &Path, max: usize) -> PortResult<Vec<u8>>;
+
+    /// The target stored in the link at `path`, as written (it may be
+    /// relative to the link's folder). The target is never resolved or
+    /// followed. Fails when `path` is not a link.
+    fn read_link(&self, path: &Path) -> PortResult<PathBuf>;
+
     /// Where the volume containing `path` is mounted (`/`,
     /// `/System/Volumes/Data`, `C:\`). A link at `path` is not followed.
     fn volume_mount_point(&self, path: &Path) -> PortResult<PathBuf>;

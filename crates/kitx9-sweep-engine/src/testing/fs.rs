@@ -20,6 +20,8 @@ struct Inner {
     free_bytes: u64,
     total_bytes: u64,
     denied: Vec<PathBuf>,
+    contents: BTreeMap<PathBuf, Vec<u8>>,
+    link_targets: BTreeMap<PathBuf, PathBuf>,
 }
 
 const BLOCK: u64 = 4096;
@@ -105,6 +107,29 @@ impl FakeFileSystem {
     /// Adds a symlink, junction or reparse point.
     pub fn add_link(&self, path: impl AsRef<Path>) {
         self.insert(path.as_ref(), EntryKind::Link, 0, 1, super::FAKE_EPOCH);
+    }
+
+    /// Adds a link whose stored target is `target` (read with
+    /// [`FileSystem::read_link`], never followed).
+    pub fn add_link_to(&self, path: impl AsRef<Path>, target: impl AsRef<Path>) {
+        self.add_link(path.as_ref());
+        self.inner
+            .lock()
+            .unwrap()
+            .link_targets
+            .insert(path.as_ref().to_owned(), target.as_ref().to_owned());
+    }
+
+    /// Adds a file holding `contents` (readable with
+    /// [`FileSystem::read_head`]).
+    pub fn add_file_with(&self, path: impl AsRef<Path>, contents: impl Into<Vec<u8>>) {
+        let contents = contents.into();
+        self.add_file(path.as_ref(), contents.len() as u64);
+        self.inner
+            .lock()
+            .unwrap()
+            .contents
+            .insert(path.as_ref().to_owned(), contents);
     }
 
     pub fn set_mtime(&self, path: impl AsRef<Path>, mtime: Timestamp) {
@@ -223,6 +248,39 @@ impl FileSystem for FakeFileSystem {
                 meta: *m,
             })
             .collect())
+    }
+
+    fn read_head(&self, path: &Path, max: usize) -> PortResult<Vec<u8>> {
+        let inner = self.inner.lock().unwrap();
+        inner.check_denied(path)?;
+        let meta = inner
+            .nodes
+            .get(path)
+            .ok_or_else(|| PortError::NotFound(path.display().to_string()))?;
+        match meta.kind {
+            EntryKind::File => {}
+            EntryKind::Link => return Err(PortError::IsLink(path.display().to_string())),
+            _ => return Err(PortError::Io(format!("not a file: {}", path.display()))),
+        }
+        let data = inner.contents.get(path).map(Vec::as_slice).unwrap_or(&[]);
+        Ok(data[..data.len().min(max)].to_vec())
+    }
+
+    fn read_link(&self, path: &Path) -> PortResult<PathBuf> {
+        let inner = self.inner.lock().unwrap();
+        inner.check_denied(path)?;
+        let meta = inner
+            .nodes
+            .get(path)
+            .ok_or_else(|| PortError::NotFound(path.display().to_string()))?;
+        if meta.kind != EntryKind::Link {
+            return Err(PortError::Io(format!("not a link: {}", path.display())));
+        }
+        inner
+            .link_targets
+            .get(path)
+            .cloned()
+            .ok_or_else(|| PortError::Io(format!("unreadable link: {}", path.display())))
     }
 
     fn volume_free_bytes(&self, _path: &Path) -> PortResult<u64> {

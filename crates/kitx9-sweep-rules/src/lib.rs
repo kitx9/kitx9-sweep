@@ -10,7 +10,7 @@ pub mod glob;
 pub mod protected;
 pub mod vars;
 
-pub use format::{NativeCommand, OsPaths, RuleDef, RuleSet, Scope};
+pub use format::{Condition, MAX_KEEP_NEWEST, NativeCommand, OsPaths, RuleDef, RuleSet, Scope};
 pub use protected::{ProtectedList, ProtectedMatch};
 pub use vars::{PathVars, Var};
 
@@ -56,6 +56,10 @@ pub const EMBEDDED_RULES: &[(&str, &str)] = &[
         include_str!("../rules/project-build.toml"),
     ),
     ("downloads.toml", include_str!("../rules/downloads.toml")),
+    (
+        "ai-assistant.toml",
+        include_str!("../rules/ai-assistant.toml"),
+    ),
 ];
 
 /// The embedded protected list source.

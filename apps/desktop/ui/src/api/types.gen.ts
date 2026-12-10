@@ -279,6 +279,7 @@ export type Category =
   | "temp"
   | "project_build"
   | "downloads"
+  | "ai_assistant"
   | "large_old"
   | "other";
 /**

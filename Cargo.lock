@@ -750,6 +750,7 @@ dependencies = [
  "kitx9-sweep-core",
  "kitx9-sweep-engine",
  "kitx9-sweep-rules",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 

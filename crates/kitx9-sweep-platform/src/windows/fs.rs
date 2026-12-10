@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 use std::mem::{MaybeUninit, size_of};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 
 use kitx9_sweep_core::{FileIdentity, Timestamp};
@@ -478,6 +478,45 @@ impl FileSystem for NativeFileSystem {
         Ok(entries)
     }
 
+    fn read_head(&self, path: &Path, max: usize) -> PortResult<Vec<u8>> {
+        use std::io::Read;
+
+        // A directory link (junction) cannot be opened as a file at all, so
+        // name it as a link first.
+        if self.symlink_metadata(path)?.kind == EntryKind::Link {
+            return Err(PortError::IsLink(path.display().to_string()));
+        }
+        // `FILE_FLAG_OPEN_REPARSE_POINT` opens a link itself, never its
+        // target; the checks below then refuse one that appeared since.
+        let file = OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(path)
+            .map_err(|e| std_err(path, e))?;
+        let meta = file.metadata().map_err(|e| std_err(path, e))?;
+        if is_reparse_point(&meta) {
+            return Err(PortError::IsLink(path.display().to_string()));
+        }
+        if !meta.is_file() {
+            return Err(PortError::Io(format!("not a file: {}", path.display())));
+        }
+        let mut out = Vec::with_capacity(max.min(64 * 1024));
+        file.take(max as u64)
+            .read_to_end(&mut out)
+            .map_err(|e| std_err(path, e))?;
+        Ok(out)
+    }
+
+    fn read_link(&self, path: &Path) -> PortResult<PathBuf> {
+        if self.symlink_metadata(path)?.kind != EntryKind::Link {
+            return Err(PortError::Io(format!("not a link: {}", path.display())));
+        }
+        // Reads the stored target of a symlink or junction; nothing is
+        // followed.
+        fs::read_link(path).map_err(|e| std_err(path, e))
+    }
+
     fn volume_free_bytes(&self, path: &Path) -> PortResult<u64> {
         let meta = self.symlink_metadata(path)?;
         // Never follow a link when querying volume free space; query its parent instead.
@@ -563,6 +602,39 @@ mod tests {
             .status()
             .expect("run mklink /J");
         assert!(status.success(), "mklink /J failed");
+    }
+
+    #[test]
+    fn read_head_reads_the_start_and_read_link_never_follows() {
+        let dir = TempDir::new("read-head");
+        let file = dir.path.join("a.jsonl");
+        fs::write(&file, b"{\"cwd\":\"C:\\\\x\"}\nmore").unwrap();
+        assert_eq!(NativeFileSystem.read_head(&file, 4).unwrap(), b"{\"cw");
+        assert_eq!(
+            NativeFileSystem.read_head(&file, 1 << 20).unwrap(),
+            fs::read(&file).unwrap()
+        );
+        assert!(NativeFileSystem.read_head(&dir.path, 10).is_err());
+        assert!(matches!(
+            NativeFileSystem.read_head(&dir.path.join("missing"), 10),
+            Err(PortError::NotFound(_))
+        ));
+
+        let target = dir.path.join("versions");
+        fs::create_dir_all(&target).unwrap();
+        let link = dir.path.join("launcher");
+        create_junction(&link, &target);
+        assert!(matches!(
+            NativeFileSystem.read_head(&link, 10),
+            Err(PortError::IsLink(_))
+        ));
+        let read = NativeFileSystem.read_link(&link).unwrap();
+        let text = read.to_string_lossy().to_lowercase();
+        assert!(
+            text.ends_with(&target.to_string_lossy().to_lowercase()),
+            "{text}"
+        );
+        assert!(NativeFileSystem.read_link(&file).is_err());
     }
 
     #[test]
