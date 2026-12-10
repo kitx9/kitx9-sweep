@@ -739,17 +739,6 @@
   animation: kx-rise var(--kx-duration-spring) var(--kx-spring) backwards;
 }
 
-/* Data drawing in: the progress ring fills from empty up to its own
-   `stroke-dasharray`. */
-@keyframes kx-draw {
-  from {
-    stroke-dasharray: 0 999;
-  }
-}
-.kx-draw {
-  animation: kx-draw 1.6s var(--kx-ease-out) backwards;
-}
-
 @keyframes kx-fade {
   from {
     opacity: 0;
