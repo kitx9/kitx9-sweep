@@ -1275,6 +1275,28 @@ export interface ScanProgress {
  */
 export interface ScanPlaceView {
   /**
+   * What kind of place it is, so a surface can group the places.
+   */
+  category:
+    | "xcode"
+    | "node"
+    | "rust"
+    | "go"
+    | "python"
+    | "java"
+    | "package_manager"
+    | "containers"
+    | "simulators"
+    | "browser"
+    | "app_cache"
+    | "system_cache"
+    | "logs"
+    | "temp"
+    | "project_build"
+    | "downloads"
+    | "large_old"
+    | "other";
+  /**
    * Plain-language name, in the selected language.
    */
   label: string;
