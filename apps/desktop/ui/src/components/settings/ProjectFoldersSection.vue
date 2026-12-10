@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { Folder } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { detectedProjectFolders, type UserSettings } from '../../api/settings';
 import type { UserSettingsStore } from '../../composables/useUserSettings';
 import { homeDir } from '../../format';
 import { t } from '../../i18n';
+import { Icon } from '../icons';
 import Badge from '../ui/Badge.vue';
-import Card from '../ui/Card.vue';
 import FolderList from './FolderList.vue';
+import SettingsGroup from './SettingsGroup.vue';
 
 const props = defineProps<{ store: UserSettingsStore }>();
 
@@ -68,24 +68,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <Card
-    :title="t('settings.projectFolders.title')"
-    :subtitle="t('settings.projectFolders.hint')"
-    flush
-    data-section="project-folders"
-  >
-    <template v-if="!usingDefaults" #actions>
-      <button
-        type="button"
-        class="rounded-control text-caption text-accent hover:underline"
-        data-testid="reset-folders"
-        @click="reset"
-      >
-        {{ t('settings.projectFolders.reset') }}
-      </button>
-    </template>
+  <SettingsGroup :title="t('settings.projectFolders.title')" data-section="project-folders">
     <FolderList
       :paths="folders"
+      :label="t('settings.projectFolders.title')"
       :remove-label="(path) => t('settings.projectFolders.remove', { path })"
       :add-label="t('settings.projectFolders.add')"
       :empty-text="detected === null ? undefined : t('settings.projectFolders.empty')"
@@ -95,22 +81,35 @@ onMounted(async () => {
       @remove="remove"
     >
       <template #icon>
-        <Folder class="size-4 shrink-0 text-accent" :stroke-width="1.5" aria-hidden="true" />
+        <Icon name="folder" class="shrink-0 text-accent" />
       </template>
       <template #meta="{ path }">
         <Badge v-if="detected?.includes(path)" data-testid="folder-detected">
           {{ t('settings.projectFolders.autoDetected') }}
         </Badge>
-        <span v-else-if="detected" class="shrink-0 text-caption text-muted" data-testid="folder-added">
+        <span v-else-if="detected" class="shrink-0 text-caption text-subtle" data-testid="folder-added">
           {{ t('settings.projectFolders.addedByYou') }}
         </span>
       </template>
-      <template #footer>
-        <span class="text-caption text-muted">{{ t('settings.projectFolders.recentNote') }}</span>
-        <p v-if="homeRefused" role="alert" class="w-full text-caption text-danger" data-testid="home-refused">
-          {{ t('settings.projectFolders.homeRefused') }}
-        </p>
+      <template #actions>
+        <Transition name="kx-collapse">
+          <button
+            v-if="!usingDefaults"
+            type="button"
+            class="truncate rounded-control text-caption text-accent hover:underline"
+            data-testid="reset-folders"
+            @click="reset"
+          >
+            {{ t('settings.projectFolders.reset') }}
+          </button>
+        </Transition>
       </template>
     </FolderList>
-  </Card>
+    <template #footnote>
+      <p>{{ t('settings.projectFolders.hint') }} {{ t('settings.projectFolders.recentNote') }}</p>
+      <p v-if="homeRefused" role="alert" class="mt-1 text-danger" data-testid="home-refused">
+        {{ t('settings.projectFolders.homeRefused') }}
+      </p>
+    </template>
+  </SettingsGroup>
 </template>

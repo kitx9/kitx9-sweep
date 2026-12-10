@@ -3,7 +3,7 @@ import { formatApiError } from '../api/errors';
 import { getSettings, setSettings, type UserSettings } from '../api/settings';
 import { t } from '../i18n';
 
-const SAVED_MS = 2000;
+const SAVED_MS = 1200;
 
 /**
  * The user settings shared by the sections of the Settings page. `set_settings`

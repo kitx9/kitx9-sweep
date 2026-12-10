@@ -50,8 +50,8 @@ export interface SegmentedOption<T extends string = string> {
   label: string;
   /** Read out instead of `label` when the visible text is a short code. */
   ariaLabel?: string;
-  /** A lucide icon component. */
-  icon?: import('vue').Component;
+  /** An icon of the app's set. */
+  icon?: import('../icons').IconName;
 }
 
 export type StatTone = 'default' | 'accent' | 'pending' | 'danger';

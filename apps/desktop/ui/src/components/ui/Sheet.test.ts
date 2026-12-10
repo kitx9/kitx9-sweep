@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import Sheet from './Sheet.vue';
 
@@ -51,6 +51,44 @@ describe('Sheet', () => {
     const w = open({}, '<button>Cancel</button><input id="code" />');
     await nextTick();
     expect(document.activeElement).toBe(w.get('#code').element);
+  });
+
+  it('focuses the default button before anything else', async () => {
+    const w = open({}, '<input /><button>Cancel</button><button id="go" data-autofocus>Move</button>');
+    await nextTick();
+    expect(document.activeElement).toBe(w.get('#go').element);
+  });
+
+  it('starts on the primary button, so Return never presses the one that dismisses', async () => {
+    const w = open({}, '<button>Not now</button><button id="go" data-variant="primary">Open</button>');
+    await nextTick();
+    expect(document.activeElement).toBe(w.get('#go').element);
+  });
+
+  it('starts on Cancel when the action is destructive', async () => {
+    const w = open({}, '<button id="no" data-variant="secondary">Cancel</button><button data-variant="danger">Empty</button>');
+    await nextTick();
+    expect(document.activeElement).toBe(w.get('#no').element);
+  });
+
+  it('sits in the middle of the window, under no toolbar', () => {
+    const scrim = open().get('[data-part="sheet-scrim"]').classes();
+    expect(scrim).toEqual(expect.arrayContaining(['fixed', 'inset-0', 'items-center', 'justify-center']));
+    expect(scrim.filter((c) => c.startsWith('mac:'))).toEqual([]);
+  });
+
+  it('fades away after it is closed, as a picture that is no longer a dialog', () => {
+    vi.useFakeTimers();
+    const w = open();
+    w.unmount();
+    mounted.pop();
+    const ghost = document.body.querySelector('[data-part="sheet-leaving"]')!;
+    expect(ghost.textContent).toContain('Body text');
+    expect(ghost.hasAttribute('inert')).toBe(true);
+    expect(document.body.querySelector('[role="dialog"], [aria-modal]')).toBeNull();
+    vi.advanceTimersByTime(300);
+    expect(document.body.querySelector('[data-part="sheet-leaving"]')).toBeNull();
+    vi.useRealTimers();
   });
 
   it('closes on Escape and on a click outside', async () => {

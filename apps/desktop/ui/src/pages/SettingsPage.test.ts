@@ -18,11 +18,16 @@ vi.mock('../api/settings', () => ({
   detectedProjectFolders: vi.fn(),
 }));
 vi.mock('../api/dialog', () => ({ pickFolder: vi.fn() }));
+vi.mock('../api/system', () => ({ getFullDiskAccess: vi.fn(), openFullDiskAccessSettings: vi.fn() }));
 
 import { approvalStatus } from '../api/approval';
 import { pickFolder } from '../api/dialog';
 import { getPolicy, proposePolicy, setPolicy, turnOffPolicy } from '../api/policy';
 import { detectedProjectFolders, getSettings, setSettings } from '../api/settings';
+import { getFullDiskAccess, openFullDiskAccessSettings } from '../api/system';
+import { useFullDiskAccessPrompt } from '../composables/useFullDiskAccessPrompt';
+import { THEME_STORAGE_KEY } from '../composables/useTheme';
+import { currentLang } from '../i18n';
 import SettingsPage from './SettingsPage.vue';
 
 const GIB = 1024 ** 3;
@@ -115,14 +120,68 @@ beforeEach(() => {
   vi.mocked(setSettings).mockReset().mockImplementation(async (s) => s);
   vi.mocked(detectedProjectFolders).mockReset().mockResolvedValue([]);
   vi.mocked(pickFolder).mockReset();
+  vi.mocked(getFullDiskAccess).mockReset().mockResolvedValue('not_applicable');
+  vi.mocked(openFullDiskAccessSettings).mockReset().mockResolvedValue(undefined);
+  useFullDiskAccessPrompt().finish();
 });
 
 describe('SettingsPage folders', () => {
-  it('shows Project folders and Exclusions, open, above Developer tools', async () => {
+  it('shows General, Project folders and Exclusions, open, above Developer tools', async () => {
     const w = await mountPage();
     const order = w.findAll('[data-section]').map((s) => s.attributes('data-section'));
-    expect(order).toEqual(['project-folders', 'exclusions', 'advanced']);
+    expect(order).toEqual(['general', 'project-folders', 'exclusions', 'advanced']);
     expect(w.findAll('[data-testid="add-folder"]')).toHaveLength(2);
+    w.unmount();
+  });
+
+  it('switches the theme and the language from General', async () => {
+    const w = await mountPage();
+    const general = w.get('[data-section="general"]');
+    await general.get('[data-row="appearance"] [role="radio"][data-value="dark"]').trigger('click');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    const language = general.get('[data-row="language"] select');
+    // Each language is listed under its own name.
+    expect(language.findAll('option').map((o) => o.attributes('value'))).toEqual(['en', 'vi']);
+    expect(language.findAll('option')[0]!.text()).toBe('English');
+    await language.setValue('vi');
+    await flushPromises();
+    expect(currentLang.value).toBe('vi');
+    currentLang.value = 'en';
+    window.localStorage.removeItem(THEME_STORAGE_KEY);
+    w.unmount();
+  });
+
+  it('has no Full Disk Access row where there is no such permission', async () => {
+    const w = await mountPage();
+    expect(w.find('[data-row="full-disk-access"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('shows Full Disk Access off, and opens the sheet that explains it', async () => {
+    vi.mocked(getFullDiskAccess).mockResolvedValue('denied');
+    const w = await mountPage();
+    expect(w.get('[data-testid="fda-state"]').text()).toBe('Off');
+
+    await w.get('[data-testid="fda-open"]').trigger('click');
+    expect(useFullDiskAccessPrompt().visible.value).toBe(true);
+    expect(openFullDiskAccessSettings).not.toHaveBeenCalled();
+
+    // Back from System Settings with access on.
+    vi.mocked(getFullDiskAccess).mockResolvedValue('granted');
+    window.dispatchEvent(new Event('focus'));
+    await flushPromises();
+    expect(w.get('[data-testid="fda-state"]').text()).toBe('On');
+    w.unmount();
+  });
+
+  it('goes straight to System Settings once Full Disk Access is on', async () => {
+    vi.mocked(getFullDiskAccess).mockResolvedValue('granted');
+    const w = await mountPage();
+    await w.get('[data-testid="fda-open"]').trigger('click');
+    await flushPromises();
+    expect(openFullDiskAccessSettings).toHaveBeenCalledOnce();
+    expect(useFullDiskAccessPrompt().visible.value).toBe(false);
     w.unmount();
   });
 
@@ -163,11 +222,11 @@ describe('SettingsPage Developer tools', () => {
     const outside = w.element.cloneNode(true) as HTMLElement;
     outside.querySelector('[data-testid="advanced-body"]')!.remove();
     expect(outside.textContent).not.toMatch(/plan|approv|polic|code|auto-/i);
-    // The entry is one collapsed disclosure at the bottom, labelled as for agents.
+    // The entry is one collapsed disclosure at the bottom, explained as for agents.
     const sections = w.findAll('[data-page="settings"] section');
     expect(sections.at(-1)!.attributes('data-section')).toBe('advanced');
     expect(w.get('[data-testid="advanced-toggle"]').text()).toContain('Developer tools');
-    expect(w.get('[data-testid="advanced-toggle"]').text()).toContain('AI agents and the command line');
+    expect(w.get('[data-testid="advanced-hint"]').text()).toContain('AI agents and the command line');
     w.unmount();
   });
 
@@ -175,7 +234,7 @@ describe('SettingsPage Developer tools', () => {
     const w = await mountPage();
     const toggle = w.get('[data-testid="advanced-toggle"]');
     expect(toggle.attributes('aria-expanded')).toBe('false');
-    expect(toggle.text()).toContain('For AI agents and the command line.');
+    expect(toggle.attributes('aria-describedby')).toBe(w.get('[data-testid="advanced-hint"]').attributes('id'));
     expect(w.find('[data-testid="policy-state"]').exists()).toBe(false);
     expect(getPolicy).not.toHaveBeenCalled();
 

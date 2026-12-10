@@ -14,7 +14,8 @@ Writes `desktop-smart-scan.png`, `desktop-scanning.png`, `desktop-results-map.pn
 1. builds the Vue UI (`apps/desktop/ui`);
 2. runs `ui/scripts/desktop-shots.mjs`, which opens the built UI in headless Chromium (Playwright, a dev dependency of
    the UI package) with the Tauri IPC answered from fixed demo data (several GB across Projects, Xcode, Node.js, Rust,
-   Python and Logs, including one Check first item, one Terminal-locked item and one recently used project).
+   Python, AI coding assistants and Logs, including Check first items, one Terminal-locked item and one recently used
+   project).
 
 The window is 1280x860 at device scale 1.5, so each PNG is 1920x1290 px. The language is English. The real home is
 never touched.
@@ -30,7 +31,7 @@ them again after a re-render:
 ```sh
 for t in light dark; do
   s=""; [ "$t" = dark ] && s="-dark"
-  for p in smart-scan:smart-scan scanning:scanning results-map:results cleaned:cleaned; do
+  for p in smart-scan:smart-scan scanning:scanning results-list:results cleaned:cleaned; do
     cp ".github/assets/desktop-${p%:*}$s.png" "docs/design/consumer-ui/screenshots/${p#*:}-$t.png"
   done
 done

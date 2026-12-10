@@ -7,6 +7,7 @@ pub mod attempts;
 mod condition;
 pub mod doctor;
 pub mod guard;
+pub mod inside;
 pub mod overview;
 pub mod plan;
 pub mod policy;

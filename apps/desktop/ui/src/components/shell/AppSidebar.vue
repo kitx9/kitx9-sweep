@@ -2,13 +2,15 @@
 import { RouterLink, useRoute } from 'vue-router';
 import type { PermissionHealth } from '../../composables/useHealth';
 import { t } from '../../i18n';
-import LanguageSwitch from './LanguageSwitch.vue';
+import { Icon } from '../icons';
 import { NAV_GROUPS, type NavItem } from './nav';
-import PermissionDot from './PermissionDot.vue';
+import PermissionChip from './PermissionChip.vue';
 
 defineProps<{
   permission: PermissionHealth;
 }>();
+
+defineEmits<{ 'open-access': [] }>();
 
 const route = useRoute();
 
@@ -21,18 +23,25 @@ function isCurrent(item: NavItem): boolean {
 <template>
   <!-- A source list: translucent where the OS draws a material behind it
        (`bg-sidebar` is then transparent), solid otherwise. -->
-  <aside class="flex w-sidebar shrink-0 flex-col border-r border-line bg-sidebar select-none">
-    <!-- Toolbar height: the traffic lights sit here on macOS, so the name only
-         shows on the other systems. The strip drags the window. -->
-    <div data-tauri-drag-region class="flex h-toolbar shrink-0 items-center px-5">
+  <aside
+    class="flex w-sidebar shrink-0 flex-col border-r border-line bg-sidebar select-none"
+    data-part="sidebar"
+  >
+    <!-- Toolbar height: the window buttons sit here on macOS, so the name
+         only shows on the other systems. The strip drags the window. -->
+    <div data-tauri-drag-region class="flex h-toolbar shrink-0 items-center px-[18px]">
       <span data-tauri-drag-region class="text-body font-semibold text-text mac:hidden">
         {{ t('app.title') }}
       </span>
     </div>
 
-    <nav :aria-label="t('app.navLabel')" class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-2.5 pb-3">
-      <div v-for="group in NAV_GROUPS" :key="group.labelKey">
-        <h2 :id="group.labelKey" class="px-2.5 pb-1 text-caption font-semibold text-subtle" data-part="nav-group">
+    <nav :aria-label="t('app.navLabel')" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5">
+      <div v-for="(group, index) in NAV_GROUPS" :key="group.labelKey" :class="index > 0 ? 'mt-3' : ''">
+        <h2
+          :id="group.labelKey"
+          class="px-2 pb-[3px] text-caption font-semibold text-subtle"
+          data-part="nav-group"
+        >
           {{ t(group.labelKey) }}
         </h2>
         <ul :aria-labelledby="group.labelKey" class="flex flex-col gap-px">
@@ -42,16 +51,11 @@ function isCurrent(item: NavItem): boolean {
                 :href="href"
                 :data-nav="item.name"
                 :aria-current="isCurrent(item) ? 'page' : undefined"
-                class="flex h-7 cursor-default items-center gap-2 rounded-control px-2.5 text-body text-text transition-colors duration-150 ease-native"
+                class="flex h-7 cursor-default items-center gap-2 rounded-control px-2 text-body text-text transition-colors duration-150 ease-native focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 :class="isCurrent(item) ? 'bg-sidebar-active' : 'hover:bg-sidebar-hover'"
                 @click="navigate"
               >
-                <component
-                  :is="item.icon"
-                  class="size-4 shrink-0 text-accent"
-                  :stroke-width="1.5"
-                  aria-hidden="true"
-                />
+                <Icon :name="item.icon" class="shrink-0 text-accent" />
                 <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
               </a>
             </RouterLink>
@@ -60,9 +64,8 @@ function isCurrent(item: NavItem): boolean {
       </div>
     </nav>
 
-    <footer class="flex shrink-0 flex-col gap-3 px-5 py-4">
-      <PermissionDot :status="permission" />
-      <LanguageSwitch class="self-start" />
+    <footer class="shrink-0 px-2.5 pt-2 pb-3" data-part="sidebar-footer">
+      <PermissionChip :status="permission" @open="$emit('open-access')" />
     </footer>
   </aside>
 </template>

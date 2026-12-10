@@ -2,40 +2,39 @@
 import { computed } from 'vue';
 import type { Risk } from '../api/types.gen';
 import { t } from '../i18n';
+import { Icon } from './icons';
 import { riskLabelFor } from './riskLabel';
-import Badge from './ui/Badge.vue';
-
-// The root is one of two elements, so attributes are placed by hand.
-defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
   defineProps<{
     risk: Risk | null | undefined;
-    /** `pill` in the Details pane, `inline` (text only) on a list row. */
+    /** `pill` in the Details pane, `inline` (no fill) on a list row. */
     variant?: 'pill' | 'inline';
+    /** On a selected row, where icon and words take the row's own colour. */
+    selected?: boolean;
   }>(),
-  { variant: 'pill' },
+  { variant: 'pill', selected: false },
 );
 
 const label = computed(() => riskLabelFor(props.risk));
 </script>
 
 <template>
-  <template v-if="label">
-    <Badge v-if="variant === 'pill'" v-bind="$attrs" :tone="label.tone" :data-risk="risk" data-part="risk-label">
-      <component :is="label.icon" class="mr-1 size-3" :stroke-width="1.75" aria-hidden="true" />
-      {{ t(label.key) }}
-    </Badge>
-    <span
-      v-else
-      v-bind="$attrs"
-      class="inline-flex items-center gap-1 text-caption font-medium whitespace-nowrap"
-      :class="label.textClass"
-      :data-risk="risk"
-      data-part="risk-label"
-    >
-      <component :is="label.icon" class="size-3" :stroke-width="1.75" aria-hidden="true" />
-      {{ t(label.key) }}
+  <!-- The risk colour is on the icon only; the words stay neutral. -->
+  <span
+    v-if="label"
+    class="inline-flex shrink-0 items-center whitespace-nowrap"
+    :class="
+      variant === 'pill'
+        ? ['gap-[5px] rounded-full px-2 py-[3px] text-caption font-medium text-text', label.softClass]
+        : ['gap-[5px] text-caption', selected ? 'text-accent-fg' : 'text-muted']
+    "
+    :data-risk="risk"
+    data-part="risk-label"
+  >
+    <span class="flex" :class="selected ? '' : label.iconClass" data-part="risk-icon">
+      <Icon :name="label.icon" :size="12" />
     </span>
-  </template>
+    {{ t(label.key) }}
+  </span>
 </template>

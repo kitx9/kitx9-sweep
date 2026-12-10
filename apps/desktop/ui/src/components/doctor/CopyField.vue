@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Copy } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { onUnmounted, ref } from 'vue';
 import { t } from '../../i18n';
 
@@ -33,7 +33,7 @@ onUnmounted(() => timer && clearTimeout(timer));
       :aria-label="`${t('doctor.copy')}: ${label}`"
       @click="copy"
     >
-      <component :is="copied ? Check : Copy" class="size-3.5" aria-hidden="true" />
+      <Icon :name="copied ? 'check' : 'copy'" :size="14" />
       {{ copied ? t('doctor.copied') : t('doctor.copy') }}
     </button>
   </div>

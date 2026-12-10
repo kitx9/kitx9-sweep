@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { Ban } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { UserSettingsStore } from '../../composables/useUserSettings';
 import { t } from '../../i18n';
-import Card from '../ui/Card.vue';
+import { Icon } from '../icons';
 import FolderList from './FolderList.vue';
+import SettingsGroup from './SettingsGroup.vue';
 
 const props = defineProps<{ store: UserSettingsStore }>();
 
@@ -21,14 +21,14 @@ function remove(path: string): void {
 </script>
 
 <template>
-  <Card
+  <SettingsGroup
     :title="t('settings.exclusions.title')"
-    :subtitle="t('settings.exclusions.hint')"
-    flush
+    :footnote="t('settings.exclusions.hint')"
     data-section="exclusions"
   >
     <FolderList
       :paths="folders"
+      :label="t('settings.exclusions.title')"
       :remove-label="(path) => t('settings.exclusions.remove', { path })"
       :add-label="t('settings.exclusions.add')"
       :empty-text="t('settings.exclusions.empty')"
@@ -36,8 +36,8 @@ function remove(path: string): void {
       @remove="remove"
     >
       <template #icon>
-        <Ban class="size-4 shrink-0 text-muted" :stroke-width="1.5" aria-hidden="true" />
+        <Icon name="ban" class="shrink-0 text-subtle" />
       </template>
     </FolderList>
-  </Card>
+  </SettingsGroup>
 </template>

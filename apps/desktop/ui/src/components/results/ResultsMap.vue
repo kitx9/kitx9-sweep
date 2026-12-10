@@ -7,16 +7,15 @@ import Treemap from '../scan/Treemap.vue';
 import type { TreemapNode } from '../scan/treemap';
 import { buildMapNodes, itemIdsFor } from './mapNodes';
 
-const { state, setIncluded } = useCleanFlow();
+const { state, setIncluded, select } = useCleanFlow();
 
 const items = computed(() => state.items as ConsumerItem[]);
 const nodes = computed(() => buildMapNodes(items.value, state.included));
 
-/** The inspected block; the largest group until the user picks one. */
-const pickedId = ref<string | null>(null);
+const hoveredId = ref<string | null>(null);
 const openId = ref<string | null>(null);
 
-function find(list: TreemapNode[], id: string): TreemapNode | null {
+function find(list: TreemapNode[], id: string | null): TreemapNode | null {
   for (const node of list) {
     if (node.id === id) return node;
     const inside = find(node.children ?? [], id);
@@ -25,10 +24,12 @@ function find(list: TreemapNode[], id: string): TreemapNode | null {
   return null;
 }
 
-const selected = computed(() => {
-  const picked = pickedId.value === null ? null : find(nodes.value, pickedId.value);
-  return picked ?? nodes.value[0] ?? null;
-});
+/** The selected tile or group, shared with the List; the largest item of the largest group without one. */
+const selected = computed(
+  () => find(nodes.value, state.selectedId) ?? nodes.value[0]?.children?.[0] ?? null,
+);
+/** The Details pane follows the pointer, and goes back to the selection when it leaves the map. */
+const shown = computed(() => find(nodes.value, hoveredId.value) ?? selected.value);
 
 /** Ticking a group ticks every item in it that can be cleaned. */
 function toggle(id: string, included: boolean): void {
@@ -39,13 +40,20 @@ function toggle(id: string, included: boolean): void {
 </script>
 
 <template>
-  <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]" data-part="results-map">
+  <!-- The same split as the list: the map, and the Details pane beside it. -->
+  <div class="flex min-h-0 min-w-0 flex-1" data-part="results-map">
     <Treemap
       v-model:open-id="openId"
+      class="flex-1"
       :nodes="nodes"
       :selected-id="selected?.id ?? null"
-      @inspect="pickedId = $event"
+      :leaving="state.departed"
+      :returning="state.returned"
+      @inspect="select($event)"
+      @hover="hoveredId = $event"
     />
-    <DetailsPane :node="selected" @toggle="toggle" @open="openId = $event" />
+    <div class="w-inspector shrink-0 overflow-y-auto border-l border-line bg-bg" data-part="inspector">
+      <DetailsPane :node="shown" @toggle="toggle" @open="openId = $event" />
+    </div>
   </div>
 </template>

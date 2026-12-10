@@ -47,10 +47,15 @@ export function useFullDiskAccessPrompt() {
     visible.value = false;
   }
 
+  /** The sidebar chip: shows the sheet again, even after "Not now". */
+  function open(): void {
+    visible.value = true;
+  }
+
   /** Access was granted: hides the sheet without a dismissal flag. */
   function finish(): void {
     visible.value = false;
   }
 
-  return { visible: readonly(visible), start, dismiss, finish };
+  return { visible: readonly(visible), start, open, dismiss, finish };
 }

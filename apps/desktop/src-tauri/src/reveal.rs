@@ -2,8 +2,9 @@
 //! show it in the system file manager.
 //!
 //! The window can only ask about paths this app itself reported: an item of
-//! the latest scan, or a path recorded in one run (its original place and its
-//! place in the Trash). Anything else is refused, so a compromised page cannot
+//! the latest scan, something "Largest inside" lists for such an item, or a
+//! path recorded in one run (its original place and its place in the Trash).
+//! Anything else is refused, so a compromised page cannot
 //! use this to probe or open arbitrary paths. The file manager is opened with
 //! the opener plugin's `reveal_item_in_dir`; the plugin's own window commands
 //! are not granted to the page.
@@ -16,8 +17,9 @@ use kitx9_sweep_engine::Engine;
 
 use crate::commands::map_engine_error;
 
-/// Whether `path` is one this app reported: an item of the latest scan when
-/// `run_id` is `None`, otherwise a path recorded in that run.
+/// Whether `path` is one this app reported: an item of the latest scan (or
+/// something directly inside a "Check first" one) when `run_id` is `None`,
+/// otherwise a path recorded in that run.
 fn is_known(
     engine: &Engine,
     lang: Lang,
@@ -25,10 +27,16 @@ fn is_known(
     run_id: Option<&str>,
 ) -> Result<bool, ErrorView> {
     match run_id {
-        None => Ok(engine
-            .latest_scan()
-            .map_err(|e| map_engine_error(lang, &e))?
-            .is_some_and(|record| record.items.iter().any(|item| item.path == path))),
+        None => {
+            let is_item = engine
+                .latest_scan()
+                .map_err(|e| map_engine_error(lang, &e))?
+                .is_some_and(|record| record.items.iter().any(|item| item.path == path));
+            Ok(is_item
+                || engine
+                    .is_inside_check_first_item(path)
+                    .map_err(|e| map_engine_error(lang, &e))?)
+        }
         Some(run_id) => {
             let detail = engine
                 .show_run(&RunId(run_id.to_owned()))

@@ -219,7 +219,7 @@ svg.i.s{width:13px;height:13px}svg.i.l{width:20px;height:20px}
  </div></div></div>
  <div class="notes">
   <div class="note"><h3>SmartScanView.vue › DiskSpaceCard</h3><p>New card at the top of the column: volume name, free of total, one 8px bar. Segments: used (grey), cleanable from the last scan (hatched accent, only if a scan exists), free. Card padding 14/16, gap 10. Hidden when <code>diskSpace()</code> fails.</p><p class="k">smartScan.disk.title, .free ("{free} free of {total}"), .legend.used / .cleanable / .free</p></div>
-  <div class="note"><h3>highlights[] → 4 cards</h3><p>Add <code>projects</code> with lucide <code>FolderCode</code>. Cards in a 4-column grid (2 at under 720px), icon 16 muted on no tile, title 13 semibold, caption 11. The "New" badge sits on Projects for one release, then goes.</p><p class="k">smartScan.highlights.projects, .projectsHint, smartScan.newBadge</p></div>
+  <div class="note"><h3>highlights[] → 4 cards</h3><p>Add <code>projects</code> with a folder-with-code icon. Cards in a 4-column grid (2 at under 720px), icon 16 muted on no tile, title 13 semibold, caption 11. The "New" badge sits on Projects for one release, then goes.</p><p class="k">smartScan.highlights.projects, .projectsHint, smartScan.newBadge</p></div>
   <div class="note"><h3>Scan button</h3><p>Unchanged behaviour: 96px flat accent circle, no glow, scale 1.03 on hover. The hint stays directly under it, the "See last results" link under that.</p></div>
   <div class="note"><h3>AppSidebar.vue</h3><p>Same three items, now in two groups: "Clean up" (Smart Scan, History) and "App" (Settings). Group heading 11 semibold subtle, items 28 tall, icons accent-tinted. PermissionDot and LanguageSwitch move to a quiet footer.</p><p class="k">app.nav.groupClean, app.nav.groupApp</p></div>
  </div>
@@ -430,7 +430,7 @@ svg.i.s{width:13px;height:13px}svg.i.l{width:20px;height:20px}
    <tr><td>Sidebar / toolbar</td><td>220 / 52px</td><td><code>w-sidebar</code>, <code>h-toolbar</code></td><td>shell</td></tr>
    <tr><td>Inspector</td><td>300 to 320px</td><td><code>w-inspector</code></td><td>Details pane</td></tr>
    <tr><td>Type</td><td>11 / 13 / 15 / 22 / 26</td><td><code>text-caption</code> <code>text-body</code> <code>text-section</code> <code>text-figure</code> <code>text-[26px]</code></td><td>caption, body, pane title, size, page headline</td></tr>
-   <tr><td>Icons</td><td>13 / 16 / 20, stroke 1.75</td><td><code>size-3.5</code> <code>size-4</code> <code>size-5</code></td><td>lucide only</td></tr>
+   <tr><td>Icons</td><td>13 / 16 / 20, stroke 1.75</td><td><code>size-3.5</code> <code>size-4</code> <code>size-5</code></td><td>line icons only</td></tr>
   </tbody>
  </table></div>
 </div></section>

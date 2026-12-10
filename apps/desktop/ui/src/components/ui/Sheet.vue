@@ -6,13 +6,16 @@ const props = withDefaults(
     title: string;
     /** Escape and a click outside close the sheet; turn off while an action runs. */
     dismissible?: boolean;
+    /** Centres the title and body, for a short result such as "it worked". */
+    centered?: boolean;
   }>(),
-  { dismissible: true },
+  { dismissible: true, centered: false },
 );
 
 const emit = defineEmits<{ close: [] }>();
 
 const titleId = useId();
+const overlay = ref<HTMLElement | null>(null);
 const panel = ref<HTMLElement | null>(null);
 let opener: HTMLElement | null = null;
 
@@ -58,28 +61,62 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
+/** `--kx-duration-sheet-leave`, with a frame or two to spare. */
+const LEAVE_MS = 220;
+
+/**
+ * Callers close a sheet by removing it, and a `<Transition>` that goes with its
+ * component cannot animate that. So a picture of the sheet, which nothing can
+ * click, focus or find as a dialog, fades away in its place.
+ */
+function leave(sheet: HTMLElement): void {
+  const ghost = sheet.cloneNode(true) as HTMLElement;
+  for (const node of ghost.querySelectorAll('[role], [aria-modal], [id]')) {
+    node.removeAttribute('role');
+    node.removeAttribute('aria-modal');
+    node.removeAttribute('id');
+  }
+  ghost.setAttribute('inert', '');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.dataset.part = 'sheet-leaving';
+  ghost.classList.remove('kx-sheet-enter-from', 'kx-sheet-enter-active', 'kx-sheet-enter-to');
+  ghost.classList.add('kx-sheet-leave-active', 'pointer-events-none');
+  document.body.appendChild(ghost);
+  // Two frames: the first paints it in place, the second sends it off.
+  requestAnimationFrame(() => requestAnimationFrame(() => ghost.classList.add('kx-sheet-leave-to')));
+  setTimeout(() => ghost.remove(), LEAVE_MS);
+}
+
 onMounted(async () => {
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   window.addEventListener('keydown', onKeydown, true);
   await nextTick();
-  // A text field first, else the first button, else the sheet itself.
+  // The default button when the sheet marks one, else a text field, else the
+  // primary button (Return must never fall on the button that dismisses), else
+  // the first button, else the sheet itself. A destructive sheet has no
+  // primary button, so it starts on Cancel.
   const target =
-    panel.value?.querySelector<HTMLElement>('input:not([disabled])') ?? focusables()[0] ?? panel.value;
+    panel.value?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ??
+    panel.value?.querySelector<HTMLElement>('input:not([disabled])') ??
+    panel.value?.querySelector<HTMLElement>('button[data-variant="primary"]:not([disabled])') ??
+    focusables()[0] ??
+    panel.value;
   target?.focus();
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true);
+  if (overlay.value) leave(overlay.value);
   opener?.focus();
 });
 </script>
 
 <template>
-  <!-- A sheet for confirmations. On macOS it hangs from the bottom of the
-       toolbar and slides down; elsewhere it is a centred dialog. -->
+  <!-- A dialog for confirmations, in the middle of the window over a scrim. -->
   <Transition appear name="kx-sheet">
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-scrim p-4 mac:top-toolbar mac:items-start mac:p-0 mac:px-4"
+      ref="overlay"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-scrim p-4"
       data-part="sheet-scrim"
       @mousedown.self="close"
     >
@@ -89,8 +126,13 @@ onBeforeUnmount(() => {
         aria-modal="true"
         :aria-labelledby="titleId"
         tabindex="-1"
-        class="kx-sheet-panel w-full max-w-md rounded-card border border-line bg-surface p-5 shadow-overlay outline-none mac:rounded-t-none mac:border-t-0"
+        class="kx-sheet-panel w-full max-w-[440px] rounded-card border border-line bg-sheet p-5 shadow-overlay outline-none"
+        :class="{ 'text-center': centered }"
       >
+        <!-- An optional picture above the title. -->
+        <div v-if="$slots.art" class="mb-3.5">
+          <slot name="art" />
+        </div>
         <h2 :id="titleId" class="text-section font-semibold text-text">{{ title }}</h2>
         <div class="mt-2 text-body text-text">
           <slot />

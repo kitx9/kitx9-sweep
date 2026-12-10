@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { Component } from 'vue';
+import { Icon, type IconName } from '../icons';
 
 defineProps<{
   title: string;
   body?: string;
-  /** A lucide icon component, drawn in one colour. */
-  icon?: Component;
+  /** An icon of the app's set, drawn in one colour. */
+  icon?: IconName;
 }>();
 </script>
 
@@ -14,13 +14,7 @@ defineProps<{
     data-state="empty"
     class="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center"
   >
-    <component
-      :is="icon"
-      v-if="icon"
-      class="mb-1 size-6 text-subtle"
-      :stroke-width="1.5"
-      aria-hidden="true"
-    />
+    <Icon v-if="icon" :name="icon" :size="24" class="mb-1 text-subtle" />
     <p class="text-section font-medium text-text">{{ title }}</p>
     <p v-if="body" class="max-w-md text-body text-muted">{{ body }}</p>
     <div v-if="$slots.action" class="mt-3">

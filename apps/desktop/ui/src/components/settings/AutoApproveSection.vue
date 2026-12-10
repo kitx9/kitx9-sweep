@@ -12,20 +12,22 @@ import {
   type PolicySettings,
   type PolicyStatus,
 } from '../../api/policy';
-import { formatTime } from '../../format';
+import { formatSize, formatTime } from '../../format';
 import { t, tp } from '../../i18n';
-import { formatSize } from '../../format';
 import CodeEntry from '../approve/CodeEntry.vue';
 import StateBlock from '../StateBlock.vue';
 import Badge from '../ui/Badge.vue';
 import Button from '../ui/Button.vue';
-import Card from '../ui/Card.vue';
 import Switch from '../ui/Switch.vue';
+import SettingsGroup from './SettingsGroup.vue';
 
 const GIB = 1024 ** 3;
 const DAY_MS = 86_400_000;
 const SIZE_PRESETS = [1, 5, 20, 50].map((n) => n * GIB);
 const EXPIRY_DAYS = [1, 7, 30];
+/** The rows of the group: an inset hairline above each but the first, as in `SettingsRow`. */
+const ROW =
+  'relative flex min-h-[38px] items-center gap-2.5 px-3 py-1.5 before:absolute before:top-0 before:right-0 before:left-3 before:h-[0.5px] before:bg-line first:before:hidden';
 const NONE = 'none';
 const NEVER = 'never';
 const KEEP = 'keep';
@@ -233,15 +235,10 @@ const stateTone = computed(() => (isOn.value ? 'ok' : status.value?.state === 'o
 </script>
 
 <template>
-  <!-- System Settings style: the switch, options and pop-up menus are rows of
-       one grouped box, label on the left and control on the right. -->
-  <Card
-    :title="t('settings.autoApprove.title')"
-    :subtitle="t('settings.autoApprove.subtitle')"
-    flush
-    data-section="auto-approve"
-  >
-    <div v-if="(loading && !status) || loadError" class="p-card">
+  <!-- One group of the same grouped form as the rest of Settings: label on the
+       left, control on the right, small print under the box. -->
+  <SettingsGroup :title="t('settings.autoApprove.title')" data-section="auto-approve">
+    <div v-if="(loading && !status) || loadError" class="p-3">
       <StateBlock v-if="loading && !status" kind="loading" :message="t('settings.loading')" />
       <StateBlock
         v-else
@@ -253,16 +250,16 @@ const stateTone = computed(() => (isOn.value ? 'ok' : status.value?.state === 'o
       />
     </div>
 
-    <div v-else-if="status" class="flex flex-col divide-y divide-line">
-      <div class="flex items-center justify-between gap-4 px-card py-3">
-        <div class="min-w-0">
+    <template v-else-if="status">
+      <div :class="ROW">
+        <div class="mr-auto min-w-0">
           <div class="flex items-center gap-2">
-            <span class="text-body font-medium text-text">{{ t('settings.autoApprove.switchLabel') }}</span>
+            <span class="text-body text-text">{{ t('settings.autoApprove.switchLabel') }}</span>
             <Badge :tone="stateTone" data-testid="policy-state">{{
               t(`settings.autoApprove.state.${status.state}`)
             }}</Badge>
           </div>
-          <p class="mt-0.5 text-caption text-muted" data-testid="policy-message">{{ status.message }}</p>
+          <p class="text-caption text-subtle" data-testid="policy-message">{{ status.message }}</p>
         </div>
         <Switch
           :model-value="isOn"
@@ -273,80 +270,18 @@ const stateTone = computed(() => (isOn.value ? 'ok' : status.value?.state === 'o
         />
       </div>
 
-      <div v-if="actionError" class="px-card py-3">
+      <div v-if="actionError" :class="ROW">
         <p
           role="alert"
           data-testid="policy-error"
-          class="rounded-control border border-danger-line bg-danger-soft px-3 py-2 text-body text-danger"
+          class="w-full rounded-control border border-danger-line bg-danger-soft px-3 py-2 text-body text-danger"
         >
           {{ actionError }}
         </p>
       </div>
 
-      <!-- Options -->
-      <div class="flex flex-col divide-y divide-line" data-part="options">
-        <label class="flex items-start gap-3 px-card py-3">
-          <input
-            v-model="allowUserData"
-            type="checkbox"
-            data-testid="opt-user-data"
-            class="mt-0.5"
-            :disabled="optionsDisabled"
-            @change="onOptionChange"
-          />
-          <span>
-            <span class="block text-body text-text">{{ t('settings.autoApprove.userData.label') }}</span>
-            <span class="block text-caption text-muted">{{ t('settings.autoApprove.userData.hint') }}</span>
-          </span>
-        </label>
-        <label class="flex items-start gap-3 px-card py-3">
-          <input
-            v-model="allowNative"
-            type="checkbox"
-            data-testid="opt-native"
-            class="mt-0.5"
-            :disabled="optionsDisabled"
-            @change="onOptionChange"
-          />
-          <span>
-            <span class="block text-body text-text">{{ t('settings.autoApprove.native.label') }}</span>
-            <span class="block text-caption text-muted">{{ t('settings.autoApprove.native.hint') }}</span>
-          </span>
-        </label>
-        <label class="flex items-center justify-between gap-4 px-card py-3">
-          <span class="min-w-0">
-            <span class="block text-body text-text">{{ t('settings.autoApprove.size.label') }}</span>
-            <span class="block text-caption text-muted">{{ t('settings.autoApprove.size.hint') }}</span>
-          </span>
-          <select
-            v-model="maxChoice"
-            data-testid="opt-max"
-            class="kx-select shrink-0 disabled:opacity-50"
-            :disabled="optionsDisabled"
-            @change="onOptionChange"
-          >
-            <option v-for="o in sizeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-          </select>
-        </label>
-        <label class="flex items-center justify-between gap-4 px-card py-3">
-          <span class="min-w-0">
-            <span class="block text-body text-text">{{ t('settings.autoApprove.expiry.label') }}</span>
-            <span class="block text-caption text-muted">{{ t('settings.autoApprove.expiry.hint') }}</span>
-          </span>
-          <select
-            v-model="expiryChoice"
-            data-testid="opt-expiry"
-            class="kx-select shrink-0 disabled:opacity-50"
-            :disabled="optionsDisabled"
-            @change="onOptionChange"
-          >
-            <option v-for="o in expiryOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-          </select>
-        </label>
-      </div>
-
       <!-- Code entry: turning on or widening -->
-      <div v-if="pending" class="bg-surface-2 p-card" data-testid="policy-code-panel">
+      <div v-if="pending" class="border-t border-line bg-surface-2 p-card" data-testid="policy-code-panel">
         <CodeEntry
           v-model="code"
           :shown-code="pending.proposal.code"
@@ -365,23 +300,79 @@ const stateTone = computed(() => (isOn.value ? 'ok' : status.value?.state === 'o
         </div>
       </div>
 
-      <!-- What it does -->
-      <div class="grid gap-4 px-card py-4 sm:grid-cols-2" data-part="explain">
-        <div>
-          <h3 class="text-body font-semibold text-text">{{ t('settings.autoApprove.explain.doesTitle') }}</h3>
-          <p class="mt-1 text-body text-muted">{{ t('settings.autoApprove.explain.does') }}</p>
-        </div>
-        <div>
-          <h3 class="text-body font-semibold text-text">{{ t('settings.autoApprove.explain.asksTitle') }}</h3>
-          <ul class="mt-1 list-disc space-y-1 pl-5 text-body text-muted">
-            <li>{{ t('settings.autoApprove.explain.asksUserData') }}</li>
-            <li>{{ t('settings.autoApprove.explain.asksNative') }}</li>
-            <li>{{ t('settings.autoApprove.explain.asksSize') }}</li>
-            <li>{{ t('settings.autoApprove.explain.asksProtected') }}</li>
-          </ul>
-        </div>
-        <p class="text-caption text-muted sm:col-span-2">{{ t('settings.autoApprove.explain.safety') }}</p>
+      <label :class="ROW">
+        <span class="mr-auto min-w-0">
+          <span class="block text-body text-text">{{ t('settings.autoApprove.userData.label') }}</span>
+          <span class="block text-caption text-subtle">{{ t('settings.autoApprove.userData.hint') }}</span>
+        </span>
+        <input
+          v-model="allowUserData"
+          type="checkbox"
+          data-testid="opt-user-data"
+          class="shrink-0"
+          :disabled="optionsDisabled"
+          @change="onOptionChange"
+        />
+      </label>
+      <label :class="ROW">
+        <span class="mr-auto min-w-0">
+          <span class="block text-body text-text">{{ t('settings.autoApprove.native.label') }}</span>
+          <span class="block text-caption text-subtle">{{ t('settings.autoApprove.native.hint') }}</span>
+        </span>
+        <input
+          v-model="allowNative"
+          type="checkbox"
+          data-testid="opt-native"
+          class="shrink-0"
+          :disabled="optionsDisabled"
+          @change="onOptionChange"
+        />
+      </label>
+      <label :class="ROW">
+        <span class="mr-auto min-w-0">
+          <span class="block text-body text-text">{{ t('settings.autoApprove.size.label') }}</span>
+          <span class="block text-caption text-subtle">{{ t('settings.autoApprove.size.hint') }}</span>
+        </span>
+        <select
+          v-model="maxChoice"
+          data-testid="opt-max"
+          class="kx-select shrink-0 disabled:opacity-50"
+          :disabled="optionsDisabled"
+          @change="onOptionChange"
+        >
+          <option v-for="o in sizeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+        </select>
+      </label>
+      <label :class="ROW">
+        <span class="mr-auto min-w-0">
+          <span class="block text-body text-text">{{ t('settings.autoApprove.expiry.label') }}</span>
+          <span class="block text-caption text-subtle">{{ t('settings.autoApprove.expiry.hint') }}</span>
+        </span>
+        <select
+          v-model="expiryChoice"
+          data-testid="opt-expiry"
+          class="kx-select shrink-0 disabled:opacity-50"
+          :disabled="optionsDisabled"
+          @change="onOptionChange"
+        >
+          <option v-for="o in expiryOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+        </select>
+      </label>
+    </template>
+
+    <!-- What it does, in small print under the box. -->
+    <template v-if="status" #footnote>
+      <div class="flex flex-col gap-1" data-part="explain">
+        <p>{{ t('settings.autoApprove.subtitle') }} {{ t('settings.autoApprove.explain.does') }}</p>
+        <p class="font-semibold">{{ t('settings.autoApprove.explain.asksTitle') }}</p>
+        <ul class="list-disc pl-4">
+          <li>{{ t('settings.autoApprove.explain.asksUserData') }}</li>
+          <li>{{ t('settings.autoApprove.explain.asksNative') }}</li>
+          <li>{{ t('settings.autoApprove.explain.asksSize') }}</li>
+          <li>{{ t('settings.autoApprove.explain.asksProtected') }}</li>
+        </ul>
+        <p>{{ t('settings.autoApprove.explain.safety') }}</p>
       </div>
-    </div>
-  </Card>
+    </template>
+  </SettingsGroup>
 </template>

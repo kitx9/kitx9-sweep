@@ -223,6 +223,8 @@ pub struct ScanPlaceView {
     /// The project folder, for project build folders.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub root: Option<String>,
+    /// What kind of place it is, so a surface can group the places.
+    pub category: Category,
 }
 
 /// Size and free space of the volume that holds the user's home directory.

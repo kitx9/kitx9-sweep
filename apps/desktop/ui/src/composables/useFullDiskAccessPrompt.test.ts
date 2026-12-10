@@ -61,4 +61,11 @@ describe('useFullDiskAccessPrompt', () => {
     await prompt.start();
     expect(prompt.visible.value).toBe(false);
   });
+
+  it('opens again from the sidebar chip, even after "Not now"', () => {
+    const prompt = useFullDiskAccessPrompt();
+    prompt.dismiss();
+    prompt.open();
+    expect(prompt.visible.value).toBe(true);
+  });
 });

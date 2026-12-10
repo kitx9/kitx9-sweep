@@ -1,5 +1,4 @@
 import { mount } from '@vue/test-utils';
-import { CloudDownload, Eye, RefreshCw } from 'lucide-vue-next';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { currentLang, t } from '../i18n';
 import RiskLabel from './RiskLabel.vue';
@@ -10,21 +9,21 @@ beforeEach(() => {
 });
 
 describe('riskLabelFor', () => {
-  it('maps each risk to its words, icon and --kx-risk-* tone', () => {
+  it('maps each risk to its words, icon and --kx-risk-* colour', () => {
     expect(riskLabelFor('regenerable')).toMatchObject({
       key: 'riskLabel.regenerable',
-      icon: RefreshCw,
-      tone: 'risk-regenerable',
+      icon: 'refresh',
+      iconClass: 'text-risk-regenerable',
     });
     expect(riskLabelFor('redownload')).toMatchObject({
       key: 'riskLabel.redownload',
-      icon: CloudDownload,
-      tone: 'risk-redownload',
+      icon: 'cloud-download',
+      iconClass: 'text-risk-redownload',
     });
     expect(riskLabelFor('user_data')).toMatchObject({
       key: 'riskLabel.userData',
-      icon: Eye,
-      tone: 'risk-user-data',
+      icon: 'eye',
+      iconClass: 'text-risk-user-data',
     });
   });
 
@@ -47,21 +46,28 @@ describe('riskLabelFor', () => {
 });
 
 describe('RiskLabel', () => {
-  it('shows a pill with an icon in the Details pane form', () => {
+  it('shows a pill with neutral words and a coloured icon in the Details pane form', () => {
     const w = mount(RiskLabel, { props: { risk: 'redownload' } });
     const label = w.get('[data-part="risk-label"]');
     expect(label.text()).toBe('Downloads again when needed');
-    expect(label.attributes('data-tone')).toBe('risk-redownload');
+    expect(label.classes()).toEqual(expect.arrayContaining(['bg-risk-redownload-soft', 'text-text']));
+    expect(label.get('[data-part="risk-icon"]').classes()).toContain('text-risk-redownload');
     expect(label.find('svg').exists()).toBe(true);
   });
 
-  it('shows compact text with an icon for a list row', () => {
+  it('shows muted words with a coloured icon on a list row', () => {
     const w = mount(RiskLabel, { props: { risk: 'regenerable', variant: 'inline' } });
     const label = w.get('[data-part="risk-label"]');
     expect(label.text()).toBe('Rebuilds itself');
-    expect(label.classes()).toContain('text-risk-regenerable');
-    expect(label.attributes('data-tone')).toBeUndefined();
+    expect(label.classes()).toContain('text-muted');
+    expect(label.get('[data-part="risk-icon"]').classes()).toContain('text-risk-regenerable');
     expect(label.find('svg').exists()).toBe(true);
+  });
+
+  it('takes the colour of a selected row', () => {
+    const w = mount(RiskLabel, { props: { risk: 'regenerable', variant: 'inline', selected: true } });
+    expect(w.get('[data-part="risk-label"]').classes()).toContain('text-accent-fg');
+    expect(w.get('[data-part="risk-icon"]').classes()).not.toContain('text-risk-regenerable');
   });
 
   it('renders nothing for a protected item', () => {

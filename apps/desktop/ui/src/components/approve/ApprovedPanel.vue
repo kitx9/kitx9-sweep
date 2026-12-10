@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleCheck } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import type { ApplyReport, Approval } from '../../api/types.gen';
 import { formatTime } from '../../format';
 import { t } from '../../i18n';
@@ -19,7 +19,7 @@ const emit = defineEmits<{ apply: [] }>();
 <template>
   <Card data-testid="approved">
     <div class="flex items-center gap-2 text-ok">
-      <CircleCheck :size="20" aria-hidden="true" />
+      <Icon name="check-circle" :size="20" />
       <h2 class="text-section font-semibold">
         {{ report ? t('approve.reportTitle') : t('approve.approvedTitle') }}
       </h2>

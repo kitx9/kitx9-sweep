@@ -15,7 +15,8 @@
     },
     "navLabel": "Main navigation",
     "approveBadge_one": "{count} plan waiting for approval",
-    "approveBadge_other": "{count} plans waiting for approval"
+    "approveBadge_other": "{count} plans waiting for approval",
+    "fdaOff": "Full Disk Access is off"
   },
   "theme": {
     "label": "Theme",
@@ -26,18 +27,14 @@
   "language": {
     "label": "Language",
     "en": "English",
-    "vi": "Vietnamese",
-    "code": {
-      "en": "EN",
-      "vi": "VI"
-    }
+    "vi": "Vietnamese"
   },
   "fda": {
     "title": "Allow Full Disk Access",
-    "body": "To find caches and logs in every folder, macOS needs you to allow Full Disk Access. Without it, some places are skipped and the scan can miss things.",
+    "body": "To find caches and logs in every folder, macOS needs you to allow Full Disk Access. Without it, Smart Scan skips some places.",
     "step1": "Open System Settings, then Privacy & Security, then Full Disk Access.",
     "step2": "Turn on kitx9-sweep in the list.",
-    "step3": "Come back here. This window closes by itself.",
+    "step3": "Come back here. This closes by itself.",
     "notNow": "Not now",
     "open": "Open System Settings",
     "openAgain": "Open System Settings again",
@@ -47,16 +44,11 @@
     "granted": "Full Disk Access is on",
     "grantedBody": "Thanks. Scans can now look in every folder."
   },
-  "health": {
-    "ok": "Disk access granted",
-    "missing": "Disk access missing",
-    "unknown": "Disk access not checked"
-  },
   "home": {
     "title": "Home",
     "subtitle": "What is on this disk, and what is waiting on you.",
     "scanButton": "Scan",
-    "loading": "Loading overview...",
+    "loading": "Loading overview…",
     "errorTitle": "Could not load the overview",
     "retry": "Try again",
     "disk": {
@@ -128,8 +120,8 @@
     "placeholderBody": "This page will check that kitx9-sweep can read your disk, where its state and trash records live, and whether anything needs your attention.",
     "subtitle": "Checks that kitx9-sweep can read what it needs and write its own state.",
     "refresh": "Run checks",
-    "refreshing": "Checking...",
-    "loading": "Running checks...",
+    "refreshing": "Checking…",
+    "loading": "Running checks…",
     "errorTitle": "Failed to run checks",
     "retry": "Try again",
     "howToFix": "How to fix",
@@ -183,21 +175,21 @@
     "title": "Scan",
     "subtitle": "Read-only scan of cleanable caches, build artifacts, and old files.",
     "rescan": "Rescan",
-    "scanning": "Scanning...",
+    "scanning": "Scanning…",
     "createPlan": "Create plan ({count})",
-    "creatingPlan": "Creating plan...",
+    "creatingPlan": "Creating plan…",
     "totalReclaimable": "Total reclaimable",
     "itemCount_one": "{count} item",
     "itemCount_other": "{count} items",
     "selectedSummary": "{count} selected · {size}",
     "estimateNote": "Sizes marked with ~ are estimates (clones, snapshots, or unread entries may change the actual figure).",
-    "searchPlaceholder": "Filter by path, rule, or reason...",
+    "searchPlaceholder": "Filter by path, rule, or reason…",
     "filterByCategory": "Filter by category",
     "filterByRisk": "Filter by risk",
     "selectItem": "Select {path}",
     "allCategories": "All categories",
     "allRisks": "All risks",
-    "loading": "Scanning disk for cleanable items...",
+    "loading": "Scanning disk for cleanable items…",
     "empty": "Nothing to clean was found.",
     "emptyFiltered": "No items match the current filters.",
     "errorTitle": "Scan failed",
@@ -224,36 +216,34 @@
     "stop": "Stop",
     "stoppingButton": "Stopping…",
     "stopping": "Stopping the scan…",
-    "stoppingBody": "Your last results stay as they were. This takes a second or two.",
     "stoppedTitle": "Scan stopped",
-    "stoppedBody": "Nothing was saved from this scan. Your last results are still there.",
-    "stoppedBodyNone": "Nothing was saved from this scan.",
+    "stoppedBody": "Nothing was saved from this scan.",
     "seeLast": "See last results",
     "again": "Scan again",
-    "foundSize": "~{size}",
-    "found": "found",
     "ringLabel": "Scan",
     "ringValue": "{percent} percent done, {size} found so far",
     "status": "Scanning {label}…",
     "statusGeneric": "Scanning…",
     "lookingIn": "Looking in",
-    "placeScanning": "Scanning…",
-    "placeDone": "Done",
-    "placeNothing": "Nothing here",
     "emptyTitle": "Nothing to clean",
     "emptyBody": "The scan is finished and found nothing to remove.",
     "back": "Back",
     "errorTitle": "Scan failed",
     "retry": "Try again",
-    "statusIn": "Scanning {label} in {root}…",
-    "placeIn": "{label} in {root}",
-    "placeQueued": "Waiting"
+    "statusIn": "Looking in {root}…",
+    "toolbarTitle": "Scanning…",
+    "toolbarStatus": "{percent}% · {status}",
+    "finishedTitle": "Scan finished",
+    "opening": "Opening results…",
+    "done": "Done. {size} can go.",
+    "stoppedKept": "Scan stopped. Your last results are still there.",
+    "stoppedNone": "Scan stopped. There are no earlier results yet."
   },
   "explain": {
     "title": "Item details",
     "panelLabel": "Item explanation",
     "close": "Close",
-    "loading": "Loading explanation...",
+    "loading": "Loading explanation…",
     "path": "Path",
     "rule": "Rule",
     "reclaimable": "Reclaimable",
@@ -327,9 +317,9 @@
     "title": "Runs",
     "subtitle": "History of applied cleanup plans, undoable trash restores, and trash purge.",
     "refresh": "Refresh",
-    "refreshing": "Refreshing...",
+    "refreshing": "Refreshing…",
     "purgeButton": "Purge trash",
-    "loading": "Loading run history...",
+    "loading": "Loading run history…",
     "empty": "No cleanup runs recorded yet.",
     "errorTitle": "Failed to load runs",
     "retry": "Try again",
@@ -354,7 +344,7 @@
     "detail": {
       "title": "Run details",
       "close": "Close",
-      "loading": "Loading run details...",
+      "loading": "Loading run details…",
       "empty": "Select a run to inspect per-item results.",
       "id": "Run ID",
       "startedAt": "Started",
@@ -388,7 +378,7 @@
       "dialogWarning": "Native cleanup commands cannot be undone. Items already purged or removed from the trash will be reported as gone.",
       "cancel": "Cancel",
       "confirm": "Undo run",
-      "confirming": "Undoing...",
+      "confirming": "Undoing…",
       "resultTitle": "Undo result for {runId}",
       "dismiss": "Dismiss",
       "restored": "Restored: {count}",
@@ -413,7 +403,7 @@
       "confirmPlaceholder": "purge",
       "cancel": "Cancel",
       "confirm": "Purge",
-      "confirming": "Purging...",
+      "confirming": "Purging…",
       "resultTitle": "Purge complete",
       "resultPurged_one": "Purged {items} item and freed {bytes}.",
       "resultPurged_other": "Purged {items} items and freed {bytes}.",
@@ -439,10 +429,10 @@
     "title": "Plan",
     "subtitle": "Saved cleanup plans from this app and agents. Plans expire after 24 hours.",
     "refresh": "Refresh",
-    "refreshing": "Refreshing...",
+    "refreshing": "Refreshing…",
     "savedPlans": "Saved plans",
-    "loadingList": "Loading saved plans...",
-    "loadingDetail": "Loading plan details...",
+    "loadingList": "Loading saved plans…",
+    "loadingDetail": "Loading plan details…",
     "emptyList": "No saved plans yet. Create one from Scan or let an agent prepare one.",
     "selectPrompt": "Select a saved plan to inspect its items.",
     "errorListTitle": "Could not load saved plans",
@@ -491,7 +481,7 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Choose what gets scanned and how the app looks.",
+    "toolbarSub": "Changes save as you make them",
     "loading": "Loading settings…",
     "errorTitle": "Could not load the settings",
     "retry": "Retry",
@@ -562,7 +552,6 @@
         "lockedNext": "Restart the app to try again. Nothing was changed."
       },
       "explain": {
-        "doesTitle": "What it does",
         "does": "When auto-approve is on, a plan made only of cache and build output that fits the limits runs when you or an agent applies it, without a code. Everything still goes to the trash first, so you can undo it from Runs, and each run is marked as approved by policy.",
         "asksTitle": "What still asks for a code",
         "asksUserData": "Items that hold your own files, unless you allow them above.",
@@ -575,12 +564,24 @@
     "developer": {
       "title": "Developer tools",
       "hint": "For AI agents and the command line. You do not need this to clean your Mac."
+    },
+    "general": {
+      "title": "General"
+    },
+    "appearance": "Appearance",
+    "advancedGroup": "Advanced",
+    "list": {
+      "remove": "Remove selected folder"
+    },
+    "fda": {
+      "label": "Full Disk Access",
+      "on": "On",
+      "off": "Off",
+      "open": "Open System Settings…"
     }
   },
   "history": {
-    "title": "History",
-    "subtitle": "Past cleans, what is still in Trash, and undo.",
-    "loading": "Loading history...",
+    "loading": "Loading history…",
     "errorTitle": "Could not load history",
     "retry": "Try again",
     "emptyTitle": "No cleans yet",
@@ -590,28 +591,14 @@
     "movedToTrash": "~{size} moved to Trash",
     "itemCount_one": "{count} item",
     "itemCount_other": "{count} items",
-    "stillInTrash": "~{size} still in Trash",
-    "noneInTrash": "Nothing left in Trash",
-    "statusUndone": "Undone",
-    "statusFailed": "Failed",
     "approved": {
-      "app": "In app",
+      "app": "In the app",
       "agentCode": "By an agent",
       "autoApprove": "By an agent, automatically"
     },
-    "relative": {
-      "justNow": "Just now",
-      "minutesAgo_one": "{count} minute ago",
-      "minutesAgo_other": "{count} minutes ago",
-      "hoursAgo_one": "{count} hour ago",
-      "hoursAgo_other": "{count} hours ago",
-      "yesterday": "Yesterday",
-      "daysAgo_one": "{count} day ago",
-      "daysAgo_other": "{count} days ago"
-    },
     "undo": {
       "button": "Undo",
-      "undoing": "Undoing...",
+      "undoing": "Undoing…",
       "dismiss": "Dismiss",
       "restored_one": "Restored {count} item.",
       "restored_other": "Restored {count} items.",
@@ -626,15 +613,13 @@
       "nothing": "Nothing left in Trash to restore."
     },
     "purge": {
-      "button": "Empty Trash",
+      "button": "Empty Trash…",
       "confirmTitle": "Empty Trash permanently?",
-      "confirmBody": "Items moved to Trash by this app will be permanently deleted. This cannot be undone.",
-      "confirmNote": "Items cleaned in the last 72 hours are kept safe until the retention window passes.",
+      "confirmBody": "Items this app moved to Trash are deleted for good. This cannot be undone.",
+      "confirmNote": "Items cleaned in the last 72 hours stay until that window passes.",
       "cancel": "Cancel",
       "confirm": "Empty Trash",
-      "confirming": "Emptying Trash...",
-      "dismiss": "Dismiss",
-      "resultTitle": "Trash emptied",
+      "confirming": "Emptying Trash…",
       "resultPurged_one": "Permanently removed {count} item ({size}).",
       "resultPurged_other": "Permanently removed {count} items ({size}).",
       "resultNothing": "No items in Trash were ready to remove yet.",
@@ -645,7 +630,7 @@
     },
     "showItems": "Show items",
     "hideItems": "Hide items",
-    "itemsLoading": "Loading items...",
+    "itemsLoading": "Loading items…",
     "itemsError": "Could not load the items of this clean.",
     "noItems": "Nothing was moved to Trash in this clean.",
     "revealGone": "This item is no longer there.",
@@ -653,34 +638,71 @@
       "macos": "Show {title} in Finder",
       "windows": "Show {title} in Explorer",
       "linux": "Show {title} in folder"
-    }
+    },
+    "section": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    },
+    "status": {
+      "inTrash": "In Trash",
+      "restored": "Restored",
+      "emptied": "Emptied",
+      "failed": "Failed"
+    },
+    "toolbarSub_one": "~{size} from {count} clean is in Trash",
+    "toolbarSub_other": "~{size} from {count} cleans is in Trash",
+    "toolbarSubNone": "Nothing from this app is in Trash",
+    "cleanOfItems_one": "Clean of {count} item",
+    "cleanOfItems_other": "Clean of {count} items"
   },
   "smartScan": {
     "title": "Smart Scan",
-    "subtitle": "Find caches, build files, and old logs your computer can safely let go of. Everything goes to Trash first, so you can undo anytime.",
-    "highlights": {
+    "lastScan": "Last scan {when}",
+    "notScanned": "Not scanned yet",
+    "when": {
+      "today": "today at {time}",
+      "yesterday": "yesterday at {time}",
+      "date": "on {date}"
+    },
+    "looksAt": "What Smart Scan looks at",
+    "categories": {
       "caches": "App and developer caches",
+      "cachesHint": "Package managers, toolchains, browsers",
       "builds": "Temporary build files",
-      "logs": "Old logs and crash reports",
-      "cachesHint": "Browsers, package managers, toolchains",
-      "buildsHint": "Build caches your tools make again",
+      "buildsHint": "Build output your tools make again",
       "projects": "Project builds",
-      "projectsHint": "node_modules, target, .venv in projects you have not opened lately",
-      "logsHint": "Records apps keep of what they did"
+      "projectsHint": "node_modules, target and .venv in projects you have not opened lately",
+      "logs": "Old logs and crash reports",
+      "logsHint": "Records apps keep of what they did",
+      "other": "Other files",
+      "otherHint": "Old installers, AI assistant leftovers and the like"
+    },
+    "list": {
+      "lastTime": "{size} last time",
+      "nothingLastTime": "Nothing last time",
+      "waiting": "Waiting",
+      "scanning": "Scanning…",
+      "done": "Done",
+      "nothing": "Nothing here"
+    },
+    "orb": {
+      "found": "{percent}% · found"
     },
     "scanButton": "Scan",
     "scanHint": "Nothing changes on your disk until you press Clean.",
+    "firstRunHint": "Press Scan to see what you can clean. Nothing changes until you press Clean.",
     "seeLastResults": "See last results",
     "disk": {
       "title": "This disk",
-      "free": "{free} free of {total}",
+      "available": "{free} available of {total}",
       "legend": {
         "used": "Used {size}",
-        "cleanable": "of which cleanable at last scan ~{size} ({when})",
-        "free": "Free {size}"
+        "cleanable": "~{size} to clean at last scan ({when})",
+        "found": "Found so far ~{size}",
+        "free": "Available {size}"
       }
-    },
-    "newBadge": "New"
+    }
   },
   "cleaned": {
     "headline": "~{size} moved to Trash",
@@ -688,13 +710,11 @@
     "itemCount_one": "{count} item moved to Trash",
     "itemCount_other": "{count} items moved to Trash",
     "space": {
-      "title": "Free space after emptying Trash",
-      "transition": "{before} → {after}",
+      "available": "{before} → {after} available after you empty the Trash",
       "barLabel": "Disk: {used} used, ~{trash} in Trash, {after} free after emptying Trash",
       "used": "Used {size}",
-      "freeNow": "Free space now {size}",
       "inTrash": "In Trash ~{size}",
-      "freeAfter": "Free after emptying Trash {size}"
+      "availableNow": "Available {size}"
     },
     "skipped": {
       "title_one": "Skipped {count} item",
@@ -703,30 +723,16 @@
     "actions": {
       "undo": "Undo",
       "undoing": "Undoing…",
-      "emptyTrash": "Empty Trash",
+      "emptyTrash": "Empty Trash…",
       "done": "Done"
     },
     "emptyConfirm": {
       "title": "Empty Trash permanently?",
-      "body": "This permanently deletes eligible items from Trash and cannot be undone.",
+      "body": "Items this app moved to Trash are deleted for good. This cannot be undone.",
+      "window": "Items cleaned in the last 72 hours stay until that window passes.",
       "cancel": "Cancel",
-      "confirm": "Empty Trash permanently",
+      "confirm": "Empty Trash",
       "confirming": "Emptying…"
-    },
-    "undoResult": {
-      "title": "Files restored",
-      "restored_one": "Restored {count} item back to its original location.",
-      "restored_other": "Restored {count} items back to their original location.",
-      "nothing": "No items were left in Trash to restore.",
-      "gone_one": "{count} item was already gone from Trash.",
-      "gone_other": "{count} items were already gone from Trash.",
-      "failed_one": "{count} item could not be restored.",
-      "failed_other": "{count} items could not be restored.",
-      "notUndoable_one": "{count} item could not be undone.",
-      "notUndoable_other": "{count} items could not be undone.",
-      "leftInTrash_one": "{count} item was left in Trash because it no longer matched.",
-      "leftInTrash_other": "{count} items were left in Trash because they no longer matched.",
-      "backHome": "Back to Smart Scan"
     },
     "purgeResult": {
       "title": "Trash emptied",
@@ -738,16 +744,13 @@
       "skippedIdentity_one": "{count} item stayed in Trash because it could not be verified.",
       "skippedIdentity_other": "{count} items stayed in Trash because they could not be verified."
     },
-    "undoHint": "You can undo this until you empty the Trash.",
-    "banner": {
+    "toolbarSubtitle": "Cleaned today at {time}",
+    "toast": {
       "text": "~{size} moved to Trash.",
-      "hint": "You can undo this.",
       "dismiss": "Dismiss"
     }
   },
   "results": {
-    "title": "We found ~{size} to clean",
-    "subtitle": "We picked what is safe to remove. Items marked \"Check first\" are left out until you tick them.",
     "checkFirst": "Check first",
     "emptyAction": "Scan again",
     "view": {
@@ -761,7 +764,9 @@
       "projectsCaption_other": "{count} build folders",
       "projectsIn": "{folders} in {roots}",
       "codeFolders_one": "{count} code folder",
-      "codeFolders_other": "{count} code folders"
+      "codeFolders_other": "{count} code folders",
+      "toggle": "Show or hide {name}",
+      "include": "Include everything in {name}"
     },
     "project": {
       "lastUsedToday": "Last used today",
@@ -775,26 +780,42 @@
       "daysAgo_one": "{count} day ago",
       "daysAgo_other": "{count} days ago"
     },
+    "map": {
+      "label": "Space map. Bigger tile means more space. Filled tiles will be cleaned, striped tiles are left out.",
+      "levelLabel": "Map level",
+      "allFound": "All found",
+      "hint": "Bigger tile, more space",
+      "zoomHint": "Double-click a group to zoom",
+      "legendIn": "Will be cleaned",
+      "legendOut": "Left out",
+      "leftOut": "left out"
+    },
     "list": {
       "label": "Found items",
       "locked": "Cannot be cleaned",
-      "needsTerminal": "Needs a command in Terminal, so it is not cleaned here.",
-      "showPaths": "Show the path of {title}",
-      "hidePaths": "Hide the path of {title}"
+      "needsTerminal": "Needs a command in Terminal, so it is not cleaned here."
     },
     "bar": {
       "none": "Nothing selected",
       "selected_one": "~{size} selected · {count} item",
       "selected_other": "~{size} selected · {count} items",
       "note": "Moves to Trash. You can undo this.",
-      "clean": "Clean"
+      "clean": "Clean",
+      "moving": "Moving to Trash… {done} of {total}",
+      "undoNote": "You can undo this.",
+      "meter": "Selected out of what was found",
+      "meterValue": "~{selected} of ~{found} selected"
     },
     "confirm": {
-      "body": "These may hold files you want to keep. They move to Trash, and you can undo this.",
       "cancel": "Cancel",
       "clean": "Move to Trash",
       "failed": "Could not clean the selected items.",
-      "title": "Check these before they go to Trash"
+      "title_one": "Move {count} item you should check?",
+      "title_other": "Move {count} items you should check?",
+      "body_one": "This may hold files you want to keep. It moves to Trash, and you can undo this.",
+      "body_other": "These may hold files you want to keep. They move to Trash, and you can undo this.",
+      "withOthers_one": "With {count} other item, ~{size} goes to Trash.",
+      "withOthers_other": "With {count} other items, ~{size} goes to Trash."
     },
     "cleaning": "Moving to Trash…",
     "leftOut": {
@@ -806,27 +827,28 @@
       "containsProtected": "Holds protected files, so it is never removed.",
       "containsOthers": "Holds other items on this list, so it stays where it is.",
       "checkFirst": "May hold files you want to keep. Tick it once you have checked."
+    },
+    "toolbarTitle": "Results",
+    "toolbarFoundWhen": "~{size} found {when}",
+    "toolbarFound": "~{size} found",
+    "rescan": "Scan again",
+    "search": {
+      "placeholder": "Search",
+      "label": "Search results",
+      "none": "No results match “{query}”."
+    },
+    "sort": {
+      "label": "Sort by",
+      "size": "Size",
+      "name": "Name",
+      "used": "Last used"
     }
-  },
-  "treemap": {
-    "label": "Space map. Bigger block means more space.",
-    "levelLabel": "Map level",
-    "all": "All found",
-    "hint": "Bigger block means more space. Click a block to see details.",
-    "hintInside": "Click a block to see it. Faded means left out.",
-    "openHint": "Double-click to open",
-    "leftOut": "left out"
   },
   "details": {
     "label": "Details",
-    "empty": "Click a block in the map to see what it is.",
+    "empty": "Select an item to see what it is and what happens if it goes.",
     "lookInside": "Look inside",
-    "paths": "Paths",
-    "morePaths_one": "Show {count} more path",
-    "morePaths_other": "Show {count} more paths",
-    "fewerPaths": "Show less",
     "include": "Include in clean",
-    "checkFirst": "Check first",
     "reveal": {
       "macos": "Show in Finder",
       "windows": "Show in Explorer",
@@ -835,7 +857,19 @@
     "revealGone": "This folder is no longer there.",
     "lastUsed": "Last used",
     "project": "Project",
-    "path": "Path"
+    "path": "Path",
+    "rule": "Rule",
+    "largest": "Largest inside",
+    "largestLoading": "Looking inside…",
+    "largestFailed": "Could not look inside this folder.",
+    "largestPartial": "Not everything was counted, so the sizes are at least this much.",
+    "askOnce": "You will be asked once before it goes.",
+    "recent": "Used recently",
+    "notCleaned": "Not cleaned here",
+    "group": {
+      "selected": "{size} selected · {count} of {total} items",
+      "noneSelected": "Nothing selected"
+    }
   },
   "riskLabel": {
     "regenerable": "Rebuilds itself",

@@ -4,7 +4,7 @@ import type { ItemView } from '../../api/types.gen';
 import { formatPath } from '../../format';
 import { t } from '../../i18n';
 import { formatEstimate } from '../../format';
-import { Lock } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import RiskBadge from '../RiskBadge.vue';
 import Button from '../ui/Button.vue';
 import { isLocked } from './groups';
@@ -50,13 +50,13 @@ function onSpace(event: KeyboardEvent) {
     />
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">
-        <Lock
+        <Icon
           v-if="locked"
+          name="lock"
+          :size="14"
           data-testid="scan-lock"
-          class="size-3.5 shrink-0 text-muted"
-          :stroke-width="1.75"
-          role="img"
-          :aria-label="t('scan.locked')"
+          class="shrink-0 text-muted"
+          :title="t('scan.locked')"
         />
         <span class="truncate text-body font-medium text-text">{{ itemName(item.path) }}</span>
         <RiskBadge :risk="item.risk" />

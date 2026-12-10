@@ -37,4 +37,5 @@ pub const COMMANDS: &[&str] = &[
     "open_full_disk_access_settings",
     "path_exists",
     "reveal_path",
+    "largest_inside",
 ];

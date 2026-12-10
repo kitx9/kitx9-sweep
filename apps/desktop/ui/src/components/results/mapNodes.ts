@@ -10,18 +10,15 @@ import { itemTitle } from './format';
 import { leftOutReason } from './leftOut';
 import { isProjectBuild, lastUsedAgo, projectParts } from './project';
 
-/** Block colours of the design's series: Xcode, Node.js, Rust, Python, Logs. */
+/** The colour of each group in the design; the groups it does not name are grey. */
 const CATEGORY_COLOR: Partial<Record<Category, MapColor>> = {
+  project_build: 'indigo',
   xcode: 'blue',
-  node: 'orange',
-  rust: 'pink',
+  node: 'green',
+  rust: 'orange',
   python: 'teal',
-  logs: 'gray',
+  browser: 'purple',
 };
-/** The other groups take these in turn, so no two neighbours share a colour by default. */
-const OTHER_COLORS: MapColor[] = ['green', 'purple', 'blue', 'orange', 'pink', 'teal'];
-/** Items whose loss costs the user something (Xcode archives in the design). */
-const RISKY_COLOR: MapColor = 'purple';
 
 const GROUP_PREFIX = 'group:';
 
@@ -29,14 +26,22 @@ export function groupNodeId(category: Category): string {
   return `${GROUP_PREFIX}${category}`;
 }
 
-function itemNode(item: ConsumerItem, included: ReadonlySet<string>, color: MapColor): TreemapNode {
+/** One item as the Details pane reads it; the list uses it for the selected row. */
+export function itemNode(item: ConsumerItem, included: ReadonlySet<string>): TreemapNode {
   const risky = isCheckFirst(item);
   const project = isProjectBuild(item) ? projectParts(item.path) : null;
+  const leftOut = leftOutReason(item, included.has(item.id));
   return {
     id: item.id,
     label: project ? `${project.name} · ${project.kind}` : itemTitle(item),
+    title: project ? project.name : itemTitle(item),
+    kind: project?.kind,
+    category: item.category,
+    rule: item.rule,
+    lastUsed: lastUsedAgo(item) ?? undefined,
+    project: project ? formatPath(project.folder) : undefined,
+    recent: leftOut?.kind === 'recent',
     sizeBytes: item.bytes_reclaimable,
-    colorToken: risky ? RISKY_COLOR : color,
     excluded: !included.has(item.id),
     consequence: item.consequence,
     paths: [formatPath(item.path)],
@@ -44,28 +49,27 @@ function itemNode(item: ConsumerItem, included: ReadonlySet<string>, color: MapC
     risk: item.risk,
     risky,
     locked: isLocked(item),
-    note: leftOutReason(item, included.has(item.id))?.text,
-    project: project ? { folder: formatPath(project.folder), lastUsed: lastUsedAgo(item) } : undefined,
+    note: leftOut?.text,
   };
 }
 
-/**
- * One block per tool group, largest first; a group with more than one item
- * opens into its items. A group of one item is that item, named by its group.
- */
+/** One frame per tool group, largest first, with one tile per item inside it. */
 export function buildMapNodes(items: readonly ConsumerItem[], included: ReadonlySet<string>): TreemapNode[] {
-  let other = 0;
   return groupItems(items as ConsumerItem[]).map((group) => {
-    const color = CATEGORY_COLOR[group.category] ?? OTHER_COLORS[other++ % OTHER_COLORS.length];
     const label = group.category === 'project_build' ? t('results.groups.projects') : t(`category.${group.category}`);
-    const children = (group.items as ConsumerItem[]).map((item) => itemNode(item, included, color));
-    if (children.length === 1) {
-      return { ...children[0], label };
-    }
+    const children = (group.items as ConsumerItem[]).map((item) => itemNode(item, included));
     // A group that cannot be ticked says why only when its items agree.
     const notes = new Set(children.map((child) => child.note));
     const note = children.every((child) => child.locked) && notes.size === 1 ? children[0].note : undefined;
-    return { id: groupNodeId(group.category), label, sizeBytes: group.bytes, colorToken: color, children, note };
+    return {
+      id: groupNodeId(group.category),
+      label,
+      category: group.category,
+      sizeBytes: group.bytes,
+      colorToken: CATEGORY_COLOR[group.category] ?? 'gray',
+      children,
+      note,
+    };
   });
 }
 

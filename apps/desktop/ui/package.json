@@ -12,12 +12,13 @@
     "gen:types": "node scripts/gen-types.mjs",
     "gen:i18n": "node scripts/gen-i18n.mjs",
     "check:i18n": "node scripts/gen-i18n.mjs --check",
+    "gen:icons": "node scripts/gen-icon-sheet.mjs",
+    "check:icons": "node scripts/gen-icon-sheet.mjs --check",
     "tauri": "tauri"
   },
   "dependencies": {
     "@tauri-apps/api": "2.11.0",
     "@tauri-apps/plugin-dialog": "2.7.3",
-    "lucide-vue-next": "0.577.0",
     "vue": "3.5.22",
     "vue-router": "4.5.1"
   },

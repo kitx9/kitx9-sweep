@@ -552,6 +552,22 @@ pub async fn reveal_path(
     .map_err(|e| spawn_err(lang, e))?
 }
 
+/// The largest files and folders inside a "Check first" item of the latest
+/// scan. Reads only, and gives up after a bounded walk.
+#[tauri::command]
+pub async fn largest_inside(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<crate::inside::LargestInsideView, ErrorView> {
+    let engine = state.engine.clone();
+    let lang = state.lang.get();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::inside::largest_inside_inner(&engine, lang, &path)
+    })
+    .await
+    .map_err(|e| spawn_err(lang, e))?
+}
+
 #[tauri::command]
 pub fn get_home_dir(state: State<'_, AppState>) -> Option<String> {
     home_dir_of(&state.engine)
@@ -618,12 +634,22 @@ pub async fn clean_selected(
     state: State<'_, AppState>,
     item_ids: Vec<String>,
     confirmed_check_first: bool,
+    on_progress: Channel<crate::consumer::CleanProgress>,
 ) -> Result<CleanResultView, ErrorView> {
     let engine = state.engine.clone();
     let lang = state.lang.get();
     let tray = state.tray.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        crate::consumer::clean_selected_inner(&engine, lang, &item_ids, confirmed_check_first)
+        crate::consumer::clean_selected_stream_inner(
+            &engine,
+            lang,
+            &item_ids,
+            confirmed_check_first,
+            &|progress| {
+                // A closed window stops listening; the clean still finishes.
+                let _ = on_progress.send(progress);
+            },
+        )
     })
     .await
     .map_err(|e| spawn_err(lang, e))?;

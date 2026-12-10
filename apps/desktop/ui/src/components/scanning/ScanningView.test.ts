@@ -86,17 +86,41 @@ function report(
   channel.onmessage?.({ done, total, current_label: currentLabel, found_bytes: foundBytes });
 }
 
-function places(view: VueWrapper) {
-  return view.findAll('[data-part="places"] li').map((row) => ({
-    state: row.attributes('data-state'),
-    label: row.get('[data-part="place-label"]').text(),
-    size: row.get('[data-part="place-size"]').text(),
-  }));
+/** The list's rows as `[category, state, status]`. */
+function rows(view: VueWrapper) {
+  return view.findAll('[data-part="categories"] li').map((row) => {
+    const status = row.get('[data-part="category-status"]');
+    const spoken = status.find('.sr-only');
+    const all = status.text();
+    return [
+      row.attributes('data-category'),
+      row.attributes('data-state'),
+      (spoken.exists() ? all.slice(spoken.text().length) : all).trim(),
+    ];
+  });
 }
 
 const text = (view: VueWrapper, part: string) => view.get(`[data-part="${part}"]`).text();
+const percent = (view: VueWrapper) => view.get('[role="progressbar"]').attributes('aria-valuenow');
+const found = (view: VueWrapper) => text(view, 'orb-found');
+
+/** The finished ring stays a moment before the results open. */
+async function opened(push: unknown): Promise<void> {
+  await vi.advanceTimersByTimeAsync(700);
+  expect(push).toHaveBeenCalledWith('/results');
+}
+
+/** Reduced motion shows every number at once; the count-up has its own test. */
+function stubMotion(reduce: boolean): void {
+  vi.stubGlobal('matchMedia', () => ({ matches: reduce }));
+}
 
 beforeEach(() => {
+  // The clock is the test's: count-ups and holds never depend on how busy the machine is.
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+  });
+  stubMotion(true);
   vi.mocked(invoke).mockImplementation(() => deferred<ScanView>().promise);
 });
 
@@ -106,6 +130,8 @@ afterEach(() => {
   useCleanFlow().reset();
   currentLang.value = 'en';
   vi.mocked(invoke).mockReset();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('ScanningView', () => {
@@ -116,15 +142,14 @@ describe('ScanningView', () => {
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(invoke.mock.calls[0][0]).toBe('scan_stream');
     expect(flow.state.phase).toBe('scanning');
-    expect(view.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('0');
-    expect(text(view, 'percent')).toBe('0');
+    expect(percent(view)).toBe('0');
     expect(text(view, 'status')).toBe('Scanning…');
 
     report(channel, 3, 12, 'Xcode', 626_000_000);
     await flushPromises();
 
-    expect(text(view, 'percent')).toBe('25');
-    expect(text(view, 'found')).toBe('~626 MB');
+    expect(text(view, 'orb-caption')).toBe('25% · found');
+    expect(found(view)).toBe('~626 MB');
     expect(view.get('[role="progressbar"]').attributes()).toMatchObject({
       'aria-valuenow': '25',
       'aria-valuetext': '25 percent done, ~626 MB found so far',
@@ -136,36 +161,118 @@ describe('ScanningView', () => {
     await flushPromises();
 
     // Never 100 % before the last location.
-    expect(text(view, 'percent')).toBe('91');
-    expect(text(view, 'found')).toBe('~1.04 GB');
+    expect(percent(view)).toBe('91');
+    expect(found(view)).toBe('~1.04 GB');
   });
 
-  it('lists the places in turn and ticks each one once a later place is reported', async () => {
+  /** One update that names every place to come, as the engine's first one does. */
+  const announce = (channel: InstanceType<typeof Channel>) =>
+    channel.onmessage?.({
+      done: 1,
+      total: 6,
+      current_label: 'Xcode',
+      places: [
+        { label: 'Xcode', category: 'xcode' },
+        { label: 'npm', category: 'node' },
+        { label: 'Cargo', category: 'rust' },
+        { label: 'Project builds', root: '/Users/u/Developer', category: 'project_build' },
+        { label: 'Logs', category: 'logs' },
+      ],
+      found_bytes: 626_000_000,
+    });
+
+  it('shows the rows Smart Scan lists and ticks each one once all its places are done', async () => {
     const { wrapper: view, channel } = await mountScanning();
-    expect(places(view)).toEqual([]);
-
-    report(channel, 1, 6, 'Xcode', 626_000_000);
-    report(channel, 2, 6, 'Xcode', 640_000_000);
-    report(channel, 3, 6, 'Node.js', 825_000_000);
-    report(channel, 4, 6, 'Logs', 825_000_000);
-    report(channel, 5, 6, 'Rust', 825_000_000);
-    await flushPromises();
-
-    expect(places(view)).toEqual([
-      { state: 'done', label: 'Xcode', size: '~640 MB' },
-      { state: 'done', label: 'Node.js', size: '~185 MB' },
-      { state: 'done', label: 'Logs', size: 'Nothing here' },
-      { state: 'active', label: 'Rust', size: 'Scanning…' },
+    expect(rows(view)).toEqual([
+      ['caches', 'waiting', 'Waiting'],
+      ['builds', 'waiting', 'Waiting'],
+      ['projects', 'waiting', 'Waiting'],
+      ['logs', 'waiting', 'Waiting'],
     ]);
-    expect(text(view, 'status')).toBe('Scanning Rust…');
 
+    announce(channel);
+    await flushPromises();
+    expect(rows(view)).toEqual([
+      ['caches', 'waiting', 'Waiting'],
+      ['builds', 'scanning', 'Scanning…'],
+      ['projects', 'waiting', 'Waiting'],
+      ['logs', 'waiting', 'Waiting'],
+    ]);
+
+    report(channel, 2, 6, 'npm', 811_000_000);
+    await flushPromises();
+    // Half of the caches are still to come.
+    report(channel, 3, 6, 'Logs', 811_000_000);
+    await flushPromises();
+    expect(rows(view)).toEqual([
+      ['caches', 'scanning', 'Scanning…'],
+      ['builds', 'done', '~626 MB'],
+      ['projects', 'waiting', 'Waiting'],
+      ['logs', 'scanning', 'Scanning…'],
+    ]);
+
+    report(channel, 4, 6, 'Cargo', 900_000_000);
+    await flushPromises();
     // Several workers scan at once, so an earlier place can be reported again.
-    report(channel, 6, 6, 'Xcode', 900_000_000);
+    report(channel, 5, 6, 'Xcode', 950_000_000);
+    await flushPromises();
+    expect(rows(view)).toEqual([
+      ['caches', 'scanning', 'Scanning…'],
+      ['builds', 'done', '~676 MB'],
+      ['projects', 'waiting', 'Waiting'],
+      ['logs', 'done', 'Nothing here'],
+    ]);
+    expect(text(view, 'status')).toBe('Scanning Cargo…');
+  });
+
+  it('names the project folder being read', async () => {
+    const { wrapper: view, channel } = await mountScanning();
+    announce(channel);
+    channel.onmessage?.({
+      done: 2,
+      total: 6,
+      current_label: 'Project builds',
+      current_root: '/Users/u/Developer',
+      found_bytes: 900_000_000,
+    });
     await flushPromises();
 
-    expect(places(view)[0]).toEqual({ state: 'done', label: 'Xcode', size: '~715 MB' });
-    expect(places(view).at(-1)).toEqual({ state: 'active', label: 'Rust', size: 'Scanning…' });
-    expect(text(view, 'status')).toBe('Scanning Rust…');
+    expect(text(view, 'status')).toBe('Looking in /Users/u/Developer…');
+    expect(rows(view)[2]).toEqual(['projects', 'scanning', 'Scanning…']);
+  });
+
+  it('ticks a row at once when the scan has no place to check for it', async () => {
+    const { wrapper: view, channel } = await mountScanning();
+    channel.onmessage?.({
+      done: 1,
+      total: 2,
+      current_label: 'Xcode',
+      places: [
+        { label: 'Xcode', category: 'xcode' },
+        { label: 'Old installers', category: 'downloads' },
+      ],
+      found_bytes: 0,
+    });
+    await flushPromises();
+
+    expect(rows(view).map(([key, state]) => [key, state])).toEqual([
+      ['caches', 'done'],
+      ['builds', 'scanning'],
+      ['projects', 'done'],
+      ['logs', 'done'],
+      // "Other" is listed because something is checked there.
+      ['other', 'waiting'],
+    ]);
+  });
+
+  it('shows the disk with what has been found so far', async () => {
+    useCleanFlow().setDisk({ mount: '/', total_bytes: 500e9, free_bytes: 60e9 });
+    const { wrapper: view, channel } = await mountScanning();
+
+    report(channel, 1, 4, 'Xcode', 12_400_000_000);
+    await flushPromises();
+
+    expect(text(view, 'disk-space')).toContain('Found so far ~12.4 GB');
   });
 
   it('stores the items and opens the results when the scan finds something', async () => {
@@ -180,8 +287,58 @@ describe('ScanningView', () => {
     expect(flow.state.items).toEqual(scanView.items);
     expect(flow.state.included.has('xcode-1')).toBe(true);
     expect(flow.state.phase).toBe('results');
+    // First the finished ring, with Stop gone.
+    expect(text(wrapper!, 'done')).toBe('Done. ~626 MB can go.');
+    expect(found(wrapper!)).toBe('~626 MB');
+    expect(percent(wrapper!)).toBe('100');
+    // The rows tick with the figures of the results.
+    expect(rows(wrapper!)).toEqual([
+      ['caches', 'done', 'Nothing here'],
+      ['builds', 'done', '~626 MB'],
+      ['projects', 'done', 'Nothing here'],
+      ['logs', 'done', 'Nothing here'],
+    ]);
+    expect(wrapper!.find('[data-action="cancel"]').exists()).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+    await opened(push);
     expect(push).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledWith('/results');
+  });
+
+  it('does not open the results when the user left during that moment', async () => {
+    vi.mocked(invoke).mockResolvedValueOnce(scanView);
+    const { wrapper: view, push } = await mountScanning();
+    await flushPromises();
+
+    view.unmount();
+    wrapper = undefined;
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(push).not.toHaveBeenCalled();
+    expect(useCleanFlow().state.phase).toBe('results');
+  });
+
+  it('shows the closing update as the status, not as one more place', async () => {
+    const { wrapper: view, channel } = await mountScanning();
+    announce(channel);
+    report(channel, 6, 6, 'Finishing up', 626_000_000);
+    await flushPromises();
+
+    expect(rows(view).map(([, state]) => state)).toEqual(['done', 'done', 'done', 'done']);
+    expect(text(view, 'status')).toBe('Finishing up');
+  });
+
+  it('counts the found size up instead of jumping to it', async () => {
+    stubMotion(false);
+    const { wrapper: view, channel } = await mountScanning();
+
+    report(channel, 1, 2, 'Xcode', 626_000_000);
+    await flushPromises();
+
+    expect(found(view)).not.toBe('~626 MB');
+    // Screen readers get the real figure straight away.
+    expect(view.get('[role="progressbar"]').attributes('aria-valuetext')).toContain('~626 MB');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(found(view)).toBe('~626 MB');
   });
 
   it('stays on a calm empty state with a way back when nothing is found', async () => {
@@ -231,56 +388,7 @@ describe('ScanningView', () => {
 
     expect(flow.state.items).toEqual(scanView.items);
     expect(flow.state.phase).toBe('results');
-    expect(push).toHaveBeenCalledWith('/results');
-  });
-
-  it('lists every place up front as done, current or queued', async () => {
-    const { wrapper: view, channel } = await mountScanning();
-    const root = '/Users/u/Developer';
-    channel.onmessage?.({
-      done: 1,
-      total: 3,
-      current_label: 'Xcode',
-      places: [{ label: 'Xcode' }, { label: 'Project builds', root }, { label: 'Logs' }],
-      found_bytes: 626_000_000,
-    });
-    await flushPromises();
-
-    expect(places(view)).toEqual([
-      { state: 'active', label: 'Xcode', size: 'Scanning…' },
-      { state: 'queued', label: `Project builds in ${root}`, size: '' },
-      { state: 'queued', label: 'Logs', size: '' },
-    ]);
-    expect(text(view, 'status')).toBe('Scanning Xcode…');
-
-    channel.onmessage?.({
-      done: 2,
-      total: 3,
-      current_label: 'Project builds',
-      current_root: root,
-      found_bytes: 900_000_000,
-    });
-    await flushPromises();
-
-    expect(places(view).map((p) => p.state)).toEqual(['done', 'active', 'queued']);
-    expect(text(view, 'status')).toBe(`Scanning Project builds in ${root}…`);
-  });
-
-  it('keeps two project folders as two places', async () => {
-    const { wrapper: view, channel } = await mountScanning();
-    channel.onmessage?.({
-      done: 1,
-      total: 2,
-      current_label: 'Project builds',
-      current_root: '/p/a',
-      places: [
-        { label: 'Project builds', root: '/p/a' },
-        { label: 'Project builds', root: '/p/b' },
-      ],
-      found_bytes: 0,
-    });
-    await flushPromises();
-    expect(places(view).map((p) => p.label)).toEqual(['Project builds in /p/a', 'Project builds in /p/b']);
+    await opened(push);
   });
 
   /** Answers `scan_cancel` and `last_scan`; `scan_stream` keeps the queued promises. */
@@ -314,21 +422,27 @@ describe('ScanningView', () => {
     expect(view.get('[data-action="cancel"]').attributes('disabled')).toBeDefined();
     expect(view.get('[data-action="cancel"]').text()).toBe('Stopping…');
     expect(view.get('[data-part="stopping"]').text()).toContain('Stopping the scan…');
-    expect(view.get('[data-part="ring"]').classes()).toContain('grayscale');
+    expect(view.get('[data-part="scan-orb"]').attributes('data-state')).toBe('stopping');
 
     // Frozen: late progress changes nothing.
     report(channel, 3, 4, 'Logs', 900_000_000);
     await flushPromises();
-    expect(text(view, 'percent')).toBe('50');
-    expect(places(view).map((p) => p.label)).toEqual(['Xcode']);
+    expect(percent(view)).toBe('50');
+    expect(found(view)).toBe('~500 MB');
 
     scan.reject(cancelled);
     await flushPromises();
 
     expect(commands()).toEqual(['scan_stream', 'scan_cancel', 'last_scan']);
     const stopped = view.get('[data-part="stopped"]');
-    expect(stopped.text()).toContain('Scan stopped');
-    expect(stopped.text()).toContain('Nothing was saved from this scan.');
+    expect(stopped.text()).toContain('Scan stopped. Your last results are still there.');
+    expect(stopped.text()).toContain('See last results');
+    // The ring stays where the scan got to, and no row is still spinning.
+    expect(view.get('[data-part="scan-orb"]').attributes('data-state')).toBe('stopped');
+    expect(percent(view)).toBe('50');
+    expect(rows(view).filter(([, state]) => state === 'scanning' || state === 'waiting')).toEqual([]);
+    expect(view.find('[data-icon="spinner"]').exists()).toBe(false);
+    expect(view.find('[data-action="cancel"]').exists()).toBe(false);
     expect(flow.state.phase).toBe('idle');
     expect(flow.state.error).toBeNull();
     expect(push).not.toHaveBeenCalled();
@@ -350,7 +464,7 @@ describe('ScanningView', () => {
     await flushPromises();
 
     const stopped = view.get('[data-part="stopped"]');
-    expect(stopped.text()).toContain('Nothing was saved from this scan.');
+    expect(stopped.text()).toContain('There are no earlier results yet.');
     expect(stopped.text()).not.toContain('still there');
     expect(view.find('[data-action="see-last"]').exists()).toBe(false);
 
@@ -371,7 +485,7 @@ describe('ScanningView', () => {
     await flushPromises();
 
     expect(useCleanFlow().state.phase).toBe('results');
-    expect(push).toHaveBeenCalledWith('/results');
+    await opened(push);
   });
 
   it('Esc stops the scan too', async () => {

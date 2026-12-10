@@ -1,6 +1,6 @@
 // Walks the whole consumer flow through the real router and views, with the
 // Tauri commands mocked: Smart Scan -> Scanning -> Results (Map, then List) ->
-// Clean -> Cleaned -> Undo -> Done, then History and Settings >
+// Clean -> Cleaned -> Undo -> Results, then History and Settings >
 // Developer tools.
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -145,6 +145,10 @@ function path(): string {
 }
 
 beforeEach(() => {
+  // The clock is the test's: count-ups and holds never depend on how busy the machine is.
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+  });
   window.localStorage.clear();
   currentLang.value = 'en';
   useCleanFlow().reset();
@@ -156,7 +160,14 @@ afterEach(() => {
   wrapper?.unmount();
   wrapper = null;
   document.body.innerHTML = '';
+  vi.useRealTimers();
 });
+
+/** Lets the timers of a count-up, a hold or a leaving row run. */
+async function pass(ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+  await flushPromises();
+}
 
 describe('consumer flow', () => {
   it('scans, cleans, undoes and comes back, with History and Developer tools reachable', async () => {
@@ -173,29 +184,45 @@ describe('consumer flow', () => {
     expect(app.find('[data-view="scanning"]').exists()).toBe(true);
     sendProgress({ done: 1, total: 2, current_label: 'Xcode', found_bytes: 800 * MB } as ScanProgress);
     await flushPromises();
-    expect(app.get('[data-part="percent"]').text()).toBe('50');
-    expect(app.get('[data-part="found"]').text()).toContain('~800 MB');
+    expect(app.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('50');
+    // The size counts up to what was found.
+    await pass(1000);
+    expect(app.get('[data-part="orb-found"]').text()).toBe('~800 MB');
 
     finishScan({ schema: 'kitx9-sweep/scan@1', items: ITEMS, totals: {} } as unknown as ScanView);
-    await flushPromises();
+    // The finished ring stays a moment before the results open.
+    await pass(700);
 
-    // Results: the Map is the default view, groups first.
+    // Results open on the List; the toolbar names the total and switches to the Map.
     expect(path()).toBe('/results');
-    expect(app.get('[data-page="results"] h1').text()).toBe('We found ~1.07 GB to clean');
-    const map = app.get('[data-part="results-map"]');
-    expect(map.find('[data-block="group:xcode"]').exists()).toBe(true);
-    // A group of one item is that item.
-    expect(map.find('[data-block="npm"]').exists()).toBe(true);
-    // The largest group is inspected until the user picks a block.
-    expect(map.get('aside h2').text()).toBe('Xcode');
-
-    // Click inspects; double-click opens the group.
-    await map.get('[data-block="target"] button').trigger('click');
-    expect(map.get('aside h2').text()).toBe('Rust');
-    await map.get('[data-block="group:xcode"] button').trigger('dblclick');
+    expect(app.get('[data-testid="page-title"]').text()).toBe('Results');
+    expect(app.get('[data-testid="page-subtitle"]').text()).toMatch(/^~1\.07 GB found today at \d\d:\d\d$/);
+    expect(app.find('[data-part="results-list"]').exists()).toBe(true);
+    await app.get('[data-part="toolbar-actions"] [role="radio"][data-value="map"]').trigger('click');
     await flushPromises();
+    const map = app.get('[data-part="results-map"]');
+    // Every item is a tile inside the frame of its group.
+    expect(map.find('[data-frame="group:xcode"]').exists()).toBe(true);
     expect(map.find('[data-block="derived"]').exists()).toBe(true);
-    expect(map.find('[data-block="archives"]').exists()).toBe(true);
+    expect(map.find('[data-block="npm"]').exists()).toBe(true);
+    // The largest item is selected until the user picks another.
+    expect(map.get('aside h2').text()).toBe('derived files');
+
+    // The Details pane follows the pointer, and goes back to the selection.
+    await map.get('[data-block="npm"] button').trigger('pointermove');
+    expect(map.get('aside h2').text()).toBe('npm files');
+    await map.get('[role="group"]').trigger('pointerleave');
+    expect(map.get('aside h2').text()).toBe('derived files');
+
+    // Click selects; double-click zooms into the group.
+    await map.get('[data-block="target"] button').trigger('click');
+    expect(map.get('aside h2').text()).toBe('target files');
+    await map.get('[data-block="archives"] button').trigger('dblclick');
+    await flushPromises();
+    expect(map.get('[data-block="target"]').attributes('data-hidden')).toBe('true');
+    expect(map.get('[data-block="archives"]').attributes('data-hidden')).toBeUndefined();
+    // The risky archive starts left out: its tile is striped.
+    expect(map.get('[data-block="archives"] button').attributes('data-fade')).toBe('excluded');
 
     // An item that needs a terminal is locked in the Details pane.
     await map.get('[data-part="crumb-root"]').trigger('click');
@@ -203,25 +230,26 @@ describe('consumer flow', () => {
     await map.get('[data-block="brew"] button').trigger('click');
     expect(map.find('[data-part="left-out"]').exists()).toBe(true);
     expect((map.get('[data-part="include"]').element as HTMLInputElement).disabled).toBe(true);
-    await map.get('[data-block="group:xcode"] button').trigger('dblclick');
-    await flushPromises();
 
-    // The risky archive starts left out: its block fades.
-    expect(map.get('[data-block="archives"] button').attributes('data-fade')).toBe('excluded');
-    // Leave the Rust build out from the Details pane, back at the top level.
-    await map.get('[data-part="crumb-root"]').trigger('click');
-    await flushPromises();
+    // Leave the Rust build out from the Details pane: its tile turns striped.
     await map.get('[data-block="target"] button').trigger('click');
     await map.get('[data-part="include"]').setValue(false);
     expect(map.get('[data-block="target"] button').attributes('data-fade')).toBe('excluded');
 
-    // The List shows the same selection.
+    // The List shows the same ticks, and the same item is selected.
     const listButton = app.findAll('button').find((b) => b.text() === 'List');
     expect(listButton).toBeDefined();
     await listButton!.trigger('click');
     const list = app.get('[data-part="results-list"]');
     expect((list.get('[data-item-id="target"] input').element as HTMLInputElement).checked).toBe(false);
     expect((list.get('[data-item-id="npm"] input').element as HTMLInputElement).checked).toBe(true);
+    expect(list.get('[data-item-id="target"]').attributes('aria-current')).toBe('true');
+    // A row picked here is the one the Map shows.
+    await list.get('[data-item-id="npm"]').trigger('click');
+    await app.get('[data-part="toolbar-actions"] [role="radio"][data-value="map"]').trigger('click');
+    expect(app.get('[data-part="results-map"] aside h2').text()).toBe('npm files');
+    await app.get('[data-part="toolbar-actions"] [role="radio"][data-value="list"]').trigger('click');
+    await pass(400);
     expect(app.get('[data-part="clean-bar"] [data-part="summary"]').text()).toBe('~750 MB selected · 2 items');
 
     // Safe items go to the Trash at once: no sheet, no code.
@@ -232,23 +260,31 @@ describe('consumer flow', () => {
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived', 'npm'],
       confirmedCheckFirst: false,
+      onProgress: expect.anything(),
     });
 
-    // Cleaned: moved to Trash, never "freed"; Undo, then Done.
+    // Cleaned, once the rows have left: moved to Trash, never "freed".
+    await pass(1000);
     expect(path()).toBe('/cleaned');
+    // The size counts up to its value.
+    await pass(1000);
     expect(app.get('[data-part="headline"]').text()).toBe('~680 MB moved to Trash');
     expect(app.text()).not.toMatch(/freed/i);
     await app.get('[data-action="undo"]').trigger('click');
     await flushPromises();
     expect(invoke).toHaveBeenCalledWith('undo', { runId: 'run-1' });
-    expect(app.find('[data-part="undo-result"]').exists()).toBe(true);
-    await app.get('[data-action="done"]').trigger('click');
-    await flushPromises();
+    // Undo goes back to Results: the rows are there again, and a toast says so.
+    expect(path()).toBe('/results');
+    expect(app.find('[data-part="results-list"] [data-item-id="derived"]').exists()).toBe(true);
+    expect(app.find('[data-leaving]').exists()).toBe(false);
+    expect(app.get('[data-part="undo-toast-restored"]').text()).toBe('Restored 2 items.');
 
-    // Back at the start, with the flow reset.
+    // Smart Scan still offers those results.
+    await app.get('[data-nav="smart-scan"]').trigger('click');
+    await flushPromises();
     expect(path()).toBe('/');
-    expect(useCleanFlow().state.phase).toBe('idle');
     expect(app.find('[data-view="smart-scan"]').exists()).toBe(true);
+    expect(app.find('[data-action="last-results"]').exists()).toBe(true);
 
     // History, from the sidebar.
     await app.get('[data-nav="history"]').trigger('click');

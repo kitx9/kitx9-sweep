@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22">
+  <!-- kitx9-sweep tray icon, our own drawing. Windows and Linux trays with a dark background. -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round">
+    <path d="M16.77 10.04A7.2 7.2 0 1 1 8.75 5.41"/>
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="10" cy="12.5" r="2"/>
+    <path d="M14.6 0.9Q15.1 4.3 18.5 4.8Q15.1 5.3 14.6 8.7Q14.1 5.3 10.7 4.8Q14.1 4.3 14.6 0.9Z"/>
+  </g>
+</svg>

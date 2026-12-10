@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ArrowUpRight, LoaderCircle, LockKeyhole, ShieldCheck } from 'lucide-vue-next';
+import { Icon } from '../icons';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { getFullDiskAccess, openFullDiskAccessSettings } from '../../api/system';
 import { t } from '../../i18n';
 import Button from '../ui/Button.vue';
 import Sheet from '../ui/Sheet.vue';
+import SuccessMark from '../ui/SuccessMark.vue';
+import AccessIllustration from './AccessIllustration.vue';
 
 /** `needed`: asking. `waiting`: System Settings was opened. `granted`: it worked. */
 type Stage = 'needed' | 'waiting' | 'granted';
@@ -20,6 +22,8 @@ const emit = defineEmits<{
 const GRANTED_MS = 1200;
 /** How often to re-check while waiting and the window has focus. */
 const POLL_MS = 2000;
+/** The guide, in order. */
+const STEPS = ['fda.step1', 'fda.step2', 'fda.step3'] as const;
 
 const stage = ref<Stage>('needed');
 const openFailed = ref(false);
@@ -85,28 +89,42 @@ onBeforeUnmount(() => {
   <Sheet
     :title="stage === 'granted' ? t('fda.granted') : t('fda.title')"
     :dismissible="stage !== 'granted'"
+    :centered="stage === 'granted'"
     @close="emit('dismiss')"
   >
+    <template #art>
+      <SuccessMark v-if="stage === 'granted'" class="mx-auto mt-1" data-part="fda-granted-mark" />
+      <AccessIllustration v-else :waiting="stage === 'waiting'" />
+    </template>
     <div :data-stage="stage" data-testid="fda-sheet">
-      <template v-if="stage === 'needed'">
-        <LockKeyhole class="mb-2 size-5 text-accent" :stroke-width="1.5" aria-hidden="true" />
-        <p>{{ t('fda.body') }}</p>
-        <ol class="mt-3 list-decimal space-y-1 pl-5 text-caption text-muted">
-          <li>{{ t('fda.step1') }}</li>
-          <li>{{ t('fda.step2') }}</li>
-          <li>{{ t('fda.step3') }}</li>
-        </ol>
-      </template>
-      <template v-else-if="stage === 'waiting'">
-        <p class="flex items-center gap-2 font-medium" role="status">
-          <LoaderCircle class="size-4 shrink-0 animate-spin text-accent" aria-hidden="true" />
-          {{ t('fda.waiting') }}
-        </p>
-        <p class="mt-2 text-caption text-muted">{{ t('fda.waitingBody') }}</p>
-      </template>
+      <p v-if="stage === 'granted'" class="kx-rise pb-1 text-muted" role="status">
+        {{ t('fda.grantedBody') }}
+      </p>
       <template v-else>
-        <ShieldCheck class="mb-2 size-5 text-ok" :stroke-width="1.5" aria-hidden="true" />
-        <p role="status">{{ t('fda.grantedBody') }}</p>
+        <p class="text-muted">{{ t('fda.body') }}</p>
+        <ol
+          v-if="stage === 'needed'"
+          class="kx-rise mt-3 divide-y divide-line rounded-card border border-line bg-surface-2"
+        >
+          <li v-for="(step, i) in STEPS" :key="step" class="flex items-start gap-2.5 px-3 py-2">
+            <span
+              class="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-accent text-caption font-semibold text-accent-fg"
+              aria-hidden="true"
+              >{{ i + 1 }}</span
+            >
+            <span class="min-w-0">{{ t(step) }}</span>
+          </li>
+        </ol>
+        <div
+          v-else
+          class="kx-rise mt-3 flex items-start gap-3 rounded-card border border-line bg-surface-2 px-3 py-2.5"
+        >
+          <span class="kx-fda-pulse mt-[5px]" aria-hidden="true" />
+          <div class="min-w-0">
+            <p class="font-medium" role="status">{{ t('fda.waiting') }}</p>
+            <p class="mt-0.5 text-muted">{{ t('fda.waitingBody') }}</p>
+          </div>
+        </div>
       </template>
       <p
         v-if="openFailed"
@@ -118,15 +136,68 @@ onBeforeUnmount(() => {
       </p>
     </div>
     <template v-if="stage !== 'granted'" #actions>
-      <Button data-action="not-now" @click="emit('dismiss')">{{ t('fda.notNow') }}</Button>
+      <Button class="mr-auto" data-action="not-now" @click="emit('dismiss')">{{ t('fda.notNow') }}</Button>
+      <!-- The default button: Return opens System Settings, it never dismisses. -->
       <Button
         data-action="open"
+        data-autofocus
         :variant="stage === 'needed' ? 'primary' : 'secondary'"
         @click="openSettings"
       >
         {{ stage === 'needed' ? t('fda.open') : t('fda.openAgain') }}
-        <ArrowUpRight class="size-4" aria-hidden="true" />
+        <Icon name="arrow-up-right" />
       </Button>
     </template>
   </Sheet>
 </template>
+
+<style scoped>
+/* The waiting dot: a soft ring leaves it every two seconds. */
+.kx-fda-pulse {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kx-accent-strong);
+}
+.kx-fda-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--kx-accent-strong);
+  opacity: 0;
+  animation: kx-fda-pulse 2s var(--kx-ease-out) infinite;
+}
+
+@keyframes kx-fda-pulse {
+  0% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+/* No growing ring under reduced motion: the dot alone breathes slowly, so it
+   still says "waiting". The global rule cuts animations short, so this one
+   opts out. */
+@media (prefers-reduced-motion: reduce) {
+  .kx-fda-pulse::after {
+    animation: none !important;
+  }
+  .kx-fda-pulse {
+    animation: kx-fda-breathe 2s ease-in-out infinite !important;
+  }
+}
+
+@keyframes kx-fda-breathe {
+  50% {
+    opacity: 0.4;
+  }
+}
+</style>

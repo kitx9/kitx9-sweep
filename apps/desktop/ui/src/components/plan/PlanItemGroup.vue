@@ -4,6 +4,7 @@ import type { PlanItemView } from '../../api/types.gen';
 import { formatNativeCommand, formatPath } from '../../format';
 import { t, tp } from '../../i18n';
 import { formatEstimate } from '../../format';
+import { Icon } from '../icons';
 import Badge from '../ui/Badge.vue';
 import RiskBadge from '../RiskBadge.vue';
 
@@ -36,19 +37,11 @@ function notUndoable(item: PlanItemView): boolean {
       @click="open = !open"
     >
       <span class="flex items-center gap-2 text-sm font-medium text-text">
-        <svg
-          viewBox="0 0 24 24"
-          class="size-4 text-muted transition-transform duration-200 ease-native"
+        <Icon
+          name="chevron-right"
+          class="text-muted transition-transform duration-200 ease-native"
           :class="open ? 'rotate-90' : ''"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m9 6 6 6-6 6" />
-        </svg>
+        />
         {{ t(`category.${category}`) }}
         <span class="text-xs font-normal tabular-nums text-muted">
           {{ tp('plan.itemCount', items.length) }}

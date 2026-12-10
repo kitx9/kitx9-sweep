@@ -57,6 +57,20 @@ export function diskSpace(): Promise<DiskSpace> {
   return invoke<DiskSpace>('disk_space');
 }
 
-export function cleanSelected(itemIds: string[], confirmedCheckFirst: boolean): Promise<CleanResult> {
-  return invoke<CleanResult>('clean_selected', { itemIds, confirmedCheckFirst });
+/** One item of a running clean. `moved` is false for one that was skipped. */
+export interface CleanProgress {
+  done: number;
+  total: number;
+  item_id: string;
+  moved: boolean;
+}
+
+export function cleanSelected(
+  itemIds: string[],
+  confirmedCheckFirst: boolean,
+  onProgress: (progress: CleanProgress) => void = () => {},
+): Promise<CleanResult> {
+  const channel = new Channel<CleanProgress>();
+  channel.onmessage = onProgress;
+  return invoke<CleanResult>('clean_selected', { itemIds, confirmedCheckFirst, onProgress: channel });
 }
