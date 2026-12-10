@@ -342,6 +342,12 @@ function installMock({ d, holdScan }) {
     runs: () => d.runs,
     doctor: () => d.doctor,
     approval_status: () => ({ attempts_left: 3, locked: false }),
+    get_settings: () => ({
+      schema: 'kitx9-sweep/settings@1',
+      project_roots: [],
+      exclusions: ['/Users/me/Movies/Video Projects'],
+    }),
+    detected_project_folders: () => ['/Users/me/Developer', '/Users/me/Projects'],
     get_policy: () => ({
       state: 'off',
       message: 'Auto-approve is off: every plan waits for a human to type its code.',

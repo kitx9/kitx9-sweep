@@ -490,6 +490,29 @@
     "loading": "Loading settings…",
     "errorTitle": "Could not load the settings",
     "retry": "Retry",
+    "saved": "Saved",
+    "saveFailed": "Could not save the settings.",
+    "pickFailed": "Could not open the folder picker.",
+    "projectFolders": {
+      "title": "Project folders",
+      "hint": "Smart Scan looks for build folders such as node_modules, target and .venv only inside these folders. Never your whole home folder.",
+      "autoDetected": "Auto-detected",
+      "addedByYou": "Added by you",
+      "add": "Add Folder…",
+      "remove": "Remove {path}",
+      "reset": "Reset to auto-detected",
+      "recentNote": "Folders used in the last 14 days are always left out.",
+      "empty": "No project folders found. Add the folder where you keep your projects.",
+      "keepOne": "Add another folder before removing this one.",
+      "homeRefused": "Choose a folder inside your home folder, not the whole home folder."
+    },
+    "exclusions": {
+      "title": "Exclusions",
+      "hint": "Nothing inside these folders is ever scanned or cleaned. Built-in protected folders stay protected either way.",
+      "empty": "No exclusions. Add a folder to keep it out of every scan and clean.",
+      "add": "Add Folder…",
+      "remove": "Remove {path}"
+    },
     "autoApprove": {
       "title": "Auto-approve",
       "subtitle": "Let safe cleanups run without typing a code each time.",

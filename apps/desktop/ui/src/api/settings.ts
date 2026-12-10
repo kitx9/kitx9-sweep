@@ -14,3 +14,8 @@ export function getSettings(): Promise<UserSettings> {
 export function setSettings(settings: UserSettings): Promise<UserSettings> {
   return invoke<UserSettings>('set_settings', { settings });
 }
+
+/** The usual project folders that exist on this machine, used while none are saved. */
+export function detectedProjectFolders(): Promise<string[]> {
+  return invoke<string[]>('detected_project_folders');
+}

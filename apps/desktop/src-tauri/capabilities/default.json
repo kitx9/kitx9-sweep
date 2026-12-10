@@ -35,6 +35,8 @@
     "allow-overview",
     "allow-get-settings",
     "allow-set-settings",
+    "allow-detected-project-folders",
+    "dialog:allow-open",
     "allow-get-policy",
     "allow-propose-policy",
     "allow-set-policy",

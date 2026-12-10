@@ -26,6 +26,7 @@ pub const COMMANDS: &[&str] = &[
     "overview",
     "get_settings",
     "set_settings",
+    "detected_project_folders",
     "get_policy",
     "propose_policy",
     "set_policy",

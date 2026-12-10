@@ -32,6 +32,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             let tray_refresher = tray::setup(app.handle(), engine.clone(), shared_lang.clone())?;
             app.manage(
@@ -72,6 +73,7 @@ pub fn run() {
             commands::overview,
             commands::get_settings,
             commands::set_settings,
+            commands::detected_project_folders,
             commands::get_policy,
             commands::propose_policy,
             commands::set_policy,
