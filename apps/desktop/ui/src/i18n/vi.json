@@ -15,7 +15,8 @@
     },
     "navLabel": "Điều hướng chính",
     "approveBadge_one": "{count} kế hoạch đang chờ phê duyệt",
-    "approveBadge_other": "{count} kế hoạch đang chờ phê duyệt"
+    "approveBadge_other": "{count} kế hoạch đang chờ phê duyệt",
+    "fdaOff": "Chưa bật Toàn quyền truy cập đĩa"
   },
   "theme": {
     "label": "Giao diện",
@@ -26,11 +27,7 @@
   "language": {
     "label": "Ngôn ngữ",
     "en": "Tiếng Anh",
-    "vi": "Tiếng Việt",
-    "code": {
-      "en": "EN",
-      "vi": "VI"
-    }
+    "vi": "Tiếng Việt"
   },
   "fda": {
     "title": "Cho phép Toàn quyền truy cập đĩa",
@@ -46,11 +43,6 @@
     "waitingBody": "Bật kitx9-sweep trong danh sách Toàn quyền truy cập đĩa. Chúng tôi kiểm tra lại mỗi khi bạn quay về cửa sổ này.",
     "granted": "Toàn quyền truy cập đĩa đã bật",
     "grantedBody": "Cảm ơn bạn. Từ giờ các lần quét có thể xem mọi thư mục."
-  },
-  "health": {
-    "ok": "Đã có quyền đọc ổ đĩa",
-    "missing": "Thiếu quyền đọc ổ đĩa",
-    "unknown": "Chưa kiểm tra quyền đọc ổ đĩa"
   },
   "home": {
     "title": "Trang chủ",
@@ -575,7 +567,11 @@
     "developer": {
       "title": "Công cụ cho nhà phát triển",
       "hint": "Dành cho tác tử AI và dòng lệnh. Bạn không cần dùng để dọn máy."
-    }
+    },
+    "general": {
+      "title": "Chung"
+    },
+    "appearance": "Giao diện"
   },
   "history": {
     "title": "Lịch sử",

@@ -89,7 +89,8 @@ describe('SmartScanView', () => {
     const { wrapper } = await mountView();
 
     expect(invoke).toHaveBeenCalledWith('disk_space');
-    expect(wrapper.get('h1').text()).toBe('Smart Scan');
+    // The window toolbar names the screen: no second heading here.
+    expect(wrapper.find('h1').exists()).toBe(false);
     const cards = wrapper.findAll('[data-part="highlights"] li');
     expect(cards.map((c) => c.attributes('data-highlight'))).toEqual(['caches', 'builds', 'projects', 'logs']);
     expect(cards[2]!.text()).toContain('Project builds');
@@ -210,7 +211,7 @@ describe('SmartScanView', () => {
 
     const { wrapper } = await mountView();
 
-    expect(wrapper.get('h1').text()).toBe(viCatalog.smartScan.title);
+    expect(wrapper.get('[data-part="intro"]').text()).toBe(viCatalog.smartScan.subtitle);
     expect(wrapper.get('[data-action="scan"]').text()).toBe(viCatalog.smartScan.scanButton);
     expect(wrapper.get('[data-action="last-results"]').text()).toBe(
       viCatalog.smartScan.seeLastResults,
@@ -219,6 +220,5 @@ describe('SmartScanView', () => {
     expect(wrapper.get('[data-part="disk-space"]').text()).toContain('65.5 GB');
     expect(wrapper.get('[data-highlight="projects"]').text()).toContain(viCatalog.smartScan.highlights.projects);
     expect(wrapper.get('[data-part="disk-space"]').text()).toContain('530 GB');
-    expect(wrapper.get('h1').text()).not.toBe('Smart Scan');
   });
 });

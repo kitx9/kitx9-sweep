@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router';
 import { Check, ChevronRight } from 'lucide-vue-next';
 import AutoApproveSection from '../components/settings/AutoApproveSection.vue';
 import ExclusionsSection from '../components/settings/ExclusionsSection.vue';
+import GeneralSection from '../components/settings/GeneralSection.vue';
 import ProjectFoldersSection from '../components/settings/ProjectFoldersSection.vue';
 import { ADVANCED_ITEMS } from '../components/shell/nav';
 import Card from '../components/ui/Card.vue';
@@ -32,6 +33,8 @@ function toggleAdvanced(): void {
   <div class="h-full min-h-0 overflow-y-auto p-page" data-page="settings">
     <div class="mx-auto flex max-w-[600px] flex-col gap-6">
       <PageHeader :title="t('settings.title')" :subtitle="t('settings.subtitle')" />
+      <!-- Appearance and Language are local: they show even when the settings fail to load. -->
+      <GeneralSection />
       <StateBlock
         v-if="userSettings.loadError"
         kind="error"

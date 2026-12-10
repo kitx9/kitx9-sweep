@@ -23,6 +23,8 @@ import { approvalStatus } from '../api/approval';
 import { pickFolder } from '../api/dialog';
 import { getPolicy, proposePolicy, setPolicy, turnOffPolicy } from '../api/policy';
 import { detectedProjectFolders, getSettings, setSettings } from '../api/settings';
+import { THEME_STORAGE_KEY } from '../composables/useTheme';
+import { currentLang } from '../i18n';
 import SettingsPage from './SettingsPage.vue';
 
 const GIB = 1024 ** 3;
@@ -118,11 +120,25 @@ beforeEach(() => {
 });
 
 describe('SettingsPage folders', () => {
-  it('shows Project folders and Exclusions, open, above Developer tools', async () => {
+  it('shows General, Project folders and Exclusions, open, above Developer tools', async () => {
     const w = await mountPage();
     const order = w.findAll('[data-section]').map((s) => s.attributes('data-section'));
-    expect(order).toEqual(['project-folders', 'exclusions', 'advanced']);
+    expect(order).toEqual(['general', 'project-folders', 'exclusions', 'advanced']);
     expect(w.findAll('[data-testid="add-folder"]')).toHaveLength(2);
+    w.unmount();
+  });
+
+  it('switches the theme and the language from General', async () => {
+    const w = await mountPage();
+    const general = w.get('[data-section="general"]');
+    await general.get('[data-row="appearance"] [role="radio"][data-value="dark"]').trigger('click');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    await general.get('[data-row="language"] [role="radio"][data-value="vi"]').trigger('click');
+    await flushPromises();
+    expect(currentLang.value).toBe('vi');
+    currentLang.value = 'en';
+    window.localStorage.removeItem(THEME_STORAGE_KEY);
     w.unmount();
   });
 
