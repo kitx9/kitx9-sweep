@@ -41,6 +41,8 @@ describe('FullDiskAccessSheet', () => {
     expect(w.findAll('li')).toHaveLength(3);
     expect(w.get('[data-action="open"]').attributes('data-variant')).toBe('primary');
     expect(w.get('[data-action="not-now"]').text()).toBe('Not now');
+    expect(w.get('[data-part="fda-art"]').attributes('data-state')).toBe('demo');
+    expect(w.get('[data-part="fda-art"]').attributes('aria-hidden')).toBe('true');
     expect(getFullDiskAccess).not.toHaveBeenCalled();
   });
 
@@ -58,6 +60,8 @@ describe('FullDiskAccessSheet', () => {
     expect(openFullDiskAccessSettings).toHaveBeenCalledTimes(1);
     expect(stage(w)).toBe('waiting');
     expect(w.get('[role="status"]').text()).toBe('Waiting for access…');
+    expect(w.get('[data-part="fda-art"]').attributes('data-state')).toBe('waiting');
+    expect(w.find('li').exists()).toBe(false);
     expect(w.get('[data-action="open"]').text()).toContain('Open System Settings again');
     expect(w.get('[data-action="open"]').attributes('data-variant')).toBe('secondary');
     await w.get('[data-action="not-now"]').trigger('click');
@@ -94,6 +98,9 @@ describe('FullDiskAccessSheet', () => {
     expect(stage(w)).toBe('granted');
     expect(w.get('h2').text()).toBe('Full Disk Access is on');
     expect(w.findAll('button')).toHaveLength(0);
+    // The drawn check takes the picture's place.
+    expect(w.find('[data-part="fda-granted-mark"]').exists()).toBe(true);
+    expect(w.find('[data-part="fda-art"]').exists()).toBe(false);
     expect(w.emitted('done')).toBeUndefined();
     vi.advanceTimersByTime(1199);
     expect(w.emitted('done')).toBeUndefined();
