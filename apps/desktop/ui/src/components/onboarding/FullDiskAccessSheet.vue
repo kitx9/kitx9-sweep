@@ -5,7 +5,7 @@ import { getFullDiskAccess, openFullDiskAccessSettings } from '../../api/system'
 import { t } from '../../i18n';
 import Button from '../ui/Button.vue';
 import Sheet from '../ui/Sheet.vue';
-import AccessGrantedMark from './AccessGrantedMark.vue';
+import SuccessMark from '../ui/SuccessMark.vue';
 import AccessIllustration from './AccessIllustration.vue';
 
 /** `needed`: asking. `waiting`: System Settings was opened. `granted`: it worked. */
@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
     @close="emit('dismiss')"
   >
     <template #art>
-      <AccessGrantedMark v-if="stage === 'granted'" class="mx-auto mt-1" />
+      <SuccessMark v-if="stage === 'granted'" class="mx-auto mt-1" data-part="fda-granted-mark" />
       <AccessIllustration v-else :waiting="stage === 'waiting'" />
     </template>
     <div :data-stage="stage" data-testid="fda-sheet">

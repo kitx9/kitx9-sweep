@@ -243,7 +243,10 @@ describe('consumer flow', () => {
 
     // Cleaned: moved to Trash, never "freed"; Undo, then Done.
     expect(path()).toBe('/cleaned');
-    expect(app.get('[data-part="headline"]').text()).toBe('~680 MB moved to Trash');
+    // The size counts up to its value.
+    await vi.waitFor(() => expect(app.get('[data-part="headline"]').text()).toBe('~680 MB moved to Trash'), {
+      timeout: 2000,
+    });
     expect(app.text()).not.toMatch(/freed/i);
     await app.get('[data-action="undo"]').trigger('click');
     await flushPromises();

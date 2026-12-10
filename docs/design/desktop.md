@@ -173,7 +173,7 @@ variant follows `data-theme`, but with tokens a page should almost never need it
 * **Sidebar** (`components/shell/AppSidebar.vue`, 200 px): a source list. A toolbar-high strip on top (the traffic
   lights on macOS; the app name elsewhere), then three pages defined in `components/shell/nav.ts`: Smart Scan (`/`),
   History (`/history`) and Settings (`/settings`), the last one at the bottom, above the footer. Smart Scan stays
-  current on its steps, `/scanning` and `/results`; Cleaned (`/cleaned`) is the newest entry of History. Rows are 28 px
+  current on its steps, `/scanning`, `/results` and `/cleaned`. Rows are 28 px
   high with 13 px text and a 16 px line icon in the accent; the current row has a rounded `sidebar-active` pill, hover
   a `sidebar-hover` fill. The footer holds the permission dot (`useHealth`: ok, missing or not checked; it says "not
   checked" until the doctor reports) and the EN/VI switch.
@@ -257,10 +257,13 @@ the Smart Scan title on every step; each step has its own heading.
      there is the human approval for a plan built in the app ([ADR 0011](../adr/0011-in-app-confirmation.md)):
      `clean_selected` approves and applies it in one step. Plans made by an agent (CLI, MCP) still need the typed
      code.
-4. **Cleaned** (`/cleaned`, `cleaned/CleanedView`): a check mark, the size moved to Trash, free space now and after
-   emptying Trash, items the clean left alone and why, and Undo, Empty Trash (after an inline confirmation) and Done.
-   Undo restores the run and shows what came back; Done resets the flow and returns to Smart Scan. Trash plus Undo is
-   the safety net.
+4. **Cleaned** (`/cleaned`, `cleaned/CleanedView`): a check mark that draws itself (`SuccessMark`), the size moved to
+   Trash counting up, one disk bar with the striped Trash segment ("before → after available"), then Undo, Empty
+   Trash… (after a confirmation sheet) and Done, the default button. "N items moved to Trash" opens the list in place;
+   items the clean left alone are listed with why. Command-Z undoes while the screen is open. Undo restores the run and
+   shows what came back; Done resets the flow and returns to Smart Scan. On every other screen `cleaned/UndoToast`
+   offers Undo for 8 seconds after a clean; History keeps it until the Trash is emptied. Under reduced motion all of
+   this is static. Trash plus Undo is the safety net.
 
 **History** (`/history`, `history/HistoryView`) lists past cleans, newest first, in plain words: when, how much was
 moved to Trash and how much is still there, how it was approved (in the app, by an agent with a code, by the

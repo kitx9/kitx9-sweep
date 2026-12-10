@@ -205,7 +205,7 @@ describe('ResultsView', () => {
     });
     expect(flow.state.result).toEqual(cleanResult);
     expect(flow.state.phase).toBe('cleaned');
-    expect(flow.state.undoBanner).toBe(true);
+    expect(flow.state.undoOffer?.run_id).toBe(cleanResult.run_id);
     expect(router.currentRoute.value.path).toBe('/cleaned');
   });
 

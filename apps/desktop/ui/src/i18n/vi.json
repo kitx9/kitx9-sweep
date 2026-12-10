@@ -713,13 +713,11 @@
     "itemCount_one": "Đã chuyển {count} mục vào Thùng rác",
     "itemCount_other": "Đã chuyển {count} mục vào Thùng rác",
     "space": {
-      "title": "Dung lượng trống sau khi dọn Thùng rác",
-      "transition": "{before} → {after}",
+      "available": "Còn trống {before} → {after} sau khi dọn sạch Thùng rác",
       "barLabel": "Ổ đĩa: đã dùng {used}, ~{trash} trong Thùng rác, còn trống {after} sau khi dọn Thùng rác",
       "used": "Đã dùng {size}",
-      "freeNow": "Trống hiện tại {size}",
       "inTrash": "Trong Thùng rác ~{size}",
-      "freeAfter": "Trống sau khi dọn Thùng rác {size}"
+      "availableNow": "Còn trống {size}"
     },
     "skipped": {
       "title_one": "Đã bỏ qua {count} mục",
@@ -728,14 +726,15 @@
     "actions": {
       "undo": "Hoàn tác",
       "undoing": "Đang hoàn tác…",
-      "emptyTrash": "Dọn sạch Thùng rác",
+      "emptyTrash": "Dọn sạch Thùng rác…",
       "done": "Xong"
     },
     "emptyConfirm": {
       "title": "Dọn sạch Thùng rác vĩnh viễn?",
-      "body": "Thao tác này sẽ xóa vĩnh viễn các mục đủ điều kiện khỏi Thùng rác và không thể hoàn tác.",
+      "body": "Các mục ứng dụng này đã chuyển vào Thùng rác sẽ bị xóa hẳn. Không thể hoàn tác.",
+      "window": "Các mục mới dọn trong 72 giờ qua được giữ lại cho đến khi hết thời gian này.",
       "cancel": "Hủy",
-      "confirm": "Xóa vĩnh viễn",
+      "confirm": "Dọn sạch Thùng rác",
       "confirming": "Đang dọn sạch…"
     },
     "undoResult": {
@@ -763,10 +762,9 @@
       "skippedIdentity_one": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh.",
       "skippedIdentity_other": "{count} mục được giữ lại trong Thùng rác vì không thể xác minh."
     },
-    "undoHint": "Bạn có thể hoàn tác cho đến khi dọn sạch Thùng rác.",
-    "banner": {
+    "toolbarSubtitle": "Đã dọn hôm nay lúc {time}",
+    "toast": {
       "text": "Đã chuyển ~{size} vào Thùng rác.",
-      "hint": "Bạn có thể hoàn tác.",
       "dismiss": "Đóng"
     }
   },

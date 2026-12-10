@@ -713,13 +713,11 @@
     "itemCount_one": "{count} item moved to Trash",
     "itemCount_other": "{count} items moved to Trash",
     "space": {
-      "title": "Free space after emptying Trash",
-      "transition": "{before} → {after}",
+      "available": "{before} → {after} available after you empty the Trash",
       "barLabel": "Disk: {used} used, ~{trash} in Trash, {after} free after emptying Trash",
       "used": "Used {size}",
-      "freeNow": "Free space now {size}",
       "inTrash": "In Trash ~{size}",
-      "freeAfter": "Free after emptying Trash {size}"
+      "availableNow": "Available {size}"
     },
     "skipped": {
       "title_one": "Skipped {count} item",
@@ -728,14 +726,15 @@
     "actions": {
       "undo": "Undo",
       "undoing": "Undoing…",
-      "emptyTrash": "Empty Trash",
+      "emptyTrash": "Empty Trash…",
       "done": "Done"
     },
     "emptyConfirm": {
       "title": "Empty Trash permanently?",
-      "body": "This permanently deletes eligible items from Trash and cannot be undone.",
+      "body": "Items this app moved to Trash are deleted for good. This cannot be undone.",
+      "window": "Items cleaned in the last 72 hours stay until that window passes.",
       "cancel": "Cancel",
-      "confirm": "Empty Trash permanently",
+      "confirm": "Empty Trash",
       "confirming": "Emptying…"
     },
     "undoResult": {
@@ -763,10 +762,9 @@
       "skippedIdentity_one": "{count} item stayed in Trash because it could not be verified.",
       "skippedIdentity_other": "{count} items stayed in Trash because they could not be verified."
     },
-    "undoHint": "You can undo this until you empty the Trash.",
-    "banner": {
+    "toolbarSubtitle": "Cleaned today at {time}",
+    "toast": {
       "text": "~{size} moved to Trash.",
-      "hint": "You can undo this.",
       "dismiss": "Dismiss"
     }
   },
