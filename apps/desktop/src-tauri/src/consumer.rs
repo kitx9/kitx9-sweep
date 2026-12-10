@@ -9,6 +9,7 @@
 //! commands cannot be undone and are left out), and is recorded as approved
 //! `by: gui` with method `gui_confirm`.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -27,6 +28,7 @@ use kitx9_sweep_engine::ports::{ApprovalDecision, Approver, PortResult};
 use kitx9_sweep_engine::usecases::scan::{CancelToken, ScanRequest, ScanScope, ScanStep};
 use kitx9_sweep_engine::{Engine, EngineError};
 use kitx9_sweep_rules::{Scope, Var};
+use serde::Serialize;
 
 use crate::commands::{map_engine_error, render_scan};
 use crate::project_roots;
@@ -232,8 +234,29 @@ fn selection_error(lang: Lang, scanned: &[Item], err: &EngineError) -> ErrorView
     view
 }
 
+/// One item of a running clean, for the window's progress.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CleanProgress {
+    pub done: u64,
+    pub total: u64,
+    pub item_id: String,
+    /// It went to the Trash; `false` when it was skipped or failed.
+    pub moved: bool,
+}
+
+/// [`clean_selected_stream_inner`] for tests that do not watch the progress.
+#[cfg(test)]
+pub(crate) fn clean_selected_inner(
+    engine: &Engine,
+    lang: Lang,
+    item_ids: &[String],
+    confirmed_check_first: bool,
+) -> Result<CleanResultView, ErrorView> {
+    clean_selected_stream_inner(engine, lang, item_ids, confirmed_check_first, &|_| {})
+}
+
 /// Builds a plan from the ticked items, approves it by the in-app
-/// confirmation and applies it.
+/// confirmation and applies it, reporting each item as it is dealt with.
 ///
 /// * Items of risk `user_data` ("Check first") need `confirmed_check_first`;
 ///   without it nothing is planned and the error names them.
@@ -241,11 +264,12 @@ fn selection_error(lang: Lang, scanned: &[Item], err: &EngineError) -> ErrorView
 ///   out of the plan and reported in `skipped`.
 /// * Everything else goes through the same checks as any plan: selection
 ///   rules, re-verification at apply time, audit first, trash only.
-pub(crate) fn clean_selected_inner(
+pub(crate) fn clean_selected_stream_inner(
     engine: &Engine,
     lang: Lang,
     item_ids: &[String],
     confirmed_check_first: bool,
+    on_progress: &dyn Fn(CleanProgress),
 ) -> Result<CleanResultView, ErrorView> {
     let scanned: Vec<Item> = engine
         .latest_scan()
@@ -318,8 +342,18 @@ pub(crate) fn clean_selected_inner(
             },
         )
         .map_err(|e| map_engine_error(lang, &e))?;
+    let total = plan.items.len() as u64;
+    let done = Cell::new(0);
     let report = engine
-        .apply_plan(&plan)
+        .apply_plan_observed(&plan, &|entry| {
+            done.set(done.get() + 1);
+            on_progress(CleanProgress {
+                done: done.get(),
+                total,
+                item_id: entry.item_id.0.clone(),
+                moved: matches!(entry.outcome, RunOutcome::Trashed { .. }),
+            });
+        })
         .map_err(|e| map_engine_error(lang, &e))?;
     let free_after = engine.home_disk_space().map(|d| d.free_bytes).ok();
 
@@ -639,6 +673,27 @@ paths.linux = ["{home}/Archives"]
 
         let stale = clean_selected_inner(&w.engine, Lang::En, &["x".into()], false).unwrap_err();
         assert_eq!(stale.message, text(Lang::En, "clean.stale"));
+    }
+
+    #[test]
+    fn clean_reports_each_item_as_it_moves() {
+        let w = world();
+        let ids = scan_ids(&w.engine);
+        let id = ids["go.build-cache"].clone();
+        let seen = Mutex::new(Vec::new());
+        clean_selected_stream_inner(&w.engine, Lang::En, std::slice::from_ref(&id), false, &|p| {
+            seen.lock().unwrap().push(p);
+        })
+        .unwrap();
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [CleanProgress {
+                done: 1,
+                total: 1,
+                item_id: id,
+                moved: true,
+            }]
+        );
     }
 
     #[test]
