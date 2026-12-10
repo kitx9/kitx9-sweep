@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sweep App Icon</title>
+<style>
+/* Contact sheet for the app icon and the tray icons. Open it from the repo so the relative image paths resolve. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121214);--ink:light-dark(#1d1d1f,#f5f5f7);--mut:light-dark(#5e5e63,#aeaeb2);--ln:light-dark(#e3e3e6,#2c2c2f);
+--sys:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","Helvetica Neue",Arial,sans-serif;
+--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sys);-webkit-font-smoothing:antialiased;overflow-x:clip}
+code{font-family:var(--mono);font-size:.86em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+h1{font-size:28px;line-height:1.2;margin:40px 0 6px;letter-spacing:-.01em}
+h2{font-size:19px;margin:40px 0 4px}
+p.lead{color:var(--mut);margin:0 0 18px;max-width:72ch}
+.board{border-radius:14px;padding:28px 24px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:28px 36px;border:1px solid var(--ln)}
+.board.light{background:#ececf0;color:#1d1d1f}
+.board.dark{background:#1e1e20;color:#f5f5f7}
+.boards{display:grid;gap:16px}
+figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+figcaption{font:12px/1.3 var(--mono);opacity:.7}
+img{display:block;max-width:100%;height:auto}
+.big img{width:1024px}
+.zoom{image-rendering:pixelated}
+.grid-note{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 24px;margin:16px 0 0;padding:0;list-style:none;color:var(--mut);font-size:14px}
+.grid-note b{display:block;color:var(--ink);font-weight:600}
+/* Menu bar and taskbar strips for the tray icons. */
+.bar{display:flex;align-items:center;justify-content:flex-end;gap:14px;height:24px;padding:0 12px;border-radius:6px;font-size:13px}
+.bar.mac-l{background:rgb(246 246 248/.92);color:#000}
+.bar.mac-d{background:rgb(40 40 44/.92);color:#fff}
+.bar .tpl{width:22px;height:22px;background:currentColor;-webkit-mask:url(../../../apps/desktop/src-tauri/icons/source/tray-template.svg) center/contain no-repeat;mask:url(../../../apps/desktop/src-tauri/icons/source/tray-template.svg) center/contain no-repeat}
+.task{display:flex;align-items:center;justify-content:flex-end;gap:12px;height:48px;padding:0 16px;border-radius:6px;font-size:12px}
+.task.l{background:#f3f3f3;color:#1d1d1f}
+.task.d{background:#202020;color:#f5f5f7}
+.strips{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.strip{display:grid;gap:6px}
+.strip>span{font:12px/1.3 var(--mono);color:var(--mut)}
+foot,footer{display:block;color:var(--mut);font-size:13px;margin:48px 0 40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>App icon and tray icons</h1>
+  <p class="lead">Our own drawing: a disk platter (thick ring with a hub) with one slice swept clean and a sparkle over it. Blue body from the redesign palette (<code>#5AAAFF</code> to <code>#0058BA</code>). Sources in <code>apps/desktop/src-tauri/icons/source/</code>; every size in <code>icons/</code> is generated from them.</p>
+  <ul class="grid-note">
+    <li><b>Grid</b>824 × 824 rounded square at 100, 100 on the 1024 canvas, continuous corners, soft drop shadow inside the margin.</li>
+    <li><b>Glyph</b>Ring radius 228, stroke 96, hub 60. The gap sits top right with the sparkle in it, so it still reads at 16 px.</li>
+    <li><b>Tray</b>Same glyph redrawn on a 22 pt grid with a 2.2 pt line. Black template on the Mac; a dark and a light glyph for other trays.</li>
+  </ul>
+
+  <h2>App icon at 1024</h2>
+  <p class="lead">The source SVG at full size.</p>
+  <div class="boards">
+    <div class="board light big"><figure><img src="../../../apps/desktop/src-tauri/icons/source/app-icon.svg" width="1024" height="1024" alt="App icon at 1024 px on a light background"><figcaption>1024 · source/app-icon.svg</figcaption></figure></div>
+  </div>
+
+  <h2>Sizes on light and dark</h2>
+  <p class="lead">Generated PNGs at their real pixel size (512, 128, 32) and the 16 px render, then 32 and 16 enlarged 6× without smoothing to check the pixels.</p>
+  <div class="boards">
+    <div class="board light" id="sizesLight"></div>
+    <div class="board dark" id="sizesDark"></div>
+  </div>
+
+  <h2>Tray and menu bar</h2>
+  <p class="lead">The Mac menu bar tints the template itself (shown black on light and white on dark). Other trays get <code>tray-light.png</code> (dark glyph) or <code>tray-dark.png</code> (light glyph) by the system theme, and the icon follows when the theme changes.</p>
+  <div class="strips">
+    <div class="strip"><span>menu bar, light · tray-template</span><div class="bar mac-l"><span>Wed 10:42</span><i class="tpl"></i></div></div>
+    <div class="strip"><span>menu bar, dark · tray-template</span><div class="bar mac-d"><span>Wed 10:42</span><i class="tpl"></i></div></div>
+    <div class="strip"><span>taskbar, light · tray-light.png at 16</span><div class="task l"><img src="../../../apps/desktop/src-tauri/icons/tray-light.png" width="16" height="16" alt="Tray icon for light taskbars"><span>10:42</span></div></div>
+    <div class="strip"><span>taskbar, dark · tray-dark.png at 16</span><div class="task d"><img src="../../../apps/desktop/src-tauri/icons/tray-dark.png" width="16" height="16" alt="Tray icon for dark taskbars"><span>10:42</span></div></div>
+  </div>
+  <div class="boards" style="margin-top:16px">
+    <div class="board light" id="trayLight"></div>
+    <div class="board dark" id="trayDark"></div>
+  </div>
+
+  <footer>Design asset sheet. Regenerate the sizes with the commands in <code>apps/desktop/src-tauri/icons/source/README.md</code>.</footer>
+</div>
+<script>
+{
+const P='../../../apps/desktop/src-tauri/icons/';
+const fig=(html,cap)=>`<figure>${html}<figcaption>${cap}</figcaption></figure>`;
+const img=(src,size,cls='',alt='')=>`<img class="${cls}" src="${src}" width="${size}" height="${size}" alt="${alt}">`;
+/* Draw the source into a small canvas so the 16 px render and the enlarged views show real pixels. */
+function pixels(src,size,scale){
+  const c=document.createElement('canvas');c.width=size;c.height=size;
+  c.style.width=c.style.height=size*scale+'px';c.className='zoom';
+  const im=new Image();im.onload=()=>c.getContext('2d').drawImage(im,0,0,size,size);im.src=src;
+  return c;
+}
+function sizes(el){
+  el.innerHTML=fig(img(P+'icon.png',512,'','App icon at 512 px'),'512 · icon.png')
+    +fig(img(P+'128x128.png',128,'','App icon at 128 px'),'128 · 128x128.png')
+    +fig(img(P+'32x32.png',32,'','App icon at 32 px'),'32 · 32x32.png')
+    +`<figure data-p="16-1"></figure>`+`<figure data-p="32-6"></figure>`+`<figure data-p="16-6"></figure>`;
+  el.querySelectorAll('[data-p]').forEach(f=>{
+    const [s,k]=f.dataset.p.split('-').map(Number);
+    const src=s===32?P+'32x32.png':P+'source/app-icon.svg';
+    f.append(pixels(src,s,k));
+    const cap=document.createElement('figcaption');cap.textContent=k===1?s+' · render':s+' × '+k;f.append(cap);
+  });
+}
+function tray(el,dark){
+  const file=dark?'tray-dark':'tray-light';
+  el.innerHTML='';
+  for(const [src,s,k,cap] of [[P+'source/tray-template.svg',22,1,'template 22'],[P+'tray-template.png',44,1,'template 44 · @2x'],[P+'source/tray-template.svg',22,6,'template 22 × 6'],[P+file+'.png',32,1,file+' 32'],[P+'source/'+file+'.svg',16,1,file+' 16'],[P+'source/'+file+'.svg',16,6,file+' 16 × 6']]){
+    const f=document.createElement('figure');
+    const c=pixels(src,s,k);
+    /* The template is black; on the dark board invert it the way the menu bar tints it. */
+    if(dark&&src.includes('template'))c.style.filter='invert(1)';
+    f.append(c);const fc=document.createElement('figcaption');fc.textContent=cap;f.append(fc);el.append(f);
+  }
+}
+sizes(document.getElementById('sizesLight'));sizes(document.getElementById('sizesDark'));
+tray(document.getElementById('trayLight'),false);tray(document.getElementById('trayDark'),true);
+}
+</script>
+</body>
+</html>
