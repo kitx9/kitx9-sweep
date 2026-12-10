@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- kitx9-sweep app icon. Our own drawing: a disk platter with a cleared slice and a sparkle. -->
+  <!-- Body follows the macOS icon grid: 824 x 824 rounded square at 100,100 on a 1024 canvas. -->
+  <defs>
+    <path id="body" d="M924 512C924 532.5 924 550.8 924 571.3C924 591.8 924.1 614.1 923.8 635C923.6 655.9 923.6 676.1 922.5 696.8C921.4 717.4 920.7 738.4 917.5 758.7C914.2 779 911 799.9 903.2 818.6C895.4 837.2 884.7 856.6 870.7 870.7C856.6 884.8 837.5 895.3 818.9 903.1C800.4 910.9 779.5 914.1 759.2 917.4C739 920.6 718.1 921.4 697.6 922.5C677.2 923.5 656.9 923.5 636.5 923.8C616.2 924 596.5 924 575.8 924C555 924 532.5 924 512 924C491.5 924 473.2 924 452.7 924C432.2 924 409.9 924.1 389 923.8C368.1 923.6 347.9 923.6 327.2 922.5C306.6 921.4 285.6 920.7 265.3 917.5C245 914.2 224.1 911 205.4 903.2C186.8 895.4 167.4 884.7 153.3 870.7C139.2 856.6 128.7 837.5 120.9 818.9C113.1 800.4 109.9 779.5 106.6 759.2C103.4 739 102.6 718.1 101.5 697.6C100.5 677.2 100.5 656.9 100.2 636.5C100 616.2 100 596.5 100 575.8C100 555 100 532.5 100 512C100 491.5 100 473.2 100 452.7C100 432.2 99.9 409.9 100.2 389C100.4 368.1 100.4 347.9 101.5 327.2C102.6 306.6 103.3 285.6 106.5 265.3C109.8 245 113 224.1 120.8 205.4C128.6 186.8 139.3 167.4 153.3 153.3C167.4 139.2 186.5 128.7 205.1 120.9C223.6 113.1 244.5 109.9 264.8 106.6C285 103.4 305.9 102.6 326.4 101.5C346.8 100.5 367.1 100.5 387.5 100.2C407.8 100 427.5 100 448.2 100C469 100 491.5 100 512 100C532.5 100 550.8 100 571.3 100C591.8 100 614.1 99.9 635 100.2C655.9 100.4 676.1 100.4 696.8 101.5C717.4 102.6 738.4 103.3 758.7 106.5C779 109.8 799.9 113 818.6 120.8C837.2 128.6 856.6 139.3 870.7 153.3C884.8 167.4 895.3 186.5 903.1 205.1C910.9 223.6 914.1 244.5 917.4 264.8C920.6 285 921.4 305.9 922.5 326.4C923.5 346.8 923.5 367.1 923.8 387.5C924 407.8 924 427.5 924 448.2C924 469 924 491.5 924 512Z"/>
+    <linearGradient id="fill" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5AAAFF"/>
+      <stop offset="0.55" stop-color="#1D78E6"/>
+      <stop offset="1" stop-color="#0058BA"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="100" x2="0" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glyph" x1="0" y1="260" x2="0" y2="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E2EEFF"/>
+    </linearGradient>
+    <filter id="drop" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#00306E" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <use href="#body" fill="url(#fill)" filter="url(#drop)"/>
+  <use href="#body" fill="url(#sheen)"/>
+  <g filter="url(#lift)" transform="translate(0 14)">
+    <!-- The freed slice: a faint arc where the platter has been swept clean. -->
+    <path d="M472.4 287.5A228 228 0 0 1 726.3 434" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="96" stroke-linecap="round"/>
+    <!-- The platter: a thick ring with round ends and a hub. -->
+    <path d="M726.3 434A228 228 0 1 1 472.4 287.5" fill="none" stroke="url(#glyph)" stroke-width="96" stroke-linecap="round"/>
+    <circle cx="512" cy="512" r="60" fill="url(#glyph)"/>
+    <!-- The sparkle over the cleared slice. -->
+    <path d="M660 196Q676 296 776 312Q676 328 660 428Q644 328 544 312Q644 296 660 196Z" fill="#FFFFFF"/>
+  </g>
+</svg>

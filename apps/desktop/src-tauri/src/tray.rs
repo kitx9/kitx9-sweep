@@ -15,7 +15,7 @@ use serde::Serialize;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime, Theme, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
 /// Identifier of the single tray icon owned by the desktop app.
@@ -37,7 +37,21 @@ const ID_OPEN: &str = "tray.open";
 const ID_QUIT: &str = "tray.quit";
 
 const ICON_MACOS_TEMPLATE: &[u8] = include_bytes!("../icons/tray-template.png");
-const ICON_DEFAULT: &[u8] = include_bytes!("../icons/tray.png");
+/// Dark glyph for light trays (Windows and Linux).
+const ICON_FOR_LIGHT: &[u8] = include_bytes!("../icons/tray-light.png");
+/// Light glyph for dark trays (Windows and Linux).
+const ICON_FOR_DARK: &[u8] = include_bytes!("../icons/tray-dark.png");
+
+/// Picks the tray image for the platform and the system theme. macOS gets the
+/// template image (the system tints it); other systems get the glyph that
+/// contrasts with the theme, the light glyph when the theme is unknown.
+pub fn tray_icon_bytes(os: Os, theme: Option<Theme>) -> &'static [u8] {
+    match (os, theme) {
+        (Os::Macos, _) => ICON_MACOS_TEMPLATE,
+        (_, Some(Theme::Light)) => ICON_FOR_LIGHT,
+        _ => ICON_FOR_DARK,
+    }
+}
 
 /// Payload sent with [`NAVIGATE_EVENT`] to route the frontend window.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -294,6 +308,20 @@ fn update_tray_menu<R: Runtime>(app: &AppHandle<R>, model: TrayModel, tooltip: S
     });
 }
 
+fn set_tray_icon<R: Runtime>(app: &AppHandle<R>, bytes: &'static [u8]) {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    match Image::from_bytes(bytes) {
+        Ok(icon) => {
+            if let Err(err) = tray.set_icon(Some(icon)) {
+                tracing::warn!(error = %err, "failed to update tray icon");
+            }
+        }
+        Err(err) => tracing::warn!(error = %err, "failed to decode tray icon"),
+    }
+}
+
 fn send_notifications<R: Runtime>(app: &AppHandle<R>, new_plans: &[PlanSummary], lang: Lang) {
     for plan in new_plans {
         let (title, body) = format_notification(plan, lang);
@@ -336,13 +364,11 @@ pub fn setup<R: Runtime>(
     shared_lang: SharedLang,
 ) -> tauri::Result<TrayRefresher> {
     let lang = shared_lang.get();
-    let is_macos = engine.os() == Os::Macos;
-    let icon_bytes = if is_macos {
-        ICON_MACOS_TEMPLATE
-    } else {
-        ICON_DEFAULT
-    };
-    let icon = Image::from_bytes(icon_bytes)?;
+    let os = engine.os();
+    let is_macos = os == Os::Macos;
+    let main_window = app.get_webview_window("main");
+    let theme = main_window.as_ref().and_then(|w| w.theme().ok());
+    let icon = Image::from_bytes(tray_icon_bytes(os, theme))?;
 
     let initial_model = build_model(&[], &[], lang);
     let initial_menu = build_tauri_menu(app, &initial_model)?;
@@ -357,6 +383,16 @@ pub fn setup<R: Runtime>(
             handle_menu_click(app, event.id().as_ref());
         })
         .build(app)?;
+
+    // Keep the tray glyph readable when the system switches light and dark.
+    if let (false, Some(window)) = (is_macos, main_window) {
+        let app_handle = app.clone();
+        window.on_window_event(move |event| {
+            if let WindowEvent::ThemeChanged(theme) = event {
+                set_tray_icon(&app_handle, tray_icon_bytes(os, Some(*theme)));
+            }
+        });
+    }
 
     let (tx, rx) = mpsc::channel::<TraySignal>();
     let app_handle = app.clone();
@@ -642,5 +678,17 @@ paths.windows = ["{cache}/go-build"]
             after.last_run_label,
             "Last run: 0 B freed, 4.0 KiB in trash"
         );
+    }
+
+    #[test]
+    fn tray_icon_follows_platform_and_theme() {
+        // The three images are different files, so comparing bytes is exact.
+        assert!(tray_icon_bytes(Os::Macos, Some(Theme::Light)) == ICON_MACOS_TEMPLATE);
+        assert!(tray_icon_bytes(Os::Windows, Some(Theme::Light)) == ICON_FOR_LIGHT);
+        assert!(tray_icon_bytes(Os::Linux, Some(Theme::Dark)) == ICON_FOR_DARK);
+        assert!(tray_icon_bytes(Os::Windows, None) == ICON_FOR_DARK);
+        for bytes in [ICON_MACOS_TEMPLATE, ICON_FOR_LIGHT, ICON_FOR_DARK] {
+            assert!(Image::from_bytes(bytes).is_ok());
+        }
     }
 }
