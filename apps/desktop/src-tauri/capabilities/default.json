@@ -19,6 +19,7 @@
     "allow-scan-cancel",
     "allow-last-scan",
     "allow-disk-space",
+    "allow-project-folders",
     "allow-clean-selected",
     "allow-explain",
     "allow-create-plan",

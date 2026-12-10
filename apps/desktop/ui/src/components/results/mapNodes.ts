@@ -7,7 +7,8 @@ import { t } from '../../i18n';
 import { groupItems } from '../scan/groups';
 import type { MapColor, TreemapNode } from '../scan/treemap';
 import { itemTitle } from './format';
-import { isProjectBuild, lastUsedText, projectParts } from './project';
+import { leftOutReason } from './leftOut';
+import { isProjectBuild, lastUsedAgo, projectParts } from './project';
 
 /** Block colours of the design's series: Xcode, Node.js, Rust, Python, Logs. */
 const CATEGORY_COLOR: Partial<Record<Category, MapColor>> = {
@@ -31,20 +32,20 @@ export function groupNodeId(category: Category): string {
 function itemNode(item: ConsumerItem, included: ReadonlySet<string>, color: MapColor): TreemapNode {
   const risky = isCheckFirst(item);
   const project = isProjectBuild(item) ? projectParts(item.path) : null;
-  const lastUsed = project ? lastUsedText(item) : null;
-  const consequence = [item.consequence, lastUsed && `${lastUsed}.`].filter(Boolean).join(' ');
   return {
     id: item.id,
     label: project ? `${project.name} · ${project.kind}` : itemTitle(item),
     sizeBytes: item.bytes_reclaimable,
     colorToken: risky ? RISKY_COLOR : color,
     excluded: !included.has(item.id),
-    consequence: consequence || undefined,
+    consequence: item.consequence,
     paths: [formatPath(item.path)],
     revealPath: item.path,
     risk: item.risk,
     risky,
-    needsTerminal: item.needs_terminal === true,
+    locked: isLocked(item),
+    note: leftOutReason(item, included.has(item.id))?.text,
+    project: project ? { folder: formatPath(project.folder), lastUsed: lastUsedAgo(item) } : undefined,
   };
 }
 
@@ -61,7 +62,10 @@ export function buildMapNodes(items: readonly ConsumerItem[], included: Readonly
     if (children.length === 1) {
       return { ...children[0], label };
     }
-    return { id: groupNodeId(group.category), label, sizeBytes: group.bytes, colorToken: color, children };
+    // A group that cannot be ticked says why only when its items agree.
+    const notes = new Set(children.map((child) => child.note));
+    const note = children.every((child) => child.locked) && notes.size === 1 ? children[0].note : undefined;
+    return { id: groupNodeId(group.category), label, sizeBytes: group.bytes, colorToken: color, children, note };
   });
 }
 

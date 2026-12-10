@@ -46,7 +46,7 @@ function item(id: string, category: ConsumerItem['category'], bytes: number, ext
     plannable: true,
     reason: '',
     risk: 'regenerable',
-    selected: false,
+    selected: true,
     title: `${id} files`,
     consequence: `${id} comes back on its own.`,
     ...extra,
@@ -55,7 +55,7 @@ function item(id: string, category: ConsumerItem['category'], bytes: number, ext
 
 const ITEMS: ConsumerItem[] = [
   item('derived', 'xcode', 600 * MB),
-  item('archives', 'xcode', 200 * MB, { risk: 'user_data' }),
+  item('archives', 'xcode', 200 * MB, { risk: 'user_data', selected: false }),
   item('npm', 'node', 150 * MB),
   item('target', 'rust', 80 * MB),
   item('brew', 'package_manager', 40 * MB, { needs_terminal: true }),
@@ -201,7 +201,7 @@ describe('consumer flow', () => {
     await map.get('[data-part="crumb-root"]').trigger('click');
     await flushPromises();
     await map.get('[data-block="brew"] button').trigger('click');
-    expect(map.find('[data-part="needs-terminal"]').exists()).toBe(true);
+    expect(map.find('[data-part="left-out"]').exists()).toBe(true);
     expect((map.get('[data-part="include"]').element as HTMLInputElement).disabled).toBe(true);
     await map.get('[data-block="group:xcode"] button').trigger('dblclick');
     await flushPromises();
