@@ -23,6 +23,7 @@ const MB = 1_000_000;
 const NOW = Date.UTC(2026, 11, 8, 12, 0, 0);
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
+const HOME = '/Users/me';
 
 function makeItem({
   id,
@@ -38,6 +39,8 @@ function makeItem({
   needsTerminal = false,
   plannable = true,
   selected = true,
+  lastUsedDays,
+  exclusion,
 }) {
   return {
     schema: 'kitx9-sweep/item@5',
@@ -58,10 +61,86 @@ function makeItem({
     consequence,
     reason,
     cost,
+    ...(lastUsedDays === undefined ? {} : { last_used_ms: NOW - lastUsedDays * DAY_MS }),
+    ...(exclusion ? { exclusion } : {}),
   };
 }
 
+// A build folder inside a project. Rows are named by the project folder, so the
+// paths are absolute: the Projects caption counts the project folders they are in.
+function makeProjectItem({ id, rule, risk, folder, bytes, lastUsedDays, title, consequence, reason, cost }) {
+  const recent = lastUsedDays < 14;
+  return makeItem({
+    id,
+    rule,
+    category: 'project_build',
+    risk,
+    path: `${HOME}/${folder}`,
+    bytes,
+    title,
+    consequence,
+    reason,
+    cost,
+    lastUsedDays,
+    plannable: !recent,
+    selected: !recent,
+    exclusion: recent ? { code: 'min_age', message: 'Used in the last 14 days.' } : undefined,
+  });
+}
+
+const projectItems = [
+  makeProjectItem({
+    id: 'project-ray-tracer-target',
+    rule: 'projects.rust-target',
+    risk: 'regenerable',
+    folder: 'Developer/ray-tracer/target',
+    bytes: 3.18 * GB,
+    lastUsedDays: 41,
+    title: 'Rust project build files',
+    consequence: 'Rebuilds automatically the next time you build.',
+    reason: 'Cargo target folders of Rust projects you have not touched for two weeks or more.',
+    cost: 'The next cargo build compiles the whole project again, which can take a while.',
+  }),
+  makeProjectItem({
+    id: 'project-storefront-node-modules',
+    rule: 'projects.node-modules',
+    risk: 'redownload',
+    folder: 'Developer/storefront-web/node_modules',
+    bytes: 1.46 * GB,
+    lastUsedDays: 63,
+    title: 'Project dependencies (Node.js)',
+    consequence: 'Downloads again the next time you install packages.',
+    reason: 'node_modules folders of Node.js projects you have not touched for two weeks or more.',
+    cost: 'Each project needs an install before you can run or build it again.',
+  }),
+  makeProjectItem({
+    id: 'project-weather-model-venv',
+    rule: 'projects.python-venv',
+    risk: 'redownload',
+    folder: 'Work/weather-model/.venv',
+    bytes: 870 * MB,
+    lastUsedDays: 96,
+    title: 'Python project environments',
+    consequence: 'Needs to be created and installed again before you run the project.',
+    reason: 'Virtual environment folders of Python projects you have not touched for two weeks or more.',
+    cost: 'Recreate the environment and reinstall the packages.',
+  }),
+  makeProjectItem({
+    id: 'project-recipe-app-node-modules',
+    rule: 'projects.node-modules',
+    risk: 'redownload',
+    folder: 'Developer/recipe-app/node_modules',
+    bytes: 620 * MB,
+    lastUsedDays: 3,
+    title: 'Project dependencies (Node.js)',
+    consequence: 'Downloads again the next time you install packages.',
+    reason: 'node_modules folders of Node.js projects you have not touched for two weeks or more.',
+    cost: 'Each project needs an install before you can run or build it again.',
+  }),
+];
+
 const scanItems = [
+  ...projectItems,
   makeItem({
     id: 'xcode-derived-data',
     rule: 'xcode.derived_data',
@@ -187,7 +266,35 @@ const scanItems = [
   }),
 ];
 
-const totalScanBytes = scanItems.reduce((sum, item) => sum + item.bytes_reclaimable, 0);
+const sumBytes = (items) => items.reduce((sum, item) => sum + item.bytes_reclaimable, 0);
+const totalScanBytes = sumBytes(scanItems);
+// What the app ticks by default, so Cleaned and History agree with Results.
+const tickedItems = scanItems.filter(
+  (item) => item.selected && item.plannable && !item.needs_terminal && item.risk !== 'user_data',
+);
+const tickedBytes = sumBytes(tickedItems);
+
+// The places the scan checks, in order, with what it found in all places up to
+// and including each one.
+const scanPlaces = [
+  { label: 'Xcode build files', found: 4.62 * GB },
+  { label: 'Xcode archives', found: 6.47 * GB },
+  { label: 'npm package cache', found: 8.85 * GB },
+  { label: 'Cargo crate cache', found: 10.49 * GB },
+  { label: 'Project builds', root: `${HOME}/Developer`, found: 15.75 * GB },
+  { label: 'Project builds', root: `${HOME}/Work`, found: 16.62 * GB },
+  { label: 'pip download cache', found: 17.56 * GB },
+  { label: 'Old crash reports', found: totalScanBytes },
+];
+// Updates up to the first project folder, which is still being checked.
+const scanProgress = scanPlaces.slice(0, 5).map((place, i) => ({
+  done: i + 3,
+  total: 12,
+  current_label: place.label,
+  ...(place.root ? { current_root: place.root } : {}),
+  found_bytes: place.found,
+  ...(i === 0 ? { places: scanPlaces.map(({ label, root }) => ({ label, root })) } : {}),
+}));
 
 const demoData = {
   now: NOW,
@@ -206,6 +313,7 @@ const demoData = {
       estimate: true,
     },
     groups: [
+      { category: 'project_build', title: 'Project build output', consequence: 'Build output in your projects; rebuilds the next time you build.' },
       { category: 'xcode', title: 'Xcode', consequence: 'Build files and device support rebuild or redownload.' },
       { category: 'node', title: 'Node.js', consequence: 'Package caches redownload on the next install.' },
       { category: 'rust', title: 'Rust', consequence: 'Cargo caches redownload or unpack on the next build.' },
@@ -213,17 +321,17 @@ const demoData = {
       { category: 'logs', title: 'Logs', consequence: 'Old diagnostic logs and crash reports.' },
     ],
   },
-  scanProgress: [
-    { done: 2, total: 12, current_label: 'Xcode build files', found_bytes: 4.62 * GB },
-    { done: 4, total: 12, current_label: 'Xcode archives', found_bytes: 6.47 * GB },
-    { done: 6, total: 12, current_label: 'npm package cache', found_bytes: 8.85 * GB },
-    { done: 8, total: 12, current_label: 'Cargo crate cache', found_bytes: 10.49 * GB },
-    { done: 8, total: 12, current_label: 'pip download cache', found_bytes: 10.49 * GB },
-  ],
+  scanProgress,
+  overview: {
+    latest_scan: {
+      created_at: NOW - 3 * HOUR_MS,
+      totals: { items: scanItems.length, bytes_logical: totalScanBytes, bytes_reclaimable: totalScanBytes, estimate: true },
+    },
+  },
   cleanResult: {
     run_id: 'run-1796731200000-a1b2',
-    moved_bytes: 12.57 * GB,
-    item_count: 8,
+    moved_bytes: tickedBytes,
+    item_count: tickedItems.length,
     skipped: [],
     free_before: 64.2 * GB,
     free_after: 64.2 * GB,
@@ -237,8 +345,8 @@ const demoData = {
         started_at: NOW - 2 * HOUR_MS,
         finished_at: NOW - 2 * HOUR_MS + 4200,
         status: 'completed',
-        items: 8,
-        pending_trash: 12.57 * GB,
+        items: tickedItems.length,
+        pending_trash: tickedBytes,
         freed: 0,
         approved_by: 'gui',
         approval_method: 'gui_confirm',
@@ -275,6 +383,7 @@ const demoData = {
   doctor: {
     schema: 'kitx9-sweep/doctor@2',
     schema_version: 2,
+    version: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
     os: 'macos',
     lang: 'en',
     lang_source: 'default',
@@ -318,13 +427,15 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 
 // Runs in the page before the app starts: answers every Tauri command from the
 // demo data, and fixes Date.now() so relative dates in History are stable.
-function installMock({ d, holdScan }) {
+function installMock({ d, home, holdScan }) {
   Date.now = () => d.now;
 
   const handlers = {
     get_language: () => 'en',
-    get_home_dir: () => null,
+    get_home_dir: () => home,
     disk_space: () => d.disk,
+    overview: () => d.overview,
+    full_disk_access: () => 'granted',
     scan: () => d.scan,
     scan_stream: (a) => {
       if (holdScan) {
@@ -344,10 +455,10 @@ function installMock({ d, holdScan }) {
     approval_status: () => ({ attempts_left: 3, locked: false }),
     get_settings: () => ({
       schema: 'kitx9-sweep/settings@1',
-      project_roots: [],
-      exclusions: ['/Users/me/Movies/Video Projects'],
+      project_roots: [`${home}/Developer`, `${home}/Work`],
+      exclusions: [`${home}/Movies/Video Projects`, `${home}/Documents/Client archive`],
     }),
-    detected_project_folders: () => ['/Users/me/Developer', '/Users/me/Projects'],
+    detected_project_folders: () => [`${home}/Developer`],
     get_policy: () => ({
       state: 'off',
       message: 'Auto-approve is off: every plan waits for a human to type its code.',
@@ -362,7 +473,7 @@ function installMock({ d, holdScan }) {
     undo: () => ({
       schema: 'kitx9-sweep/undo@1',
       run_id: d.cleanResult.run_id,
-      restored_count: 8,
+      restored_count: d.cleanResult.item_count,
       gone_count: 0,
       not_undoable_count: 0,
       skipped_count: 0,
@@ -429,6 +540,8 @@ const scenes = [
       await runScanToResults(page);
       await page.getByRole('radio', { name: 'List' }).click();
       await page.waitForSelector('[data-part="results-list"] [data-locked="true"]');
+      await page.waitForSelector('[data-group="project_build"] [data-reason="recent"]');
+      await page.getByText('in 2 code folders').waitFor();
     },
   },
   {
@@ -463,13 +576,17 @@ const scenes = [
     wait: '[data-part="history-row"]',
   },
   {
-    name: 'settings-advanced',
+    name: 'settings',
     url: `${base}#/settings`,
-    wait: '[data-testid="advanced-toggle"]',
+    wait: '[data-section="exclusions"] [data-testid="folder-row"]',
     act: async (page) => {
-      await page.click('[data-testid="advanced-toggle"]');
-      await page.waitForSelector('[data-testid="policy-switch"]');
+      await page.waitForSelector('[data-testid="folder-detected"]');
     },
+  },
+  {
+    name: 'doctor',
+    url: `${base}#/advanced/doctor`,
+    wait: 'text=All checks passed',
   },
 ];
 
@@ -487,7 +604,7 @@ try {
     });
     for (const scene of scenes) {
       const page = await context.newPage();
-      await page.addInitScript(installMock, { d: demoData, holdScan: Boolean(scene.holdScan) });
+      await page.addInitScript(installMock, { d: demoData, home: HOME, holdScan: Boolean(scene.holdScan) });
       await page.goto(scene.url);
       await page.waitForSelector(scene.wait, { timeout: 15000 });
       if (scene.act) await scene.act(page);

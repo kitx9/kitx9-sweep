@@ -23,24 +23,26 @@ The table "Conflicts with the current rules" below records the questions as they
 
 ## See it
 
-* **Screenshots:** `screenshots/<screen>-light.png` and `-dark.png`, below.
+* **Screenshots:** `screenshots/<screen>-light.png` and `-dark.png`, below. They show the app as implemented, with
+  fixed demo data.
 * **Clickable prototype:** open `prototype/index.html` in a browser (plain HTML, CSS and JS, no build step, no
   network). The pages follow the system theme; add `?theme=light` or `?theme=dark` to force one. It works straight
   from `file://`; to serve it instead, run `python3 -m http.server -d docs/design/consumer-ui` and open
   `http://127.0.0.1:8000/prototype/`.
 
-This folder is the source of truth for the design. Change the prototype here and retake the screenshots (see
+The prototype is the design as first proposed; the screenshots follow the app, which has since gained the disk card,
+the Project builds card and Projects group, risk labels and the Clean up / App sidebar groups (see
 "Retaking screenshots").
 
 | Smart Scan | Scanning |
 | --- | --- |
-| ![Smart Scan, light](screenshots/smart-scan-light.png) | ![Scanning, light](screenshots/scanning-light.png) |
-| ![Smart Scan, dark](screenshots/smart-scan-dark.png) | ![Scanning, dark](screenshots/scanning-dark.png) |
+| ![Smart Scan, light: sidebar groups Clean up and App, the disk card, four cards with Project builds marked New, and the Scan button](screenshots/smart-scan-light.png) | ![Scanning, light: progress ring, size found so far and the places being checked, including project folders](screenshots/scanning-light.png) |
+| ![Smart Scan, dark: sidebar groups Clean up and App, the disk card, four cards with Project builds marked New, and the Scan button](screenshots/smart-scan-dark.png) | ![Scanning, dark: progress ring, size found so far and the places being checked, including project folders](screenshots/scanning-dark.png) |
 
 | Results (map) | Cleaned |
 | --- | --- |
-| ![Results, light](screenshots/results-light.png) | ![Cleaned, light](screenshots/cleaned-light.png) |
-| ![Results, dark](screenshots/results-dark.png) | ![Cleaned, dark](screenshots/cleaned-dark.png) |
+| ![Results map, light: one block per group including Projects, a Details pane and the Clean bar](screenshots/results-light.png) | ![Cleaned, light: size moved to Trash, free space after emptying it, Undo and Empty Trash](screenshots/cleaned-light.png) |
+| ![Results map, dark: one block per group including Projects, a Details pane and the Clean bar](screenshots/results-dark.png) | ![Cleaned, dark: size moved to Trash, free space after emptying it, Undo and Empty Trash](screenshots/cleaned-dark.png) |
 
 ## Flow
 
@@ -101,7 +103,7 @@ Sidebar: Smart Scan, History, Settings. Nothing else for this audience.
 * The agent and MCP view.
 
 Built without a prototype screen, following desktop.md: nothing found to clean (an empty state on Scanning), the
-History page, Settings with its Advanced section, and the confirmation when a "Check first" item is ticked.
+History page, Settings (its developer section is now called Developer tools), and the confirmation when a "Check first" item is ticked.
 
 ## Files
 
@@ -109,20 +111,11 @@ History page, Settings with its Advanced section, and the confirmation when a "C
 * `prototype/app.css`, `prototype/app.js`: layout, motion, the sidebar and the theme switch shared by the pages.
 * `prototype/results.html`: the treemap (`squarify`), the Details pane and selection logic, in plain JS; the logic to
   port to Vue.
-* `screenshots/`: 1280 × 860 captures of each screen in both themes.
+* `screenshots/`: 1920 × 1290 captures of four app screens in both themes.
 
-The numbers come from the sample scan in the repository README screenshots, not from a live machine.
+The numbers in the screenshots are the demo data of the repository README screenshots, not from a live machine.
 
 ## Retaking screenshots
 
-```sh
-cd docs/design/consumer-ui
-python3 -m http.server 8765 --bind 127.0.0.1 &
-CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-for p in smart-scan scanning results cleaned; do for t in light dark; do
-  "$CHROME" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,860 \
-    --virtual-time-budget=4000 --screenshot="$PWD/screenshots/$p-$t.png" \
-    "http://127.0.0.1:8765/prototype/$p.html?theme=$t"
-done; done
-kill %1
-```
+The images are copies of the README shots. Run `just screenshots-desktop`, then copy them here as described in
+[docs/development/screenshots.md](../../development/screenshots.md).

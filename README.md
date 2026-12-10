@@ -9,6 +9,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#history-and-undo">History and undo</a> ·
+  <a href="#settings">Settings</a> ·
   <a href="#for-developers-and-ai-agents">For developers and AI agents</a> ·
   <a href="#build-from-source">Build</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
@@ -21,7 +22,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-results-map-dark.png">
-    <img alt="The kitx9-sweep desktop app showing scan results as a space map: ~15.5 GB found across Xcode, Node.js, Rust, Python and Logs, with a Details pane and Clean bar" src=".github/assets/desktop-results-map.png" width="800">
+    <img alt="Scan results as a space map: about 21.7 GB found, with larger blocks for bigger groups, Projects among them, a Details pane for the selected group, and a bar showing about 18.1 GB selected with a Clean button. The sidebar groups Smart Scan and History under Clean up, and Settings under App" src=".github/assets/desktop-results-map.png" width="800">
   </picture>
 </p>
 
@@ -57,64 +58,71 @@ From the command line:
 
 ## How it works
 
-The desktop app walks through four steps: **Smart Scan**, **Scanning**, **Results** and **Cleaned**.
+The desktop app walks through four steps: **Smart Scan**, **Scanning**, **Results** and **Cleaned**. Its sidebar has
+two groups: **Clean up** (Smart Scan and History) and **App** (Settings).
 
 ### 1. Start with Smart Scan
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-smart-scan-dark.png">
-    <img alt="The desktop app on the Smart Scan page: overview of caches, build files and logs, free disk space in the corner and a round Scan button" src=".github/assets/desktop-smart-scan.png" width="800">
+    <img alt="The Smart Scan page: a disk card with 64.2 GB free of 500 GB and about 21.7 GB cleanable at the last scan, four cards for caches, build files, Project builds (marked New) and old logs, and a round Scan button. The sidebar has the groups Clean up and App" src=".github/assets/desktop-smart-scan.png" width="800">
   </picture>
 </p>
 
-Smart Scan checks caches, temporary build files and old logs without touching anything on your disk.
+The disk card shows how much space is used and free, and how much of it the last scan found cleanable. Below it,
+four cards say what Smart Scan looks for: app and developer caches, temporary build files, **Project builds**
+(`node_modules`, `target` and `.venv` in projects you have not opened lately) and old logs and crash reports. Nothing
+changes on your disk until you press **Clean**.
 
 ### 2. Watch the scan run
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-scanning-dark.png">
-    <img alt="The desktop app mid-scan: progress ring at 66 percent with ~10.5 GB found and a live list of checked locations" src=".github/assets/desktop-scanning.png" width="800">
+    <img alt="A scan in progress: a ring at 58 percent with about 15.8 GB found, and a list of places being checked, with project builds in the Developer folder being scanned now and the Work folder next" src=".github/assets/desktop-scanning.png" width="800">
   </picture>
 </p>
 
-A scan is read-only. You see each location as it is checked and an estimate (`~`) of what was found so far, and you
-can stop it at any time.
+A scan is read-only. You see each place as it is checked, including each of your project folders, and an estimate
+(`~`) of what was found so far. You can stop it at any time.
 
 ### 3. Review results as a Map or List
 
-The **Map** view (shown at the top) sizes each group by the space it uses; click any block to inspect its paths and
-what removing it means, or double-click a group to look inside. Switch to **List** to see every item grouped by tool:
+The **Map** view (shown at the top) sizes each group by the space it uses; click any block to inspect its paths, or
+double-click a group to look inside. Switch to **List** to see every item, with the **Projects** group first and the
+rest grouped by tool:
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-results-list-dark.png">
-    <img alt="The desktop app on the Results page in List view: items grouped by Xcode, Node.js, Rust, Python and Logs, with Xcode archives unticked as Check first and pnpm package store locked for Terminal" src=".github/assets/desktop-results-list.png" width="800">
+    <img alt="The results as a list: the Projects group first, with three build folders ticked and a recently used project left out because it was used 3 days ago. Every row has a risk label such as Rebuilds itself, Downloads again when needed or Check first" src=".github/assets/desktop-results-list.png" width="800">
   </picture>
 </p>
 
-Safe caches and build files start ticked. Items that may be worth keeping (such as Xcode archives) start unticked and
-are marked **Check first**. Items cleaned by a tool's own Terminal command cannot be undone, so they stay locked out
-of one-click cleans.
+Every item says what removing it means: **Rebuilds itself**, **Downloads again when needed** or **Check first**.
+Safe caches and build files start ticked. Items that may hold files you want to keep are marked **Check first** and
+start unticked. Items cleaned by a tool's own Terminal command cannot be undone, so they cannot be ticked here.
 
-### 4. Confirm, move to Trash, undo anytime
+**Projects** lists the build folders inside your project folders, named by project, with when each was last used. A
+project used in the last 14 days is left out, and its row says so.
+
+### 4. Move to Trash, undo anytime
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-clean-confirm-dark.png">
-    <img alt="The Clean confirmation sheet in the desktop app: Move ~14.4 GB (9 items) to Trash, with a Check first warning and checkbox for Xcode archives" src=".github/assets/desktop-clean-confirm.png" width="800">
+    <img alt="A sheet titled Check these before they go to Trash, listing the one ticked Check first item and its size, with Cancel and Move to Trash buttons" src=".github/assets/desktop-clean-confirm.png" width="800">
   </picture>
 </p>
 
-Pressing **Clean** opens a confirmation sheet; if you ticked any **Check first** item, you confirm that you looked at
-it before Clean is enabled. Confirming in the app counts as your approval for the items you picked there
-([ADR 0011](docs/adr/0011-in-app-confirmation.md)).
+Pressing **Clean** moves the ticked items to the Trash at once. Only when you have ticked a **Check first** item does
+the app ask first: it lists those items, and **Move to Trash** goes ahead.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-cleaned-dark.png">
-    <img alt="The desktop app on the Cleaned page: ~12.6 GB moved to Trash, free space before and after emptying Trash, and Undo and Empty Trash buttons" src=".github/assets/desktop-cleaned.png" width="800">
+    <img alt="The result of a clean: about 18.1 GB moved to Trash from 11 items, free space going from 64.2 GB to 82.3 GB once the Trash is emptied, and Undo and Empty Trash buttons" src=".github/assets/desktop-cleaned.png" width="800">
   </picture>
 </p>
 
@@ -127,13 +135,12 @@ and **Undo** puts every file back where it was.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-history-dark.png">
-    <img alt="The desktop app on the History page: three past cleans showing sizes moved to Trash, how each was approved, what is still in Trash, Undo buttons and an Empty Trash button" src=".github/assets/desktop-history.png" width="800">
+    <img alt="The History page: three past cleans with the size moved to Trash, whether each ran in the app or by an agent and what is still in Trash, Undo buttons on two of them and an Empty Trash button" src=".github/assets/desktop-history.png" width="800">
   </picture>
 </p>
 
-**History** lists past cleans, how each was approved (in the app, by auto-approve, or by an agent with a typed code),
-and how much is still sitting in Trash. You can undo any clean whose files are still in Trash, or empty what
-kitx9-sweep trashed once you are sure.
+**History** lists past cleans, whether you ran each one in the app or an agent did, and how much is still sitting in
+Trash. You can undo any clean whose files are still in Trash, or empty what kitx9-sweep trashed once you are sure.
 
 ### Honest numbers, hard limits
 
@@ -141,35 +148,43 @@ kitx9-sweep trashed once you are sure.
   emptied or purged.
 - **Reclaimable** counts a hardlinked file only when every link to it is in the plan. Container tools report their
   own figure (`podman system df`, `docker system df`), or 0 marked as an estimate.
-- **Risk levels**: `regenerable` (rebuilt on next use), `redownload` (fetched again), `user_data` (never selected
-  by default) and `protected` (never planned).
+- **Risk levels**: `regenerable` (**Rebuilds itself** in the app), `redownload` (**Downloads again when needed**),
+  `user_data` (**Check first**, never selected by default) and `protected` (never planned).
 - **Protected list**: credentials, cookies, keys, keychains and browser profiles never enter a plan, and neither
   does a directory a running process holds open (Chrome, Slack, VS Code…).
 - **Age limits**: logs and crash reports are only picked after `min_age_days`.
 - Symlinks, junctions and reparse points are never followed.
 
+## Settings
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-settings-dark.png">
+    <img alt="The Settings page: Project folders with one folder marked Auto-detected and one added by the user, Exclusions with two folders, and Developer tools collapsed" src=".github/assets/desktop-settings.png" width="800">
+  </picture>
+</p>
+
+- **Project folders**: where Smart Scan looks for project build folders, never your whole home folder. Folders the
+  app found are marked **Auto-detected**; you can add your own, remove any, or reset the list.
+- **Exclusions**: nothing inside these folders is ever scanned or cleaned.
+- **Developer tools**: closed by default, for [AI agents and the command line](#for-developers-and-ai-agents). You do
+  not need it to clean your computer.
+
 <a id="for-agents"></a>
 
 ## For developers and AI agents
 
-Open **Settings > Advanced** in the desktop app to reach the developer and agent views (**Scan**, **Plan**,
-**Approve**, **Runs**, **Doctor**) and the **Auto-approve** policy:
+Open **Settings > Developer tools** in the desktop app to reach the developer and agent views (**Scan**, **Plan**,
+**Approve**, **Runs**, **Doctor**) and the **Auto-approve** policy.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-settings-advanced-dark.png">
-    <img alt="The desktop app on Settings with Advanced expanded: links to Scan, Plan, Approve, Runs and Doctor, and the Auto-approve policy controls" src=".github/assets/desktop-settings-advanced.png" width="800">
-  </picture>
-</p>
-
-Pressing Clean after the in-app confirmation approves only a plan you built in the desktop app
+Pressing **Clean** in the desktop app approves only the plan you built there
 ([ADR 0011](docs/adr/0011-in-app-confirmation.md)). Any plan made outside that flow — by the CLI, `kitx9-sweep agent`,
 or the MCP server — is a fixed list of paths hashed with BLAKE3 and still requires a human to type its four-character
 confirmation code in a terminal or the app's Approve view ([ADR 0003](docs/adr/0003-approval-model.md)), unless covered
 by an auto-approve policy you turned on ([ADR 0010](docs/adr/0010-auto-approve-policy.md)).
 
 Typing a code for every cache cleanup gets old, so a human can turn on **auto-approve** once
-(`kitx9-sweep policy auto on`, or in **Settings > Advanced**, which asks for the policy's own code). From then on,
+(`kitx9-sweep policy auto on`, or in **Settings > Developer tools**, which asks for the policy's own code). From then on,
 plans of regenerable and re-download items run without a code; user data, native cleanup commands, a size limit and an
 expiry stay under the human's control (`--allow-user-data`, `--allow-native-commands`, `--max-size 20G`,
 `--expires 30d`), and every automatic run is recorded as approved by `policy`. `policy auto off` turns it off without
@@ -220,7 +235,8 @@ command instead of deleting files, and marks the item as not undoable.
 Early development (0.0.2). Working on macOS, Windows and Linux: `scan`, `plan`, `explain`, `approve`, `apply`,
 `runs`, `undo`, `purge`, `doctor`, `policy show|auto on|auto off`, `tui` (Scan, Plan, Approve and Runs screens),
 `agent scan|plan|apply|status|policy`, and the desktop app (`apps/desktop/`, with Smart Scan, Scanning, Results Map and
-List, Cleaned, History, Settings > Advanced with Scan, Plan, Approve, Runs, Doctor and auto-approve, plus a tray icon).
+List, Cleaned, History, Settings with project folders, exclusions and Developer tools (Scan, Plan, Approve, Runs,
+Doctor and auto-approve), plus a tray icon).
 Not yet: the MCP server and `emergency`; these print a `not_implemented` JSON error.
 
 The interface speaks English and Vietnamese (`--lang en|vi`, or `KITX9_SWEEP_LANG`; default English). The Vietnamese
@@ -238,14 +254,14 @@ cargo build --release -p kitx9-sweep-cli
 ### Desktop app
 
 The desktop app (`apps/desktop/`) is outside the Cargo workspace and requires Node.js 24 (see `apps/desktop/.nvmrc`),
-`pnpm`, and Tauri v2 OS prerequisites. Its Doctor page (under **Settings > Advanced**) runs the same checks as
+`pnpm`, and Tauri v2 OS prerequisites. Its Doctor page (under **Settings > Developer tools**) runs the same checks as
 `kitx9-sweep doctor`: permissions, local snapshots, the state directory and free space. See
 [apps/desktop/README.md](apps/desktop/README.md) for details.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-doctor-dark.png">
-    <img alt="The desktop app on the Doctor page: permission, snapshot, state directory and free-space checks, all passing" src=".github/assets/desktop-doctor.png" width="800">
+    <img alt="The Doctor page: Full Disk Access, local snapshots, state directory and free space checks all passing, above the version, system, language and folder details" src=".github/assets/desktop-doctor.png" width="800">
   </picture>
 </p>
 
