@@ -861,14 +861,9 @@
   },
   "details": {
     "label": "Details",
-    "empty": "Click a block in the map to see what it is.",
+    "empty": "Select an item to see what it is and what happens if it goes.",
     "lookInside": "Look inside",
-    "paths": "Paths",
-    "morePaths_one": "Show {count} more path",
-    "morePaths_other": "Show {count} more paths",
-    "fewerPaths": "Show less",
     "include": "Include in clean",
-    "checkFirst": "Check first",
     "reveal": {
       "macos": "Show in Finder",
       "windows": "Show in Explorer",
@@ -877,7 +872,19 @@
     "revealGone": "This folder is no longer there.",
     "lastUsed": "Last used",
     "project": "Project",
-    "path": "Path"
+    "path": "Path",
+    "rule": "Rule",
+    "largest": "Largest inside",
+    "largestLoading": "Looking inside…",
+    "largestFailed": "Could not look inside this folder.",
+    "largestPartial": "Not everything was counted, so the sizes are at least this much.",
+    "askOnce": "You will be asked once before it goes.",
+    "recent": "Used recently",
+    "notCleaned": "Not cleaned here",
+    "group": {
+      "selected": "{size} selected · {count} of {total} items",
+      "noneSelected": "Nothing selected"
+    }
   },
   "riskLabel": {
     "regenerable": "Rebuilds itself",

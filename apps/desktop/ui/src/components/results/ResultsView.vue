@@ -164,7 +164,7 @@ function onClean(): void {
           class="min-h-0 min-w-0 flex-1 overflow-y-auto"
           @clear-query="query = ''"
         />
-        <div class="w-inspector shrink-0 overflow-y-auto border-l border-line p-3" data-part="inspector">
+        <div class="w-inspector shrink-0 overflow-y-auto border-l border-line bg-bg" data-part="inspector">
           <DetailsPane :node="inspected" @toggle="setIncluded" />
         </div>
       </div>

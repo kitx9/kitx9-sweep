@@ -1,4 +1,4 @@
-import type { Risk } from '../../api/types.gen';
+import type { Category, Risk } from '../../api/types.gen';
 
 /**
  * A block of the Results map and what the Details pane says about it. Labels,
@@ -36,8 +36,20 @@ export interface TreemapNode {
   locked?: boolean;
   /** Why it is not in the clean, when the scan is what left it out. */
   note?: string;
-  /** For a project build folder: which project, and when it was last used. */
-  project?: { folder: string; lastUsed: string | null };
+  /** The heading in the Details pane, when the block's label says more than the name. */
+  title?: string;
+  /** For a project build folder, the folder's own name: `target`. */
+  kind?: string;
+  /** The rule group, for the pane's icon and subtitle. */
+  category?: Category;
+  /** The id of the rule that found it. */
+  rule?: string;
+  /** "41 days ago", when the scan recorded it. */
+  lastUsed?: string;
+  /** For a project build folder: the project it belongs to. */
+  project?: string;
+  /** It is left alone because it was used lately. */
+  recent?: boolean;
 }
 
 /** The `--kx-map-*` colours: the macOS system colours of the design tokens. */

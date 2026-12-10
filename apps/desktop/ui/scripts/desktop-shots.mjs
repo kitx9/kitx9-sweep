@@ -324,6 +324,13 @@ const demoData = {
     ],
   },
   scanProgress,
+  // What the Details pane lists inside the "Check first" item (Xcode archives).
+  largestInside: [
+    ['2026-10-12', 640 * MB, true],
+    ['2026-08-03', 610 * MB, true],
+    ['2026-05-18', 420 * MB, true],
+    ['2026-04-02', 180 * MB, true],
+  ],
   overview: {
     latest_scan: {
       created_at: NOW - 3 * HOUR_MS,
@@ -453,6 +460,16 @@ function installMock({ d, home, holdScan }) {
       return d.scan;
     },
     clean_selected: () => d.cleanResult,
+    path_exists: () => true,
+    largest_inside: (a) => ({
+      complete: true,
+      entries: d.largestInside.map(([name, bytes, isDir]) => ({
+        path: `${a.path}/${name}`,
+        name,
+        bytes,
+        is_dir: isDir,
+      })),
+    }),
     runs: () => d.runs,
     doctor: () => d.doctor,
     approval_status: () => ({ attempts_left: 3, locked: false }),

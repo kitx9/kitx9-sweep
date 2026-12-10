@@ -46,6 +46,7 @@
     "allow-full-disk-access",
     "allow-open-full-disk-access-settings",
     "allow-path-exists",
-    "allow-reveal-path"
+    "allow-reveal-path",
+    "allow-largest-inside"
   ]
 }

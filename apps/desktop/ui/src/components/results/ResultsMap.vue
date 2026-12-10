@@ -51,7 +51,7 @@ function toggle(id: string, included: boolean): void {
       @inspect="pickedId = $event"
       @hover="hoveredId = $event"
     />
-    <div class="w-inspector shrink-0 overflow-y-auto border-l border-line p-3" data-part="inspector">
+    <div class="w-inspector shrink-0 overflow-y-auto border-l border-line bg-bg" data-part="inspector">
       <DetailsPane :node="shown" @toggle="toggle" @open="openId = $event" />
     </div>
   </div>

@@ -255,6 +255,14 @@ the Smart Scan title on every step; each step has its own heading.
    * **List** (`results/ResultsList`): one row per item, grouped by tool, named by the title the backend gives it
      (else its rule in words, never the rule id), with what happens if it is removed, its path one click away, and a
      "Check first" badge on `user_data` items, which start unticked. Locked items say why.
+   * **Details** (`scan/DetailsPane`): a 260 px inspector beside the list and the map, always there. For one item:
+     name and group, size, whether it comes back, what removing it costs, the facts (last used, project, path, rule),
+     "Show in Finder" and "Include in clean". A "Check first" folder also lists its five largest files and folders
+     (`scan/LargestInside`), each with its own reveal button. For a group: how much of it is ticked and a row per risk
+     level (`scan/GroupSummary`). With nothing selected it says what to do. The list comes from the `largest_inside`
+     command, which answers only for a "Check first" item of the latest scan; the walk (`usecases/inside.rs` in the
+     engine) is read-only, never follows a link, leaves out everything protected or excluded, and stops after 100,000
+     entries or 1.5 s, saying that the sizes are then "at least".
    * `CleanBar` shows the ticked size and count, with a meter of ticked against found; Clean is also Cmd+Backspace.
      With only safe items ticked it cleans at once. When a "Check first" item is ticked, `CleanConfirmSheet` (a
      `Sheet`) asks once: it lists those items with "Show in Finder", says what else goes with them, and Move to Trash

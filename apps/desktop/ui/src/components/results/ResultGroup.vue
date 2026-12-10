@@ -4,10 +4,9 @@ import { isLocked } from '../../composables/useCleanFlow';
 import { formatEstimate } from '../../format';
 import { t, tp } from '../../i18n';
 import { categoryIcon, Icon } from '../icons';
-import { groupTitle, type ListGroup } from './listGroups';
+import { groupColor, groupTitle, type ListGroup } from './listGroups';
 import { codeFolderCount } from './project';
 import ResultRow from './ResultRow.vue';
-import type { Category } from '../../api/types.gen';
 
 const props = defineProps<{
   group: ListGroup;
@@ -44,16 +43,7 @@ const tickable = computed(() => props.group.items.filter((item) => !isLocked(ite
 const ticked = computed(() => tickable.value.filter((id) => props.included.has(id)).length);
 const all = computed(() => ticked.value > 0 && ticked.value === tickable.value.length);
 const some = computed(() => ticked.value > 0 && !all.value);
-
-/** The colour of the group's icon: the same series as its blocks on the map. */
-const COLOR: Partial<Record<Category, string>> = {
-  project_build: 'var(--kx-map-indigo)',
-  xcode: 'var(--kx-map-blue)',
-  node: 'var(--kx-map-green)',
-  rust: 'var(--kx-map-orange)',
-  python: 'var(--kx-map-teal)',
-};
-const color = computed(() => COLOR[props.group.category] ?? 'var(--kx-map-gray)');
+const color = computed(() => groupColor(props.group.category));
 </script>
 
 <template>

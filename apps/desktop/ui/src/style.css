@@ -755,6 +755,10 @@
     opacity: 0;
   }
 }
+/* Content that replaces other content in place (the Details pane). */
+.kx-fade-in {
+  animation: kx-fade var(--kx-duration-fade) var(--kx-ease-out) backwards;
+}
 
 /* Reduced motion: no travel, no springs, no stagger; only short fades.
    Anything that moves in script (count-ups, the ring) checks the same query
@@ -788,6 +792,10 @@
 
   .kx-rise {
     animation-name: kx-fade;
+    animation-duration: var(--kx-duration-fade) !important;
+  }
+
+  .kx-fade-in {
     animation-duration: var(--kx-duration-fade) !important;
   }
 
