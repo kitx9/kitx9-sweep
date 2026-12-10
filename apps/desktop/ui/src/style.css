@@ -615,12 +615,19 @@
   transform: translateY(8px) scale(0.996);
 }
 
-/* The overlay lasts as long as its panel, so the panel can finish. */
+/* A sheet: the scrim fades while the panel comes down on its spring. The
+   overlay lasts as long as its panel (`visibility` holds it), so the panel can
+   finish. */
 .kx-sheet-enter-active {
-  transition: opacity var(--kx-duration-sheet) var(--kx-ease-out);
+  transition:
+    background-color 250ms var(--kx-ease),
+    opacity var(--kx-duration-fade) var(--kx-ease),
+    visibility var(--kx-duration-sheet);
 }
 .kx-sheet-leave-active {
-  transition: opacity var(--kx-duration-sheet-leave) var(--kx-ease-in);
+  transition:
+    background-color var(--kx-duration-sheet-leave) var(--kx-ease-in),
+    opacity var(--kx-duration-sheet-leave) var(--kx-ease-in);
 }
 .kx-sheet-enter-active .kx-sheet-panel {
   transition:
@@ -634,18 +641,24 @@
 }
 .kx-sheet-enter-from,
 .kx-sheet-leave-to {
-  opacity: 0;
+  background-color: transparent;
 }
 .kx-sheet-enter-from .kx-sheet-panel,
 .kx-sheet-leave-to .kx-sheet-panel {
   opacity: 0;
   transform: scale(0.97);
 }
-/* On macOS a sheet slides down from under the toolbar. */
+/* Elsewhere than macOS the dialog fades as one with its scrim. */
+:root:not([data-os='macos']) .kx-sheet-enter-from,
+:root:not([data-os='macos']) .kx-sheet-leave-to {
+  opacity: 0;
+}
+/* On macOS a sheet slides down from under the toolbar: all of it, and the gap
+   above it, starts out of sight. */
 [data-os='macos'] .kx-sheet-enter-from .kx-sheet-panel,
 [data-os='macos'] .kx-sheet-leave-to .kx-sheet-panel {
   opacity: 1;
-  transform: translateY(-100%);
+  transform: translateY(calc(-100% - 14px));
 }
 
 .kx-inspector-enter-active,
@@ -776,6 +789,11 @@
   .kx-rise {
     animation-name: kx-fade;
     animation-duration: var(--kx-duration-fade) !important;
+  }
+
+  .kx-sheet-enter-from.kx-sheet-enter-from,
+  .kx-sheet-leave-to.kx-sheet-leave-to {
+    opacity: 0;
   }
 
   .kx-sheet-enter-from .kx-sheet-panel.kx-sheet-panel,

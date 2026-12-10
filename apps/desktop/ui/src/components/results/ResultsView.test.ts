@@ -63,6 +63,10 @@ const flow = useCleanFlow();
 const cleans = () => vi.mocked(invoke).mock.calls.filter(([command]) => command === 'clean_selected');
 const mounted: VueWrapper[] = [];
 
+/** The clean ends once the moved rows have left and the Cleaned screen is open. */
+const cleaned = (router: { currentRoute: { value: { path: string } } }) =>
+  vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/cleaned'), { timeout: 3000 });
+
 async function openView(slots: Record<string, string> = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -175,19 +179,27 @@ describe('ResultsView', () => {
   it('updates the Clean bar as rows are ticked', async () => {
     const { wrapper } = await openView();
     const summary = () => wrapper.get('[data-part="clean-bar"] [data-part="summary"]').text();
+    // The size counts to its new value, so it is waited for.
+    const reads = (text: string) => vi.waitFor(() => expect(summary()).toBe(text));
+    const meter = () => wrapper.get('[data-part="clean-bar"] [role="meter"]');
     // Plannable, non-risky items start ticked; the Check first and the locked item do not.
     expect(summary()).toBe('~629 MB selected · 2 items');
+    // The meter: what is ticked out of what was found.
+    expect(meter().attributes('aria-valuenow')).toBe('79');
+    expect(meter().attributes('aria-valuetext')).toBe('~629 MB of ~798 MB selected');
     const clean = wrapper.get('[data-action="clean"]');
 
     await wrapper.get('[data-item-id="derived-data"] input').setValue(false);
-    expect(summary()).toBe('~189 MB selected · 1 item');
+    await reads('~189 MB selected · 1 item');
+    expect(meter().attributes('aria-valuenow')).toBe('24');
 
     await wrapper.get('[data-item-id="archives"] input').setValue(true);
-    expect(summary()).toBe('~346 MB selected · 2 items');
+    await reads('~346 MB selected · 2 items');
 
     await wrapper.get('[data-item-id="npm-cache"] input').setValue(false);
     await wrapper.get('[data-item-id="archives"] input').setValue(false);
     expect(summary()).toBe('Nothing selected');
+    expect(meter().attributes('aria-valuenow')).toBe('0');
     expect(clean.attributes('disabled')).toBeDefined();
   });
 
@@ -196,7 +208,7 @@ describe('ResultsView', () => {
     const { wrapper, router } = await openView();
     await wrapper.get('[data-action="clean"]').trigger('click');
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-    await flushPromises();
+    await cleaned(router);
 
     expect(cleans()).toHaveLength(1);
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
@@ -209,23 +221,94 @@ describe('ResultsView', () => {
     expect(router.currentRoute.value.path).toBe('/cleaned');
   });
 
-  it('shows the cleaning state while the items move to the Trash', async () => {
+  it('shows the progress in the Clean bar while the items move to the Trash', async () => {
     let finish!: (value: typeof cleanResult) => void;
     vi.mocked(invoke).mockReturnValue(new Promise<typeof cleanResult>((resolve) => (finish = resolve)));
-    const { wrapper } = await openView();
+    const { wrapper, router } = await openView();
+    const bar = () => wrapper.get('[data-part="clean-bar"]');
     await wrapper.get('[data-action="clean"]').trigger('click');
-    expect(wrapper.get('[data-part="cleaning"]').text()).toBe('Moving to Trash…');
+    expect(bar().get('[data-part="summary"]').text()).toBe('Moving to Trash…');
+    expect(bar().get('[data-part="note"]').text()).toBe('You can undo this.');
+    // How far along is not known until the backend answers.
+    expect(bar().get('[role="progressbar"]').attributes('aria-valuenow')).toBeUndefined();
     expect(wrapper.get('[data-action="clean"]').attributes('disabled')).toBeDefined();
+    // Nothing joins or leaves a clean that is running.
+    flow.setIncluded('derived-data', false);
+    expect(flow.state.included.has('derived-data')).toBe(true);
+    expect(wrapper.find('[data-leaving]').exists()).toBe(false);
 
     finish(cleanResult);
     await flushPromises();
-    expect(wrapper.find('[data-part="cleaning"]').exists()).toBe(false);
+    // The rows leave one after another, counted in the bar.
+    expect(bar().get('[data-part="summary"]').text()).toBe('Moving to Trash… 1 of 2');
+    expect(wrapper.findAll('[data-leaving]').map((r) => r.attributes('data-item-id'))).toEqual(['derived-data']);
+    await vi.waitFor(() => expect(bar().get('[data-part="summary"]').text()).toBe('Moving to Trash… 2 of 2'));
+    expect(bar().get('[role="progressbar"]').attributes('aria-valuenow')).toBe('2');
+    expect(wrapper.findAll('[data-leaving]').map((r) => r.attributes('data-item-id'))).toEqual([
+      'derived-data',
+      'npm-cache',
+    ]);
+    // The Cleaned screen waits for the last row to be gone.
+    expect(router.currentRoute.value.path).toBe('/results');
+    await cleaned(router);
+  });
+
+  it('keeps the rows the clean skipped, and brings the others back after an Undo', async () => {
+    vi.mocked(invoke).mockResolvedValue({
+      ...cleanResult,
+      skipped: [{ id: 'npm-cache', title: 'npm cache', reason: 'In use' }],
+    });
+    const { wrapper, router } = await openView();
+    await wrapper.get('[data-action="clean"]').trigger('click');
+    await cleaned(router);
+    const leaving = () => wrapper.findAll('[data-leaving]').map((r) => r.attributes('data-item-id'));
+    expect(leaving()).toEqual(['derived-data']);
+
+    flow.setUndoReport({ restored_count: 1 } as Parameters<typeof flow.setUndoReport>[0]);
+    await flushPromises();
+    expect(leaving()).toEqual([]);
+  });
+
+  it('cleans with Cmd+Backspace, but not from the search field or with nothing ticked', async () => {
+    vi.mocked(invoke).mockResolvedValue(cleanResult);
+    const { wrapper, router } = await openView();
+    const press = async (target: Element = document.body) => {
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Backspace', metaKey: true, bubbles: true, cancelable: true }),
+      );
+      await flushPromises();
+    };
+
+    // In the search field it deletes text.
+    await press(wrapper.get('[data-part="search"]').element);
+    expect(cleans()).toHaveLength(0);
+
+    flow.setIncluded('derived-data', false);
+    flow.setIncluded('npm-cache', false);
+    await press();
+    expect(cleans()).toHaveLength(0);
+
+    flow.setIncluded('npm-cache', true);
+    await press();
+    expect(cleans()).toHaveLength(1);
+    await cleaned(router);
+  });
+
+  it('asks first on Cmd+Backspace too when a Check first item is ticked', async () => {
+    const { wrapper } = await openView();
+    await wrapper.get('[data-item-id="archives"] input').setValue(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', metaKey: true, cancelable: true }));
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    // The default button has the focus, so Return confirms.
+    expect(document.activeElement).toBe(wrapper.get('[role="dialog"] [data-action="confirm"]').element);
+    expect(cleans()).toHaveLength(0);
   });
 
   it('locks an item that needs a command in Terminal and never sends it to the clean', async () => {
     vi.mocked(invoke).mockResolvedValue(cleanResult);
     flow.setItems(items.map((i) => (i.id === 'npm-cache' ? { ...i, needs_terminal: true } : i)));
-    const { wrapper } = await openView();
+    const { wrapper, router } = await openView();
     const row = wrapper.get('[data-item-id="npm-cache"]');
     const box = row.get('input');
     expect(box.attributes('disabled')).toBeDefined();
@@ -238,7 +321,7 @@ describe('ResultsView', () => {
     expect(flow.state.included.has('npm-cache')).toBe(false);
 
     await wrapper.get('[data-action="clean"]').trigger('click');
-    await flushPromises();
+    await cleaned(router);
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
       itemIds: ['derived-data'],
       confirmedCheckFirst: false,
@@ -252,17 +335,17 @@ describe('ResultsView', () => {
     await wrapper.get('[data-action="clean"]').trigger('click');
 
     const dialog = wrapper.get('[role="dialog"]');
-    expect(dialog.get('h2').text()).toBe('Check these before they go to Trash');
-    expect(dialog.findAll('[data-testid="check-first"] li').map((li) => li.text())).toEqual([
-      'Xcode archives~157 MB',
+    expect(dialog.get('h2').text()).toBe('Move 1 item you should check?');
+    expect(dialog.findAll('[data-testid="check-first"] li [data-testid="name"]').map((n) => n.text())).toEqual([
+      'Xcode archives',
     ]);
-    // No extra tick and no code: Cancel and Move to Trash only.
+    expect(dialog.get('[data-testid="with-others"]').text()).toBe('With 2 other items, ~786 MB goes to Trash.');
+    // No extra tick and no code.
     expect(dialog.find('input').exists()).toBe(false);
-    expect(dialog.findAll('button').map((b) => b.text())).toEqual(['Cancel', 'Move to Trash']);
     expect(cleans()).toHaveLength(0);
 
     await dialog.get('[data-action="confirm"]').trigger('click');
-    await flushPromises();
+    await cleaned(router);
 
     expect(cleans()).toHaveLength(1);
     expect(invoke).toHaveBeenCalledWith('clean_selected', {
@@ -270,7 +353,6 @@ describe('ResultsView', () => {
       confirmedCheckFirst: true,
     });
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-    expect(router.currentRoute.value.path).toBe('/cleaned');
   });
 
   it('cancelling the Check first sheet cleans nothing', async () => {
@@ -293,6 +375,8 @@ describe('ResultsView', () => {
     expect(flow.state.phase).toBe('results');
     expect(flow.state.result).toBeNull();
     expect(flow.state.included.size).toBe(2);
+    expect(wrapper.find('[data-leaving]').exists()).toBe(false);
+    expect(wrapper.get('[data-action="clean"]').attributes('disabled')).toBeUndefined();
     expect(router.currentRoute.value.path).toBe('/results');
   });
 

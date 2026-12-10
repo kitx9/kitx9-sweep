@@ -816,14 +816,22 @@
       "selected_one": "~{size} selected · {count} item",
       "selected_other": "~{size} selected · {count} items",
       "note": "Moves to Trash. You can undo this.",
-      "clean": "Clean"
+      "clean": "Clean",
+      "moving": "Moving to Trash… {done} of {total}",
+      "undoNote": "You can undo this.",
+      "meter": "Selected out of what was found",
+      "meterValue": "~{selected} of ~{found} selected"
     },
     "confirm": {
-      "body": "These may hold files you want to keep. They move to Trash, and you can undo this.",
       "cancel": "Cancel",
       "clean": "Move to Trash",
       "failed": "Could not clean the selected items.",
-      "title": "Check these before they go to Trash"
+      "title_one": "Move {count} item you should check?",
+      "title_other": "Move {count} items you should check?",
+      "body_one": "This may hold files you want to keep. It moves to Trash, and you can undo this.",
+      "body_other": "These may hold files you want to keep. They move to Trash, and you can undo this.",
+      "withOthers_one": "With {count} other item, ~{size} goes to Trash.",
+      "withOthers_other": "With {count} other items, ~{size} goes to Trash."
     },
     "cleaning": "Moving to Trash…",
     "leftOut": {

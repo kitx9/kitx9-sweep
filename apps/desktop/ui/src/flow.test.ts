@@ -232,7 +232,9 @@ describe('consumer flow', () => {
     const list = app.get('[data-part="results-list"]');
     expect((list.get('[data-item-id="target"] input').element as HTMLInputElement).checked).toBe(false);
     expect((list.get('[data-item-id="npm"] input').element as HTMLInputElement).checked).toBe(true);
-    expect(app.get('[data-part="clean-bar"] [data-part="summary"]').text()).toBe('~750 MB selected · 2 items');
+    await vi.waitFor(() =>
+      expect(app.get('[data-part="clean-bar"] [data-part="summary"]').text()).toBe('~750 MB selected · 2 items'),
+    );
 
     // Safe items go to the Trash at once: no sheet, no code.
     await app.get('[data-action="clean"]').trigger('click');
@@ -244,8 +246,8 @@ describe('consumer flow', () => {
       confirmedCheckFirst: false,
     });
 
-    // Cleaned: moved to Trash, never "freed"; Undo, then Done.
-    expect(path()).toBe('/cleaned');
+    // Cleaned, once the rows have left: moved to Trash, never "freed"; Undo, then Done.
+    await vi.waitFor(() => expect(path()).toBe('/cleaned'), { timeout: 3000 });
     // The size counts up to its value.
     await vi.waitFor(() => expect(app.get('[data-part="headline"]').text()).toBe('~680 MB moved to Trash'), {
       timeout: 2000,

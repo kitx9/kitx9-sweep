@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import type { ConsumerItem } from '../../api/consumer';
-import { isCheckFirst, isLocked } from '../../composables/useCleanFlow';
+import { isCheckFirst, isLeaving, isLocked } from '../../composables/useCleanFlow';
 import { formatEstimate, formatPath } from '../../format';
 import { Icon, type IconName } from '../icons';
 import RiskLabel from '../RiskLabel.vue';
@@ -55,6 +55,8 @@ function onToggle(): void {
   <li
     :data-item-id="item.id"
     :data-locked="locked ? 'true' : undefined"
+    :data-leaving="isLeaving(item.id) ? 'true' : undefined"
+    :inert="isLeaving(item.id)"
     :aria-current="selected ? 'true' : undefined"
     :tabindex="tabbable ? 0 : -1"
     class="result-row relative mx-1.5 flex h-[44px] scroll-mt-[34px] items-center gap-[10px] rounded-control pr-2.5 pl-[26px] outline-none select-none"
@@ -118,6 +120,18 @@ function onToggle(): void {
 </template>
 
 <style scoped>
+/* Moved to the Trash: the row slides out and the ones below close the gap. */
+.result-row[data-leaving] {
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(-16px);
+  transition:
+    height var(--kx-duration-spring) var(--kx-spring),
+    transform var(--kx-duration-spring) var(--kx-spring),
+    opacity var(--kx-duration-spring) var(--kx-spring);
+}
+
 /* The hairline between rows starts under the text and gives way to the selection. */
 .result-row::after {
   content: '';
