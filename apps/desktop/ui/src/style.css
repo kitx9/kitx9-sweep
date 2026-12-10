@@ -586,34 +586,6 @@
   }
 }
 
-/* Risk colour sits on the icon only; the words stay neutral. In the utilities
-   layer, where these selectors outrank the `text-risk-*` classes the labels
-   still carry. */
-@layer utilities {
-  span[data-part='risk-label'][data-risk]:not([data-tone]) {
-    color: var(--kx-muted);
-  }
-  span[data-tone^='risk-'] {
-    color: var(--kx-text);
-  }
-  span[data-risk='regenerable'] svg,
-  span[data-tone='risk-regenerable'] svg {
-    color: var(--kx-risk-regenerable);
-  }
-  span[data-risk='redownload'] svg,
-  span[data-tone='risk-redownload'] svg {
-    color: var(--kx-risk-redownload);
-  }
-  span[data-risk='user_data'] svg,
-  span[data-tone='risk-user-data'] svg {
-    color: var(--kx-risk-user-data);
-  }
-  span[data-risk='protected'] svg,
-  span[data-tone='risk-protected'] svg {
-    color: var(--kx-risk-protected);
-  }
-}
-
 /* Motion: page change, sheets, the inspector and collapsing groups, on the
    spring tokens. */
 .kx-page-enter-active {
@@ -681,6 +653,47 @@
 .kx-collapse-leave-to {
   opacity: 0;
   transform: translateY(-4px);
+}
+
+/* A row of the results coming or going (a search, a clean), and the others
+   making room for it. */
+.kx-row-enter-active,
+.kx-row-leave-active {
+  overflow: hidden;
+  transition:
+    height var(--kx-duration-spring) var(--kx-spring),
+    transform var(--kx-duration-spring) var(--kx-spring),
+    opacity var(--kx-duration-spring) var(--kx-spring);
+}
+.kx-row-enter-from {
+  height: 0;
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.kx-row-leave-to {
+  height: 0;
+  opacity: 0;
+  transform: translateX(-16px);
+}
+.kx-row-move {
+  transition: transform var(--kx-duration-spring) var(--kx-spring);
+}
+
+/* A menu opening under its toolbar button. */
+.kx-pop-enter-active {
+  transition:
+    opacity var(--kx-duration-snap) var(--kx-spring),
+    transform var(--kx-duration-snap) var(--kx-spring);
+}
+.kx-pop-leave-active {
+  transition: opacity var(--kx-duration-fade) var(--kx-ease-in);
+}
+.kx-pop-enter-from {
+  opacity: 0;
+  transform: scale(0.92);
+}
+.kx-pop-leave-to {
+  opacity: 0;
 }
 
 /* Content rises into place: a block of the page (title, lines, a button).

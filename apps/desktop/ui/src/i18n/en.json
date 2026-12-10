@@ -773,8 +773,6 @@
     }
   },
   "results": {
-    "title": "We found ~{size} to clean",
-    "subtitle": "We picked what is safe to remove. Items marked \"Check first\" are left out until you tick them.",
     "checkFirst": "Check first",
     "emptyAction": "Scan again",
     "view": {
@@ -788,7 +786,9 @@
       "projectsCaption_other": "{count} build folders",
       "projectsIn": "{folders} in {roots}",
       "codeFolders_one": "{count} code folder",
-      "codeFolders_other": "{count} code folders"
+      "codeFolders_other": "{count} code folders",
+      "toggle": "Show or hide {name}",
+      "include": "Include everything in {name}"
     },
     "project": {
       "lastUsedToday": "Last used today",
@@ -805,9 +805,7 @@
     "list": {
       "label": "Found items",
       "locked": "Cannot be cleaned",
-      "needsTerminal": "Needs a command in Terminal, so it is not cleaned here.",
-      "showPaths": "Show the path of {title}",
-      "hidePaths": "Hide the path of {title}"
+      "needsTerminal": "Needs a command in Terminal, so it is not cleaned here."
     },
     "bar": {
       "none": "Nothing selected",
@@ -833,6 +831,20 @@
       "containsProtected": "Holds protected files, so it is never removed.",
       "containsOthers": "Holds other items on this list, so it stays where it is.",
       "checkFirst": "May hold files you want to keep. Tick it once you have checked."
+    },
+    "toolbarTitle": "Results",
+    "toolbarFound": "~{size} found",
+    "rescan": "Scan again",
+    "search": {
+      "placeholder": "Search",
+      "label": "Search results",
+      "none": "No results match “{query}”."
+    },
+    "sort": {
+      "label": "Sort by",
+      "size": "Size",
+      "name": "Name",
+      "used": "Last used"
     }
   },
   "treemap": {

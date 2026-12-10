@@ -1,135 +1,146 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
-import { Icon, type IconName } from '../icons';
+import { computed, useId } from 'vue';
 import type { ConsumerItem } from '../../api/consumer';
 import { isCheckFirst, isLocked } from '../../composables/useCleanFlow';
-import { formatPath } from '../../format';
-import { t } from '../../i18n';
-import { formatEstimate } from '../../format';
+import { formatEstimate, formatPath } from '../../format';
+import { Icon, type IconName } from '../icons';
 import RiskLabel from '../RiskLabel.vue';
-import Button from '../ui/Button.vue';
-import { itemTitle } from './format';
 import { leftOutReason, type LeftOutKind } from './leftOut';
-import { isProjectBuild, lastUsedText, projectParts } from './project';
+import { rowName } from './listGroups';
+import { lastUsedText, projectParts } from './project';
 
-const props = defineProps<{ item: ConsumerItem; included: boolean }>();
-const emit = defineEmits<{ toggle: [included: boolean] }>();
+const props = defineProps<{
+  item: ConsumerItem;
+  included: boolean;
+  /** The row the Details pane shows. */
+  selected: boolean;
+  /** The one row Tab lands on. */
+  tabbable: boolean;
+}>();
 
-const boxId = useId();
-const pathsId = useId();
+const emit = defineEmits<{ toggle: [included: boolean]; select: [] }>();
+
+const nameId = useId();
 
 /** An item the clean cannot take: its box is off and cannot be ticked. */
 const locked = computed(() => isLocked(props.item));
-const checkFirst = computed(() => isCheckFirst(props.item));
-/** A project build folder is named by its project, not by its rule. */
-const project = computed(() => (isProjectBuild(props.item) ? projectParts(props.item.path) : null));
-const title = computed(() =>
-  project.value ? `${project.value.name} ${project.value.kind}` : itemTitle(props.item),
-);
-/** Why the row is not in the clean, when the scan is what left it out. */
-const leftOut = computed(() => leftOutReason(props.item, props.included));
-const reasonIcon: Record<LeftOutKind, IconName> = { locked: 'lock', recent: 'clock', checkFirst: 'eye' };
-/** A "Check first" row still says what removing it costs, under its reason. */
-const showDetail = computed(() => !leftOut.value || leftOut.value.kind === 'checkFirst');
-/** The project's folder and when it was last used. */
-const projectLine = computed(() =>
-  project.value
-    ? [formatPath(project.value.folder), lastUsedText(props.item)].filter(Boolean).join(' · ')
-    : '',
-);
-/** The item's path, shortened to `~`. A list, so more paths can join it. */
-const paths = computed(() => [formatPath(props.item.path)]);
+const name = computed(() => rowName(props.item));
+/**
+ * Why the scan left the row out, shown instead of the path. A "Check first"
+ * row already says so with its risk label; the Details pane explains it.
+ */
+const leftOut = computed(() => {
+  const reason = leftOutReason(props.item, props.included);
+  return reason?.kind === 'checkFirst' ? null : reason;
+});
+const REASON_ICON: Record<LeftOutKind, IconName> = { locked: 'lock', recent: 'clock', checkFirst: 'eye' };
+/** The path (a project's folder), and when it was last used. */
+const detail = computed(() => {
+  const path = name.value.kind === null ? props.item.path : projectParts(props.item.path).folder;
+  return [formatPath(path), lastUsedText(props.item)].filter(Boolean).join(' · ');
+});
+const dimmed = computed(() => locked.value || leftOut.value?.kind === 'recent');
+const quiet = computed(() => (props.selected ? 'text-accent-fg/90' : 'text-subtle'));
 
-const showPaths = ref(false);
-const pathsLabel = computed(() =>
-  t(showPaths.value ? 'results.list.hidePaths' : 'results.list.showPaths', { title: title.value }),
-);
+function onToggle(): void {
+  emit('select');
+  emit('toggle', !props.included);
+}
 </script>
 
 <template>
+  <!-- 44 px, two lines. A click selects the row and shows its details; only
+       the box puts it in the clean. Focus always selects, so the selection is
+       the focus ring. -->
   <li
     :data-item-id="item.id"
     :data-locked="locked ? 'true' : undefined"
-    class="border-t border-line transition-colors duration-150 ease-native"
-    :class="locked ? '' : 'hover:bg-surface-2'"
+    :aria-current="selected ? 'true' : undefined"
+    :tabindex="tabbable ? 0 : -1"
+    class="result-row relative mx-1.5 flex h-[44px] scroll-mt-[34px] items-center gap-[10px] rounded-control pr-2.5 pl-[26px] outline-none select-none"
+    :class="selected ? 'bg-accent text-accent-fg' : 'text-text'"
+    @click="emit('select')"
+    @focus="emit('select')"
   >
-    <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-card py-2.5">
-      <input
-        :id="boxId"
-        type="checkbox"
-        class="mt-0.5"
-        :checked="included"
-        :disabled="locked"
-        @change="emit('toggle', !included)"
-      />
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <label
-            :for="boxId"
-            class="text-body font-medium"
-            :class="locked || leftOut?.kind === 'recent' ? 'text-muted' : 'text-text'"
-          >
-            <template v-if="project">
-              <span class="font-semibold" data-testid="project-name">{{ project.name }}</span>
-              {{ ' ' }}
-              <span
-                class="rounded-control bg-surface-3 px-1.5 font-mono text-caption font-normal text-muted"
-                data-testid="project-kind"
-              >{{ project.kind }}</span>
-            </template>
-            <template v-else>{{ title }}</template>
-          </label>
+    <!-- Arrows and Space work on the row, so the box is not a Tab stop. -->
+    <input
+      type="checkbox"
+      tabindex="-1"
+      :checked="included"
+      :disabled="locked"
+      :aria-labelledby="nameId"
+      @click.stop
+      @change="onToggle"
+    />
+    <div class="flex min-w-0 flex-1 flex-col">
+      <div class="flex min-w-0 items-center gap-1.5">
+        <span
+          :id="nameId"
+          class="truncate text-body"
+          :class="!selected && dimmed ? 'text-subtle' : ''"
+          :data-testid="name.kind === null ? 'name' : 'project-name'"
+          >{{ name.name }}</span
+        >
+        <span
+          v-if="name.kind !== null"
+          class="shrink-0 rounded-[4px] px-[5px] font-mono text-[10.5px] leading-4"
+          :class="selected ? 'bg-accent-fg/20 text-accent-fg' : 'bg-surface-3 text-muted'"
+          data-testid="project-kind"
+          >{{ name.kind }}</span
+        >
+      </div>
+      <div class="flex min-w-0 items-center gap-[5px] text-caption whitespace-nowrap" :class="quiet">
+        <template v-if="leftOut">
+          <Icon :name="REASON_ICON[leftOut.kind]" :size="12" />
+          <span class="truncate" :title="leftOut.text" data-testid="left-out" :data-reason="leftOut.kind">{{
+            leftOut.text
+          }}</span>
+        </template>
+        <template v-else>
           <RiskLabel
             :risk="item.risk"
             variant="inline"
-            :data-testid="checkFirst ? 'check-first' : 'risk-label'"
+            :selected="selected"
+            :data-testid="isCheckFirst(item) ? 'check-first' : 'risk-label'"
           />
-        </div>
-        <p
-          v-if="leftOut"
-          class="mt-0.5 flex items-start gap-1.5 text-caption text-muted"
-          data-testid="left-out"
-          :data-reason="leftOut.kind"
-        >
-          <Icon :name="reasonIcon[leftOut.kind]" :size="14" class="mt-px shrink-0" />
-          <span>{{ leftOut.text }}</span>
-        </p>
-        <template v-if="showDetail">
-          <p v-if="project" class="mt-0.5 text-caption break-all text-muted" data-testid="project-line">
-            {{ projectLine }}
-          </p>
-          <p v-else-if="item.consequence" class="mt-0.5 text-caption text-muted" data-testid="consequence">
-            {{ item.consequence }}
-          </p>
+          <span class="opacity-60" aria-hidden="true">·</span>
+          <span class="truncate" :title="detail" data-testid="path-line">{{ detail }}</span>
         </template>
       </div>
-      <div class="flex items-center gap-1">
-        <span class="text-body font-medium" :class="included ? 'text-text' : 'text-muted'">
-          {{ formatEstimate(item.bytes_reclaimable) }}
-        </span>
-        <Button
-          size="sm"
-          variant="ghost"
-          :aria-label="pathsLabel"
-          :aria-expanded="showPaths"
-          :aria-controls="pathsId"
-          @click="showPaths = !showPaths"
-        >
-          <Icon
-            name="chevron-right"
-            :size="14"
-            class="transition-transform duration-200 ease-native"
-            :class="showPaths ? 'rotate-90' : ''"
-          />
-        </Button>
-      </div>
     </div>
-    <Transition name="kx-collapse">
-      <ul v-show="showPaths" :id="pathsId" class="list-none px-card pb-2.5">
-        <li v-for="path in paths" :key="path" class="ml-[26px] font-mono text-caption break-all text-muted">
-          {{ path }}
-        </li>
-      </ul>
-    </Transition>
+    <span
+      class="shrink-0 text-body whitespace-nowrap tabular-nums"
+      :class="!selected && dimmed ? 'text-subtle' : ''"
+      data-testid="size"
+      >{{ formatEstimate(item.bytes_reclaimable) }}</span
+    >
   </li>
 </template>
+
+<style scoped>
+/* The hairline between rows starts under the text and gives way to the selection. */
+.result-row::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  left: 50px;
+  height: 0.5px;
+  background: var(--kx-line);
+}
+.result-row[aria-current='true']::after,
+.result-row:has(+ .result-row[aria-current='true'])::after,
+.result-row:last-child::after {
+  opacity: 0;
+}
+
+/* On the accent fill the box turns white, with an accent mark. */
+.result-row[aria-current='true'] input[type='checkbox'] {
+  border-color: var(--kx-accent-fg);
+  background-color: transparent;
+}
+.result-row[aria-current='true'] input[type='checkbox']:checked {
+  background-color: var(--kx-accent-fg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 4.9 8.5 9.4 3.6' fill='none' stroke='%230066d6' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+</style>

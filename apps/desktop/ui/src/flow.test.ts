@@ -181,7 +181,8 @@ describe('consumer flow', () => {
 
     // Results open on the List; the toolbar names the total and switches to the Map.
     expect(path()).toBe('/results');
-    expect(app.get('[data-testid="page-title"]').text()).toBe('We found ~1.07 GB to clean');
+    expect(app.get('[data-testid="page-title"]').text()).toBe('Results');
+    expect(app.get('[data-testid="page-subtitle"]').text()).toBe('~1.07 GB found');
     expect(app.find('[data-part="results-list"]').exists()).toBe(true);
     await app.get('[data-part="toolbar-actions"] [role="radio"][data-value="map"]').trigger('click');
     await flushPromises();

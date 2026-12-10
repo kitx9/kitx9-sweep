@@ -10,10 +10,11 @@ const TONES: Record<BadgeTone, string> = {
   pending: 'bg-pending-soft text-pending',
   danger: 'bg-danger-soft text-danger',
   ok: 'bg-ok-soft text-ok',
-  'risk-regenerable': 'bg-risk-regenerable-soft text-risk-regenerable',
-  'risk-redownload': 'bg-risk-redownload-soft text-risk-redownload',
-  'risk-user-data': 'bg-risk-user-data-soft text-risk-user-data',
-  'risk-protected': 'bg-risk-protected-soft text-risk-protected',
+  // A risk badge keeps its words neutral; the colour is on the fill and the icon.
+  'risk-regenerable': 'bg-risk-regenerable-soft text-text [&_svg]:text-risk-regenerable',
+  'risk-redownload': 'bg-risk-redownload-soft text-text [&_svg]:text-risk-redownload',
+  'risk-user-data': 'bg-risk-user-data-soft text-text [&_svg]:text-risk-user-data',
+  'risk-protected': 'bg-risk-protected-soft text-text [&_svg]:text-risk-protected',
 };
 
 const toneClass = computed(() => TONES[props.tone]);

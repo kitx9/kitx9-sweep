@@ -773,8 +773,6 @@
     }
   },
   "results": {
-    "title": "Tìm thấy ~{size} có thể dọn",
-    "subtitle": "Chúng tôi đã chọn những gì an toàn để xóa. Các mục gắn nhãn \"Kiểm tra trước\" sẽ bị bỏ qua cho đến khi bạn đánh dấu chọn.",
     "checkFirst": "Kiểm tra trước",
     "emptyAction": "Quét lại",
     "view": {
@@ -788,7 +786,9 @@
       "projectsCaption_other": "{count} thư mục build",
       "projectsIn": "{folders} trong {roots}",
       "codeFolders_one": "{count} thư mục mã nguồn",
-      "codeFolders_other": "{count} thư mục mã nguồn"
+      "codeFolders_other": "{count} thư mục mã nguồn",
+      "toggle": "Ẩn hoặc hiện {name}",
+      "include": "Chọn tất cả trong {name}"
     },
     "project": {
       "lastUsedToday": "Dùng lần cuối hôm nay",
@@ -805,9 +805,7 @@
     "list": {
       "label": "Các mục tìm thấy",
       "locked": "Không thể dọn",
-      "needsTerminal": "Cần chạy lệnh trong Terminal nên không được dọn ở đây.",
-      "showPaths": "Hiện đường dẫn của {title}",
-      "hidePaths": "Ẩn đường dẫn của {title}"
+      "needsTerminal": "Cần chạy lệnh trong Terminal nên không được dọn ở đây."
     },
     "bar": {
       "none": "Chưa chọn mục nào",
@@ -833,6 +831,20 @@
       "containsProtected": "Có chứa tệp được bảo vệ nên không bao giờ bị xóa.",
       "containsOthers": "Có chứa mục khác trong danh sách này nên được giữ nguyên.",
       "checkFirst": "Có thể chứa tệp bạn muốn giữ. Hãy kiểm tra rồi mới đánh dấu."
+    },
+    "toolbarTitle": "Kết quả",
+    "toolbarFound": "Tìm thấy ~{size}",
+    "rescan": "Quét lại",
+    "search": {
+      "placeholder": "Tìm kiếm",
+      "label": "Tìm trong kết quả",
+      "none": "Không có kết quả nào khớp “{query}”."
+    },
+    "sort": {
+      "label": "Sắp xếp theo",
+      "size": "Dung lượng",
+      "name": "Tên",
+      "used": "Lần dùng cuối"
     }
   },
   "treemap": {

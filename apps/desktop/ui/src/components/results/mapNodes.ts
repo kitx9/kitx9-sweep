@@ -29,7 +29,12 @@ export function groupNodeId(category: Category): string {
   return `${GROUP_PREFIX}${category}`;
 }
 
-function itemNode(item: ConsumerItem, included: ReadonlySet<string>, color: MapColor): TreemapNode {
+/** One item as the Details pane reads it; the list uses it for the selected row. */
+export function itemNode(
+  item: ConsumerItem,
+  included: ReadonlySet<string>,
+  color: MapColor = 'blue',
+): TreemapNode {
   const risky = isCheckFirst(item);
   const project = isProjectBuild(item) ? projectParts(item.path) : null;
   return {
