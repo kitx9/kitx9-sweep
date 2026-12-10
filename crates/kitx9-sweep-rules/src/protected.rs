@@ -9,6 +9,14 @@
 //! 4. `p` lies inside a browser profile root, unless it is inside one of the
 //!    cache directories the embedded list names (`cache_dirs`).
 //!
+//! Case 2 has one narrow carve-out: an `exempt_paths` template of the
+//! embedded list names entries strictly inside an embedded protected path
+//! that rules may still clean (the session transcripts inside
+//! `~/.claude/projects`). The carve-out lifts only the embedded paths that
+//! contain the exemption; names, secret names, profile roots, every other
+//! protected path (such as `~/.claude/projects/*/memory`), user additions,
+//! exclusions and the state directory still apply.
+//!
 //! Paths are normalised lexically before any comparison: `.`, `..`, repeated
 //! and trailing separators are resolved, so `a/b/../.ssh/` equals `a/.ssh`.
 //! Comparisons are case-insensitive on macOS and Windows, whose default file
@@ -27,7 +35,7 @@
 //!
 //! The list only grows. [`ProtectedList::extend_from_user`] accepts a user
 //! rule file that can add names, paths and browser profile roots; it has no
-//! way to remove an entry or to add a cache exemption.
+//! way to remove an entry or to add a cache exemption or an exempt path.
 
 use std::path::{Path, PathBuf};
 
@@ -54,6 +62,8 @@ struct Section {
     dependency_dirs: Vec<String>,
     #[serde(default)]
     dependency_stores: Vec<String>,
+    #[serde(default)]
+    exempt_paths: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -114,7 +124,11 @@ pub struct ProtectedList {
     secret_names: Vec<String>,
     dependency_dirs: Vec<String>,
     dependency_stores: Vec<Vec<String>>,
-    paths: Vec<(PathBuf, Vec<String>)>,
+    /// Protected paths; the flag says whether an `exempt_paths` entry may
+    /// lift it (embedded entries only).
+    paths: Vec<(PathBuf, Vec<String>, bool)>,
+    /// Components of the embedded `exempt_paths` templates.
+    exempt: Vec<Vec<String>>,
     /// Browser profile roots; the flag says whether cache dirs are exempt.
     profiles: Vec<(PathBuf, Vec<String>, bool)>,
     cache_names: Vec<String>,
@@ -144,9 +158,11 @@ impl ProtectedList {
                 .iter()
                 .chain(&file.common.browser_profiles)
                 .chain(&file.common.dependency_stores)
+                .chain(&file.common.exempt_paths)
                 .chain(&section.paths)
                 .chain(&section.browser_profiles)
                 .chain(&section.dependency_stores)
+                .chain(&section.exempt_paths)
             {
                 vars::validate(t, os)?;
             }
@@ -163,6 +179,7 @@ impl ProtectedList {
             dependency_dirs: vec![],
             dependency_stores: vec![],
             paths: vec![],
+            exempt: vec![],
             profiles: vec![],
             cache_names: vec![],
         };
@@ -199,8 +216,32 @@ impl ProtectedList {
         }
         for t in file.common.paths.iter().chain(&os_section.paths) {
             if let Ok(p) = vars::expand(t, vars) {
-                list.add_path(p);
+                let comps = components(&p, list.os);
+                list.paths.push((p, comps, true));
             }
+        }
+        for t in file
+            .common
+            .exempt_paths
+            .iter()
+            .chain(&os_section.exempt_paths)
+        {
+            let Ok(p) = vars::expand(t, vars) else {
+                continue;
+            };
+            let comps = components(&p, list.os);
+            // An exemption must lie strictly inside an embedded protected
+            // path; anything else is a mistake in the list.
+            let inside = list.paths.iter().any(|(_, pc, _)| {
+                pc.len() < comps.len() && prefix_matches(pc, &comps, list.case_insensitive())
+            });
+            if !inside {
+                return Err(RulesError::Template {
+                    template: t.clone(),
+                    message: "exempt path must lie inside a protected path".into(),
+                });
+            }
+            list.exempt.push(comps);
         }
         for t in file
             .common
@@ -276,7 +317,7 @@ impl ProtectedList {
     pub fn add_path(&mut self, path: impl Into<PathBuf>) {
         let p = path.into();
         let comps = components(&p, self.os);
-        self.paths.push((p, comps));
+        self.paths.push((p, comps, false));
     }
 
     /// Adds a browser profile root. Everything inside is protected; roots
@@ -300,8 +341,11 @@ impl ProtectedList {
                 return Some(ProtectedMatch::Name(name.clone()));
             }
         }
-        for (protected, pc) in &self.paths {
+        for (protected, pc, exemptible) in &self.paths {
             if prefix_matches(pc, &comps, ci) {
+                if *exemptible && self.is_exempt(pc, &comps, ci) {
+                    continue;
+                }
                 return Some(ProtectedMatch::Inside(protected.clone()));
             }
             if prefix_matches(&comps, pc, ci) {
@@ -350,6 +394,14 @@ impl ProtectedList {
             .chain(by_store)
             .min()
             .unwrap_or(comps.len())
+    }
+
+    /// Whether `comps` is, or lies inside, an exempt path that the protected
+    /// path `pc` contains.
+    fn is_exempt(&self, pc: &[String], comps: &[String], ci: bool) -> bool {
+        self.exempt.iter().any(|e| {
+            pc.len() < e.len() && prefix_matches(pc, e, ci) && prefix_matches(e, comps, ci)
+        })
     }
 
     /// `rel` is the part below a profile root. A cache directory sits at the
@@ -765,6 +817,8 @@ mod tests {
             "[common]\ndependency_stores = [\"{home}\"]",
             "[linux]\ndependency_stores = [\"{home}\"]",
             "[common]\nsecret_names = [\"x.pem\"]",
+            "[common]\nexempt_paths = [\"{home}/.claude/projects/*/*.jsonl\"]",
+            "[linux]\nexempt_paths = [\"{home}/.ssh/x\"]",
             "exclude = [\"{home}/.ssh\"]",
             "[common]\nnames = \"not-a-list\"",
             "[common]\npaths = [\"{home}/../etc\"]",
@@ -829,7 +883,10 @@ mod tests {
             for d in [
                 ".claude",
                 ".claude/.credentials.json",
-                ".claude/projects/p/session.jsonl",
+                ".claude/history.jsonl",
+                ".claude/settings.json",
+                ".claude/projects/p/memory/MEMORY.md",
+                ".claude/projects/p/notes.md",
                 ".claude.json",
                 ".claude.json.backup",
                 ".claude.json.backup.1733000000",
@@ -1113,5 +1170,72 @@ mod tests {
                 assert!(l.is_protected(Path::new(&p)), "{os} {p}");
             }
         }
+    }
+
+    #[test]
+    fn only_session_transcripts_are_exempt_inside_the_assistant_home() {
+        for (os, home) in HOMES {
+            let l = list(os, home);
+            let p = format!("{home}/.claude/projects/-Users-me-wt");
+            let session = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
+            for cleanable in [
+                format!("{p}/{session}.jsonl"),
+                format!("{p}/{session}"),
+                format!("{p}/{session}/subagents/agent-1.jsonl"),
+            ] {
+                assert_eq!(l.check(Path::new(&cleanable)), None, "{os} {cleanable}");
+            }
+            for kept in [
+                format!("{home}/.claude"),
+                format!("{home}/.claude/projects"),
+                p.clone(),
+                format!("{p}/memory"),
+                format!("{p}/memory/MEMORY.md"),
+                format!("{p}/notes.md"),
+                // A key file inside a session folder is still protected.
+                format!("{p}/{session}/tool-results/id_ed25519"),
+                format!("{p}/{session}/.env"),
+                format!("{home}/.claude/.credentials.json"),
+                format!("{home}/.claude/settings.json"),
+                format!("{home}/.claude/history.jsonl"),
+                format!("{home}/.claude/plugins/x/{session}.jsonl"),
+                format!("{home}/.claude/skills/s/SKILL.md"),
+                format!("{home}/.claude/todos/{session}.jsonl"),
+                format!("{home}/.claude.json"),
+            ] {
+                assert!(l.is_protected(Path::new(&kept)), "{os} {kept}");
+            }
+        }
+    }
+
+    #[test]
+    fn exemptions_never_lift_user_paths_and_must_lie_inside_the_list() {
+        let t = "/home/me/.claude/projects/a/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0.jsonl";
+        let mut l = lin();
+        assert!(!l.is_protected(Path::new(t)));
+        // A user exclusion of the folder holds although the list exempts it.
+        l.add_path("/home/me/.claude/projects/a");
+        assert!(l.is_protected(Path::new(t)));
+        let mut l = lin();
+        l.extend_from_user(
+            "[common]\npaths = [\"{home}/.claude\"]",
+            &vars_for(Os::Linux, "/home/me"),
+        )
+        .unwrap();
+        assert!(l.is_protected(Path::new(t)));
+
+        let vars = vars_for(Os::Linux, "/home/me");
+        for bad in [
+            "[common]\npaths = [\"{home}/.a\"]\nexempt_paths = [\"{home}/.b/x\"]",
+            "[common]\npaths = [\"{home}/.a\"]\nexempt_paths = [\"{home}/.a\"]",
+            "[common]\npaths = [\"{home}/.a\"]\nexempt_paths = [\"{home}/.a/../.b\"]",
+        ] {
+            assert!(ProtectedList::from_source(bad, &vars).is_err(), "{bad}");
+        }
+        let inside = "[common]\npaths = [\"{home}/.a\"]\nexempt_paths = [\"{home}/.a/x\"]";
+        let ok = ProtectedList::from_source(inside, &vars).unwrap();
+        assert!(!ok.is_protected(Path::new("/home/me/.a/x/y")));
+        assert!(ok.is_protected(Path::new("/home/me/.a/z")));
+        assert!(ok.is_protected(Path::new("/home/me/.a")));
     }
 }

@@ -1,0 +1,62 @@
+# Leftovers of AI coding assistants under the user's home folder.
+#
+# Session transcripts are kept per working folder in
+# `~/.claude/projects/<folder>/`. When the working folder is deleted (a
+# removed worktree, for example) its transcripts can no longer be resumed
+# from there. The candidates are the transcripts (`<session>.jsonl`) and the
+# per-session folders beside them, the only entries the protected list exempts
+# inside ~/.claude; the project's `memory` folder always stays. A folder's
+# sessions are candidates only when the `cwd` recorded in its transcripts names
+# a path that no longer exists; a folder whose `cwd` cannot be read is skipped.
+[[rule]]
+id = "ai-assistant.sessions-of-deleted-folders"
+category = "ai_assistant"
+risk = "user_data"
+scope = "global"
+reason_key = "rule.ai-assistant.sessions-of-deleted-folders.reason"
+cost_key = "rule.ai-assistant.sessions-of-deleted-folders.cost"
+min_age_days = 7
+
+[rule.paths]
+macos = [
+    "{home}/.claude/projects/*/*.jsonl",
+    "{home}/.claude/projects/*/*-*-*-*-*",
+]
+windows = [
+    "{home}/.claude/projects/*/*.jsonl",
+    "{home}/.claude/projects/*/*-*-*-*-*",
+]
+linux = [
+    "{home}/.claude/projects/*/*.jsonl",
+    "{home}/.claude/projects/*/*-*-*-*-*",
+]
+
+[rule.condition]
+kind = "recorded_path_missing"
+field = "cwd"
+files = "*.jsonl"
+
+# Downloaded command-line versions. The launcher link in `~/.local/bin`
+# points at the version in use; that one and the newest one stay. Where the
+# launcher is not a link (a plain copy), nothing is a candidate.
+[[rule]]
+id = "ai-assistant.old-cli-versions"
+category = "ai_assistant"
+risk = "redownload"
+scope = "global"
+reason_key = "rule.ai-assistant.old-cli-versions.reason"
+cost_key = "rule.ai-assistant.old-cli-versions.cost"
+
+[rule.paths]
+macos = ["{home}/.local/share/claude/versions/*"]
+windows = ["{home}/.local/share/claude/versions/*"]
+linux = ["{home}/.local/share/claude/versions/*"]
+
+[rule.condition]
+kind = "keep_link_target"
+keep_newest = 1
+
+[rule.condition.links]
+macos = ["{home}/.local/bin/claude"]
+windows = ["{home}/.local/bin/claude.exe", "{home}/.local/bin/claude"]
+linux = ["{home}/.local/bin/claude"]

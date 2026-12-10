@@ -19,6 +19,11 @@
 #          one or two levels below the root.
 # `cache_dirs`: cache directory names that may be cleaned inside a profile
 #          root. Only this embedded list can name them; user files cannot.
+# `exempt_paths`: path templates strictly inside a protected path of this
+#          list that rules may still clean. They lift only the protected
+#          paths that contain them: `names`, `secret_names`, profile roots,
+#          other paths (such as a `memory` folder), user additions and
+#          exclusions still apply. Only this embedded list has them.
 # Only `*` is supported as a wildcard, within one path component.
 
 [common]
@@ -71,6 +76,8 @@ paths = [
     "{home}/.config/gh",
     # AI coding agents: settings, sessions and tokens.
     "{home}/.claude",
+    # Notes kept per project; session cleanup never touches them.
+    "{home}/.claude/projects/*/memory",
     "{home}/.claude.json",
     "{home}/.claude.json.*",
     "{home}/.codex",
@@ -133,6 +140,13 @@ paths = [
     "{home}/.s3cfg",
     "{home}/.databrickscfg",
 ]
+# Session transcripts of a working folder and the per-session folders beside
+# them (named by session id). Only the rule for sessions of deleted folders
+# targets them; everything else in ~/.claude stays protected.
+exempt_paths = [
+    "{home}/.claude/projects/*/*.jsonl",
+    "{home}/.claude/projects/*/*-*-*-*-*",
+]
 cache_dirs = [
     "Cache",
     "Code Cache",
@@ -156,6 +170,7 @@ paths = [
     "/private/tmp/com.apple.launchd.*",
     "/tmp/com.apple.launchd.*",
     "/private/var/run/com.apple.launchd.*",
+    "{config}/orca/claude-profiles/*/home/projects/*/memory",
     # A native desktop chat app's support folder (its caches live in
     # ~/Library/Caches).
     "{config}/com.openai.chat",
@@ -178,6 +193,7 @@ paths = [
     "{app_data}/gcloud",
     "{app_data}/terraform.d/credentials.tfrc.json",
     "{local_app_data}/Packages/OpenAI.ChatGPT-Desktop_*",
+    "{app_data}/orca/claude-profiles/*/home/projects/*/memory",
 ]
 dependency_stores = ["{local_app_data}/uv/cache"]
 browser_profiles = [
@@ -199,6 +215,7 @@ paths = [
     "{data}/keyrings",
     "{home}/.local/share/keyrings",
     "{home}/.pki",
+    "{config}/orca/claude-profiles/*/home/projects/*/memory",
 ]
 dependency_stores = ["{cache}/uv"]
 browser_profiles = ["{config}/Claude", "{config}/Cursor"]

@@ -73,6 +73,18 @@ stay cleanable. `names` and `paths` still apply there, and only this
 embedded list can declare a store. Accepted risk: a private key that a
 user copies into one of these stores by hand is not protected.
 
+A second, narrower exception is `exempt_paths`: session transcripts inside
+`~/.claude/projects/<folder>/` (`*.jsonl`, and the per-session folders
+named by session id beside them). Only the rule for sessions of deleted
+folders targets them, and only when the working folder recorded in the
+transcripts no longer exists; that check runs again before apply. The
+exemption lifts only the embedded `~/.claude` entry: credentials,
+settings, history, plugins, skills and each project's `memory` folder
+(listed explicitly) stay protected, as do key and token file names inside
+a session folder, user additions and exclusions. Only the embedded list
+can declare an exemption, and it must lie inside one of its own protected
+paths.
+
 ## Controls
 
 1. **Plan → approve → apply.** Plans are immutable files identified by

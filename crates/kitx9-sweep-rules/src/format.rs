@@ -23,10 +23,57 @@
 //! args = ["clean", "-cache"]
 //! path_query = ["env", "GOCACHE"]  # optional: args that print the real path
 //! native_only = false            # optional: measure paths only; never move or delete them
+//!
+//! [rule.condition]               # optional, global rules only: see below
+//! kind = "recorded_path_missing"
+//! field = "cwd"
+//! files = "*.jsonl"
 //! ```
 //!
 //! `protected` is not a valid rule risk: protection comes only from the
 //! protected list.
+//!
+//! # Conditions
+//!
+//! A `[rule.condition]` is an extra test every entry a global rule resolves
+//! to must pass before it becomes a candidate. The scanner evaluates it once
+//! per folder holding the entries (the parent of each entry), and the engine
+//! evaluates it again before apply and before an auto-approved plan, so an
+//! entry whose folder changed since the scan is skipped. Every condition
+//! fails closed: when the engine cannot read what it needs, nothing in the
+//! folder is a candidate.
+//!
+//! * `kind = "recorded_path_missing"`: the folder holds record files in the
+//!   JSON Lines format (`files`, a single-component glob such as `*.jsonl`).
+//!   The engine reads only the start of a few of the newest of them, takes
+//!   the top-level string `field` (for example `cwd`) from the first lines,
+//!   and accepts the folder only when it found at least one value and every
+//!   value is an absolute path that no longer exists. A path whose volume is
+//!   not present (its first two components below the root are missing too)
+//!   does not count as missing. The rule's `min_age_days` also applies to the
+//!   newest record file in the folder, so a folder used recently is kept
+//!   whole.
+//!
+//!   ```toml
+//!   [rule.condition]
+//!   kind = "recorded_path_missing"
+//!   field = "cwd"
+//!   files = "*.jsonl"
+//!   ```
+//!
+//! * `kind = "keep_link_target"`: `links` names, per OS, launcher links whose
+//!   targets must stay. Each link is read, never followed; its target must
+//!   lie in the folder, and the entry holding it is kept. The `keep_newest`
+//!   newest entries of the folder (by modification time) are kept as well.
+//!   When no link exists, a link cannot be read, or a target lies outside
+//!   the folder, nothing in the folder is a candidate.
+//!
+//!   ```toml
+//!   [rule.condition]
+//!   kind = "keep_link_target"
+//!   keep_newest = 1
+//!   links.macos = ["{home}/.local/bin/tool"]
+//!   ```
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -66,6 +113,32 @@ impl OsPaths {
         }
     }
 }
+
+/// An extra test each entry of a global rule must pass (see the module
+/// documentation, "Conditions").
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Condition {
+    /// The folder's JSON Lines records name paths (in `field`) that no
+    /// longer exist.
+    RecordedPathMissing {
+        /// Top-level string field of each record, such as `cwd`.
+        field: String,
+        /// Single-component glob of the record files, such as `*.jsonl`.
+        files: String,
+    },
+    /// Keeps the entries that launcher links point at, and the newest ones.
+    KeepLinkTarget {
+        /// Link templates per OS; read with `readlink`, never followed.
+        links: OsPaths,
+        /// How many of the newest entries to keep as well.
+        #[serde(default)]
+        keep_newest: u32,
+    },
+}
+
+/// The most entries a `keep_link_target` condition may keep by age.
+pub const MAX_KEEP_NEWEST: u32 = 16;
 
 /// A tool's own cleanup command, run through the engine's `ToolRunner` port.
 /// Native commands are never undoable.
@@ -108,6 +181,9 @@ pub struct RuleDef {
     pub markers: Vec<String>,
     #[serde(default)]
     pub native: Option<NativeCommand>,
+    /// Global scope: an extra test each resolved entry must pass.
+    #[serde(default)]
+    pub condition: Option<Condition>,
 }
 
 impl RuleDef {
@@ -164,6 +240,9 @@ impl RuleDef {
                 "marker `{bad}` must be a plain file or directory name"
             )));
         }
+        if let Some(condition) = &self.condition {
+            self.validate_condition(condition).map_err(invalid)?;
+        }
         if let Some(native) = &self.native
             && native.program.trim().is_empty()
         {
@@ -172,6 +251,46 @@ impl RuleDef {
         for os in Os::ALL {
             for t in self.paths.for_os(os) {
                 vars::validate(t, os).map_err(|e| invalid(e.to_string()))?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl RuleDef {
+    fn validate_condition(&self, condition: &Condition) -> Result<(), String> {
+        if self.scope != Scope::Global {
+            return Err("conditions are only valid for global rules".into());
+        }
+        if self.native.as_ref().is_some_and(|n| n.native_only) {
+            return Err("a native_only rule cannot have a condition".into());
+        }
+        match condition {
+            Condition::RecordedPathMissing { field, files } => {
+                if field.trim().is_empty() || field.contains('\0') {
+                    return Err("recorded_path_missing needs a field name".into());
+                }
+                if !is_plain_name(&files.replace('*', "x")) {
+                    return Err(format!(
+                        "recorded_path_missing files `{files}` must be a single-component glob"
+                    ));
+                }
+            }
+            Condition::KeepLinkTarget { links, keep_newest } => {
+                if *keep_newest > MAX_KEEP_NEWEST {
+                    return Err(format!("keep_newest must be at most {MAX_KEEP_NEWEST}"));
+                }
+                for os in Os::ALL {
+                    if !self.paths.for_os(os).is_empty() && links.for_os(os).is_empty() {
+                        return Err(format!("keep_link_target without links for {os}"));
+                    }
+                    for t in links.for_os(os) {
+                        if t.contains('*') {
+                            return Err(format!("link `{t}` must not contain a wildcard"));
+                        }
+                        vars::validate(t, os).map_err(|e| e.to_string())?;
+                    }
+                }
             }
         }
         Ok(())
@@ -248,6 +367,7 @@ impl RuleSet {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+    use std::path::Path;
 
     use super::*;
     use kitx9_sweep_core::i18n::{Lang, catalog};
@@ -521,5 +641,142 @@ mod tests {
                 .as_ref()
                 .is_some_and(|n| n.program == "go" && !n.native_only)
         );
+    }
+
+    #[test]
+    fn session_memory_is_protected_and_transcripts_are_not() {
+        use crate::{ProtectedList, Var};
+
+        for (os, home, profiles) in [
+            (
+                Os::Macos,
+                "/Users/u",
+                "/Users/u/Library/Application Support/orca/claude-profiles/p1/home/projects/x/memory",
+            ),
+            (
+                Os::Linux,
+                "/home/u",
+                "/home/u/.config/orca/claude-profiles/p1/home/projects/x/memory",
+            ),
+            (
+                Os::Windows,
+                "C:/Users/u",
+                "C:/Users/u/AppData/Roaming/orca/claude-profiles/p1/home/projects/x/memory/a.md",
+            ),
+        ] {
+            let vars = PathVars::new(os)
+                .with(Var::Home, home)
+                .with(
+                    Var::Config,
+                    match os {
+                        Os::Macos => format!("{home}/Library/Application Support"),
+                        Os::Linux => format!("{home}/.config"),
+                        Os::Windows => format!("{home}/AppData/Roaming"),
+                    },
+                )
+                .with(Var::AppData, format!("{home}/AppData/Roaming"));
+            let list = ProtectedList::embedded(&vars).unwrap();
+            let projects = format!("{home}/.claude/projects/-x-y");
+            assert!(list.is_protected(Path::new(&format!("{projects}/memory"))));
+            assert!(list.is_protected(Path::new(&format!("{projects}/memory/MEMORY.md"))));
+            assert!(list.is_protected(Path::new(profiles)), "{profiles}");
+            let session = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
+            assert!(!list.is_protected(Path::new(&format!("{projects}/{session}.jsonl"))));
+            assert!(!list.is_protected(Path::new(&format!("{projects}/{session}"))));
+            assert!(list.is_protected(Path::new(&format!("{projects}/notes.md"))));
+            assert!(list.is_protected(Path::new(&format!("{home}/.claude/.credentials.json"))));
+            assert!(list.is_protected(Path::new(&format!("{home}/.claude/settings.json"))));
+            assert!(
+                !list.is_protected(Path::new(&format!(
+                    "{home}/.local/share/claude/versions/2.1.0"
+                ))),
+                "old versions are not protected"
+            );
+        }
+    }
+
+    const CONDITION_BASE: &str = r#"
+        [[rule]]
+        id = "x.y"
+        category = "other"
+        risk = "user_data"
+        scope = "global"
+        reason_key = "k"
+        paths.linux = ["{home}/a/*/*"]
+    "#;
+
+    #[test]
+    fn parses_and_validates_conditions() {
+        let recorded = format!(
+            "{CONDITION_BASE}\n[rule.condition]\nkind = \"recorded_path_missing\"\nfield = \"cwd\"\nfiles = \"*.jsonl\"\n"
+        );
+        let set = RuleSet::from_sources([("a.toml", recorded.as_str())]).unwrap();
+        assert_eq!(
+            set.all()[0].condition,
+            Some(Condition::RecordedPathMissing {
+                field: "cwd".into(),
+                files: "*.jsonl".into()
+            })
+        );
+        let projects = "scope = \"projects\"\ndir_names = [\"a\"]\nmarkers = [\"b\"]";
+        for bad in [
+            recorded.replace("\"cwd\"", "\"\""),
+            recorded.replace("*.jsonl", "a/*.jsonl"),
+            recorded.replace("*.jsonl", ".."),
+            recorded.replace("recorded_path_missing", "something_else"),
+            format!("{recorded}extra = 1\n"),
+            recorded.replace("scope = \"global\"", projects),
+        ] {
+            assert!(
+                RuleSet::from_sources([("a.toml", bad.as_str())]).is_err(),
+                "must be refused: {bad}"
+            );
+        }
+
+        let keep = format!(
+            "{CONDITION_BASE}\n[rule.condition]\nkind = \"keep_link_target\"\nkeep_newest = 1\nlinks.linux = [\"{{home}}/bin/tool\"]\n"
+        );
+        let set = RuleSet::from_sources([("a.toml", keep.as_str())]).unwrap();
+        assert!(matches!(
+            &set.all()[0].condition,
+            Some(Condition::KeepLinkTarget { links, keep_newest: 1 })
+                if links.linux == ["{home}/bin/tool"]
+        ));
+        for bad in [
+            keep.replace("links.linux", "links.macos"),
+            keep.replace("{home}/bin/tool", "{home}/bin/*"),
+            keep.replace("{home}/bin/tool", "{local_app_data}/tool"),
+            keep.replace("keep_newest = 1", "keep_newest = 99"),
+        ] {
+            assert!(
+                RuleSet::from_sources([("a.toml", bad.as_str())]).is_err(),
+                "must be refused: {bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn assistant_rules_use_their_conditions() {
+        let set = RuleSet::embedded().unwrap();
+        let sessions = set
+            .get(&RuleId::new("ai-assistant.sessions-of-deleted-folders").unwrap())
+            .unwrap();
+        assert_eq!(sessions.risk, Risk::UserData);
+        assert_eq!(sessions.min_age_days, Some(7));
+        assert!(matches!(
+            &sessions.condition,
+            Some(Condition::RecordedPathMissing { field, .. }) if field == "cwd"
+        ));
+        let versions = set
+            .get(&RuleId::new("ai-assistant.old-cli-versions").unwrap())
+            .unwrap();
+        assert_eq!(versions.risk, Risk::Redownload);
+        assert!(matches!(
+            &versions.condition,
+            Some(Condition::KeepLinkTarget { keep_newest: 1, .. })
+        ));
+        for os in Os::ALL {
+            assert!(sessions.applies_to(os) && versions.applies_to(os), "{os}");
+        }
     }
 }
