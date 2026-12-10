@@ -653,30 +653,51 @@
   },
   "smartScan": {
     "title": "Smart Scan",
-    "subtitle": "Find caches, build files, and old logs your computer can safely let go of. Everything goes to Trash first, so you can undo anytime.",
-    "highlights": {
+    "lastScan": "Last scan {when}",
+    "notScanned": "Not scanned yet",
+    "when": {
+      "today": "today at {time}",
+      "yesterday": "yesterday at {time}",
+      "date": "on {date}"
+    },
+    "looksAt": "What Smart Scan looks at",
+    "categories": {
       "caches": "App and developer caches",
+      "cachesHint": "Package managers, toolchains, browsers",
       "builds": "Temporary build files",
-      "logs": "Old logs and crash reports",
-      "cachesHint": "Browsers, package managers, toolchains",
-      "buildsHint": "Build caches your tools make again",
+      "buildsHint": "Build output your tools make again",
       "projects": "Project builds",
-      "projectsHint": "node_modules, target, .venv in projects you have not opened lately",
-      "logsHint": "Records apps keep of what they did"
+      "projectsHint": "node_modules, target and .venv in projects you have not opened lately",
+      "logs": "Old logs and crash reports",
+      "logsHint": "Records apps keep of what they did",
+      "other": "Other files",
+      "otherHint": "Old installers and the like"
+    },
+    "list": {
+      "lastTime": "{size} last time",
+      "nothingLastTime": "Nothing last time",
+      "waiting": "Waiting",
+      "scanning": "Scanning…",
+      "done": "Done",
+      "nothing": "Nothing here"
+    },
+    "orb": {
+      "found": "{percent}% · found"
     },
     "scanButton": "Scan",
     "scanHint": "Nothing changes on your disk until you press Clean.",
+    "firstRunHint": "Press Scan to see what you can clean. Nothing changes until you press Clean.",
     "seeLastResults": "See last results",
     "disk": {
       "title": "This disk",
-      "free": "{free} free of {total}",
+      "available": "{free} available of {total}",
       "legend": {
         "used": "Used {size}",
-        "cleanable": "of which cleanable at last scan ~{size} ({when})",
-        "free": "Free {size}"
+        "cleanable": "~{size} to clean at last scan ({when})",
+        "found": "Found so far ~{size}",
+        "free": "Available {size}"
       }
-    },
-    "newBadge": "New"
+    }
   },
   "cleaned": {
     "headline": "~{size} moved to Trash",
