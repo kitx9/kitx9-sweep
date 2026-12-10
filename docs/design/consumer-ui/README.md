@@ -67,7 +67,7 @@ Sidebar: Smart Scan, History, Settings. Nothing else for this audience.
   stay clickable; their label keeps the real size.
 * **Motion:** content rises in, the Scan button pulses, the progress ring draws in, treemap blocks stagger in and
   move smoothly when a group opens. Everything stops under `prefers-reduced-motion`.
-* **Icons:** hand-drawn inline line SVGs in the prototype. In the app, use the Lucide equivalents (see below).
+* **Icons:** hand-drawn inline line SVGs in the prototype. The app draws its own set (see redesign-2).
 
 ## Conflicts with the current rules (settled, see Status)
 
@@ -78,7 +78,7 @@ Sidebar: Smart Scan, History, Settings. Nothing else for this audience.
 | Trashed bytes are "pending in trash", never "freed". | Cleaned says "moved to Trash" and "Free after emptying". | Already aligned in the prototype; keep this wording. |
 | No gradients, glows, ring gauges or coloured icon tiles. | Scan button gradient and pulse, progress ring, glow at the ring head, coloured icon circles and treemap blocks. | Decide per element. The ring and the treemap carry data; the button gradient and icon circles are decoration and can go flat. |
 | Accent is the System Settings accent on macOS, teal elsewhere. | Fixed system blue. | Map `--blue` in `tokens.css` to the existing `accent` token so the user's accent still wins. |
-| Lucide icons only, stroke 1.5 to 1.75. | Inline SVGs, stroke 2. | Use Lucide (`sparkles`, `history`, `settings`, `hammer`, `package`, `cog`, `code`, `file-text`, `folder`). |
+| Line icons only, stroke 1.5 to 1.75. | Inline SVGs, stroke 2. | Use the app's icons (since redrawn as its own set). |
 | Motion 150 to 220 ms. | Up to 1.6 s for the ring and map. | Allow longer motion only for data drawing in (ring, treemap); keep UI chrome at 150 to 220 ms. |
 | Sidebar: Home, Scan, Plan, Approve, Runs, Doctor, Settings. | Smart Scan, History, Settings. | A "simple" mode for this audience, or move Plan, Approve and Doctor under an Advanced or Agents section. |
 
