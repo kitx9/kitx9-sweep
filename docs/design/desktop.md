@@ -29,7 +29,7 @@ CSS reads only these attributes; the `mac:` Tailwind variant matches `data-os="m
 | Window config | `tauri.macos.conf.json`: `titleBarStyle: "Overlay"`, `hiddenTitle`, `trafficLightPosition` (18, 28), `transparent`, window effect `sidebar` following the window's active state | `tauri.windows.conf.json`: `transparent`; Mica applied in `chrome.rs` | `tauri.conf.json`: plain opaque window |
 | Title bar | None: the traffic lights sit in the sidebar's top-left, in line with the toolbar title | Standard system title bar and buttons | Standard system title bar |
 | Sidebar | Translucent (`data-translucent`): the system sidebar material shows through | Mica on Windows 11 (`translucent: true`); solid `sidebar` colour on Windows 10, where Mica fails | Solid `sidebar` colour |
-| Accent | The System Settings accent (`-apple-system-control-accent`, tints mixed with `color-mix`) | Teal | Teal |
+| Accent | The System Settings accent (`-apple-system-control-accent`, a little darker, tints mixed with `color-mix`) | Blue | Blue |
 | Sheets | Hang from the bottom of the toolbar and slide down; the toolbar is not dimmed | Centred dialog | Centred dialog |
 
 * The content column (toolbar, page, inspector) is always opaque `bg`. Only `<html>` (`window`) and the sidebar turn
@@ -59,41 +59,43 @@ CSS. Pages use the token utilities only.
 | `bg` | Content area and toolbar, behind grouped boxes (`bg-bg`). Plain system greys, no tint. |
 | `surface` | Grouped boxes (cards), tiles, the inspector, sheets. |
 | `surface-2` | Subtle fill: table headers, row hover, inset panels, the track of a bar. |
-| `surface-3` | Stronger fill: active nav item, neutral badges. |
+| `surface-3` | Stronger fill: tracks, chips, segmented controls, neutral badges. |
+| `sheet` | The body of a sheet. |
 | `line` | Borders and dividers. |
 | `line-strong` | Input and dashed empty-state borders. |
 | `text` | Primary text (`text-text`). |
 | `muted` | Secondary text: subtitles, labels, table headers. |
-| `subtle` | Quietest text that still passes AA: hints, footnotes, group labels. |
+| `subtle` | Quietest text that still passes AA: hints, footnotes, group labels. Not for text on `surface-3`. |
 | `window`, `sidebar` | What `<html>` and the source list paint; both `transparent` with `data-translucent`, else a solid fallback. |
-| `sidebar-hover`, `sidebar-active` | Source-list row hover, and the selection pill in the accent tint (translucent, so it works over a material). |
+| `sidebar-hover`, `sidebar-active` | Source-list row hover and selection pill: neutral and translucent, so they work over a material. |
 | `toolbar` | The unified toolbar row. |
-| `control`, `control-hover`, `control-line` | Push buttons, the segmented thumb, unchecked checkboxes. |
+| `control`, `control-hover`, `control-line` | Push buttons, unchecked checkboxes. |
+| `seg-on` | The selected part of a segmented control. |
 | `field`, `field-line` | Text fields (inset look). |
 | `knob` | The switch knob. |
 | `focus` | The focus ring: the accent at about half opacity, 3 px. |
-| `accent` | The system accent on macOS, else deep teal. Links, focus ring, selected state, the primary button fill. |
+| `accent` | The system accent on macOS, else blue. Fills: the primary button, selection, checkboxes. |
 | `accent-fg` | Text on an `accent` fill. |
 | `accent-soft` | Accent tint: selected rows and chips. |
-| `accent-strong` | Text on `accent-soft`. |
+| `accent-strong` | The accent as text or a small icon: links, text on `accent-soft`. `text-accent` resolves to it too. |
 | `accent-hover`, `accent-line` | Primary button hover; accent-tinted borders. |
 | `pending`, `pending-soft`, `pending-line`, `pending-solid` | Amber. **Only** "pending in trash" and "waiting for approval". |
 | `danger`, `danger-soft`, `danger-line` | Red text, tint and border. **Only** destructive actions (purge, cannot be undone) and errors. |
 | `danger-solid`, `danger-hover`, `danger-fg` | Fill, hover and text of the danger button. |
 | `ok`, `ok-soft`, `ok-line`, `ok-solid` | Green. Finished well: applied, purge complete, permission granted. |
-| `risk-regenerable`, `risk-redownload`, `risk-user-data`, `risk-protected` (+ `-soft`) | Risk badges: muted green, steel blue, plum and grey. Never amber or red. |
+| `risk-regenerable`, `risk-redownload`, `risk-user-data`, `risk-protected` (+ `-soft`) | Risk: green, teal, orange and grey **on the icon only**; the label stays neutral. `-soft` is the pill behind it. |
 | `fill-muted`, `fill-free` | SegmentedBar: space in use that the app does not touch; free space. |
 | `chart-1` … `chart-5` | SegmentedBar series for a breakdown by category, in order. |
-| `green`, `orange`, `pink`, `purple`, `teal`, `gray` (+ `-fg`) | Data colours for treemap blocks: the macOS system colours, light and dark. Blue is `accent` (text on it: `accent-fg`). `-fg` is the text on a block: dark on orange and teal, white on the others. |
-| `--kx-map-blue` … `--kx-map-gray` (+ `-fg`) | The Results map blocks (`Treemap.vue`). Plain CSS variables, not utilities: aliases of the data colours above, with `--kx-map-blue` the accent, so the user's accent colour wins. |
+| `indigo`, `green`, `orange`, `pink`, `purple`, `teal`, `gray` (+ `-fg`) | Data colours: the macOS system colours, light and dark. `-fg` is the text on a solid block: dark on orange and teal, white on the others. |
+| `--kx-map-blue` … `--kx-map-gray` (+ `-fg`) | The Results map blocks (`Treemap.vue`), including `--kx-map-indigo`. Plain CSS variables, not utilities: aliases of the data colours above; blue is the fixed system blue, not the accent. A tinted tile is the colour mixed 38% into `surface`, with `text` labels. |
 | `scrim` | Backdrop behind a modal dialog. |
 
-Every text token passes WCAG AA (4.5:1) on `bg`, `surface` and `surface-2`, and every `*-soft` pair passes on its
-tint, in both themes. Check new pairs before adding them.
+The values come from `docs/design/redesign-2/`. Every text token passes WCAG AA (4.5:1) on `bg`, `surface` and
+`surface-2`, and every `*-soft` pair passes on its tint, in both themes; risk icons pass 3:1.
+`src/style.test.ts` checks this from the values in `style.css`: add new pairs to it.
 
-The accent is the same value for text and for the primary fill within a theme (`#0d7068` light, `#3fbfae` dark).
-Dark mode inverts the primary button: light teal fill with dark `accent-fg` text. With the macOS system accent,
-`accent-fg` is white in both themes and `accent-soft`, `accent-strong`, `accent-line`, `focus` and `sidebar-active`
+The default accent is `#0066d6` light and `#1d6fdb` dark, both with white `accent-fg`. With the macOS system accent,
+the fill is the user's colour mixed with a little black, and `accent-soft`, `accent-strong`, `accent-line` and `focus`
 are mixed from it; their contrast then follows the colour the user picked, as in every native app.
 
 The consumer UI design (`docs/design/consumer-ui/tokens.css`) uses these tokens under other names: `--bg` is `bg`,
@@ -112,7 +114,7 @@ times line up without extra classes.
 | Utility | Size / line | Use |
 | --- | --- | --- |
 | `text-title` | 20 / 26 px | Page title when a page is shown without the shell. |
-| `text-figure` | 22 / 28 px | The value in a `StatTile`. |
+| `text-figure` | 24 / 28 px | Large sizes: the value in a `StatTile`, Details, Cleaned. |
 | `text-section` | 15 / 20 px | The toolbar title (the page's `h1`), sheet titles, empty-state titles. |
 | `text-body` | 13 / 18 px | Body text, buttons, sidebar rows, grouped-box headings (the default). |
 | `text-caption` | 11 / 14 px | Labels, legends, badges, table headers. |
@@ -127,17 +129,30 @@ figures, 500 for labels and buttons, 400 otherwise.
 * Grouped boxes have no shadow (`shadow-card` is `none`), only a hairline `line` border. `shadow-control` is the
   barely-there shadow under push buttons and the segmented thumb; `shadow-overlay` is for sheets only.
 * Spacing uses the 4 px Tailwind scale plus named spaces: `p-page` (20 px around a page), `p-card` / `px-card`
-  (16 px inside a box), `w-sidebar` (220 px), `h-toolbar` (52 px, the macOS unified toolbar), `w-inspector`
-  (320 px). Prefer `gap-6` between page sections and `gap-3`/`gap-4` inside a box.
+  (16 px inside a box), `w-sidebar` (200 px), `h-toolbar` (52 px, the macOS unified toolbar), `w-inspector`
+  (260 px). Prefer `gap-6` between page sections and `gap-3`/`gap-4` inside a box.
 
 ## Motion
 
-Short and eased (`ease-native`, `ease-native-out`), 150 to 220 ms: a new page fades in and rises 4 px (180 ms; the old
-one leaves at once), sheets open in 200 to 220 ms, the inspector slides in from the right (200 ms), collapsing groups
-fade (160 ms), hover and selection colours change in 150 ms. A block of content rises into place with the `kx-rise`
-class (12 px, 200 ms); a stagger sets `animation-delay` inline. Only data drawing in may take longer: the progress
-ring fills from empty up to its own `stroke-dasharray` with the `kx-draw` class (1.6 s). `prefers-reduced-motion:
-reduce` turns every transition and animation into an instant change.
+Springs are CSS `linear()` curves, so no library is needed; where `linear()` is unknown they fall back to an
+ease-out. Each has its own duration. Use the utilities (`ease-spring duration-spring`) or the variables
+(`var(--kx-spring)`, `var(--kx-duration-spring)`).
+
+| Curve | Duration | Use |
+| --- | --- | --- |
+| `ease-spring` | `duration-spring`, 450 ms | Row insert and remove, view switch, map zoom, popovers. |
+| `ease-spring-sheet` | `duration-sheet`, 500 ms | A sheet sliding down. It leaves with `ease-in duration-sheet-leave` (220 ms). |
+| `ease-spring-bounce` | `duration-bounce`, 730 ms | The success mark settling. |
+| `ease-spring-snap` | `duration-snap`, 340 ms | Press, checkbox, switch knob. |
+| `ease-out` | `duration-draw`, 600 ms | Disk bar segments, a check path drawing. |
+
+Count-ups run in script (`--kx-duration-count`, 900 ms, ease-out). Hover and selection colours change in about
+150 ms (`ease-native`). A block of content rises into place with the `kx-rise` class; a stagger sets
+`animation-delay` inline. The progress ring fills from empty up to its own `stroke-dasharray` with the `kx-draw`
+class (1.6 s).
+
+Under `prefers-reduced-motion: reduce` there is no travel, no spring and no count-up: only opacity eases (120 ms),
+everything else changes at once. Script that animates must check the same query.
 
 ## Theme
 
@@ -151,7 +166,7 @@ variant follows `data-theme`, but with tokens a page should almost never need it
 
 ## Shell
 
-* **Sidebar** (`components/shell/AppSidebar.vue`, 220 px): a source list. A toolbar-high strip on top (the traffic
+* **Sidebar** (`components/shell/AppSidebar.vue`, 200 px): a source list. A toolbar-high strip on top (the traffic
   lights on macOS; the app name elsewhere), then three pages defined in `components/shell/nav.ts`: Smart Scan (`/`),
   History (`/history`) and Settings (`/settings`), the last one at the bottom, above the footer. Smart Scan stays
   current on its steps, `/scanning` and `/results`; Cleaned (`/cleaned`) is the newest entry of History. Rows are 28 px
@@ -168,7 +183,7 @@ variant follows `data-theme`, but with tokens a page should almost never need it
   page title (`h1`, from route `meta.titleKey`) on the left, then the page's actions, then the theme control. Empty
   parts drag the window. `PageHeader` teleports its `actions` slot into the toolbar (`composables/useToolbar.ts`)
   and keeps only its subtitle in the page; a page mounted without the shell (tests) shows its own title and actions.
-* **Inspector**: detail panes (the run detail) sit beside the list as a 320 px pane with a hairline edge, not over
+* **Inspector**: detail panes (the run detail) sit beside the list as a 260 px pane with a hairline edge, not over
   it, and close with Escape or their close button.
 * **Language**: the footer switch changes the UI language at once and remembers it under `kitx9-sweep.lang`.
   Text the backend renders (reasons, errors, tray) still follows the configured language.
