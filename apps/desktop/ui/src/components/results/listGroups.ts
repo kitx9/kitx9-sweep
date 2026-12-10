@@ -28,6 +28,20 @@ export function groupTitle(category: Category): string {
   return category === 'project_build' ? t('results.groups.projects') : t(`category.${category}`);
 }
 
+/** The colour of a group's icon, in its header and in the Details pane. */
+const GROUP_COLOR: Partial<Record<Category, string>> = {
+  project_build: 'var(--kx-map-indigo)',
+  xcode: 'var(--kx-map-blue)',
+  node: 'var(--kx-map-green)',
+  rust: 'var(--kx-map-orange)',
+  python: 'var(--kx-map-teal)',
+  browser: 'var(--kx-map-purple)',
+};
+
+export function groupColor(category: Category): string {
+  return GROUP_COLOR[category] ?? 'var(--kx-map-gray)';
+}
+
 function matches(item: ConsumerItem, needle: string): boolean {
   const { name, kind } = rowName(item);
   return [name, kind ?? '', item.path, formatPath(item.path), groupTitle(item.category)].some((text) =>

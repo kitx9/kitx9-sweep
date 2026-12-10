@@ -861,14 +861,9 @@
   },
   "details": {
     "label": "Chi tiết",
-    "empty": "Nhấp vào một ô trong bản đồ để xem đó là gì.",
+    "empty": "Chọn một mục để xem đó là gì và điều gì xảy ra khi xóa nó.",
     "lookInside": "Xem bên trong",
-    "paths": "Đường dẫn",
-    "morePaths_one": "Hiện thêm {count} đường dẫn",
-    "morePaths_other": "Hiện thêm {count} đường dẫn",
-    "fewerPaths": "Thu gọn",
     "include": "Bao gồm khi dọn dẹp",
-    "checkFirst": "Kiểm tra trước",
     "reveal": {
       "macos": "Hiện trong Finder",
       "windows": "Hiện trong Explorer",
@@ -877,7 +872,19 @@
     "revealGone": "Thư mục này không còn nữa.",
     "lastUsed": "Dùng lần cuối",
     "project": "Dự án",
-    "path": "Đường dẫn"
+    "path": "Đường dẫn",
+    "rule": "Quy tắc",
+    "largest": "Lớn nhất bên trong",
+    "largestLoading": "Đang xem bên trong…",
+    "largestFailed": "Không xem được bên trong thư mục này.",
+    "largestPartial": "Chưa đếm hết, nên dung lượng thật ít nhất bằng chừng này.",
+    "askOnce": "Bạn sẽ được hỏi lại một lần trước khi xóa.",
+    "recent": "Mới dùng gần đây",
+    "notCleaned": "Không dọn ở đây",
+    "group": {
+      "selected": "Đã chọn {size} · {count}/{total} mục",
+      "noneSelected": "Chưa chọn mục nào"
+    }
   },
   "riskLabel": {
     "regenerable": "Tự tạo lại",

@@ -30,9 +30,17 @@ export function groupNodeId(category: Category): string {
 export function itemNode(item: ConsumerItem, included: ReadonlySet<string>): TreemapNode {
   const risky = isCheckFirst(item);
   const project = isProjectBuild(item) ? projectParts(item.path) : null;
+  const leftOut = leftOutReason(item, included.has(item.id));
   return {
     id: item.id,
     label: project ? `${project.name} · ${project.kind}` : itemTitle(item),
+    title: project ? project.name : itemTitle(item),
+    kind: project?.kind,
+    category: item.category,
+    rule: item.rule,
+    lastUsed: lastUsedAgo(item) ?? undefined,
+    project: project ? formatPath(project.folder) : undefined,
+    recent: leftOut?.kind === 'recent',
     sizeBytes: item.bytes_reclaimable,
     excluded: !included.has(item.id),
     consequence: item.consequence,
@@ -41,8 +49,7 @@ export function itemNode(item: ConsumerItem, included: ReadonlySet<string>): Tre
     risk: item.risk,
     risky,
     locked: isLocked(item),
-    note: leftOutReason(item, included.has(item.id))?.text,
-    project: project ? { folder: formatPath(project.folder), lastUsed: lastUsedAgo(item) } : undefined,
+    note: leftOut?.text,
   };
 }
 
@@ -57,6 +64,7 @@ export function buildMapNodes(items: readonly ConsumerItem[], included: Readonly
     return {
       id: groupNodeId(group.category),
       label,
+      category: group.category,
       sizeBytes: group.bytes,
       colorToken: CATEGORY_COLOR[group.category] ?? 'gray',
       children,

@@ -7,6 +7,7 @@ mod command_names;
 mod commands;
 mod consumer;
 mod fda;
+mod inside;
 mod lang;
 mod project_roots;
 mod reveal;
@@ -84,6 +85,7 @@ pub fn run() {
             commands::open_full_disk_access_settings,
             commands::path_exists,
             commands::reveal_path,
+            commands::largest_inside,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
